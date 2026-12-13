@@ -180,5 +180,14 @@ test('Company lock remains after reverting edit',()=>{let a=lockArmy();a.infl=1;
 test('Company remains unlocked throughout automatic setup',()=>{let a=lockArmy();ctx.demoSetup=a;vm.runInContext('companyInitializing.add(demoSetup)',ctx);a.h=[];a.oro=4;assert.equal(ctx.companyIsLocked(a),false);assert.equal(ctx.protectCompany(a),false);assert.equal(ctx.finishCompanyInitialization(a),true);assert.equal(ctx.companyIsLocked(a),false);a.t[0].name='Changed';assert.equal(ctx.protectCompany(a),true)});
 test('Pristine company baseline finalized only after automatic roster changes',()=>{let a=lockArmy();ctx.demoSetup=a;vm.runInContext('companyInitializing.add(demoSetup)',ctx);a.t=[];a.h=[{model:'Warrior'}];ctx.finishCompanyInitialization(a);assert.equal(ctx.companyIsLocked(a),false);assert.equal(ctx.finishCompanyInitialization(a),false)});
 test('Battle tutorial includes scenario selection and score transfer',()=>{let l=ctx.BCTutorialLessons.battle;assert.ok(l.some(s=>s.task==='battleStart'&&s.dialogAllow.includes('#bcDiceModal')));assert.ok(l.some(s=>s.task==='scoreApply'));assert.ok(l.some(s=>s.task==='battleEnd'))});
+test('Tutorial Might task recognizes spent temporary Might including zero',()=>{
+ const source=fs.readFileSync('www/js/tutorial.js','utf8');
+ const match=source.match(/st\.task==='might'\?([^\n]+):/);
+ assert.ok(match);
+ const check=new Function('S','return '+match[1].trim());
+ assert.equal(check({h:[{mfw:[1,1,1],bt:[0]}]}),true);
+ assert.equal(check({h:[{mfw:[1,1,1],bt:[1]}]}),false);
+ assert.equal(check({h:[{mfw:[1,1,1]}]}),false);
+});
 console.log('RULE TESTS: '+passed+' passed, '+failed+' failed');
 if(failed)process.exitCode=1;

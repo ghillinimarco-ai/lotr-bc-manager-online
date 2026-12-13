@@ -19,6 +19,8 @@ il numero di esecuzione del workflow Build APK.
 
 ### Added
 
+- Fix chapter 3 Might exercise: avoid local variable shadowing of battle counter helper and detect the temporary Might value directly, including zero. Add regression check.
+
 - Step 19.3: standalone battle and scenarios tutorial, guided rating advantage, official scenario selection, virtual dice, battle counters, MVP and score transfer. Scenario dice now apply results before confirming scenario.
 
 - Fix premature company lock during automatic preset initialization; capture baseline after roster setup, keep manual rename protected, and revise overwrite warning. Two regression tests.
