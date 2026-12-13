@@ -189,5 +189,15 @@ test('Tutorial Might task recognizes spent temporary Might including zero',()=>{
  assert.equal(check({h:[{mfw:[1,1,1],bt:[1]}]}),false);
  assert.equal(check({h:[{mfw:[1,1,1]}]}),false);
 });
+test('Battle tutorial highlights start battle button and separates scoring from confirmation',()=>{
+ const l=ctx.BCTutorialLessons.battle;
+ assert.equal(l.find(s=>s.task==='battleStart').sel,'#endb');
+ const i=l.findIndex(s=>s.task==='scoreSelect');
+ assert.ok(i>=0);assert.equal(l[i].sel,'[data-scenario-point]');assert.equal(l[i+1].task,'scoreApply');assert.equal(l[i+1].sel,'[data-scenario-score-apply]');
+});
+test('Chapter task controls are enabled immediately on entry',()=>{
+ const source=fs.readFileSync('www/js/tutorial.js','utf8');
+ assert.ok(source.includes('taskArmed=!!(activeChapter&&STEPS[i]?.task)'));
+});
 console.log('RULE TESTS: '+passed+' passed, '+failed+' failed');
 if(failed)process.exitCode=1;

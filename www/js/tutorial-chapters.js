@@ -38,7 +38,7 @@
  battle:[
  modal('La tua prima battaglia','La compagnia dimostrativa è pronta. Imparerai a impostare il rating avversario, scegliere lo scenario e registrare gli eventi della partita.'),
  spot('Cronometro e conto alla rovescia','Puoi misurare il tempo trascorso oppure impostare una durata. Il cronometro parte dopo la scelta dello scenario.','.tm','battaglia'),
- task('Avvia la battaglia','Premi Play, inserisci un rating avversario superiore di almeno 30 punti al tuo e conferma. Scegli Reroll, poi uno scenario ufficiale: puoi selezionarlo oppure tirare due D6 manualmente o con i dadi virtuali.','#tgo','battleStart','battaglia'),
+ task('Avvia la battaglia','Premi Inizio battaglia, inserisci un rating avversario superiore di almeno 30 punti al tuo e conferma. Scegli Reroll, poi uno scenario ufficiale: puoi selezionarlo oppure tirare due D6 manualmente o con i dadi virtuali.','#endb','battleStart','battaglia'),
  spot('Scenario e obiettivi','La scheda scenario contiene obiettivi, criteri dei punti vittoria, eventuali ricompense e avanzamenti bonus. Per una partita libera puoi scegliere Scenario personalizzato all’avvio.','.bc-scenario-guide','battaglia'),
  task('Vista compatta','Premi Vista compatta per visualizzare più guerrieri contemporaneamente.','[data-vw="1"]','compact','battaglia'),
  task('Vista completa','Torna alla vista completa per consultare tutte le caratteristiche.','[data-vw="0"]','expanded','battaglia'),
@@ -46,7 +46,8 @@
  task('Registra esperienza aggiuntiva','Apri la sezione Esperienza aggiuntiva del primo eroe.','details[data-k="bx.h.0"] summary','xpOpen','battaglia'),
  task('Scegli il MVP','Spunta MVP per il primo eroe. Il giocatore deve indicare un MVP prima di concludere la partita.','label:has(input[data-bx="h.0.3"]),input[data-bx="h.0.3"]','mvp','battaglia'),
  task('Apri il calcolo dei PV','Apri Obiettivi, regole e punti vittoria.','details.bc-scenario-guide summary','scoreOpen','battaglia'),
- task('Calcola i punti vittoria','Seleziona almeno un punteggio positivo per un criterio raggiunto e premi Usa questi punti. I totali verranno trasferiti al punteggio di partita.','[data-scenario-point],[data-scenario-score-apply]','scoreApply','battaglia'),
+ task('Calcola i punti vittoria','Seleziona un punteggio positivo per un criterio raggiunto.','[data-scenario-point]','scoreSelect','battaglia'),
+ task('Conferma i punti vittoria','Premi Usa questi punteggi per trasferire il risultato al punteggio di partita.','[data-scenario-score-apply]','scoreApply','battaglia'),
  spot('Punteggio manuale','Puoi anche inserire direttamente i punti vittoria tuoi e dell’avversario. L’app calcola l’esito e l’influenza di base.','.scbox','battaglia'),
  task('Concludi la battaglia','Premi Concludi battaglia e conferma il risultato. L’app assegna l’esperienza e prepara il dopobattaglia.','#endb','battleEnd','battaglia'),
  modal('Capitolo completato','Hai avviato e concluso una battaglia dimostrativa. Ferite, ricompense e avanzamenti saranno approfonditi nei capitoli successivi.')

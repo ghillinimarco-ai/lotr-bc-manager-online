@@ -19,6 +19,8 @@ il numero di esecuzione del workflow Build APK.
 
 ### Added
 
+- Step 19.3: highlight Inizio battaglia rather than the timer; separate selecting victory points and confirming them; immediately enable guided task controls without requiring Prova, retaining selective locks and optional dismissal of the instruction balloon. Two regression checks.
+
 - Fix chapter 3 Might exercise: avoid local variable shadowing of battle counter helper and detect the temporary Might value directly, including zero. Add regression check.
 
 - Step 19.3: standalone battle and scenarios tutorial, guided rating advantage, official scenario selection, virtual dice, battle counters, MVP and score transfer. Scenario dice now apply results before confirming scenario.
