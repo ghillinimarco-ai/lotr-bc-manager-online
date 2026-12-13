@@ -19,6 +19,8 @@ il numero di esecuzione del workflow Build APK.
 
 ### Added
 
+- Restore external animated mascot balloons for battle dialog lessons; fix short-target visibility calculation and retry PV scroll after layout settles.
+
 - Step 19.3: separate battle start into rating, advantage, virtual dice and scenario confirmation exercises with mascot guidance in the actual dialogs; scroll to PV section; highlight entire Might counter while restricting edits to minus button.
 
 - Step 19.3: highlight Inizio battaglia rather than the timer; separate selecting victory points and confirming them; immediately enable guided task controls without requiring Prova, retaining selective locks and optional dismissal of the instruction balloon. Two regression checks.

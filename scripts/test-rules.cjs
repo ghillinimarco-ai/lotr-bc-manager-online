@@ -201,5 +201,6 @@ test('Chapter task controls are enabled immediately on entry',()=>{
 });
 test('Battle tutorial sequences rating, advantage, virtual dice and confirmation',()=>{const l=ctx.BCTutorialLessons.battle;const i=l.findIndex(s=>s.task==='battleStart');eq(Array.from(l.slice(i,i+5),s=>s.task),['battleStart','battleRating','battleAdvantage','battleDice','battleConfirm']);assert.ok(l[i+3].dialogAllow.includes('.bc-dice-trigger'));assert.equal(l.find(s=>s.task==='might').highlightParent,'.ctr,.cc')});
 test('Battle dice exercise permits only virtual dice and internal result transfer',()=>{const st=ctx.BCTutorialLessons.battle.find(s=>s.task==='battleDice');const el=target('[data-a="dice"]');const dialog={id:'advMdl',dataset:{tutorialDiceReady:'1'},contains:()=>true};assert.equal(guard.allowed({open:true,step:st,dialog,eventType:'click'},el),true);assert.equal(guard.allowed({open:true,step:st,dialog:{...dialog,dataset:{}},eventType:'click'},el),false)});
+test('Short offscreen tutorial targets are not treated as visible',()=>{const source=fs.readFileSync('www/js/tutorial.js','utf8');assert.ok(source.includes('vis>=Math.max(1,h-8)&&minT>=band.top-4&&maxB<=band.bottom+4'));assert.ok(!source.includes('vis>=h-26'))});
 console.log('RULE TESTS: '+passed+' passed, '+failed+' failed');
 if(failed)process.exitCode=1;

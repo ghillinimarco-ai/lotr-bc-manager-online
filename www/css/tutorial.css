@@ -10,4 +10,7 @@
 body.tut4-open .mdl[data-tut-dialog]{z-index:2147483647!important}body.tut4-open .tut-out{pointer-events:none!important}
 
 /* Guided instructions inside battle dialogs, avoiding competing modal overlays. */
-.bc-tut-dialog-help{display:flex;align-items:center;gap:12px;padding:12px;margin:0 0 14px;border:2px solid #ad8a30;border-radius:12px;background:#fff9e8;color:#15202b}.bc-tut-dialog-help img{width:64px;height:auto;flex:none}.bc-tut-dialog-help p{margin:5px 0 0;line-height:1.35}.bc-tut-dialog-target{outline:3px solid #e6b832!important;outline-offset:3px;box-shadow:0 0 12px #dfb94b!important}
+.bc-tut-dialog-target{outline:3px solid #e6b832!important;outline-offset:3px;box-shadow:0 0 12px #dfb94b!important}
+
+/* External tutorial scene stays above guided application dialogs. */
+body.tut4-open .tut-pop-scene{z-index:2147483647} 
