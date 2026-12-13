@@ -188,7 +188,7 @@ function scenarioDialog(){
   usedDice=true;sel.value=name;preview.innerHTML='<b>'+esc(name)+'</b>'+scenarioGuide(name);return;
  }
  if(action!=='ok'&&action!=='skip')return;
- if(window.__tutChapter==='battle'&&(action!=='ok'||sel.value==='Scenario personalizzato'))return toast('Per questa esercitazione scegli uno scenario ufficiale.');
+ if(window.__tutChapter==='battle'&&(action!=='ok'||sel.value==='Scenario personalizzato'||el.dataset.tutorialDiceReady!=='1'||!usedDice))return toast('Per questa esercitazione scegli uno scenario ufficiale.');
  if(action==='ok'&&!names.includes(sel.value))return toast('Scegli uno scenario oppure prosegui senza scenario.');
  var oldReward=S.scenarioRewards;
  adv.scenario=action==='skip'?'':sel.value;adv.scenarioChosen=true;adv.scenarioBonus={};adv.blessingActive=reward.blessing||'';

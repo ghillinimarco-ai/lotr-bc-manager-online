@@ -1048,6 +1048,7 @@ function alignTail(balloon, mascot){
       else if(st.find==='troopcross'){ var tc3=troopCardEl(true); out=tc3?[tc3]:[]; }
       else if(st.titles){ out=findByTitles(st.titles, st.sel, st.match); }
       else if(st.sel){ if(activeChapter&&st.task==='scoreSelect'){var score=document.querySelector('.bc-scenario-score');out=score?[score]:[];}else if(activeChapter&&st.task)out=Array.from(document.querySelectorAll(st.sel)).filter(visible);else{var el=document.querySelector(st.sel);out=el?[el]:[];} }
+      if(st.highlightParent)out=out.map(el=>el.closest(st.highlightParent)||el);
       if(st.first && out.length>1){ out=[out[0]]; }
       return out;
     }
@@ -1542,6 +1543,7 @@ function alignTail(balloon, mascot){
       spotTgts=tgts.length?tgts:null;
       if(!tgts.length){ if(!st.noPop)renderModal(); return; }
       if(st.scroll||st.half)visUntil=Date.now()+2400;
+      if(activeChapter&&st.task==='scoreOpen'&&tgts[0])tgts[0].scrollIntoView({block:'center',behavior:'instant'});
       if(st.half)scrollHalfIntoView(tgts[0],st);
       else if(st.scroll)ensureVisible(tgts,st,true);
       var placed=positionSpot(tgts,st,true);
@@ -1554,6 +1556,8 @@ function alignTail(balloon, mascot){
       stepToken++;
       var tok=stepToken;
       window.__tutStep=i;
+      document.querySelectorAll('.bc-tut-dialog-target').forEach(el=>el.classList.remove('bc-tut-dialog-target'));
+      document.querySelectorAll('.bc-tut-dialog-help').forEach(el=>el.remove());
       taskArmed=!!(activeChapter&&STEPS[i]?.task);
       popHidden=false; viewClicked=false; spotTgts=null; spotOff=false; delayPending=false;
       promKey=null; promIdx=-1; expTries=0; expSince=0; mvpSince=0;
@@ -1575,6 +1579,7 @@ function alignTail(balloon, mascot){
         if(activeChapter){var target={panoramica:'sum',truppe:'t',eroi:'h',battaglia:'bat',storico:'hist'}[st.autoTab];if(target&&tab!==target){tab=target;render();}}
         else{var tb=tabBtn(st.autoTab);if(tb&&!tb.classList.contains('on')){guardBypass=true;try{tb.click()}catch(e){}finally{guardBypass=false;}}}
       }
+      if(activeChapter&&st.dialogStep){syncChapterDialog();return;}
       if(st.mode==='modal'){ renderModal(); }
       else if(st.mode==='spot'){
         if(st.advance==='action' && i===1){ bcStart=(typeof S!=='undefined'&&S)?S.bc:null; }
@@ -1701,6 +1706,17 @@ document.addEventListener('visibilitychange',function(){
       if(dialogs.length){
         if(!chapterDialogOpen){chapterDialogOpen=true;removeSpot();removeModal();}
         dialogs.forEach(raiseOverlay);
+        var st=STEPS[window.__tutStep],top=dialogs.at(-1);
+        document.querySelectorAll('.bc-tut-dialog-help').forEach(el=>{if(!st?.dialogStep||el.dataset.step!==String(window.__tutStep)||!top.contains(el))el.remove()});
+        if(st?.dialogStep&&top.id!=='bcDiceModal'&&!top.querySelector('.bc-tut-dialog-help')){
+          var box=top.querySelector('.mb');
+          if(box){var help=document.createElement('section');help.className='bc-tut-dialog-help';help.dataset.step=String(window.__tutStep);
+            var img=document.createElement('img');img.src=MASCOT;img.alt='';
+            var text=document.createElement('div'),heading=document.createElement('strong'),body=document.createElement('p');
+            heading.textContent=st.title;body.textContent=st.body;text.append(heading,body);help.append(img,text);box.prepend(help);
+            var target=box.querySelector(st.sel);if(target){target.classList.add('bc-tut-dialog-target');target.scrollIntoView({block:'nearest',behavior:'instant'});}
+          }
+        }
         return true;
       }
       if(chapterDialogOpen){chapterDialogOpen=false;clearRaised();spotTgts=null;spotOff=false;}
@@ -1709,7 +1725,7 @@ document.addEventListener('visibilitychange',function(){
     function tutTick(){
       if(!window.__tutOpen)return;
       var i=window.__tutStep, st=STEPS[i];
-      if(activeChapter&&syncChapterDialog())return;
+      if(activeChapter&&syncChapterDialog()&&!st?.dialogStep&&st?.task!=='battleStart')return;
       if(st&&st.mode==='spot'&&spotEls&&(st.scroll||st.half)&&visUntil&&Date.now()<visUntil){
         var tv=resolveTgts(st);
         if(tv.length&&ensureVisible(tv,st,false))layoutSpot();
@@ -1720,7 +1736,11 @@ document.addEventListener('visibilitychange',function(){
           var done=st.task==='faction'?!!S.bc&&S.t.some(u=>u.model)&&!document.querySelector('.mdl'):
             st.task==='command'?S.h.some(u=>u.rank==='Leader')&&S.h.filter(u=>u.rank==='Sargente'||u.rank==='Sergeant').length>=2&&!document.querySelector('.mdl'):
             st.task==='rename'?!!S.t[0]?.name&&S.t[0].name!==taskBase:
-            st.task==='battleStart'?!!S.tm?.run&&!!S.adv?.scenarioChosen&&!!S.adv.scenario:
+            st.task==='battleStart'?!!document.querySelector('#advOpp'):
+            st.task==='battleRating'?!!document.querySelector('#advMdl [data-a="o:rr"]'):
+            st.task==='battleAdvantage'?!!document.querySelector('#bcScenarioSelect'):
+            st.task==='battleDice'?!!document.querySelector('#advMdl[data-tutorial-dice-ready="1"]')&&!document.querySelector('#bcDiceModal'):
+            st.task==='battleConfirm'?!!S.tm?.run&&!!S.adv?.scenarioChosen&&!!S.adv.scenario:
             st.task==='compact'?!!S.bvc:st.task==='expanded'?!S.bvc:
             st.task==='might'?Number.isFinite(S.h[0]?.bt?.[0])&&S.h[0].bt[0]<S.h[0].mfw[0]:
             st.task==='xpOpen'?!!document.querySelector('details[data-k="bx.h.0"][open]'):
@@ -1731,7 +1751,7 @@ document.addEventListener('visibilitychange',function(){
             st.task==='battleEnd'?!!taskBase&&!S.tm?.run&&!S.adv:false;
           if(taskArmed&&done){nextStep();return;}
         }
-        if(st.mode==='spot'&&!spotEls&&!spotOff&&!delayPending&&!document.getElementById('tutOverlay'))showSpot(i);
+        if(!st.dialogStep&&st.mode==='spot'&&!spotEls&&!spotOff&&!delayPending&&!document.getElementById('tutOverlay'))showSpot(i);
         return;
       }
       if(i===1 && !window.__tutDone1 && st.advance==='action'){

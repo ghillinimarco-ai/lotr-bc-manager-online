@@ -530,6 +530,7 @@ try{
                 use.disabled=true;
                 dismiss();
                 // Reuse the original confirmation handler, including all validation and mandatory rerolls.
+                if(window.__tutChapter==='battle'&&parent.id==='advMdl'&&confirm.dataset.a==='dice')parent.dataset.tutorialDiceReady='1';
                 confirm.click();
             });
             close.focus();
