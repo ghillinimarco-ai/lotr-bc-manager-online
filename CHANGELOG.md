@@ -19,6 +19,8 @@ il numero di esecuzione del workflow Build APK.
 
 ### Added
 
+- Fix premature company lock during automatic preset initialization; capture baseline after roster setup, keep manual rename protected, and revise overwrite warning. Two regression tests.
+
 - Hide history tab before company selection. Protect existing and modified companies against faction overwrite, retaining pristine faction exploration; persistent lock and five regression checks.
 
 - Tutorial faction selection: allow the picker’s internal change event only during the faction task, and scope the preset selection cache to the current army so repeated sessions load troops correctly. Two regression checks.

@@ -161,13 +161,14 @@ let S=army().data,pend='',mo=false,mc=false,mb=false;const OP={};
 /* VERIFIED DATABASE SAVE */
 
 /* Company identity protection: a pristine selection can be changed until the first edit. */
+const companyInitializing=new WeakSet();
 function companyFingerprint(a){
     const copy=JSON.parse(JSON.stringify(a));
     for(const k of ['companyBaseline','companyLocked','cAuto','c1','c2','tDirty'])delete copy[k];
     return JSON.stringify(copy);
 }
 function companyIsLocked(a){
-    if(!a||!a.bc)return false;
+    if(!a||!a.bc||companyInitializing.has(a))return false;
     if(a.companyLocked===true||typeof a.companyBaseline!=='string')return true;
     return a.companyBaseline!==companyFingerprint(a);
 }
@@ -175,12 +176,16 @@ function protectCompany(a){
     if(companyIsLocked(a)){a.companyLocked=true;delete a.companyBaseline;}
     return !!a.companyLocked;
 }
+function finishCompanyInitialization(a){
+    if(!companyInitializing.has(a))return false;
+    a.companyLocked=false;a.companyBaseline=companyFingerprint(a);companyInitializing.delete(a);return true;
+}
 function companyBlockedNotice(){
-    infoBox(['Impossibile sovrascrivere l’armata.','Crea una nuova armata se vuoi esplorare altre compagnie!']);
+    infoBox(["Impossibile sovrascrivere un'armata personalizzata.","Crea una nuova armata se vuoi esplorare altre compagnie!"]);
 }
 
 const save=()=>{
-    protectCompany(S);
+    if(!companyInitializing.has(S))protectCompany(S);
     // Demo changes are memory-only, including render-triggered saves.
     if(window.BCTutorialSandbox?.active)return true;
 

@@ -143,8 +143,8 @@ if(S.oro==null&&S.bc)S.oro=(D.presets[S.bc]||{}).o||0;
 document.addEventListener('change',function(e){var p=e.target.dataset&&e.target.dataset.p;if(!p)return;
 if(/^t\./.test(p)){S.tDirty=true;save()}
 if(p==='bc'){var nb=S.bc;if(S!==lastArmy){lastArmy=S;lastBC='';}if(nb===lastBC)return;
-if(S.tDirty){ask('Attenzione le truppe saranno ripristinate, confermi?',function(){S.bc=nb;S.oro=(D.presets[nb]||{}).o||0;applyPreset(true);S.h=[newH(),newH(),newH()];S.wand='';delete S.commandSuccession;delete S.recruitment;delete S.recruitLocked;delete S.scenarioRewards;lastBC=nb;S.companyLocked=false;S.companyBaseline=companyFingerprint(S);render();save()},function(){S.bc=lastBC;raceTheme(S);render();save()})}
-else{S.oro=(D.presets[nb]||{}).o||0;applyPreset(false);delete S.commandSuccession;delete S.recruitment;delete S.recruitLocked;delete S.scenarioRewards;lastBC=nb;S.companyLocked=false;S.companyBaseline=companyFingerprint(S);render();save()}
+if(S.tDirty){ask('Attenzione le truppe saranno ripristinate, confermi?',function(){S.bc=nb;S.oro=(D.presets[nb]||{}).o||0;applyPreset(true);S.h=[newH(),newH(),newH()];S.wand='';delete S.commandSuccession;delete S.recruitment;delete S.recruitLocked;delete S.scenarioRewards;lastBC=nb;render();save()},function(){S.bc=lastBC;raceTheme(S);render();save()})}
+else{S.oro=(D.presets[nb]||{}).o||0;applyPreset(false);delete S.commandSuccession;delete S.recruitment;delete S.recruitLocked;delete S.scenarioRewards;lastBC=nb;render();save()}
 return}
 var m=p.match(/^t\.(\d+)\.model$/);if(m){var t=S.t[+m[1]];if(t&&(t.bwa||!t.g.bw.some(Boolean))){fillBW(t);render()}return}
 if(/^t\.\d+\.g\.bw\./.test(p)){var t2=S.t[+p.split('.')[1]];if(t2)t2.bwa=0}});
@@ -250,7 +250,7 @@ if(p&&!p.classList.contains('hl')){var hl=document.querySelector('.hl');if(hl){h
 function syncOro(){fixNest();var i=document.querySelector('input[data-p="oro"]');if(i&&document.activeElement!==i&&i.value!==String(S.oro||0))i.value=(S.oro||0)}
 var _r=window.render;window.render=function(){var x=_r.apply(this,arguments);syncOro();return x};
 document.addEventListener('click',function(e){var t=e.target;window.__og={pre:S.oro,allow:!!(t&&t.hasAttribute&&t.hasAttribute('data-oro'))}},true);
-document.addEventListener('change',function(e){var t=e.target,p=t&&t.dataset?t.dataset.p:null;window.__og={pre:S.oro,allow:p==='oro'}},true);
+document.addEventListener('change',function(e){var t=e.target,p=t&&t.dataset?t.dataset.p:null;window.__og={pre:S.oro,allow:p==='oro'||p==='bc'}},true);
 function guard(){var g=window.__og;window.__og=null;if(g&&!g.allow&&S.oro!==g.pre){S.oro=g.pre;render()}}
 document.addEventListener('click',guard,false);
 document.addEventListener('change',guard,false);
@@ -284,7 +284,7 @@ function force(){if(!S.bc)return;S.oro=ORO[S.bc]||0;try{save()}catch(e){}syncInp
 function forceIfNoModal(){if(document.querySelector('.mdl'))return;force()}
 if(S.bc&&(S.oro==null||S.oro===''))force();
 document.addEventListener('change',function(e){var p=e.target.dataset&&e.target.dataset.p;
-if(p==='bc'){setTimeout(forceIfNoModal,0);return}
+if(p==='bc')return; // preset handler already sets the initial gold synchronously
 if(e.target.id==='asel'){setTimeout(function(){if(S.bc&&(S.oro==null||S.oro===''))force()},0)}
 },false);
 document.addEventListener('click',function(e){var t=e.target,c=t.closest?function(s){return t.closest(s)}:function(){return null};

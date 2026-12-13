@@ -65,7 +65,7 @@ S.h=(S.h||[]).filter(function(h){return h&&!emp(h)&&!h.pre});
 }
 try{save()}catch(e){}
 }
-document.addEventListener('change',function(e){var p=e.target&&e.target.dataset?e.target.dataset.p:null;if(p==='bc'){ensureBCWargear();applyWanderers();render()}},false);
+document.addEventListener('change',function(e){var p=e.target&&e.target.dataset?e.target.dataset.p:null;if(p==='bc'&&companyInitializing.has(S)){ensureBCWargear();applyWanderers();render();finishCompanyInitialization(S);render()}},false);
 document.addEventListener('click',function(e){var q=e.target&&e.target.closest?e.target.closest('[data-q="ok"]'):null;if(q){ensureBCWargear();applyWanderers();render()}},false);
 ensureBCWargear();render();
 })();

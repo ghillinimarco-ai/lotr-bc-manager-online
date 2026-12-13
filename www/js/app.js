@@ -327,7 +327,7 @@ if(el.id==='imp'){
 }
 
  if(el.id==='asel'){DB.cur=el.value;S=army().data;render();scrollTo(0,0);return}
- if(el.id==='aname'){army().name=el.value.trim()||'Senza nome';render();return}if(el.dataset.img){
+ if(el.id==='aname'){const name=el.value.trim()||'Senza nome';if(S.bc&&name!==army().name){S.companyLocked=true;delete S.companyBaseline;}army().name=name;render();return}if(el.dataset.img){
   const[a,i]=el.dataset.img.split('.'),f=el.files[0];if(!f)return;
   const state=S,unit=(a==='h'||a==='t')&&state[a]&&state[a][i];
   if(a!=='logo'&&a!=='bg'&&a!=='ex'&&!unit)return;
@@ -381,7 +381,7 @@ if(window.BCNewImages){
   return
  }if(!p)return;const v=el.dataset.t==='c'?el.checked:el.dataset.t==='n'?(+el.value||0):el.value;
  if(p==='bc'&&v!==S.bc&&companyIsLocked(S)){el.value=S.bc;companyBlockedNotice();return;}
- if(p==='bc'&&v!==S.bc){delete S.companyBaseline;delete S.companyLocked;}
+ if(p==='bc'&&v!==S.bc){companyInitializing.add(S);delete S.companyBaseline;delete S.companyLocked;}
  const k=p.split('.');let o=S;for(let i=0;i<k.length-1;i++)o=o[k[i]];const oldValue=o[k[k.length-1]];
  if(/^h\.\d+\.rank$/.test(p)&&(!window.__tutOpen||window.__tutChapter)&&!BCAdvancement.rankAllowed(S,o,v)){el.value=oldValue||'';infoBox(['Gerarchia non valida','La compagnia può avere un solo Leader e al massimo due Sergenti.']);return}
  const rosterEdit=/^([ht])\.(\d+)\.(model|g\.(bw|aw)\.(\d+))$/.exec(p);
