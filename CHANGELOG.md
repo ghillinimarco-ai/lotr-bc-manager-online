@@ -19,6 +19,8 @@ il numero di esecuzione del workflow Build APK.
 
 ### Added
 
+- Simplify scenario selection for normal play and tutorial: display only the chosen scenario name, and place the virtual dice button after manual dice confirmation. Keep scenario objectives and scoring in the battle view.
+
 - Restore external animated mascot balloons for battle dialog lessons; fix short-target visibility calculation and retry PV scroll after layout settles.
 
 - Step 19.3: separate battle start into rating, advantage, virtual dice and scenario confirmation exercises with mascot guidance in the actual dialogs; scroll to PV section; highlight entire Might counter while restricting edits to minus button.

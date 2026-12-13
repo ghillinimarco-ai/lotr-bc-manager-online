@@ -450,7 +450,7 @@ try{
         let anchor=confirm;
         while(anchor&&anchor.parentElement!==box)anchor=anchor.parentElement;
         const footer=box.querySelector('.bc-advance-footer');
-        if(footer){footer.appendChild(launch);}else{box.insertBefore(wrap,anchor||null);}
+        if(footer){footer.appendChild(launch);}else if(parent.id==='advMdl'&&confirm.dataset.a==='dice'&&anchor){box.insertBefore(wrap,anchor.nextSibling);}else{box.insertBefore(wrap,anchor||null);}
         launch.addEventListener('click',e=>{
             e.stopPropagation();
             if(document.getElementById('bcDiceModal')||!parent.isConnected)return;

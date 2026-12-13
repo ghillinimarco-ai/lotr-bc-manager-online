@@ -185,7 +185,7 @@ function scenarioDialog(){
   if(!Number.isInteger(raw)||raw<1||raw>6||![-1,0,1].includes(mod)||raw+mod<1||raw+mod>6)return toast('Risultato modificato non valido.');
   var name=scenarioFromDice(Number(el.querySelector('#bcScenarioTable').value),raw+mod);
   if(!name)return toast('Inserisci due risultati da 1 a 6.');
-  usedDice=true;sel.value=name;preview.innerHTML='<b>'+esc(name)+'</b>'+scenarioGuide(name);return;
+  usedDice=true;sel.value=name;preview.textContent=name;return;
  }
  if(action!=='ok'&&action!=='skip')return;
  if(window.__tutChapter==='battle'&&(action!=='ok'||sel.value==='Scenario personalizzato'||el.dataset.tutorialDiceReady!=='1'||!usedDice))return toast('Per questa esercitazione scegli uno scenario ufficiale.');
@@ -196,7 +196,7 @@ function scenarioDialog(){
  if(!save()){S.scenarioRewards=oldReward;delete adv.scenario;delete adv.scenarioChosen;delete adv.scenarioBonus;delete adv.blessingActive;return toast('Scenario non salvato.')}
  closeM();startTimer();
  });
- o.querySelector('#bcScenarioSelect').addEventListener('change',function(e){usedDice=false;o.querySelector('#bcScenarioPreview').innerHTML=scenarioGuide(e.target.value)});
+ o.querySelector('#bcScenarioSelect').addEventListener('change',function(e){usedDice=false;o.querySelector('#bcScenarioPreview').textContent=e.target.value});
  if(window.BCDice)BCDice.attach(o,[{selector:'#bcScenarioTable',count:1},{selector:'#bcScenarioRoll',count:1}]);
 }
 function scenarioHTML(){
