@@ -19,6 +19,8 @@ il numero di esecuzione del workflow Build APK.
 
 ### Added
 
+- Step 19.3: standalone battle and scenarios tutorial, guided rating advantage, official scenario selection, virtual dice, battle counters, MVP and score transfer. Scenario dice now apply results before confirming scenario.
+
 - Fix premature company lock during automatic preset initialization; capture baseline after roster setup, keep manual rename protected, and revise overwrite warning. Two regression tests.
 
 - Hide history tab before company selection. Protect existing and modified companies against faction overwrite, retaining pristine faction exploration; persistent lock and five regression checks.

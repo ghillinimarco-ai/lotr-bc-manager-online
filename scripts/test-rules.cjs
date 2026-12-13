@@ -112,7 +112,7 @@ load('www/js/tutorial-chapters.js');
 const chapters=ctx.BCTutorialChapters;
 test('Tutorial catalogue contains seven distinct chapters',()=>{assert.equal(chapters.length,7);assert.equal(new Set(chapters.map(c=>c.id)).size,7)});
 test('Tutorial chapter numbering and version',()=>{chapters.forEach((c,i)=>{assert.equal(c.number,i+1);assert.equal(c.version,1);assert.ok(c.title&&c.description)})});
-test('Only migrated chapters can be started',()=>eq(chapters.filter(c=>c.ready).map(c=>c.id),['company','characters']));
+test('Only migrated chapters can be started',()=>eq(chapters.filter(c=>c.ready).map(c=>c.id),['company','characters','battle']));
 load('www/js/tutorial-fixtures.js');
 const fixtureUnit=()=>({model:'',name:'',g:{bw:Array(6).fill(''),aw:[]},xp:0});
 const fixtures=ctx.BCTutorialFixturesFactory({fresh:()=>({bc:'',h:[],t:[],infl:0}),newH:fixtureUnit,newT:fixtureUnit,gear:()=>['Shield'],pending:(u,n)=>{u.advPending=n},theme:noop});
@@ -179,5 +179,6 @@ test('Existing company without baseline is protected',()=>assert.equal(ctx.compa
 test('Company lock remains after reverting edit',()=>{let a=lockArmy();a.infl=1;ctx.protectCompany(a);a.infl=0;assert.equal(ctx.companyIsLocked(a),true)});
 test('Company remains unlocked throughout automatic setup',()=>{let a=lockArmy();ctx.demoSetup=a;vm.runInContext('companyInitializing.add(demoSetup)',ctx);a.h=[];a.oro=4;assert.equal(ctx.companyIsLocked(a),false);assert.equal(ctx.protectCompany(a),false);assert.equal(ctx.finishCompanyInitialization(a),true);assert.equal(ctx.companyIsLocked(a),false);a.t[0].name='Changed';assert.equal(ctx.protectCompany(a),true)});
 test('Pristine company baseline finalized only after automatic roster changes',()=>{let a=lockArmy();ctx.demoSetup=a;vm.runInContext('companyInitializing.add(demoSetup)',ctx);a.t=[];a.h=[{model:'Warrior'}];ctx.finishCompanyInitialization(a);assert.equal(ctx.companyIsLocked(a),false);assert.equal(ctx.finishCompanyInitialization(a),false)});
+test('Battle tutorial includes scenario selection and score transfer',()=>{let l=ctx.BCTutorialLessons.battle;assert.ok(l.some(s=>s.task==='battleStart'&&s.dialogAllow.includes('#bcDiceModal')));assert.ok(l.some(s=>s.task==='scoreApply'));assert.ok(l.some(s=>s.task==='battleEnd'))});
 console.log('RULE TESTS: '+passed+' passed, '+failed+' failed');
 if(failed)process.exitCode=1;

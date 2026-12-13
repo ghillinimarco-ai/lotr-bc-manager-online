@@ -432,7 +432,7 @@ try{
         return '<svg viewBox="0 0 80 80" width="72" height="72" aria-hidden="true"><rect x="1" y="1" width="78" height="78" rx="13" fill="#f3e5c7" stroke="#ad9360" stroke-width="2"/>'+dots+'</svg>';
     }
     function attach(parent,fields){
-        if(!parent||window.__tutOpen||parent.querySelector('.bc-dice-trigger'))return;
+        if(!parent||(window.__tutOpen&&window.__tutChapter!=='battle')||parent.querySelector('.bc-dice-trigger'))return;
         const inputs=fields.map((f,i)=>({input:parent.querySelector(f.selector),count:f.count,index:i})).filter(f=>f.input);
         if(!inputs.length)return;
         const box=parent.querySelector('.mb');
@@ -445,7 +445,7 @@ try{
         launch.textContent='⚄ Dadi virtuali';
         wrap.appendChild(launch);
         // Insert as a direct full-width child of the dialog, not inside a flex paragraph.
-        const confirm=box.querySelector('[data-hero-advance="confirm-rolls"],[data-troop-advance="roll"],[data-a="ok"]');
+        const confirm=box.querySelector('[data-a="dice"]')||box.querySelector('[data-hero-advance="confirm-rolls"],[data-troop-advance="roll"],[data-a="ok"]');
         if(!confirm)return;
         let anchor=confirm;
         while(anchor&&anchor.parentElement!==box)anchor=anchor.parentElement;
@@ -459,7 +459,7 @@ try{
             overlay.className='mdl';
             overlay.innerHTML='<section class="mb bc-dice-modal" role="dialog" aria-modal="true" aria-labelledby="bcDiceTitle">'+
                 '<h3 id="bcDiceTitle">Dadi virtuali</h3>'+
-                '<p class="bc-dice-intro">'+(inputs.length>1?'Due tiri da 2D6':inputs[0].count===2?'Tiro da 2D6':'Tiro da D6')+'</p>'+
+                '<p class="bc-dice-intro">'+(inputs.length>1?(inputs.every(f=>f.count===1)?'Due tiri da D6':'Due tiri da 2D6'):inputs[0].count===2?'Tiro da 2D6':'Tiro da D6')+'</p>'+
                 '<section class="bc-dice-stage"></section>'+
                 '<p class="bc-dice-result" role="status" aria-live="polite"></p>'+
                 '<section class="bc-dice-actions"><button type="button" class="btn" data-dice="close">Annulla</button><button type="button" class="btn pri" data-dice="use" hidden>Usa risultati</button></section></section>';

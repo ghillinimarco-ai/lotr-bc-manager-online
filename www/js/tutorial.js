@@ -1565,6 +1565,7 @@ function alignTail(balloon, mascot){
       var mb=document.getElementById('tutBtn'); if(mb)mb.remove();
       var st=STEPS[i];
       if(activeChapter&&st.task==='rename')taskBase=S.t[0]?.name;
+      if(activeChapter&&st.task==='battleEnd')taskBase=!!S.tm?.run;
       if(!activeChapter&&i===16){
         promClicked=false;
         promBase=(typeof S!=='undefined'&&S)?{h:(S.h||[]).length,t:(S.t||[]).length}:null;
@@ -1711,7 +1712,15 @@ document.addEventListener('visibilitychange',function(){
         if(st.task){
           var done=st.task==='faction'?!!S.bc&&S.t.some(u=>u.model)&&!document.querySelector('.mdl'):
             st.task==='command'?S.h.some(u=>u.rank==='Leader')&&S.h.filter(u=>u.rank==='Sargente'||u.rank==='Sergeant').length>=2&&!document.querySelector('.mdl'):
-            st.task==='rename'?!!S.t[0]?.name&&S.t[0].name!==taskBase:false;
+            st.task==='rename'?!!S.t[0]?.name&&S.t[0].name!==taskBase:
+            st.task==='battleStart'?!!S.tm?.run&&!!S.adv?.scenarioChosen&&!!S.adv.scenario:
+            st.task==='compact'?!!S.bvc:st.task==='expanded'?!S.bvc:
+            st.task==='might'?cur(S.h[0],'h',0)<mx(S.h[0],'h',0):
+            st.task==='xpOpen'?!!document.querySelector('details[data-k="bx.h.0"][open]'):
+            st.task==='mvp'?!!S.h[0]?.bx?.[3]:
+            st.task==='scoreOpen'?!!document.querySelector('details.bc-scenario-guide[open]'):
+            st.task==='scoreApply'?!!S.sc?.some(v=>v>0):
+            st.task==='battleEnd'?!!taskBase&&!S.tm?.run&&!S.adv:false;
           if(taskArmed&&done){nextStep();return;}
         }
         if(st.mode==='spot'&&!spotEls&&!spotOff&&!delayPending&&!document.getElementById('tutOverlay'))showSpot(i);

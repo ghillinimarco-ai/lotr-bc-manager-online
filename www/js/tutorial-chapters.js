@@ -8,10 +8,11 @@
  ['advancement','Esperienza e avanzamenti','Dadi virtuali, promozioni e Path'],
  ['recruitment','Recluta nuovi guerrieri','Reinforcement Chart, Special Chart e limiti'],
  ['campaign','La tua campagna','Storico, statistiche, salvataggi e backup']
- ].map(([id,title,description],i)=>Object.freeze({id,title,description,number:i+1,version:1,ready:i<2}));
+ ].map(([id,title,description],i)=>Object.freeze({id,title,description,number:i+1,version:1,ready:i<3}));
  const modal=(title,body)=>({mode:'modal',title,body});
  const spot=(title,body,sel,tab)=>({mode:'spot',advance:'next',title,body,sel,autoTab:tab,scroll:'center',gap:12});
- const dialogControls={faction:'.bcui-dialog button,.mdl [data-q]',command:'#bcCommandModal select,#bcCommandModal [data-command-action]'};
+ const dialogControls={faction:'.bcui-dialog button,.mdl [data-q]',command:'#bcCommandModal select,#bcCommandModal [data-command-action]',battleStart:'#advMdl #advOpp,#advMdl [data-a="ok"],#advMdl [data-a="no"],#advMdl [data-a="o:rr"],#advMdl #bcScenarioSelect,#advMdl #bcScenarioTable,#advMdl #bcScenarioRoll,#advMdl [data-a="dice"],#advMdl .bc-dice-trigger,#bcDiceModal [data-dice]'};
+ dialogControls.battleEnd='.mdl [data-m="ok"],.mdl [data-m="no"]';
  const task=(title,body,sel,check,tab)=>({...spot(title,body,sel,tab),advance:'action',task:check,dialogAllow:dialogControls[check]||null});
  const lessons={
  company:[
@@ -33,6 +34,22 @@
  {mode:'spot',advance:'next',title:'Might, Will e Fate',body:'I valori permanenti si trovano nella scheda dell’eroe. Durante la battaglia si utilizzano i contatori temporanei.',find:'mwf',autoTab:'eroi',scroll:'center',gap:12},
  {mode:'spot',advance:'next',title:'Salta la prossima partita',body:'Questa opzione esclude il personaggio dalla prossima battaglia. Alcuni esiti delle ferite la applicano automaticamente.',find:'skipbox',autoTab:'eroi',scroll:'center',gap:12},
  modal('Capitolo completato','Ora sai leggere e personalizzare le schede di eroi e truppe. Gli avanzamenti e il reclutamento saranno trattati nei capitoli dedicati.')
+ ],
+ battle:[
+ modal('La tua prima battaglia','La compagnia dimostrativa è pronta. Imparerai a impostare il rating avversario, scegliere lo scenario e registrare gli eventi della partita.'),
+ spot('Cronometro e conto alla rovescia','Puoi misurare il tempo trascorso oppure impostare una durata. Il cronometro parte dopo la scelta dello scenario.','.tm','battaglia'),
+ task('Avvia la battaglia','Premi Play, inserisci un rating avversario superiore di almeno 30 punti al tuo e conferma. Scegli Reroll, poi uno scenario ufficiale: puoi selezionarlo oppure tirare due D6 manualmente o con i dadi virtuali.','#tgo','battleStart','battaglia'),
+ spot('Scenario e obiettivi','La scheda scenario contiene obiettivi, criteri dei punti vittoria, eventuali ricompense e avanzamenti bonus. Per una partita libera puoi scegliere Scenario personalizzato all’avvio.','.bc-scenario-guide','battaglia'),
+ task('Vista compatta','Premi Vista compatta per visualizzare più guerrieri contemporaneamente.','[data-vw="1"]','compact','battaglia'),
+ task('Vista completa','Torna alla vista completa per consultare tutte le caratteristiche.','[data-vw="0"]','expanded','battaglia'),
+ task('Spendi un punto Might','Premi il meno del contatore Might del primo eroe. Questo modifica il valore temporaneo, non quello permanente.','[data-bt="h.0.0.-1"]','might','battaglia'),
+ task('Registra esperienza aggiuntiva','Apri la sezione Esperienza aggiuntiva del primo eroe.','details[data-k="bx.h.0"] summary','xpOpen','battaglia'),
+ task('Scegli il MVP','Spunta MVP per il primo eroe. Il giocatore deve indicare un MVP prima di concludere la partita.','label:has(input[data-bx="h.0.3"]),input[data-bx="h.0.3"]','mvp','battaglia'),
+ task('Apri il calcolo dei PV','Apri Obiettivi, regole e punti vittoria.','details.bc-scenario-guide summary','scoreOpen','battaglia'),
+ task('Calcola i punti vittoria','Seleziona almeno un punteggio positivo per un criterio raggiunto e premi Usa questi punti. I totali verranno trasferiti al punteggio di partita.','[data-scenario-point],[data-scenario-score-apply]','scoreApply','battaglia'),
+ spot('Punteggio manuale','Puoi anche inserire direttamente i punti vittoria tuoi e dell’avversario. L’app calcola l’esito e l’influenza di base.','.scbox','battaglia'),
+ task('Concludi la battaglia','Premi Concludi battaglia e conferma il risultato. L’app assegna l’esperienza e prepara il dopobattaglia.','#endb','battleEnd','battaglia'),
+ modal('Capitolo completato','Hai avviato e concluso una battaglia dimostrativa. Ferite, ricompense e avanzamenti saranno approfonditi nei capitoli successivi.')
  ]};
  window.BCTutorialLessons=Object.freeze(lessons);
  window.BCTutorialChapters=Object.freeze(chapters);
