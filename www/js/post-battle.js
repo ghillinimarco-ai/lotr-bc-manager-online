@@ -174,7 +174,7 @@ function settleRewards(a,res){
  if(a.scenario==='Relic of Ages Past'&&v.relic){var q=v.relic.split('.'),u=['h','t'].includes(q[0])&&S[q[0]][+q[1]];if(u&&u.model&&!u.miss){if(!u.id)u.id=uid();r.blessing=u.id;notices.push('Fortify Spirit · '+(u.name||u.model))}}
  S.scenarioRewards=r;if(notices.length)toast('Ricompense: '+notices.join(' · '));
 }
-function scenarioDialog(){
+function scenarioDialog(draft){
  var armyData=S,adv=S.adv;
  var names=SCENARIOS.flat().concat('Scenario personalizzato'),reward=rewardState(S),usedDice=false;
  var o=modal('<h3>Scenario della battaglia</h3><p>Seleziona lo scenario oppure determina la tabella e il risultato con due D6.</p><label>Scenario manuale</label><select id="bcScenarioSelect"><option value="">Scegli scenario</option>'+names.map(function(n){return '<option value="'+esc(n)+'">'+esc(n)+'</option>'}).join('')+'</select><div class="two" style="margin-top:12px"><div><label>Tabella (D6)</label><input id="bcScenarioTable" type="number" inputmode="numeric" min="1" max="6" step="1"></div><div><label>Scenario (D6)</label><input id="bcScenarioRoll" type="number" inputmode="numeric" min="1" max="6" step="1"></div></div>'+(reward.vantage?'<label>Vantage Point · modificatore gratuito<select id="bcVantage"><option value="0">0</option><option value="-1">−1</option><option value="1">+1</option></select></label>':'')+'<div class="advrow"><button class="btn" data-a="dice">Usa i due risultati</button></div><div class="advrow"><button class="btn" data-a="skip">Senza scenario</button><button class="btn pri" data-a="ok">Inizia battaglia</button></div>',function(action,el){
@@ -185,18 +185,21 @@ function scenarioDialog(){
   if(!Number.isInteger(raw)||raw<1||raw>6||![-1,0,1].includes(mod)||raw+mod<1||raw+mod>6)return toast('Risultato modificato non valido.');
   var name=scenarioFromDice(Number(el.querySelector('#bcScenarioTable').value),raw+mod);
   if(!name)return toast('Inserisci due risultati da 1 a 6.');
-  usedDice=true;sel.value=name;return;
+  usedDice=true;sel.value=name;syncScenarioButton(el);return;
  }
  if(action!=='ok'&&action!=='skip')return;
  if(window.__tutChapter==='battle'&&(action!=='ok'||sel.value==='Scenario personalizzato'||el.dataset.tutorialDiceReady!=='1'||!usedDice))return toast('Per questa esercitazione scegli uno scenario ufficiale.');
  if(action==='ok'&&!names.includes(sel.value))return toast('Scegli uno scenario oppure prosegui senza scenario.');
+ if(action==='ok'&&sel.value==='Scenario personalizzato'&&window.BCScenarioEditor){closeM();BCScenarioEditor.open({draft,onBack:function(next){if(S===armyData&&S.adv===adv)scenarioDialog(next)}});return;}
  var oldReward=S.scenarioRewards;
  adv.scenario=action==='skip'?'':sel.value;adv.scenarioChosen=true;adv.scenarioBonus={};adv.blessingActive=reward.blessing||'';
  S.scenarioRewards={...reward};delete S.scenarioRewards.rendezvous;if(action==='ok'&&usedDice)delete S.scenarioRewards.vantage;
  if(!save()){S.scenarioRewards=oldReward;delete adv.scenario;delete adv.scenarioChosen;delete adv.scenarioBonus;delete adv.blessingActive;return toast('Scenario non salvato.')}
  closeM();startTimer();
  });
- o.querySelector('#bcScenarioSelect').addEventListener('change',function(){usedDice=false});
+ function syncScenarioButton(el){el.querySelector('[data-a="ok"]').textContent=el.querySelector('#bcScenarioSelect').value==='Scenario personalizzato'?'Personalizza scenario':'Inizia battaglia';}
+ o.querySelector('#bcScenarioSelect').addEventListener('change',function(){usedDice=false;syncScenarioButton(o)});
+ if(draft)o.querySelector('#bcScenarioSelect').value='Scenario personalizzato';syncScenarioButton(o);
  if(window.BCDice)BCDice.attach(o,[{selector:'#bcScenarioTable',count:1},{selector:'#bcScenarioRoll',count:1}]);
 }
 function scenarioHTML(){
