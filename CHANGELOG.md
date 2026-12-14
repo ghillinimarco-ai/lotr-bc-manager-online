@@ -19,6 +19,8 @@ il numero di esecuzione del workflow Build APK.
 
 ### Added
 
+- Step 19.3E: single scenario and whole archive JSON import/export, reuse Android native save/share, validate entire file before writing, skip identical entries and preserve conflicting entries as new copies. Eight regression checks.
+
 - Step 19.3D: independent local scenario archive, create/edit/duplicate/delete, explicit overwrite and deletion protection, corruption and storage error handling. Eight regression tests. Battle use and file exchange follow in later steps.
 
 - Step 19.3C: labeled scoring options, role-aware live score simulator and reset in custom scenario editor; fix obsolete picker regression assertion from 19.3B. Four new tests.

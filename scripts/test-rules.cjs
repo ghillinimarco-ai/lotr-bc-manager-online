@@ -239,5 +239,13 @@ test('Scenario library removal is explicit',()=>{const h=libraryHarness();h.L.sa
 test('Scenario library protects corrupted storage',()=>{const h=libraryHarness();h.data.set('bc.custom.scenarios.v1','{bad');assert.throws(()=>h.L.save(customSample()));assert.equal(h.data.get('bc.custom.scenarios.v1'),'{bad')});
 test('Scenario library reports failed storage writes',()=>{const L=ctx.BCScenarioLibraryFactory({getItem:()=>null,setItem:()=>{throw Error('quota')}});assert.throws(()=>L.save(customSample()))});
 test('Scenario library cannot mutate during tutorial',()=>{const h=libraryHarness();ctx.__tutOpen=true;try{assert.throws(()=>h.L.save(customSample()))}finally{ctx.__tutOpen=false}assert.equal(h.L.list().length,0)});
+test('Scenario library imports a single JSON scenario',()=>{const h=libraryHarness();eq(h.L.importText(CS.serialize(customSample())),{added:1,copies:0,skipped:0});eq(h.L.list(),[customSample()])});
+test('Scenario archive export round trips multiple entries',()=>{const h=libraryHarness(),k=libraryHarness();h.L.save(customSample());h.L.duplicate('bridge-1');eq(k.L.importText(h.L.exportAll()),{added:2,copies:0,skipped:0});eq(k.L.list(),JSON.parse(JSON.stringify(h.L.list())))});
+test('Scenario imports skip identical IDs and content',()=>{const h=libraryHarness();h.L.save(customSample());eq(h.L.importText(CS.serialize(customSample())),{added:0,copies:0,skipped:1});assert.equal(h.L.list().length,1)});
+test('Conflicting imported scenario gets independent ID',()=>{const h=libraryHarness();h.L.save(customSample());eq(h.L.importText(CS.serialize({...customSample(),name:'Changed'})),{added:1,copies:1,skipped:0});assert.equal(h.L.get('bridge-1').name,customSample().name);assert.notEqual(h.L.list()[1].id,'bridge-1')});
+test('Invalid scenario in archive prevents all writes',()=>{const h=libraryHarness();assert.throws(()=>h.L.importText(JSON.stringify({format:'bc-custom-scenario-library',version:1,scenarios:[customSample(),{bad:true}]})));assert.equal(h.L.list().length,0)});
+test('Duplicate IDs inside imported archive rejected',()=>{const h=libraryHarness();assert.throws(()=>h.L.importText(JSON.stringify({format:'bc-custom-scenario-library',version:1,scenarios:[customSample(),customSample()]})));assert.equal(h.L.list().length,0)});
+test('Scenario import rejects unknown archive version',()=>{const h=libraryHarness();assert.throws(()=>h.L.importText(JSON.stringify({format:'bc-custom-scenario-library',version:2,scenarios:[customSample()]})))});
+test('Scenario import rejects malformed JSON',()=>{const h=libraryHarness();assert.throws(()=>h.L.importText('{bad'));assert.equal(h.L.list().length,0)});
 console.log('RULE TESTS: '+passed+' passed, '+failed+' failed');
 if(failed)process.exitCode=1;

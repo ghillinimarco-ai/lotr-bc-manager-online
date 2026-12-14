@@ -7,3 +7,7 @@ Ending types: turns (turns), quarter, broken (d6 threshold), objective (text), c
 Criteria have label, side (both, attacker, defender), type. Fixed uses points; progressive uses increasing levels with labels and points; cumulative and perTurn use points and limit. Zero is always an available score. Levels are alternatives, not additive. Scoring takes one pair of values per criterion and a player role; ineligible sides must have zero. Maxima are calculated separately for attacker and defender. Balance warnings will be advisory. Numeric and text bounds are technical safeguards rather than official game rules.
 
 The initial implementation provides validation and calculation only. Future steps add the editor, persistent library, versioned import/export, battle integration and snapshots in history. Official scenarios remain unchanged.
+
+## File exchange
+
+Single scenario files use the version 1 scenario format. Archive files use `bc-custom-scenario-library`, version 1, with a `scenarios` array. Import validates all entries before a single storage write. Identical IDs and normalized content are skipped; conflicting IDs create independent copies. Duplicate IDs within a file are rejected. The existing archive is never replaced by import. Android export uses the existing native save/share bridge; browsers download JSON. The device storage quota still applies.
