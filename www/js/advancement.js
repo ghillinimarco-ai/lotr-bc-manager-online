@@ -675,7 +675,6 @@
 
         html += '<hr><section class="bc-advance-footer">' +
             button('cancel', 'Annulla', false) +
-            button('manual', 'Gestione manuale', false) +
             '</section></div>';
 
         overlay.innerHTML = html;
@@ -724,21 +723,6 @@
                 }
 
                 openTroopAdvancement(unit);
-                return;
-            }
-
-            if (action === 'manual') {
-                confirmBox(
-                    'Concludere questo avanzamento senza applicare modifiche automatiche? Potrai gestire il personaggio manualmente.',
-                    function () {
-                        if (S !== armyData) return;
-
-                        if (finishTroop(unit)) {
-                            overlay.remove();
-                        }
-                    }
-                );
-
                 return;
             }
 
@@ -1102,7 +1086,7 @@
                 html+='<p>'+button('confirm-rolls',state.values.length===1?'Conferma risultato':'Conferma risultati',true)+'</p>';
             }
         }
-        html+='<hr><section class="bc-advance-footer">'+button('cancel','Annulla')+' '+button('manual','Gestione manuale')+'</section></div>';
+        html+='<hr><section class="bc-advance-footer">'+button('cancel','Annulla')+'</section></div>';
         overlay.innerHTML=html;
         overlay.addEventListener('change',e=>{
             if(e.target.matches('[data-hero-choice]')){
@@ -1127,11 +1111,6 @@
                 return;
             }
             const finish=()=>{completeOne(unit);delete unit.advHeroRolls;return true;};
-            if(action==='manual'){
-                confirmBox('Concludere un avanzamento senza modifiche automatiche?',()=>{
-                    if(S===armyData&&commitHeroChange(unit,finish))overlay.remove();
-                });return;
-            }
             if(action==='exhausted'&&exhausted){
                 if(commitHeroChange(unit,finish))overlay.remove();return;
             }

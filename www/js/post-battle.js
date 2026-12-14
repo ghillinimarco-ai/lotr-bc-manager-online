@@ -226,7 +226,7 @@ function scenarioDialog(draft){
   const custom=el.querySelector('#bcScenarioSelect').value==='Scenario personalizzato';
   el.querySelector('[data-a="ok"]').textContent=custom?'Personalizza scenario':'Inizia battaglia';
   const controls=[el.querySelector('#bcScenarioTable')?.closest('.two'),el.querySelector('#bcVantage')?.closest('label'),el.querySelector('[data-a="dice"]')?.closest('.advrow'),el.querySelector('.bc-dice-launcher')];
-  for(const node of controls)if(node)node.style.display=custom?'none':'';
+  for(const node of controls)if(node){node.hidden=custom;node.style.display=custom?'none':'';}
   for(const id of ['bcScenarioTable','bcScenarioRoll','bcVantage']){const field=el.querySelector('#'+id);if(field){field.disabled=custom;if(custom)field.value=id==='bcVantage'?'0':''}}
   for(const selector of ['[data-a="dice"]','.bc-dice-trigger']){const btn=el.querySelector(selector);if(btn)btn.disabled=custom}
  }

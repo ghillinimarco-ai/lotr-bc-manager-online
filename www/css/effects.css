@@ -81,3 +81,6 @@ body[data-th="mordor"] #crest,body[data-th="mordor"] .cr,body[data-th="mordor"] 
 #bcCommandModal select{display:block;width:100%;min-width:0;margin:6px 0 10px;box-sizing:border-box}
 #bcCommandModal .bc-command-slot{display:flex!important;flex-direction:column;align-items:stretch;min-width:0;padding:10px 0;border-top:1px solid var(--bd,#c7d1dc)}
 #bcCommandModal .bc-advance-footer{margin-top:12px}
+
+/* Respect explicit visibility in the scenario picker despite the launcher display override. */
+.bc-dice-launcher[hidden]{display:none!important}

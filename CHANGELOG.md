@@ -19,6 +19,8 @@ il numero di esecuzione del workflow Build APK.
 
 ### Added
 
+- Fix custom scenario dice launcher visibility against CSS display override; remove manual completion buttons and handlers from troop and hero advancement. Recruitment unchanged.
+
 - Custom scenarios: hide dice controls on custom selection; configurable 3/5-outcome base influence rewards, strict greater-than-double threshold, backward-compatible defaults, live editor simulation, battle preview and history. Rating bonuses unchanged. Eight tests.
 
 - Step 19.3F: play saved custom scenarios with attacker/defender role, validated guided scoring, independent scenario snapshots in active battle and history, backup validation; official rewards remain separate. Four regression tests.
