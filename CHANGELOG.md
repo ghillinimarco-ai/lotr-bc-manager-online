@@ -19,6 +19,8 @@ il numero di esecuzione del workflow Build APK.
 
 ### Added
 
+- Step 19.3C: labeled scoring options, role-aware live score simulator and reset in custom scenario editor; fix obsolete picker regression assertion from 19.3B. Four new tests.
+
 - Step 19.3B: responsive draft editor with scenario details, ending types, four scoring criterion types, role-specific maxima, validation and return to scenario picker. Drafts are not yet persisted or playable; official scenarios unchanged.
 
 - Step 19.3A: versioned custom scenario data model, strict validation, role-specific fixed/progressive/cumulative/per-turn criteria, ending conditions, maximum PV and scoring helpers, JSON round-trip. No editor or archive activated yet.

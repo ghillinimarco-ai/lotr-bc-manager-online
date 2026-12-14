@@ -55,6 +55,14 @@
   if(c.type==='progressive')return [0,...c.levels.map(l=>l.points)];
   return Array.from({length:c.limit+1},(_,i)=>i*c.points);
  }
+ function scoreOptions(c,role){
+  c=criterion(c);choice(role,['attacker','defender'],'Ruolo');
+  const zero={value:0,label:'0 PV — non raggiunto'};
+  if(c.side!=='both'&&c.side!==role)return [zero];
+  if(c.type==='progressive')return [zero,...c.levels.map(l=>({value:l.points,label:l.points+' PV — '+l.label}))];
+  if(c.type==='fixed')return [zero,{value:c.points,label:c.points+' PV — raggiunto'}];
+  return [zero,...Array.from({length:c.limit},(_,i)=>({value:(i+1)*c.points,label:(i+1)*c.points+' PV — '+(i+1)+' '+(c.type==='perTurn'?'turni':'obiettivi')}))];
+ }
  function totals(v,values,playerRole){
   const s=normalize(v);choice(playerRole,['attacker','defender'],'Ruolo');
   const other=playerRole==='attacker'?'defender':'attacker',out=[0,0];
@@ -73,5 +81,5 @@
   return normalize(JSON.parse(json));
  }
  function serialize(v){return JSON.stringify(normalize(v),null,2)}
- window.BCCustomScenarios=Object.freeze({VERSION,FORMAT,normalize,allowedPoints,maxima,totals,parse,serialize});
+ window.BCCustomScenarios=Object.freeze({VERSION,FORMAT,normalize,allowedPoints,scoreOptions,maxima,totals,parse,serialize});
 })();

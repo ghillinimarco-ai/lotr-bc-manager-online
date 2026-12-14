@@ -56,11 +56,36 @@
   const rules=node('section',undefined,'bc-se-section');rules.append(node('h4','Regole speciali'));box.append(rules);
   field(rules,'Testo libero',data.rules,v=>data.rules=v,{long:true,maxLength:12000});
   const status=node('div',undefined,'bc-se-status');status.setAttribute('role','status');box.append(status);
+  const simulation=node('section',undefined,'bc-se-section bc-se-simulation');box.append(simulation);
+  simulation.append(node('h4','Simulazione dei punti vittoria'),node('p','Verifica le combinazioni dei PV senza modificare la bozza o una battaglia.','mu'));
+  const preview=node('div');simulation.append(preview);
+  let previewKey='',previewValues=[];
+  function renderSimulation(){
+   let s;
+   try{s=C.normalize(data)}catch(e){if(previewKey!=='invalid'){previewKey='invalid';preview.replaceChildren(node('p','Completa i campi richiesti per provare il punteggio.','mu'))}return}
+   const key=JSON.stringify(s.criteria);
+   if(key===previewKey)return;
+   previewKey=key;previewValues=s.criteria.map(()=>[0,0]);preview.replaceChildren();
+   const table=node('div',undefined,'bc-se-score-grid');
+   for(const label of ['Criterio','Attaccante','Difensore'])table.append(node('strong',label));
+   const total=node('div',undefined,'bc-se-score-total');
+   function update(){const v=C.totals(s,previewValues,'attacker');total.textContent='Risultato simulato: '+v[0]+' – '+v[1]+' PV · '+(v[0]===v[1]?'Pareggio':v[0]>v[1]?'Vittoria attaccante':'Vittoria difensore')}
+   s.criteria.forEach((c,i)=>{
+    table.append(node('span',c.label));
+    ['attacker','defender'].forEach((role,j)=>{
+     const select=node('select');select.setAttribute('aria-label',c.label+' · '+(j?'Difensore':'Attaccante'));
+     const options=C.scoreOptions(c,role);options.forEach(o=>{const el=node('option',o.label);el.value=String(o.value);select.append(el)});
+     select.disabled=options.length===1;
+     select.addEventListener('change',()=>{previewValues[i][j]=Number(select.value);update()});table.append(select);
+    });
+   });
+   preview.append(table,total,button('Azzera simulazione',()=>{previewKey='';renderSimulation()}));update();
+  }
   const foot=node('div',undefined,'bc-se-row');box.append(foot);
   const back=button('Torna alla scelta',()=>{overlay.remove();if(onBack)onBack(data)});
   const verify=button('Verifica bozza',()=>{try{C.normalize(data);refresh();status.textContent+=' · Bozza valida. Non ancora salvata.'}catch(e){status.textContent=e.message;status.dataset.valid='0'}},true);
   foot.append(back,verify);
-  function refresh(){try{const m=C.maxima(data);status.textContent='PV massimi · Attaccante '+m.attacker+' · Difensore '+m.defender+(m.attacker!==m.defender?' · Attenzione: massimi differenti':'');status.dataset.valid='1'}catch(e){status.textContent='Bozza da completare: '+e.message;status.dataset.valid='0'}}
+  function refresh(){try{const m=C.maxima(data);status.textContent='PV massimi · Attaccante '+m.attacker+' · Difensore '+m.defender+(m.attacker!==m.defender?' · Attenzione: massimi differenti':'');status.dataset.valid='1'}catch(e){status.textContent='Bozza da completare: '+e.message;status.dataset.valid='0'}renderSimulation()}
   renderEnding();renderCriteria();refresh();document.body.append(overlay);box.querySelector('input')?.focus();
  }
  window.BCScenarioEditor=Object.freeze({open,blank});
