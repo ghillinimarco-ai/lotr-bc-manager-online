@@ -8,7 +8,7 @@
  ['advancement','Esperienza e avanzamenti','Dadi virtuali, promozioni e Path'],
  ['recruitment','Recluta nuovi guerrieri','Reinforcement Chart, Special Chart e limiti'],
  ['campaign','La tua campagna','Storico, statistiche, salvataggi e backup']
- ].map(([id,title,description],i)=>Object.freeze({id,title,description,number:i+1,version:1,ready:i<3}));
+ ].map(([id,title,description],i)=>Object.freeze({id,title,description,number:i+1,version:id==='battle'?2:1,ready:i<3}));
  const modal=(title,body)=>({mode:'modal',title,body});
  const spot=(title,body,sel,tab)=>({mode:'spot',advance:'next',title,body,sel,autoTab:tab,scroll:'center',gap:12});
  const dialogControls={faction:'.bcui-dialog button,.mdl [data-q]',command:'#bcCommandModal select,#bcCommandModal [data-command-action]',battleStart:'#advMdl #advOpp,#advMdl [data-a="ok"],#advMdl [data-a="no"],#advMdl [data-a="o:rr"],#advMdl #bcScenarioSelect,#advMdl #bcScenarioTable,#advMdl #bcScenarioRoll,#advMdl [data-a="dice"],#advMdl .bc-dice-trigger,#bcDiceModal [data-dice]'};
@@ -43,7 +43,7 @@
  {...task('Vantaggio da rating','La compagnia con rating inferiore può ottenere un vantaggio. In questa esercitazione scegli Reroll, che concede due rilanci.','#advMdl [data-a="o:rr"]','battleAdvantage'),dialogStep:true,dialogAllow:'#advMdl [data-a="o:rr"]'},
  {...task('Come scegliere lo scenario','Puoi selezionarlo dal menu, inserire due D6 reali (tabella e scenario), oppure usare i dadi virtuali. Per questa prova premi Dadi virtuali.','#advMdl .bc-dice-trigger','battleDice'),dialogStep:true,dialogAllow:'#advMdl .bc-dice-trigger,#bcDiceModal [data-dice]'},
  {...task('Conferma lo scenario','I due dadi hanno determinato lo scenario. Consulta il risultato e premi Inizia battaglia.','#advMdl [data-a="ok"]','battleConfirm'),dialogStep:true,dialogAllow:'#advMdl [data-a="ok"]'},
- spot('Scenario e obiettivi','La scheda scenario contiene obiettivi, criteri dei punti vittoria, eventuali ricompense e avanzamenti bonus. Per una partita libera puoi scegliere Scenario personalizzato all’avvio.','.bc-scenario-guide','battaglia'),
+ spot('Scenario e obiettivi','La scheda scenario contiene obiettivi, criteri dei punti vittoria, eventuali ricompense e avanzamenti bonus. Gli scenari ufficiali sono già configurati; gli scenari personalizzati si gestiscono separatamente.','.bc-scenario-guide','battaglia'),
  task('Vista compatta','Premi Vista compatta per visualizzare più guerrieri contemporaneamente.','[data-vw="1"]','compact','battaglia'),
  task('Vista completa','Torna alla vista completa per consultare tutte le caratteristiche.','[data-vw="0"]','expanded','battaglia'),
  {...task('Spendi un punto Might','Premi il meno del contatore Might del primo eroe. Questo modifica il valore temporaneo, non quello permanente.','[data-bt="h.0.0.-1"]','might','battaglia'),highlightParent:'.ctr,.cc'},
@@ -54,6 +54,9 @@
  task('Conferma i punti vittoria','Premi Usa questi punteggi per trasferire il risultato al punteggio di partita.','[data-scenario-score-apply]','scoreApply','battaglia'),
  spot('Punteggio manuale','Puoi anche inserire direttamente i punti vittoria tuoi e dell’avversario. L’app calcola l’esito e l’influenza di base.','.scbox','battaglia'),
  task('Concludi la battaglia','Premi Concludi battaglia e conferma il risultato. L’app assegna l’esperienza e prepara il dopobattaglia.','#endb','battleEnd','battaglia'),
+ modal('I tuoi scenari personalizzati','Nelle partite normali seleziona Scenario personalizzato e premi Personalizza scenario. Da I miei scenari puoi creare, modificare, duplicare, eliminare, importare o esportare scenari JSON. L’archivio è condiviso fra le tue armate, ma resta locale al dispositivo.'),
+ modal('Configura uno scenario','Nell’editor definisci nome, descrizione, fine partita, regole speciali e criteri PV fissi, progressivi, cumulativi o per turno. Assegna i criteri a entrambi i giocatori oppure a un ruolo. Verifica la simulazione e salva.'),
+ modal('Influenza e storico','Personalizza le ricompense in influenza con tre o cinque esiti. Gli esiti maggiori richiedono più del doppio dei PV avversari. Premi Gioca e scegli Attaccante o Difensore. Lo storico conserva una copia dello scenario. Questa spiegazione non modifica il tuo archivio reale.'),
  modal('Capitolo completato','Hai avviato e concluso una battaglia dimostrativa. Ferite, ricompense e avanzamenti saranno approfonditi nei capitoli successivi.')
  ]};
  window.BCTutorialLessons=Object.freeze(lessons);

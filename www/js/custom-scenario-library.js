@@ -27,6 +27,7 @@
   }
   function exportAll(){return JSON.stringify({format:'bc-custom-scenario-library',version:1,scenarios:read()},null,2)}
   function importText(text){
+   if(window.__tutOpen)throw Error('Archivio non modificabile durante il tutorial');
    if(typeof text!=='string'||text.length>20000000)throw Error('File non valido o troppo grande');
    const raw=JSON.parse(text);
    const source=raw?.format==='bc-custom-scenario-library'&&raw.version===1?raw.scenarios:[raw];

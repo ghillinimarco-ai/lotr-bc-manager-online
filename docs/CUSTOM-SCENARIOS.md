@@ -19,3 +19,7 @@ The active battle uses the internal scenario marker `Scenario personalizzato` pl
 ## Custom influence
 
 Optional version-1 `influence` field: `{mode:'standard',table:{loss:2,draw:3,win:4}}` (default for existing files). Extended mode additionally requires `majorLoss` and `majorWin`. All values are non-negative integers up to 1000. Major outcomes require strictly more than twice the opposing score; exact double is ordinary, 0–0 is a draw. Base scenario reward replaces standard 2/3/4; rating bonuses remain additional. Snapshot retains table; history derives the outcome and base reward from the saved final score.
+
+## Tutorial
+
+Chapter 3 version 2 retains the official scenario dice exercise and adds three explanatory mascot scenes after the battle. Custom scenario creation and file exchange are explained, not performed inside the tutorial; the real archive is not opened or modified. Manual acceptance testing covers the editor, archive, file exchange, both player roles, rewards, snapshots, official scenarios and tutorial isolation.

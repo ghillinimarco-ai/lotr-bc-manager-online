@@ -19,6 +19,8 @@ il numero di esecuzione del workflow Build APK.
 
 ### Added
 
+- Step 19.3G: chapter 3 version 2 includes read-only explanations of custom scenario archive, editor, JSON exchange, role selection and configurable influence. Official dice exercise retained; custom choice disabled in guided picker and archive import blocked during tutorial. Three regression checks.
+
 - Fix custom scenario dice launcher visibility against CSS display override; remove manual completion buttons and handlers from troop and hero advancement. Recruitment unchanged.
 
 - Custom scenarios: hide dice controls on custom selection; configurable 3/5-outcome base influence rewards, strict greater-than-double threshold, backward-compatible defaults, live editor simulation, battle preview and history. Rating bonuses unchanged. Eight tests.

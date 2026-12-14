@@ -231,7 +231,8 @@ function scenarioDialog(draft){
   for(const selector of ['[data-a="dice"]','.bc-dice-trigger']){const btn=el.querySelector(selector);if(btn)btn.disabled=custom}
  }
  o.querySelector('#bcScenarioSelect').addEventListener('change',function(){usedDice=false;syncScenarioButton(o)});
- if(draft)o.querySelector('#bcScenarioSelect').value='Scenario personalizzato';syncScenarioButton(o);
+ if(window.__tutChapter==='battle'){const custom=Array.from(o.querySelector('#bcScenarioSelect').options).find(x=>x.value==='Scenario personalizzato');if(custom)custom.disabled=true;}
+ if(draft&&!window.__tutOpen)o.querySelector('#bcScenarioSelect').value='Scenario personalizzato';syncScenarioButton(o);
  if(window.BCDice)BCDice.attach(o,[{selector:'#bcScenarioTable',count:1},{selector:'#bcScenarioRoll',count:1}]);
  syncScenarioButton(o);
 }
