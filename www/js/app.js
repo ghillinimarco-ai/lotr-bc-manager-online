@@ -607,6 +607,8 @@ if(a==='storage'){
  const pr=e.target.closest('[data-pro]');
 
  if(pr){
+     // Compatibility only for the legacy isolated tutorial; normal promotions use advancement.
+     if(!window.__tutOpen||window.__tutChapter)return;
      const id=pr.dataset.pro;
 
      if(pend!=='p'+id){

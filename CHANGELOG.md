@@ -19,6 +19,8 @@ il numero di esecuzione del workflow Build APK.
 
 ### Added
 
+- Remove direct Promote to Hero button from normal troop cards; block direct promotion handler outside the isolated legacy tutorial. D6 advancement promotion remains available. Legacy tutorial compatibility retained until migration.
+
 - Move the three custom scenario tutorial explanations before the virtual dice exercise, keeping the scenario picker open and guarded; update stale chapter-version and sequence assertions.
 
 - Step 19.3G: chapter 3 version 2 includes read-only explanations of custom scenario archive, editor, JSON exchange, role selection and configurable influence. Official dice exercise retained; custom choice disabled in guided picker and archive import blocked during tutorial. Three regression checks.
