@@ -547,8 +547,12 @@ function validateCampaignData(d){
             ids.add(v.id);
         }
     }
+    function validCustom(b,points){
+        if(b==null)return true;
+        try{window.BCCustomScenarios.battleSnapshot(b.definition,b.role);if(points!=null)window.BCCustomScenarios.battleTotals(b,points);return true}catch(e){return false}
+    }
     const person=u=>record(u)&&str(u.name)&&str(u.model);
-    rows('campaignHistory',v=>str(v.scenario)&&count(v.duration)&&count(v.rating)&&
+    rows('campaignHistory',v=>validCustom(v.customScenario)&&str(v.scenario)&&count(v.duration)&&count(v.rating)&&
         (v.opponentRating==null||count(v.opponentRating))&&Array.isArray(v.score)&&v.score.length===2&&v.score.every(count)&&
         v.result===(v.score[0]>v.score[1]?'w':v.score[0]===v.score[1]?'d':'l')&&
         Number.isSafeInteger(v.influence)&&count(v.xp)&&Array.isArray(v.units)&&
@@ -563,6 +567,7 @@ function validateCampaignData(d){
     if(a!=null){
         if(!record(a))fail('adv');
         if(a.scenario!=null&&!str(a.scenario))fail('adv.scenario');
+        if(a.customScenario!=null&&(a.scenario!=='Scenario personalizzato'||!validCustom(a.customScenario,a.scenarioPoints)))fail('adv.customScenario');
         if(a.scenarioChosen!=null&&typeof a.scenarioChosen!=='boolean')fail('adv.scenarioChosen');
         if(a.scenarioBonus!=null&&(!record(a.scenarioBonus)||Object.values(a.scenarioBonus).some(v=>v!==1)))fail('adv.scenarioBonus');
         if(a.scenarioPoints!=null&&(!record(a.scenarioPoints)||Object.entries(a.scenarioPoints).some(([k,v])=>!/^\d+$/.test(k)||!Array.isArray(v)||v.length!==2||!v.every(count))))fail('adv.scenarioPoints');

@@ -247,5 +247,9 @@ test('Invalid scenario in archive prevents all writes',()=>{const h=libraryHarne
 test('Duplicate IDs inside imported archive rejected',()=>{const h=libraryHarness();assert.throws(()=>h.L.importText(JSON.stringify({format:'bc-custom-scenario-library',version:1,scenarios:[customSample(),customSample()]})));assert.equal(h.L.list().length,0)});
 test('Scenario import rejects unknown archive version',()=>{const h=libraryHarness();assert.throws(()=>h.L.importText(JSON.stringify({format:'bc-custom-scenario-library',version:2,scenarios:[customSample()]})))});
 test('Scenario import rejects malformed JSON',()=>{const h=libraryHarness();assert.throws(()=>h.L.importText('{bad'));assert.equal(h.L.list().length,0)});
+test('Custom battle snapshot survives edits to original scenario',()=>{const s=customSample(),b=CS.battleSnapshot(s,'attacker');s.name='Changed';s.criteria[0].levels[0].points=99;assert.equal(b.definition.name,'La difesa del ponte');assert.equal(b.definition.criteria[0].levels[0].points,4)});
+test('Custom battle totals use player role and default missing criteria to zero',()=>{const b=CS.battleSnapshot(customSample(),'defender');eq(CS.battleTotals(b,{0:[4,8],2:[0,4],3:[5,0]}),[9,12]);eq(CS.battleTotals(b),[0,0])});
+test('Custom battle rejects forbidden role scores and unknown criteria',()=>{const b=CS.battleSnapshot(customSample(),'defender');assert.throws(()=>CS.battleTotals(b,{2:[2,0]}));assert.throws(()=>CS.battleTotals(b,{99:[0,0]}))});
+test('Custom battle rejects invalid role',()=>assert.throws(()=>CS.battleSnapshot(customSample(),'other')));
 console.log('RULE TESTS: '+passed+' passed, '+failed+' failed');
 if(failed)process.exitCode=1;

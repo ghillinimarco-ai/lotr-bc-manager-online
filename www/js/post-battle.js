@@ -46,24 +46,40 @@ function scenarioTotals(name,points){
  g[1].forEach(function(row,i){for(var side=0;side<2;side++){var v=Number(points&&points[i]&&points[i][side]);if(row[1].includes(v))tot[side]+=v}});
  return tot;
 }
+function scoreRows(a){
+ if(a.customScenario){
+  const b=a.customScenario,C=BCCustomScenarios,other=b.role==='attacker'?'defender':'attacker';
+  return C.normalize(b.definition).criteria.map(c=>[c.label,[C.scoreOptions(c,b.role),C.scoreOptions(c,other)]]);
+ }
+ const g=Object.prototype.hasOwnProperty.call(SCENARIO_GUIDES,a.scenario)?SCENARIO_GUIDES[a.scenario]:null;
+ return g?g[1].map(row=>[row[0],[0,1].map(()=>row[1].map(v=>({value:v,label:String(v)})))]):null;
+}
+function battleScenarioTotals(a){
+ return a.customScenario?BCCustomScenarios.battleTotals(a.customScenario,a.scenarioPoints):scenarioTotals(a.scenario,a.scenarioPoints);
+}
+function customScenarioDescription(b){
+ const s=b.definition,e=s.ending;
+ const ending=e.type==='turns'?e.turns+' turni':e.type==='quarter'?'Compagnia ridotta al 25%':e.type==='broken'?'Broken e D6 da 1 a '+e.d6:e.text;
+ return '<p><b>'+esc(s.name)+'</b> · Ruolo: '+(b.role==='attacker'?'Attaccante':'Difensore')+'</p><p>'+esc(s.description)+'</p><p><b>Fine partita:</b> '+esc(ending)+'</p>'+(s.rules?'<p><b>Regole speciali:</b> '+esc(s.rules)+'</p>':'');
+}
 function scenarioScoreHTML(a){
- var g=Object.prototype.hasOwnProperty.call(SCENARIO_GUIDES,a.scenario)?SCENARIO_GUIDES[a.scenario]:null;if(!g)return '';
- var points=a.scenarioPoints||{},tot=scenarioTotals(a.scenario,points);
- return '<details class="bc-scenario-guide"><summary>Obiettivi, regole e punti vittoria</summary>'+scenarioGuide(a.scenario)+'<p class="mu">Seleziona i PV effettivamente ottenuti per ciascun criterio (0 se non raggiunto). Per criteri alternativi scegli solo il valore più alto applicabile.</p><div class="bc-scenario-score"><div class="bc-scenario-score-row"><b>Criterio</b><b>Tu</b><b>Avv.</b></div>'+g[1].map(function(row,i){return '<div class="bc-scenario-score-row"><label>'+esc(row[0])+'</label>'+[0,1].map(function(side){return '<select aria-label="'+esc(row[0]+' · '+(side?'Avversario':'Tu'))+'" data-scenario-point="'+i+'.'+side+'">'+row[1].map(function(v){return '<option value="'+v+'"'+(v===Number(points[i]?.[side]||0)?' selected':'')+'>'+v+'</option>'}).join('')+'</select>'}).join('')+'</div>'}).join('')+'</div><p class="bc-scenario-totals">Totale calcolato: <span id="bcScenarioTotals">'+tot.join(' – ')+'</span></p><button class="btn pri" data-scenario-score-apply="1">Usa questi punteggi</button></details>';
+ var rows=scoreRows(a);if(!rows)return '';
+ var points=a.scenarioPoints||{},tot=battleScenarioTotals(a);
+ return '<details class="bc-scenario-guide"><summary>Obiettivi, regole e punti vittoria</summary>'+ (a.customScenario?customScenarioDescription(a.customScenario):scenarioGuide(a.scenario))+'<p class="mu">Seleziona i PV effettivamente ottenuti per ciascun criterio (0 se non raggiunto). Per criteri alternativi scegli solo il valore più alto applicabile.</p><div class="bc-scenario-score"><div class="bc-scenario-score-row"><b>Criterio</b><b>Tu</b><b>Avv.</b></div>'+rows.map(function(row,i){return '<div class="bc-scenario-score-row"><label>'+esc(row[0])+'</label>'+[0,1].map(function(side){return '<select aria-label="'+esc(row[0]+' · '+(side?'Avversario':'Tu'))+'" data-scenario-point="'+i+'.'+side+'">'+row[1][side].map(function(o){return '<option value="'+o.value+'"'+(o.value===Number(points[i]?.[side]||0)?' selected':'')+'>'+esc(o.label)+'</option>'}).join('')+'</select>'}).join('')+'</div>'}).join('')+'</div><p class="bc-scenario-totals">Totale calcolato: <span id="bcScenarioTotals">'+tot.join(' – ')+'</span></p><button class="btn pri" data-scenario-score-apply="1">Usa questi punteggi</button></details>';
 }
 window.addEventListener('change',function(e){
  var el=e.target;if(!el||!el.dataset||el.dataset.scenarioPoint===undefined)return;
- e.stopImmediatePropagation();var a=S.adv,g=a&&SCENARIO_GUIDES[a.scenario];if(!g)return;
+ e.stopImmediatePropagation();var a=S.adv,rows=a&&scoreRows(a);if(!rows)return;
  var q=el.dataset.scenarioPoint.split('.').map(Number),v=Number(el.value);
- if(!g[1][q[0]]||![0,1].includes(q[1])||!g[1][q[0]][1].includes(v))return;
+ if(!rows[q[0]]||![0,1].includes(q[1])||!rows[q[0]][1][q[1]].some(o=>o.value===v))return;
  a.scenarioPoints=a.scenarioPoints||{};var old=(a.scenarioPoints[q[0]]||[0,0]).slice(),row=old.slice();row[q[1]]=v;a.scenarioPoints[q[0]]=row;
  if(!save()){a.scenarioPoints[q[0]]=old;el.value=String(old[q[1]]);return toast('Punteggio non salvato.')}
- var out=document.getElementById('bcScenarioTotals');if(out)out.textContent=scenarioTotals(a.scenario,a.scenarioPoints).join(' – ');
+ var out=document.getElementById('bcScenarioTotals');if(out)out.textContent=battleScenarioTotals(a).join(' – ');
 },true);
 window.addEventListener('click',function(e){
  var b=e.target.closest&&e.target.closest('[data-scenario-score-apply]');if(!b)return;
- e.stopImmediatePropagation();e.preventDefault();var a=S.adv;if(!a||!SCENARIO_GUIDES[a.scenario])return;
- var old=S.sc;S.sc=scenarioTotals(a.scenario,a.scenarioPoints);
+ e.stopImmediatePropagation();e.preventDefault();var a=S.adv;if(!a||!scoreRows(a))return;
+ var old=S.sc;S.sc=battleScenarioTotals(a);
  if(!save()){S.sc=old;return toast('Punteggio non salvato.')}
  var y=scrollY;render();scrollTo(0,y);toast('Punteggio scenario: '+S.sc.join(' – '));
 },true);
@@ -190,7 +206,15 @@ function scenarioDialog(draft){
  if(action!=='ok'&&action!=='skip')return;
  if(window.__tutChapter==='battle'&&(action!=='ok'||sel.value==='Scenario personalizzato'||el.dataset.tutorialDiceReady!=='1'||!usedDice))return toast('Per questa esercitazione scegli uno scenario ufficiale.');
  if(action==='ok'&&!names.includes(sel.value))return toast('Scegli uno scenario oppure prosegui senza scenario.');
- if(action==='ok'&&sel.value==='Scenario personalizzato'&&window.BCScenarioLibraryUI){closeM();BCScenarioLibraryUI.open({draft,onBack:function(next){if(S===armyData&&S.adv===adv)scenarioDialog(next)}});return;}
+ if(action==='ok'&&sel.value==='Scenario personalizzato'&&window.BCScenarioLibraryUI){closeM();BCScenarioLibraryUI.open({draft,onBack:function(next){if(S===armyData&&S.adv===adv)scenarioDialog(next)},onPlay:function(definition,role){
+  if(S!==armyData||S.adv!==adv)return false;
+  if(window.BCLegality&&BCLegality.violations(S).length){toast('Correggi la composizione prima di iniziare.');return false}
+  const before={...adv},oldReward=S.scenarioRewards;
+  adv.scenario='Scenario personalizzato';adv.customScenario=BCCustomScenarios.battleSnapshot(definition,role);adv.scenarioChosen=true;adv.scenarioPoints={};adv.scenarioBonus={};adv.blessingActive=reward.blessing||'';
+  S.scenarioRewards={...reward};delete S.scenarioRewards.rendezvous;
+  if(!save()){S.scenarioRewards=oldReward;for(const k of Object.keys(adv))delete adv[k];Object.assign(adv,before);toast('Scenario non salvato.');return false}
+  startTimer();return true;
+ }});return;}
  var oldReward=S.scenarioRewards;
  adv.scenario=action==='skip'?'':sel.value;adv.scenarioChosen=true;adv.scenarioBonus={};adv.blessingActive=reward.blessing||'';
  S.scenarioRewards={...reward};delete S.scenarioRewards.rendezvous;if(action==='ok'&&usedDice)delete S.scenarioRewards.vantage;
@@ -204,7 +228,7 @@ function scenarioDialog(draft){
 }
 function scenarioHTML(){
  var a=S.adv;if(!a||!a.scenario||!a.scenarioChosen||(window.__tutOpen&&!window.__tutChapter))return '';
- if(a.scenario==='Scenario personalizzato')return '<section class="card"><h3>Scenario personalizzato</h3></section>';
+ if(a.scenario==='Scenario personalizzato')return '<section class="card"><h3>'+esc(a.customScenario?.definition?.name||'Scenario personalizzato')+'</h3>'+ (a.customScenario?scenarioScoreHTML(a):'')+'</section>';
  var rows=S.h.concat(S.t).filter(function(u){return u.model&&!u.miss&&!BCAdvancement.ownPath(u)});
  var bonus=a.scenarioBonus||{};
  return '<section class="card"><h3>Scenario · '+esc(a.scenario)+'</h3>'+scenarioScoreHTML(a)+rewardHTML()+'<details><summary>Avanzamenti bonus dello scenario</summary><p class="mu">Indica solo gli avanzamenti gratuiti effettivamente ottenuti secondo le regole dello scenario. Non vengono aggiunti XP.</p>'+rows.map(function(u){var k=S.h.includes(u)?'h':'t',i=S[k].indexOf(u);return '<label class="tgl" style="display:flex;align-items:center;gap:8px;margin:8px 0"><input type="checkbox" data-scenario-bonus="'+k+'.'+i+'"'+(u.id&&bonus[u.id]?' checked':'')+'> '+esc(u.name||u.model)+'</label>'}).join('')+'</details></section>';
@@ -669,11 +693,11 @@ return r};
  const snapshot=a=>{
   const adv=a.adv||{},score=[num(a.sc?.[0]),num(a.sc?.[1])];
   const units=['h','t'].flatMap(k=>a[k].filter(u=>u.model&&!u.miss).map(u=>({u,k,name:label(u),model:u.model,xp:num(u.xp),pending:BCAdvancement.pending(u),mvp:!!u.bx?.[3],out:mx(u,k,3)>0&&cur(u,k,3)<=0})));
-  return {id:adv.historyId||uid(),date:new Date().toISOString(),scenario:adv.scenario||'Senza scenario',duration:Math.max(0,num(tmNow())),rating:Number.isFinite(adv.mine)?adv.mine:rH()+rT()+rW(),opponentRating:Number.isFinite(adv.opp)?adv.opp:null,score,result:score[0]>score[1]?'w':score[0]===score[1]?'d':'l',infl:num(a.infl),units};
+  return {id:adv.historyId||uid(),date:new Date().toISOString(),scenario:adv.customScenario?.definition?.name||adv.scenario||'Senza scenario',...(adv.customScenario?{customScenario:BCCustomScenarios.battleSnapshot(adv.customScenario.definition,adv.customScenario.role)}:{}),duration:Math.max(0,num(tmNow())),rating:Number.isFinite(adv.mine)?adv.mine:rH()+rT()+rW(),opponentRating:Number.isFinite(adv.opp)?adv.opp:null,score,result:score[0]>score[1]?'w':score[0]===score[1]?'d':'l',infl:num(a.infl),units};
  };
  function complete(a,b){
   const entries=b.units.map(x=>({name:x.name,model:x.model,kind:x.k,xp:Math.max(0,num(x.u.xp)-x.xp),advances:Math.max(0,BCAdvancement.pending(x.u)-x.pending),mvp:x.mvp,out:x.out}));
-  const row={id:b.id,date:b.date,scenario:b.scenario,duration:b.duration,rating:b.rating,opponentRating:b.opponentRating,score:b.score,result:b.result,influence:num(a.infl)-b.infl,xp:entries.reduce((s,u)=>s+u.xp,0),units:entries};
+  const row={id:b.id,date:b.date,scenario:b.scenario,...(b.customScenario?{customScenario:b.customScenario}:{}),duration:b.duration,rating:b.rating,opponentRating:b.opponentRating,score:b.score,result:b.result,influence:num(a.infl)-b.infl,xp:entries.reduce((s,u)=>s+u.xp,0),units:entries};
   if(history(a).some(x=>x.id===row.id))return;
   a.campaignHistory=[row,...history(a)];
   if(!save())toast('Storico non salvato: verifica lo spazio di archiviazione.');
@@ -704,7 +728,7 @@ return r};
   (p.rows.length?p.rows.map((v,i)=>{
    const score=Array.isArray(v.score)?v.score:[0,0],units=Array.isArray(v.units)?v.units.filter(u=>u&&typeof u==='object'):[],mvp=units.filter(u=>u.mvp).map(u=>u.name),out=units.filter(u=>u.out).map(u=>u.name);
    const result=v.result==='w'?'Vittoria':v.result==='d'?'Pareggio':'Sconfitta';
-   return '<section class="card bc-history-entry"><div class="bc-history-head"><div><small>'+esc(date(v.date))+'</small><h3>'+esc(v.scenario)+'</h3></div><b class="bc-history-result '+(v.result==='w'?'win':v.result==='l'?'loss':'draw')+'">'+result+'</b></div><div class="bc-history-score">'+num(score[0])+' – '+num(score[1])+'</div><p>Rating: '+num(v.rating)+' / '+(v.opponentRating==null?'—':num(v.opponentRating))+' · Durata: '+fmt(Math.max(0,num(v.duration)))+'</p><p>Influenza: +'+num(v.influence)+' · XP: +'+num(v.xp)+'</p><p>MVP: '+esc(mvp.join(', ')||'—')+'</p><details><summary>Dettagli della battaglia</summary><p>Fuori combattimento: '+esc(out.join(', ')||'Nessuno')+'</p>'+units.map(u=>'<div class="ro"><span style="flex:1">'+esc(u.name)+' <small>'+esc(u.model)+'</small></span><b>+'+num(u.xp)+' XP'+(u.advances?' · '+num(u.advances)+' avanz.':'')+'</b></div>').join('')+'</details></section>';
+   return '<section class="card bc-history-entry"><div class="bc-history-head"><div><small>'+esc(date(v.date))+'</small><h3>'+esc(v.scenario)+'</h3></div><b class="bc-history-result '+(v.result==='w'?'win':v.result==='l'?'loss':'draw')+'">'+result+'</b></div><div class="bc-history-score">'+num(score[0])+' – '+num(score[1])+'</div><p>Rating: '+num(v.rating)+' / '+(v.opponentRating==null?'—':num(v.opponentRating))+' · Durata: '+fmt(Math.max(0,num(v.duration)))+'</p><p>Influenza: +'+num(v.influence)+' · XP: +'+num(v.xp)+'</p><p>MVP: '+esc(mvp.join(', ')||'—')+'</p><details><summary>Dettagli della battaglia</summary>'+(v.customScenario?'<p>Scenario personalizzato · '+(v.customScenario.role==='attacker'?'Attaccante':'Difensore')+'</p><p>'+esc(v.customScenario.definition.description)+'</p>':'')+'<p>Fuori combattimento: '+esc(out.join(', ')||'Nessuno')+'</p>'+units.map(u=>'<div class="ro"><span style="flex:1">'+esc(u.name)+' <small>'+esc(u.model)+'</small></span><b>+'+num(u.xp)+' XP'+(u.advances?' · '+num(u.advances)+' avanz.':'')+'</b></div>').join('')+'</details></section>';
   }).join(''):'<section class="card"><p class="mu">'+(rows.length?'Nessuna battaglia per questo filtro.':'Nessuna battaglia registrata. Le prossime partite concluse verranno salvate automaticamente.')+'</p></section>')+'</div>'+pager(p,'battle')+'</section>';
  }
  window.BCHistory=Object.freeze({html,history,record,events,page,sampleRating});

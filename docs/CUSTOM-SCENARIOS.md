@@ -11,3 +11,7 @@ The initial implementation provides validation and calculation only. Future step
 ## File exchange
 
 Single scenario files use the version 1 scenario format. Archive files use `bc-custom-scenario-library`, version 1, with a `scenarios` array. Import validates all entries before a single storage write. Identical IDs and normalized content are skipped; conflicting IDs create independent copies. Duplicate IDs within a file are rejected. The existing archive is never replaced by import. Android export uses the existing native save/share bridge; browsers download JSON. The device storage quota still applies.
+
+## Battle integration
+
+The active battle uses the internal scenario marker `Scenario personalizzato` plus an independent `customScenario` object containing a normalized definition and player role. This prevents official reward rules from triggering on custom names. Score rows are validated against the definition and role. The history preserves the definition and role even if the library entry is modified or deleted. Ending conditions and special rules remain descriptive; no automatic custom reward or termination engine is introduced.

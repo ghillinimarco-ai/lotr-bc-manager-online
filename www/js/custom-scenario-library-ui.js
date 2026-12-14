@@ -1,7 +1,7 @@
 /* Local scenario archive, editor navigation and explicit deletion confirmation. */
 (function(){
  'use strict';
- function open({draft,onBack}={}){
+ function open({draft,onBack,onPlay}={}){
   if(window.__tutOpen||document.getElementById('bcScenarioLibrary'))return;
   const L=window.BCScenarioLibrary,C=window.BCCustomScenarios;
   const root=document.createElement('div');root.className='mdl';root.id='bcScenarioLibrary';
@@ -12,8 +12,8 @@
   const actions=node('div',undefined,'bc-se-row');box.append(actions);
   const status=node('p','', 'bc-se-status');status.setAttribute('role','status');
   const list=node('div',undefined,'bc-sl-list');box.append(list,status);
-  function reopen(next){open({draft:next||draft,onBack})}
-  function edit(s,existing){root.remove();BCScenarioEditor.open({draft:s,existing,onBack:reopen,onSave:()=>open({onBack})})}
+  function reopen(next){open({draft:next||draft,onBack,onPlay})}
+  function edit(s,existing){root.remove();BCScenarioEditor.open({draft:s,existing,onBack:reopen,onSave:()=>open({onBack,onPlay})})}
   actions.append(btn('Nuovo scenario',()=>edit(undefined,false),true),btn('Torna alla scelta',()=>{root.remove();onBack?.(draft)}));
   if(draft)actions.append(btn('Riprendi bozza',()=>edit(draft,false)));
   let exporting=false,importing=false;
@@ -48,6 +48,11 @@
     controls.append(btn('Modifica',()=>edit(s,true)),btn('Duplica',()=>run(()=>L.duplicate(s.id))),btn('Esporta',()=>exportFile('scenario-'+s.id+'.json',C.serialize(s))),btn('Elimina',()=>{
       controls.replaceChildren(node('span','Eliminare definitivamente questo scenario?'),btn('Annulla',draw),btn('Conferma eliminazione',()=>run(()=>L.remove(s.id)),true));
     }));
+    if(onPlay)controls.prepend(btn('Gioca',()=>{
+      const role=node('div',undefined,'bc-se-row');role.append(node('strong','Quale ruolo ricopri?'));
+      function play(side){try{if(onPlay(C.normalize(s),side)!==false)root.remove()}catch(e){status.textContent=e.message}}
+      role.append(btn('Attaccante',()=>play('attacker'),true),btn('Difensore',()=>play('defender'),true),btn('Annulla',draw));controls.replaceChildren(role);
+    },true));
     row.append(controls);list.append(row);
    }
   }

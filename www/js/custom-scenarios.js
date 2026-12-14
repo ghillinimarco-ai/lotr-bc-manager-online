@@ -76,10 +76,19 @@
    });
   });return out;
  }
+ function battleSnapshot(s,role){
+  choice(role,['attacker','defender'],'Ruolo');return {definition:normalize(s),role};
+ }
+ function battleTotals(snapshot,points={}){
+  const b=battleSnapshot(snapshot.definition,snapshot.role);
+  if(!points||typeof points!=='object'||Array.isArray(points))fail('Punteggi non validi');
+  for(const k of Object.keys(points))if(!/^(0|[1-9]\d*)$/.test(k)||Number(k)>=b.definition.criteria.length)fail('Criterio sconosciuto');
+  return totals(b.definition,b.definition.criteria.map((_,i)=>points[i]??[0,0]),b.role);
+ }
  function parse(json){
   if(typeof json!=='string'||json.length>2000000)fail('File scenario non valido o troppo grande');
   return normalize(JSON.parse(json));
  }
  function serialize(v){return JSON.stringify(normalize(v),null,2)}
- window.BCCustomScenarios=Object.freeze({VERSION,FORMAT,normalize,allowedPoints,scoreOptions,maxima,totals,parse,serialize});
+ window.BCCustomScenarios=Object.freeze({VERSION,FORMAT,normalize,allowedPoints,scoreOptions,maxima,totals,battleSnapshot,battleTotals,parse,serialize});
 })();
