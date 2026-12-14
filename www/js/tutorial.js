@@ -1785,6 +1785,10 @@ document.addEventListener('visibilitychange',function(){
             st.task==='recPick'?document.querySelector('#bcRecruitModal [data-a="pick-0-0"]')?.getAttribute('aria-pressed')==='true':
             st.task==='recApply'?S.t.length===4&&!S.recruitment&&!document.querySelector('#bcRecruitModal'):
             st.task==='recNotice'?!document.querySelector('.mdl'):
+            st.task==='histOpen'?tab==='hist'&&!!document.querySelector('.bc-history-stats'):
+            st.task==='histDetails'?!!document.querySelector('.bc-history-entry:first-child details[open]'):
+            st.task==='histNext'?!!document.querySelector('#bcHistoryBattles [data-history-page="battle:-1"]:not([disabled])'):
+            st.task==='histFilter'?document.querySelector('#bcHistoryFilter')?.value==='w':
             st.task==='battleEnd'?!!taskBase&&!S.tm?.run&&!S.adv:false;
           if(taskArmed&&done){nextStep();return;}
         }

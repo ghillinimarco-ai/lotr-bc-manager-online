@@ -693,12 +693,14 @@ return r};
  document.addEventListener('click',e=>{
   const b=e.target.closest&&e.target.closest('[data-history-export],[data-history-page]');if(!b)return;
   e.stopImmediatePropagation();e.preventDefault();
+  if(window.__tutOpen){const st=window.__tutChapter==='campaign'&&window.BCTutorialLessons.campaign[window.__tutStep];if(st?.task!=='histNext'||!b.matches(st.sel))return;}
   if(b.hasAttribute('data-history-export')){exportDiary(S);return}
   const [kind,delta]=b.dataset.historyPage.split(':');if(!['battle','event'].includes(kind)||!['-1','1'].includes(delta)||b.disabled)return;
   const state=view(S);state[kind]=Math.max(0,state[kind]+Number(delta));refreshSection(kind==='battle'?'bcHistoryBattles':'bcHistoryEvents');
  },true);
  document.addEventListener('change',e=>{
   if(e.target.id!=='bcHistoryFilter')return;
+  if(window.__tutOpen&&(window.__tutChapter!=='campaign'||window.BCTutorialLessons.campaign[window.__tutStep]?.task!=='histFilter'))return;
   e.stopImmediatePropagation();const state=view(S);state.filter=['all','w','d','l'].includes(e.target.value)?e.target.value:'all';state.battle=0;refreshSection('bcHistoryBattles');
  },true);
  const label=u=>String(u.name||u.model||'Senza nome');

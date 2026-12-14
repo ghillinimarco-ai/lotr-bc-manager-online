@@ -8,7 +8,7 @@
  ['advancement','Esperienza e avanzamenti','Dadi virtuali, promozioni e Path'],
  ['recruitment','Recluta nuovi guerrieri','Reinforcement Chart, Special Chart e limiti'],
  ['campaign','La tua campagna','Storico, statistiche, salvataggi e backup']
- ].map(([id,title,description],i)=>Object.freeze({id,title,description,number:i+1,version:id==='battle'?2:1,ready:i<6}));
+ ].map(([id,title,description],i)=>Object.freeze({id,title,description,number:i+1,version:id==='battle'?2:1,ready:i<7}));
  const modal=(title,body)=>({mode:'modal',title,body});
  const spot=(title,body,sel,tab)=>({mode:'spot',advance:'next',title,body,sel,autoTab:tab,scroll:'center',gap:12});
  const dialogControls={faction:'.bcui-dialog button,.mdl [data-q]',command:'#bcCommandModal select,#bcCommandModal [data-command-action]',battleStart:'#advMdl #advOpp,#advMdl [data-a="ok"],#advMdl [data-a="no"],#advMdl [data-a="o:rr"],#advMdl #bcScenarioSelect,#advMdl #bcScenarioTable,#advMdl #bcScenarioRoll,#advMdl [data-a="dice"],#advMdl .bc-dice-trigger,#bcDiceModal [data-dice]'};
@@ -103,6 +103,20 @@
  spot('Influenza residua','Sono stati spesi cinque punti influenza: tre per il tiro base e due per aumentarlo. Rimangono dieci punti.','input[data-p="infl"]','panoramica'),
  modal('Altre possibilità','Nelle partite normali puoi scegliere i dadi virtuali, acquistare unità speciali quando disponibili e riprendere un reclutamento in sospeso. Un tiro naturale di 1 può impedire altri tentativi fino alla prossima battaglia.'),
  modal('Capitolo completato','Hai utilizzato la Reinforcement Chart, modificato il tiro, consultato la Special Chart e reclutato un nuovo guerriero. La compagnia reale non è stata modificata.')
+ ],
+ campaign:[
+ modal('La tua campagna','Questa compagnia dimostrativa contiene 14 battaglie e due eventi. Imparerai a consultare lo storico senza modificare i tuoi dati reali.'),
+ task('Apri lo Storico','Premi Storico nella barra di navigazione.','[data-tab="hist"]','histOpen','panoramica'),
+ spot('Statistiche della campagna','Qui trovi il numero di battaglie, vittorie, pareggi, sconfitte, influenza ed esperienza ottenute.','.bc-history-stats','storico'),
+ spot('Andamento del rating','Il grafico mostra il rating registrato prima di ogni battaglia e il valore attuale.','.bc-history-chart','storico'),
+ spot('Eventi della compagnia','Qui vengono registrati reclutamenti, promozioni e altri eventi della campagna.','#bcHistoryEvents','storico'),
+ task('Esplora una battaglia','Apri Dettagli della battaglia nella prima scheda per consultare i personaggi e l’esperienza ottenuta.','.bc-history-entry:first-child details summary','histDetails','storico'),
+ task('Scorri le battaglie','Lo storico è suddiviso in pagine. Premi Succ. per vedere le battaglie precedenti.','#bcHistoryBattles [data-history-page="battle:1"]','histNext','storico'),
+ task('Filtra i risultati','Seleziona Vittorie nel menu Esito per visualizzare soltanto le battaglie vinte.','#bcHistoryFilter','histFilter','storico'),
+ spot('Esporta il diario','Il pulsante Esporta diario JSON salva una copia dello storico e degli eventi. Non equivale a un backup completo dell’armata. Durante questa prova non verrà creato alcun file.','[data-history-export]','storico'),
+ modal('Salvataggi e backup','Le modifiche alla compagnia vengono salvate localmente. Usa l’esportazione JSON dell’armata per conservarne un backup e l’importazione per recuperarlo. Il diario della campagna è invece destinato alla consultazione e alla condivisione.'),
+ modal('Scenari personalizzati','L’archivio degli scenari personalizzati è separato dalle armate: esportalo dal menu I miei scenari per conservarne una copia. Le battaglie registrate mantengono la definizione dello scenario utilizzato.'),
+ modal('Capitolo completato','Hai consultato statistiche, rating, eventi, dettagli e filtri dello storico. Ora conosci anche la differenza tra diario, backup dell’armata e archivio degli scenari. Nessun dato reale è stato modificato.')
  ]
  };
  window.BCTutorialLessons=Object.freeze(lessons);

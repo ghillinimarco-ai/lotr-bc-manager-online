@@ -19,6 +19,8 @@ il numero di esecuzione del workflow Build APK.
 
 ### Added
 
+- Step 19.6: enable chapter 7 with isolated campaign history, interactive detail expansion, pagination and victory filtering, statistics and rating explanations, and read-only diary/backup guidance. Two regression tests.
+
 - Step 19.5: enable chapter 6, guided recruitment with D6 4 boosted to 6, Special Chart result 3, real reinforcement selection, influence accounting and roster limits in isolated demo company. Two regression tests.
 
 - Step 19.4B: enable chapter 5 with guided troop D6 promotion, Path selection and hero 2D6 advancement using real procedures and isolated demo data. Fixed practice rolls only; two regression tests.
