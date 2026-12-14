@@ -8,7 +8,7 @@
  ['advancement','Esperienza e avanzamenti','Dadi virtuali, promozioni e Path'],
  ['recruitment','Recluta nuovi guerrieri','Reinforcement Chart, Special Chart e limiti'],
  ['campaign','La tua campagna','Storico, statistiche, salvataggi e backup']
- ].map(([id,title,description],i)=>Object.freeze({id,title,description,number:i+1,version:id==='battle'?2:1,ready:i<5}));
+ ].map(([id,title,description],i)=>Object.freeze({id,title,description,number:i+1,version:id==='battle'?2:1,ready:i<6}));
  const modal=(title,body)=>({mode:'modal',title,body});
  const spot=(title,body,sel,tab)=>({mode:'spot',advance:'next',title,body,sel,autoTab:tab,scroll:'center',gap:12});
  const dialogControls={faction:'.bcui-dialog button,.mdl [data-q]',command:'#bcCommandModal select,#bcCommandModal [data-command-action]',battleStart:'#advMdl #advOpp,#advMdl [data-a="ok"],#advMdl [data-a="no"],#advMdl [data-a="o:rr"],#advMdl #bcScenarioSelect,#advMdl #bcScenarioTable,#advMdl #bcScenarioRoll,#advMdl [data-a="dice"],#advMdl .bc-dice-trigger,#bcDiceModal [data-dice]'};
@@ -88,6 +88,21 @@
  spot('Caratteristiche aggiornate','Il miglioramento è stato applicato automaticamente. Il rating e lo scudo del personaggio si aggiornano.','[data-lv="h.0"]','eroi'),
  modal('Dadi virtuali e limiti','Nelle partite normali puoi usare i dadi virtuali al posto di quelli reali. Se un risultato è esaurito, il motore richiede un nuovo tiro. Alcuni esiti consentono di conservare anche il secondo risultato.'),
  modal('Capitolo completato','Hai promosso una truppa a eroe, scelto un Path e risolto un avanzamento eroe. La compagnia reale non è stata modificata.')
+ ],
+ recruitment:[
+ modal('Recluta nuovi guerrieri','La compagnia dimostrativa ha sei personaggi e 15 punti influenza. Prima di reclutare occorre risolvere ferite, avanzamenti e successione.'),
+ task('Apri il reclutamento','Nella Panoramica trovi i posti occupati, il costo base e il pulsante Recluta rinforzi. Premi il pulsante.','[data-bc-recruit="1"]','recOpen','panoramica'),
+ {...task('Reinforcement Chart','La tabella indica i rinforzi associati a ciascun risultato. Per questa prova inserisci 4 nel D6 e conferma.','#bcRecruitRoll','recRoll'),dialogStep:true,dialogAllow:'#bcRecruitRoll,#bcRecruitModal [data-a="ok"]'},
+ {...task('Modifica il risultato','Puoi aumentare il tiro fino a tre punti spendendo influenza. Seleziona la riga 6: vedrai +2 influenza e il costo totale di 5.','#bcRecruitModal [data-a="result-6"]','recBoost'),dialogStep:true,dialogAllow:'#bcRecruitModal [data-a="result-6"]'},
+ {...task('Accedi alla Special Chart','Conferma il risultato 6. La spesa base e i due punti aggiuntivi verranno scalati una sola volta.','#bcRecruitModal [data-a="ok"]','recSpecial'),dialogStep:true,dialogAllow:'#bcRecruitModal [data-a="ok"]'},
+ {...task('Tiro sulla tabella speciale','La Special Chart contiene rinforzi diversi dalla tabella normale. Per questa prova inserisci 3 e conferma.','#bcRecruitRoll','recSpecialRoll'),dialogStep:true,dialogAllow:'#bcRecruitRoll,#bcRecruitModal [data-a="ok"]'},
+ {...task('Scegli il rinforzo','Seleziona Knight of Minas Tirith tra le opzioni del risultato 3.','#bcRecruitModal [data-a="pick-0-0"]','recPick'),dialogStep:true,dialogAllow:'#bcRecruitModal [data-a="pick-0-0"]'},
+ {...task('Conferma il reclutamento','Premi Conferma risultato. Il nuovo guerriero viene aggiunto con il suo equipaggiamento base; i limiti della compagnia vengono verificati.','#bcRecruitModal [data-a="ok"]','recApply'),dialogStep:true,dialogAllow:'#bcRecruitModal [data-a="ok"]'},
+ {...task('Rinforzi reclutati','Premi OK per chiudere la conferma.','.mdl [data-m="ok"]','recNotice'),dialogStep:true,dialogAllow:'.mdl [data-m="ok"]'},
+ spot('Posti occupati','La compagnia ora ha sette personaggi. Il reclutamento verifica i posti disponibili e le restrizioni della fazione.','.bc-summary-tile:has([data-bc-recruit="1"])','panoramica'),
+ spot('Influenza residua','Sono stati spesi cinque punti influenza: tre per il tiro base e due per aumentarlo. Rimangono dieci punti.','input[data-p="infl"]','panoramica'),
+ modal('Altre possibilità','Nelle partite normali puoi scegliere i dadi virtuali, acquistare unità speciali quando disponibili e riprendere un reclutamento in sospeso. Un tiro naturale di 1 può impedire altri tentativi fino alla prossima battaglia.'),
+ modal('Capitolo completato','Hai utilizzato la Reinforcement Chart, modificato il tiro, consultato la Special Chart e reclutato un nuovo guerriero. La compagnia reale non è stata modificata.')
  ]
  };
  window.BCTutorialLessons=Object.freeze(lessons);

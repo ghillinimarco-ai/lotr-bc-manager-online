@@ -1458,6 +1458,7 @@ function rollDialog(a,phase){
  let o=modal(header(a,phase==='main'?'Recluta rinforzi':'Special Chart')+'<p>Costo base: '+cost+' influenza. Inserisci il risultato D6.</p>'+resultTable(a,phase)+'<input id="bcRecruitRoll" type="number" min="1" max="6" step="1" inputmode="numeric">'+(rendezvous?'<label>Rendezvous · modifica gratuita<select id="bcRendezvous"><option value="0">0</option><option value="-1">−1</option><option value="1">+1</option></select></label>':'')+'<section class="bc-advance-footer">'+btn('close','Annulla')+btn('ok','Conferma tiro',true)+'</section>',(action,o)=>{
  if(action!=='ok'||S!==a||!available(a))return;
  let r=Number(o.querySelector('#bcRecruitRoll').value);if(!Number.isInteger(r)||r<1||r>6){toast('Inserisci un risultato da 1 a 6.');return}
+ if(window.__tutChapter==='recruitment'&&r!==(phase==='main'?4:3)){toast('Per questa prova inserisci '+(phase==='main'?4:3));return}
  if(phase==='main'&&(state(a)||a.recruitLocked||balance(a)<cost))return;
  if(phase==='special'&&state(a)?.phase!=='special-wait')return;
  let original=r,mod=rendezvous?Number(o.querySelector('#bcRendezvous')?.value||0):0;
@@ -1623,7 +1624,7 @@ function direct(){
  if(persist(a,()=>{a.infl=balance(a)-cost;a.t=a.t.concat(u);a.tDirty=true;return true})){close();render();infoBox(['Unità speciale reclutata',picked])}
  })
 }
-function html(a,tile=false){if(window.__tutOpen||!config(a))return '';let d=window.BCRecruitmentData.special[a.bc];return (tile?'<section class="tile ts bc-summary-tile"><small>Reclutamento</small><div class="n">'+count(a)+'/'+maxSlots(a)+'</div><em>'+config(a)[0]+' influenza · Posti occupati</em>':'<section class="card bc-command-card"><h3>Reclutamento</h3><p>Costo: '+config(a)[0]+' influenza · Posti: '+count(a)+'/'+maxSlots(a)+'</p>')+'<button class="btn pri" data-bc-recruit="1">'+(state(a)?'Completa reclutamento':a.recruitLocked?'Reclutamento sospeso':'Recluta rinforzi')+'</button>'+(d&&!state(a)?'<button class="btn" data-bc-recruit="direct">'+esc(d[0])+' · '+d[1]+' influenza</button>':'')+'</section>'}
-document.addEventListener('click',e=>{let b=e.target.closest&&e.target.closest('[data-bc-recruit]');if(!b)return;e.stopImmediatePropagation();e.preventDefault();if(b.dataset.bcRecruit==='direct')direct();else open()},true);
+function html(a,tile=false){if((window.__tutOpen&&window.__tutChapter!=='recruitment')||!config(a))return '';let d=window.BCRecruitmentData.special[a.bc];return (tile?'<section class="tile ts bc-summary-tile"><small>Reclutamento</small><div class="n">'+count(a)+'/'+maxSlots(a)+'</div><em>'+config(a)[0]+' influenza · Posti occupati</em>':'<section class="card bc-command-card"><h3>Reclutamento</h3><p>Costo: '+config(a)[0]+' influenza · Posti: '+count(a)+'/'+maxSlots(a)+'</p>')+'<button class="btn pri" data-bc-recruit="1">'+(state(a)?'Completa reclutamento':a.recruitLocked?'Reclutamento sospeso':'Recluta rinforzi')+'</button>'+(d&&!state(a)?'<button class="btn" data-bc-recruit="direct">'+esc(d[0])+' · '+d[1]+' influenza</button>':'')+'</section>'}
+document.addEventListener('click',e=>{let b=e.target.closest&&e.target.closest('[data-bc-recruit]');if(!b)return;e.stopImmediatePropagation();e.preventDefault();if(window.__tutChapter==='recruitment'&&(window.BCTutorialLessons.recruitment[window.__tutStep]?.task!=='recOpen'||b.dataset.bcRecruit!=='1'))return;if(b.dataset.bcRecruit==='direct')direct();else open()},true);
 window.BCRecruitment=Object.freeze({html,open,pending:a=>!!state(a),legal,resolve,chart,count,outcome,resultTable,costFor,resultOptions,resultSummary});
 })();

@@ -112,7 +112,7 @@ load('www/js/tutorial-chapters.js');
 const chapters=ctx.BCTutorialChapters;
 test('Tutorial catalogue contains seven distinct chapters',()=>{assert.equal(chapters.length,7);assert.equal(new Set(chapters.map(c=>c.id)).size,7)});
 test('Tutorial chapter numbering and version',()=>{chapters.forEach((c,i)=>{assert.equal(c.number,i+1);assert.equal(c.version,c.id==='battle'?2:1);assert.ok(c.title&&c.description)})});
-test('Only migrated chapters can be started',()=>eq(chapters.filter(c=>c.ready).map(c=>c.id),['company','characters','battle','aftermath','advancement']));
+test('Only migrated chapters can be started',()=>eq(chapters.filter(c=>c.ready).map(c=>c.id),['company','characters','battle','aftermath','advancement','recruitment']));
 load('www/js/tutorial-fixtures.js');
 const fixtureUnit=()=>({model:'',name:'',g:{bw:Array(6).fill(''),aw:[]},xp:0});
 const fixtures=ctx.BCTutorialFixturesFactory({fresh:()=>({bc:'',h:[],t:[],infl:0}),newH:fixtureUnit,newT:fixtureUnit,gear:()=>['Shield'],pending:(u,n)=>{u.advPending=n},theme:noop});
@@ -271,5 +271,7 @@ test('Aftermath tutorial orders injury, treatment and hero injury tasks',()=>{co
 test('Aftermath tutorial permits only guided injury roll fields',()=>{const st=ctx.BCTutorialLessons.aftermath.find(s=>s.task==='troopInjuryRoll');const dialog={contains:()=>true};assert.equal(guard.allowed({open:true,step:st,dialog},target(st.dialogAllow)),true);assert.equal(guard.allowed({open:true,step:st,dialog},target('[data-a="no"]')),false)});
 test('Advancement chapter guides troop promotion and hero advancement',()=>{const l=ctx.BCTutorialLessons.advancement;eq(Array.from(l.filter(s=>s.task),s=>s.task),['advTroopOpen','advTroopRoll','advPromote','advPath','advHeroOpen','advHeroRoll','advHeroApply']);assert.ok(l.find(s=>s.task==='advHeroRoll').dialogAllow.includes('#bcHeroRoll1'))});
 test('Advancement chapter permits only the promotion path controls',()=>{const st=ctx.BCTutorialLessons.advancement.find(s=>s.task==='advPath'),dialog={contains:()=>true};assert.equal(guard.allowed({open:true,step:st,dialog},target(st.dialogAllow)),true);assert.equal(guard.allowed({open:true,step:st,dialog},target('[data-path-action="cancel"]')),false)});
+test('Recruitment tutorial guides boosted result into special chart and final recruitment',()=>{const l=ctx.BCTutorialLessons.recruitment;eq(Array.from(l.filter(s=>s.task),s=>s.task),['recOpen','recRoll','recBoost','recSpecial','recSpecialRoll','recPick','recApply','recNotice']);assert.equal(R.chart(army(),'main',6),'!');assert.equal(R.chart(army(),'special',3),'Knight of Minas Tirith');assert.equal(R.costFor(army(),{phase:'main',base:3,roll:4},6),5)});
+test('Recruitment tutorial locks unrelated result rows',()=>{const st=ctx.BCTutorialLessons.recruitment.find(s=>s.task==='recBoost'),dialog={contains:()=>true};assert.equal(guard.allowed({open:true,step:st,dialog},target(st.dialogAllow)),true);assert.equal(guard.allowed({open:true,step:st,dialog},target('[data-a="result-5"]')),false)});
 console.log('RULE TESTS: '+passed+' passed, '+failed+' failed');
 if(failed)process.exitCode=1;

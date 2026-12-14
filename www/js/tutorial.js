@@ -1721,7 +1721,7 @@ document.addEventListener('visibilitychange',function(){
           // Keep the real picker open but place the read-only mascot overlay above it.
           if(!document.getElementById('tutOverlay'))renderModal();
         }else if(st?.dialogStep&&top.id!=='bcDiceModal'){
-          var box=top.querySelector('.mb'),target=box?.querySelector(st.sel);
+          var box=top.querySelector('.mb'),target=box?.querySelector(st.sel);if(!target&&st.sel){target=Array.from(document.querySelectorAll(st.sel)).find(el=>top.contains(el));}
           if(target){
             target.classList.add('bc-tut-dialog-target');
             if(!spotEls||!spotEls.tgts?.includes(target)){
@@ -1741,7 +1741,7 @@ document.addEventListener('visibilitychange',function(){
     function tutTick(){
       if(!window.__tutOpen)return;
       var i=window.__tutStep, st=STEPS[i];
-      if(activeChapter&&syncChapterDialog()&&!st?.dialogStep&&!['battleStart','troopInjury','troopCare','heroInjury','advTroopOpen','advHeroOpen'].includes(st?.task))return;
+      if(activeChapter&&syncChapterDialog()&&!st?.dialogStep&&!['battleStart','troopInjury','troopCare','heroInjury','advTroopOpen','advHeroOpen','recOpen'].includes(st?.task))return;
       if(st&&st.mode==='spot'&&spotEls&&(st.scroll||st.half)&&visUntil&&Date.now()<visUntil){
         var tv=resolveTgts(st);
         if(tv.length&&ensureVisible(tv,st,false))layoutSpot();
@@ -1777,6 +1777,14 @@ document.addEventListener('visibilitychange',function(){
             st.task==='advHeroOpen'?!!document.querySelector('#bcHeroRoll0'):
             st.task==='advHeroRoll'?!!document.querySelector('#bcHeroAdvanceModal .bc-hero-options'):
             st.task==='advHeroApply'?BCAdvancement.pending(S.h[0])===0&&!document.querySelector('#bcHeroAdvanceModal'):
+            st.task==='recOpen'?!!document.querySelector('#bcRecruitRoll'):
+            st.task==='recRoll'?S.recruitment?.phase==='main'&&!!document.querySelector('#bcRecruitPreview'):
+            st.task==='recBoost'?document.querySelector('#bcRecruitModal [data-a="result-6"]')?.getAttribute('aria-pressed')==='true':
+            st.task==='recSpecial'?S.recruitment?.phase==='special-wait'&&!!document.querySelector('#bcRecruitRoll'):
+            st.task==='recSpecialRoll'?S.recruitment?.phase==='special'&&!!document.querySelector('#bcRecruitPreview'):
+            st.task==='recPick'?document.querySelector('#bcRecruitModal [data-a="pick-0-0"]')?.getAttribute('aria-pressed')==='true':
+            st.task==='recApply'?S.t.length===4&&!S.recruitment&&!document.querySelector('#bcRecruitModal'):
+            st.task==='recNotice'?!document.querySelector('.mdl'):
             st.task==='battleEnd'?!!taskBase&&!S.tm?.run&&!S.adv:false;
           if(taskArmed&&done){nextStep();return;}
         }
