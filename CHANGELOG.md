@@ -19,6 +19,8 @@ il numero di esecuzione del workflow Build APK.
 
 ### Added
 
+- Step 19.4A: enable chapter 4 with guided troop injury, one-influence treatment, hero leg injury and post-battle explanations using isolated demo data and real injury procedures. Two regression tests.
+
 - Remove direct Promote to Hero button from normal troop cards; block direct promotion handler outside the isolated legacy tutorial. D6 advancement promotion remains available. Legacy tutorial compatibility retained until migration.
 
 - Move the three custom scenario tutorial explanations before the virtual dice exercise, keeping the scenario picker open and guarded; update stale chapter-version and sequence assertions.

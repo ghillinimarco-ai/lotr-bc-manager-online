@@ -8,7 +8,7 @@
  ['advancement','Esperienza e avanzamenti','Dadi virtuali, promozioni e Path'],
  ['recruitment','Recluta nuovi guerrieri','Reinforcement Chart, Special Chart e limiti'],
  ['campaign','La tua campagna','Storico, statistiche, salvataggi e backup']
- ].map(([id,title,description],i)=>Object.freeze({id,title,description,number:i+1,version:id==='battle'?2:1,ready:i<3}));
+ ].map(([id,title,description],i)=>Object.freeze({id,title,description,number:i+1,version:id==='battle'?2:1,ready:i<4}));
  const modal=(title,body)=>({mode:'modal',title,body});
  const spot=(title,body,sel,tab)=>({mode:'spot',advance:'next',title,body,sel,autoTab:tab,scroll:'center',gap:12});
  const dialogControls={faction:'.bcui-dialog button,.mdl [data-q]',command:'#bcCommandModal select,#bcCommandModal [data-command-action]',battleStart:'#advMdl #advOpp,#advMdl [data-a="ok"],#advMdl [data-a="no"],#advMdl [data-a="o:rr"],#advMdl #bcScenarioSelect,#advMdl #bcScenarioTable,#advMdl #bcScenarioRoll,#advMdl [data-a="dice"],#advMdl .bc-dice-trigger,#bcDiceModal [data-dice]'};
@@ -58,7 +58,24 @@
  spot('Punteggio manuale','Puoi anche inserire direttamente i punti vittoria tuoi e dell’avversario. L’app calcola l’esito e l’influenza di base.','.scbox','battaglia'),
  task('Concludi la battaglia','Premi Concludi battaglia e conferma il risultato. L’app assegna l’esperienza e prepara il dopobattaglia.','#endb','battleEnd','battaglia'),
  modal('Capitolo completato','Hai avviato e concluso una battaglia dimostrativa. Ferite, ricompense e avanzamenti saranno approfonditi nei capitoli successivi.')
- ]};
+ ],
+ aftermath:[
+ modal('Il dopobattaglia','Due personaggi della compagnia dimostrativa sono usciti dal combattimento. Risolveremo le ferite prima di iniziare una nuova partita. Nessun dato reale verrà modificato.'),
+ task('Ferite della truppa','Premi la croce rossa sulla prima truppa. Il risultato della tabella delle ferite si ottiene con due D6.','[data-injx="t.0"]','troopInjury','truppe'),
+ {...task('Tiro delle ferite','Per questa prova inserisci 5 e conferma: la truppa dovrà saltare la prossima battaglia.','#injIn','troopInjuryRoll'),dialogStep:true,dialogAllow:'#injIn,#injMdl [data-a="ok"]'},
+ {...task('Esito della ferita','Leggi il risultato e premi OK. La casella Salta prossima partita è stata impostata automaticamente.','#injMdl [data-a="ok"]','troopInjuryNotice'),dialogStep:true,dialogAllow:'#injMdl [data-a="ok"]'},
+ task('Cura la truppa','Puoi spendere un punto influenza per rimuovere questa ferita. Premi Cura ferita.','[data-injcare="t.0"]','troopCare','truppe'),
+ {...task('Conferma la cura','Premi Cura · 1 influenza. La truppa potrà partecipare alla prossima partita.','#injMdl [data-a="heal"]','troopCareApply'),dialogStep:true,dialogAllow:'#injMdl [data-a="heal"]'},
+ {...task('Cura completata','Il punto influenza è stato scalato dal saldo dimostrativo. Premi OK.','#injMdl [data-a="ok"]','troopCareNotice'),dialogStep:true,dialogAllow:'#injMdl [data-a="ok"]'},
+ task('Ferite degli eroi','Premi la croce rossa sul secondo eroe. Gli esiti possono modificare caratteristiche, equipaggiamento e disponibilità del personaggio.','[data-injx="h.1"]','heroInjury','eroi'),
+ {...task('Tiro delle ferite eroe','Per questa prova inserisci 4 e conferma: otterrai una ferita alla gamba.','#injIn','heroInjuryRoll'),dialogStep:true,dialogAllow:'#injIn,#injMdl [data-a="ok"]'},
+ {...task('Ferita permanente','La ferita alla gamba riduce il Movimento di 1. Premi OK.','#injMdl [data-a="ok"]','heroInjuryNotice'),dialogStep:true,dialogAllow:'#injMdl [data-a="ok"]'},
+ spot('Trattamento degli eroi','Puoi tentare una cura spendendo influenza oppure inviare l’eroe dai guaritori, facendogli saltare una partita.','[data-injcare="h.1"]','eroi'),
+ spot('Influenza disponibile','L’influenza guadagnata in battaglia può essere spesa per cure, reclute ed equipaggiamenti.','input[data-p="infl"]','panoramica'),
+ modal('Ricompense dello scenario','Alcuni scenari ufficiali conferiscono ricompense specifiche, ad esempio equipaggiamento gratuito o un modificatore al reclutamento. Verifica le ricompense disponibili nella tua compagnia.'),
+ modal('Capitolo completato','Hai risolto le ferite della truppa e dell’eroe e curato la truppa. Nel prossimo capitolo vedremo esperienza, avanzamenti e promozioni.')
+ ]
+ };
  window.BCTutorialLessons=Object.freeze(lessons);
  window.BCTutorialChapters=Object.freeze(chapters);
 })();

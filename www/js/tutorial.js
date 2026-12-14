@@ -1741,7 +1741,7 @@ document.addEventListener('visibilitychange',function(){
     function tutTick(){
       if(!window.__tutOpen)return;
       var i=window.__tutStep, st=STEPS[i];
-      if(activeChapter&&syncChapterDialog()&&!st?.dialogStep&&st?.task!=='battleStart')return;
+      if(activeChapter&&syncChapterDialog()&&!st?.dialogStep&&!['battleStart','troopInjury','troopCare','heroInjury'].includes(st?.task))return;
       if(st&&st.mode==='spot'&&spotEls&&(st.scroll||st.half)&&visUntil&&Date.now()<visUntil){
         var tv=resolveTgts(st);
         if(tv.length&&ensureVisible(tv,st,false))layoutSpot();
@@ -1764,6 +1764,12 @@ document.addEventListener('visibilitychange',function(){
             st.task==='scoreOpen'?!!document.querySelector('details.bc-scenario-guide[open]'):
             st.task==='scoreSelect'?Object.values(S.adv?.scenarioPoints||{}).some(row=>row.some(v=>Number(v)>0)):
             st.task==='scoreApply'?!!S.sc?.some(v=>v>0):
+            st.task==='troopInjury'||st.task==='heroInjury'?!!document.querySelector('#injIn'):
+            st.task==='troopInjuryRoll'?!!S.t[0]?.injSkip&&!S.t[0]?.inj:
+            st.task==='heroInjuryRoll'?!!S.h[1]?.hi?.leg&&!S.h[1]?.inj:
+            ['troopInjuryNotice','troopCareNotice','heroInjuryNotice'].includes(st.task)?!document.querySelector('#injMdl'):
+            st.task==='troopCare'?!!document.querySelector('#injMdl [data-a="heal"]'):
+            st.task==='troopCareApply'?!!S.t[0]&&!S.t[0].injSkip&&!S.t[0].miss:
             st.task==='battleEnd'?!!taskBase&&!S.tm?.run&&!S.adv:false;
           if(taskArmed&&done){nextStep();return;}
         }

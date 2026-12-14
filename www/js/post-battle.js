@@ -478,7 +478,8 @@ modal('<h3>'+esc(title)+'</h3><p>'+esc(text)+'</p><input id="injIn" type="number
 if(a==='no'){if(window.__tutOpen)return;closeM();return}
 var inp=document.getElementById('injIn'),v=parseInt(inp.value,10);
 if(isNaN(v)||v<min||v>max){inp.focus();inp.style.outline='2px solid #e03131';return}
-if(window.__tutOpen&&title.indexOf('Ferite')===0&&v!==7){inp.style.outline='2px solid #e03131';toast('Nel tutorial inserisci 7');return}
+if(window.__tutOpen&&!window.__tutChapter&&title.indexOf('Ferite')===0&&v!==7){inp.style.outline='2px solid #e03131';toast('Nel tutorial inserisci 7');return}
+if(window.__tutChapter==='aftermath'&&title.indexOf('Ferite')===0){const st=window.BCTutorialLessons.aftermath[window.__tutStep];var expected=st?.task==='troopInjuryRoll'?5:4;if(v!==expected){toast('Per questa prova inserisci '+expected);return}}
 closeM();cb(v)});
 if(window.BCDice)window.BCDice.attach(document.getElementById('injMdl'),[{selector:'#injIn',count:max===12?2:1}]);
 if(!window.__tutOpen)setTimeout(function(){var i=document.getElementById('injIn');if(i)i.focus()},50)}
@@ -498,7 +499,7 @@ if(key==='leg'){u.mod=u.mod||[];u.mod[0]=(+u.mod[0]||0)+1}
 return true
 }
 function treatmentHTML(k,i,u){
-if(window.__tutOpen||!treatmentAvailable(k,u))return '';
+if((window.__tutOpen&&window.__tutChapter!=='aftermath')||!treatmentAvailable(k,u))return '';
 return '<section class="bc-treatment-row"><button type="button" class="btn bc-treatment-button" data-injcare="'+k+'.'+i+'">'+(treatmentPending(u)?'Completa trattamento':k==='t'?'Cura ferita · 1 influenza':'Cura ferite')+'</button></section>'
 }
 function treatmentDone(lines){
@@ -604,6 +605,7 @@ var u=(k==='h'?S.h:S.t)[i];if(!u)return;
 askNum('Ferite · '+nm(u),'Inserisci il risultato del tiro sulla tabella delle ferite '+(k==='h'?'degli eroi':'dei guerrieri')+' (2–12).',2,12,function(r){k==='h'?heroRes(u,r,false):warRes(u,r)})}
 window.addEventListener('click',function(e){
 var b=e.target&&e.target.closest?e.target.closest('[data-injx],[data-injcare]'):null;if(!b)return;
+if(window.__tutChapter==='aftermath'&&window.BCTutorialGuard){const st=window.BCTutorialLessons.aftermath[window.__tutStep];if(!st?.task||!b.matches(st.sel)){e.stopImmediatePropagation();e.preventDefault();return}}
 e.stopImmediatePropagation();e.preventDefault();
 if(b.dataset.injcare){var c=b.dataset.injcare.split('.');openTreatment(c[0],+c[1]);return}
 var q=b.dataset.injx.split('.');openInj(q[0],+q[1])},true);

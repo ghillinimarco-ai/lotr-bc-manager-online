@@ -112,7 +112,7 @@ load('www/js/tutorial-chapters.js');
 const chapters=ctx.BCTutorialChapters;
 test('Tutorial catalogue contains seven distinct chapters',()=>{assert.equal(chapters.length,7);assert.equal(new Set(chapters.map(c=>c.id)).size,7)});
 test('Tutorial chapter numbering and version',()=>{chapters.forEach((c,i)=>{assert.equal(c.number,i+1);assert.equal(c.version,c.id==='battle'?2:1);assert.ok(c.title&&c.description)})});
-test('Only migrated chapters can be started',()=>eq(chapters.filter(c=>c.ready).map(c=>c.id),['company','characters','battle']));
+test('Only migrated chapters can be started',()=>eq(chapters.filter(c=>c.ready).map(c=>c.id),['company','characters','battle','aftermath']));
 load('www/js/tutorial-fixtures.js');
 const fixtureUnit=()=>({model:'',name:'',g:{bw:Array(6).fill(''),aw:[]},xp:0});
 const fixtures=ctx.BCTutorialFixturesFactory({fresh:()=>({bc:'',h:[],t:[],infl:0}),newH:fixtureUnit,newT:fixtureUnit,gear:()=>['Shield'],pending:(u,n)=>{u.advPending=n},theme:noop});
@@ -267,5 +267,7 @@ test('Tutorial cannot import even identical scenarios',()=>{const h=libraryHarne
 test('Custom scenario is disabled in guided official scenario picker',()=>{const src=fs.readFileSync('www/js/post-battle.js','utf8');assert.ok(src.includes("if(custom)custom.disabled=true"));assert.ok(src.includes("if(draft&&!window.__tutOpen)"))});
 test('Custom scenario explanations precede virtual dice and block picker interaction',()=>{const l=ctx.BCTutorialLessons.battle,i=l.findIndex(s=>s.task==='battleDice'),steps=l.slice(i-3,i);eq(Array.from(steps,s=>s.title),['I tuoi scenari personalizzati','Configura uno scenario','Influenza e storico']);for(const st of steps){assert.equal(st.dialogExplanation,true);assert.equal(guard.allowed({open:true,step:st,dialog:{contains:()=>true},eventType:'click'},target('#bcScenarioSelect')),false)}});
 test('Manual troop promotion is restricted to legacy tutorial; automatic promotion remains',()=>{const cards=fs.readFileSync('www/js/cards.js','utf8'),app=fs.readFileSync('www/js/app.js','utf8'),adv=fs.readFileSync('www/js/advancement.js','utf8');assert.ok(cards.includes("window.__tutOpen&&!window.__tutChapter&&id[0]==='t'"));assert.ok(app.includes('if(!window.__tutOpen||window.__tutChapter)return;'));assert.ok(adv.includes('openHeroPromotion(unit, true)'))});
+test('Aftermath tutorial orders injury, treatment and hero injury tasks',()=>{const l=ctx.BCTutorialLessons.aftermath;eq(Array.from(l.filter(s=>s.task),s=>s.task),['troopInjury','troopInjuryRoll','troopInjuryNotice','troopCare','troopCareApply','troopCareNotice','heroInjury','heroInjuryRoll','heroInjuryNotice']);assert.equal(l.find(s=>s.task==='troopCareApply').dialogAllow,'#injMdl [data-a="heal"]')});
+test('Aftermath tutorial permits only guided injury roll fields',()=>{const st=ctx.BCTutorialLessons.aftermath.find(s=>s.task==='troopInjuryRoll');const dialog={contains:()=>true};assert.equal(guard.allowed({open:true,step:st,dialog},target(st.dialogAllow)),true);assert.equal(guard.allowed({open:true,step:st,dialog},target('[data-a="no"]')),false)});
 console.log('RULE TESTS: '+passed+' passed, '+failed+' failed');
 if(failed)process.exitCode=1;
