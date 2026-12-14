@@ -19,6 +19,8 @@ il numero di esecuzione del workflow Build APK.
 
 ### Added
 
+- Step 19.7: continuous seven-chapter course using one isolated company, guided Minas Tirith and Combat founding, actual casualty steps, demo XP/influence preparation, real sandbox history and events, independent chapters retained. Two regression tests. Legacy engine code retained pending end-to-end verification.
+
 - Step 19.6: enable chapter 7 with isolated campaign history, interactive detail expansion, pagination and victory filtering, statistics and rating explanations, and read-only diary/backup guidance. Two regression tests.
 
 - Step 19.5: enable chapter 6, guided recruitment with D6 4 boosted to 6, Special Chart result 3, real reinforcement selection, influence accounting and roster limits in isolated demo company. Two regression tests.

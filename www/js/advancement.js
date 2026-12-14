@@ -866,6 +866,7 @@
     function showLevelUpNotice(units) {
         const list = (Array.isArray(units) ? units : [units]).filter(Boolean);
         if (!list.length) return;
+        if(window.__tutFull)return;
         if (window.__tutOpen) {
             infoBox(list.map(u=>'Attenzione: '+(u.name||u.model)+' è salito di livello'));
             return;
@@ -1317,6 +1318,7 @@
             const indexes=[0,1,2].map(i=>o.querySelector('#bcFounder'+i).value);
             const paths=[0,1,2].map(i=>o.querySelector('#bcFounderPath'+i).value);
             if(indexes.some(v=>v==='')||paths.some(v=>!v)||new Set(indexes).size!==3){toast('Scegli tre personaggi diversi e tutti i Path.');return}
+            if(window.__tutFull&&paths.some(p=>p!=='Combat')){toast('Per questa prova scegli Path of Combat per tutti.');return}
             if(!foundCommand(armyData,indexes.map(v=>candidates[Number(v)]),paths)){toast('Fondazione non salvata.');return}
             o.remove();tab='h';render();scrollTo(0,0);if(window.__tutChapter!=='company')infoBox(['Compagnia fondata!','Leader e due Sergenti pronti per la battaglia.']);
         });

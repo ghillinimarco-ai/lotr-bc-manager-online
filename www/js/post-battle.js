@@ -635,7 +635,7 @@ return r};
  const num=v=>Number.isFinite(Number(v))?Number(v):0;
  const events=a=>Array.isArray(a.campaignEvents)?a.campaignEvents.filter(v=>v&&typeof v==='object'&&typeof v.id==='string'):[];
  function record(a,type,units,detail=''){
-  if(window.__tutOpen)return;
+  if(window.__tutOpen&&(!window.__tutFull||!window.BCTutorialSandbox?.active))return;
   const names=units.map(u=>({name:String(u.name||u.model||'Senza nome'),model:String(u.model||'')}));
   if(!names.length)return;
   a.campaignEvents=[{id:uid(),date:new Date().toISOString(),type,units:names,detail:String(detail),rating:rH()+rT()+rW()},...events(a)];
@@ -719,7 +719,7 @@ return r};
  const previous=window.endBattle;
  let closing=false;
  window.endBattle=function(){
-  if(window.__tutOpen)return previous.apply(this,arguments);
+  if(window.__tutOpen&&(!window.__tutFull||!window.BCTutorialSandbox?.active))return previous.apply(this,arguments);
   if(closing)return;
   const a=S;
   if(!a.adv&&!a.tm?.run&&tmNow()<=0)return toast('Nessuna battaglia in corso.');

@@ -119,6 +119,40 @@
  modal('Capitolo completato','Hai consultato statistiche, rating, eventi, dettagli e filtri dello storico. Ora conosci anche la differenza tra diario, backup dell’armata e archivio degli scenari. Nessun dato reale è stato modificato.')
  ]
  };
+ // Full course reuses the same lessons with explicit continuity adjustments.
+ function fullLesson(id){
+  const steps=lessons[id].map(s=>({...s}));
+  const edit=(title,body)=>{const s=steps.find(x=>x.title===title);if(s)s.body=body};
+  if(id==='company'){
+   edit('Crea la tua compagnia','In questo percorso utilizzerai Minas Tirith. La stessa compagnia dimostrativa ti accompagnerà fino allo storico. I dati reali resteranno inalterati.');
+   edit('Scegli una compagnia','Seleziona Minas Tirith e conferma la composizione iniziale.');
+   edit('Fondazione della compagnia','Scegli tre personaggi diversi e il Path of Combat per ciascuno, poi conferma. In questo modo le esercitazioni successive useranno la stessa tabella.');
+  }
+  if(id==='characters')edit('Gestisci i personaggi','Continuiamo con la compagnia che hai appena fondato. Il nome che assegnerai alla truppa rimarrà nelle esercitazioni successive.');
+  if(id==='battle'){
+   const i=steps.findIndex(s=>s.task==='battleEnd');
+   steps.splice(i,0,
+    task('Truppa fuori combattimento','Per simulare una perdita, riduci a zero le Ferite della prima truppa.','[data-bt="t.0.3.-1"]','fullTroopOut','battaglia'),
+    task('Eroe fuori combattimento','Riduci a zero le Ferite del secondo eroe. Dopo la battaglia risolveremo entrambe le ferite.','[data-bt="h.1.3.-1"]','fullHeroOut','battaglia'));
+  }
+  if(id==='advancement'){
+   edit('Esperienza e avanzamenti','Per esercitarti, il tutorial aggiunge ai due personaggi dimostrativi l’esperienza necessaria al prossimo avanzamento, senza azzerare quella guadagnata nella battaglia.');
+   edit('Avanzamento di un eroe','Apri lo scudo lampeggiante del primo eroe. Il suo Path è Combat.');
+  }
+  if(id==='recruitment'){
+   edit('Recluta nuovi guerrieri','Continuiamo con la stessa compagnia. Se necessario, il tutorial aggiunge una dotazione dimostrativa di influenza sufficiente per esercitarti.');
+   edit('Influenza residua','Sono stati spesi cinque punti influenza: tre per il tiro base e due per aumentarlo. Controlla il saldo rimasto.');
+  }
+  if(id==='campaign'){
+   edit('La tua campagna','Ora consulterai lo storico della battaglia che hai appena giocato e gli eventi prodotti dalla tua compagnia dimostrativa.');
+   const i=steps.findIndex(s=>s.task==='histNext');
+   steps[i]=modal('Scorri le battaglie','Quando lo storico contiene più di dodici battaglie, i pulsanti Prec. e Succ. permettono di consultare le altre pagine. Nel capitolo individuale puoi provare la paginazione su una campagna più lunga.');
+  }
+  if(id!=='campaign')steps.at(-1).body+=' Premi Avanti per continuare con la stessa compagnia.';
+  else{steps.at(-1).title='Tutorial completo!';steps.at(-1).body='Hai completato tutti e sette i capitoli con la stessa compagnia dimostrativa. Tornerai ora alla tua armata reale, rimasta inalterata.';}
+  return steps;
+ }
+ window.BCTutorialFullLesson=fullLesson;
  window.BCTutorialLessons=Object.freeze(lessons);
  window.BCTutorialChapters=Object.freeze(chapters);
 })();

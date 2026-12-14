@@ -143,6 +143,7 @@
       /* 38 */ { mode:'modal', title:'Tutorial completato',
         body:'Grazie per aver terminato il tutorial! Ora sai gestire correttamente la tua armata e sei pronto per una grande avventura!' }
     ];
+    var fullCourse=false;
     var legacySteps=STEPS, activeChapter=null, taskBase=null, taskArmed=false, guardBypass=false;
     var IX={}; STEPS.forEach(function(s,k){ if(s.id)IX[s.id]=k; }); window.__tutIX=IX;
 
@@ -1609,7 +1610,14 @@ function alignTail(balloon, mascot){
     }
     function nextStep(){
       var i=window.__tutStep;
-      if(i<STEPS.length-1){ enterStep(i+1); } else { if(activeChapter&&!BCTutorialProgress.complete(activeChapter))toast('Progressi didattici non salvati.'); closeTut(); }
+      if(i<STEPS.length-1){ enterStep(i+1); } else {
+        if(activeChapter&&!BCTutorialProgress.complete(activeChapter))toast('Progressi didattici non salvati.');
+        if(fullCourse){
+          var index=BCTutorialChapters.findIndex(c=>c.id===activeChapter);
+          if(index>=0&&index<BCTutorialChapters.length-1){continueCourse(BCTutorialChapters[index+1].id);return;}
+        }
+        closeTut();
+      }
     }
   function startTick(){
 
@@ -1650,12 +1658,21 @@ document.addEventListener('visibilitychange',function(){
       if(window.BCTutorialMenu){BCTutorialMenu.open(startTut);return;}
       startTut('full');
     }
+    function continueCourse(chapter){
+      activeChapter=chapter;window.__tutChapter=chapter;STEPS=BCTutorialFullLesson(chapter);
+      if(chapter==='advancement'){
+        [S.h[0],S.t[0]].forEach(u=>{if(BCAdvancement.pending(u)===0)BCAdvancement.addXP(u,5-(Number(u.xp)||0)%5)});
+      }
+      if(chapter==='recruitment'&&S.infl<5)S.infl=5;
+      tab='sum';render();scrollTo(0,0);enterStep(0);
+    }
     function startTut(chapter){
       if(window.__tutOpen)return;
-      var lesson=chapter==='full'?null:window.BCTutorialLessons?.[chapter];
+      var isFull=chapter==='full';if(isFull)chapter='company';
+      var lesson=window.BCTutorialLessons?.[chapter];
       if(chapter!=='full'&&(!Array.isArray(lesson)||!BCTutorialChapters.some(c=>c.id===chapter&&c.ready)))return;
       if(!window.BCTutorialSandbox||!BCTutorialSandbox.enter(lesson?BCTutorialFixtures.create(chapter):null)){toast('Impossibile avviare il tutorial: verifica il salvataggio.');return;}
-      activeChapter=lesson?chapter:null;STEPS=lesson||legacySteps;window.__tutChapter=activeChapter;
+      fullCourse=isFull;window.__tutFull=isFull;activeChapter=chapter;STEPS=isFull?BCTutorialFullLesson(chapter):lesson;window.__tutChapter=activeChapter;
       window.__tutOpen=true; window.__tutDone1=false; window.__tutDone9=false; window.__tutDone16=false; window.__tutDone17=false;
       delayPending=false;
       unliftMenu(); clearRaised();
@@ -1669,7 +1686,7 @@ document.addEventListener('visibilitychange',function(){
       window.__tutStep=-1;
       guardBypass=true;
       if(activeChapter){document.querySelectorAll('.mdl[data-tut-dialog]').forEach(el=>{var close=el.querySelector('[data-command-action="close"],.bcui-head-button:last-child,[data-m="no"],[data-q="no"]');if(close)close.click();else el.remove();});}
-      chapterDialogOpen=false;activeChapter=null;window.__tutChapter=null;STEPS=legacySteps;taskBase=null;
+      chapterDialogOpen=false;fullCourse=false;window.__tutFull=false;activeChapter=null;window.__tutChapter=null;STEPS=legacySteps;taskBase=null;
       stepToken++;
       guardBypass=false;taskArmed=false;
       window.__tutOpen=false; window.__tutDone1=false; window.__tutDone9=false; window.__tutDone16=false; window.__tutDone17=false;
@@ -1789,6 +1806,8 @@ document.addEventListener('visibilitychange',function(){
             st.task==='histDetails'?!!document.querySelector('.bc-history-entry:first-child details[open]'):
             st.task==='histNext'?!!document.querySelector('#bcHistoryBattles [data-history-page="battle:-1"]:not([disabled])'):
             st.task==='histFilter'?document.querySelector('#bcHistoryFilter')?.value==='w':
+            st.task==='fullTroopOut'?cur(S.t[0],'t',3)===0:
+            st.task==='fullHeroOut'?cur(S.h[1],'h',3)===0:
             st.task==='battleEnd'?!!taskBase&&!S.tm?.run&&!S.adv:false;
           if(taskArmed&&done){nextStep();return;}
         }
