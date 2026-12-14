@@ -22,4 +22,4 @@ Optional version-1 `influence` field: `{mode:'standard',table:{loss:2,draw:3,win
 
 ## Tutorial
 
-Chapter 3 version 2 retains the official scenario dice exercise and adds three explanatory mascot scenes after the battle. Custom scenario creation and file exchange are explained, not performed inside the tutorial; the real archive is not opened or modified. Manual acceptance testing covers the editor, archive, file exchange, both player roles, rewards, snapshots, official scenarios and tutorial isolation.
+Chapter 3 version 2 retains the official scenario dice exercise and adds three explanatory mascot scenes before the official scenario virtual dice exercise. Custom scenario creation and file exchange are explained, not performed inside the tutorial; the real archive is not opened or modified. Manual acceptance testing covers the editor, archive, file exchange, both player roles, rewards, snapshots, official scenarios and tutorial isolation.

@@ -1717,7 +1717,10 @@ document.addEventListener('visibilitychange',function(){
         if(!chapterDialogOpen){chapterDialogOpen=true;removeSpot();removeModal();}
         dialogs.forEach(raiseOverlay);
         var st=STEPS[window.__tutStep],top=dialogs.at(-1);
-        if(st?.dialogStep&&top.id!=='bcDiceModal'){
+        if(st?.dialogExplanation){
+          // Keep the real picker open but place the read-only mascot overlay above it.
+          if(!document.getElementById('tutOverlay'))renderModal();
+        }else if(st?.dialogStep&&top.id!=='bcDiceModal'){
           var box=top.querySelector('.mb'),target=box?.querySelector(st.sel);
           if(target){
             target.classList.add('bc-tut-dialog-target');

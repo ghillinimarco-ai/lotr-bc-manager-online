@@ -111,7 +111,7 @@ test('Tutorial repeated session starts fresh',()=>{let h=demoHarness();h.sandbox
 load('www/js/tutorial-chapters.js');
 const chapters=ctx.BCTutorialChapters;
 test('Tutorial catalogue contains seven distinct chapters',()=>{assert.equal(chapters.length,7);assert.equal(new Set(chapters.map(c=>c.id)).size,7)});
-test('Tutorial chapter numbering and version',()=>{chapters.forEach((c,i)=>{assert.equal(c.number,i+1);assert.equal(c.version,1);assert.ok(c.title&&c.description)})});
+test('Tutorial chapter numbering and version',()=>{chapters.forEach((c,i)=>{assert.equal(c.number,i+1);assert.equal(c.version,c.id==='battle'?2:1);assert.ok(c.title&&c.description)})});
 test('Only migrated chapters can be started',()=>eq(chapters.filter(c=>c.ready).map(c=>c.id),['company','characters','battle']));
 load('www/js/tutorial-fixtures.js');
 const fixtureUnit=()=>({model:'',name:'',g:{bw:Array(6).fill(''),aw:[]},xp:0});
@@ -199,7 +199,7 @@ test('Chapter task controls are enabled immediately on entry',()=>{
  const source=fs.readFileSync('www/js/tutorial.js','utf8');
  assert.ok(source.includes('taskArmed=!!(activeChapter&&STEPS[i]?.task)'));
 });
-test('Battle tutorial sequences rating, advantage, virtual dice and confirmation',()=>{const l=ctx.BCTutorialLessons.battle;const i=l.findIndex(s=>s.task==='battleStart');eq(Array.from(l.slice(i,i+5),s=>s.task),['battleStart','battleRating','battleAdvantage','battleDice','battleConfirm']);assert.ok(l[i+3].dialogAllow.includes('.bc-dice-trigger'));assert.equal(l.find(s=>s.task==='might').highlightParent,'.ctr,.cc')});
+test('Battle tutorial sequences rating, advantage, virtual dice and confirmation',()=>{const l=ctx.BCTutorialLessons.battle;const i=l.findIndex(s=>s.task==='battleStart');eq(Array.from(l.slice(i).filter(s=>s.task).slice(0,5),s=>s.task),['battleStart','battleRating','battleAdvantage','battleDice','battleConfirm']);assert.ok(l.find(s=>s.task==='battleDice').dialogAllow.includes('.bc-dice-trigger'));assert.equal(l.find(s=>s.task==='might').highlightParent,'.ctr,.cc')});
 test('Battle dice exercise permits only virtual dice and internal result transfer',()=>{const st=ctx.BCTutorialLessons.battle.find(s=>s.task==='battleDice');const el=target('[data-a="dice"]');const dialog={id:'advMdl',dataset:{tutorialDiceReady:'1'},contains:()=>true};assert.equal(guard.allowed({open:true,step:st,dialog,eventType:'click'},el),true);assert.equal(guard.allowed({open:true,step:st,dialog:{...dialog,dataset:{}},eventType:'click'},el),false)});
 test('Short offscreen tutorial targets are not treated as visible',()=>{const source=fs.readFileSync('www/js/tutorial.js','utf8');assert.ok(source.includes('vis>=Math.max(1,h-8)&&minT>=band.top-4&&maxB<=band.bottom+4'));assert.ok(!source.includes('vis>=h-26'))});
 test('Scenario selection shows selected name only in dropdown',()=>{const src=fs.readFileSync('www/js/post-battle.js','utf8');const dialog=src.slice(src.indexOf('function scenarioDialog(draft){'),src.indexOf('function scenarioHTML(){'));assert.ok(dialog.includes('usedDice=true;sel.value=name;syncScenarioButton(el);return;'));assert.ok(!dialog.includes('bcScenarioPreview'));assert.ok(!dialog.includes('scenarioGuide('));});
@@ -265,5 +265,6 @@ test('Troop and hero advancement no longer offer manual completion',()=>{const s
 test('Battle chapter includes custom scenario archive, editor and influence explanations',()=>{const l=ctx.BCTutorialLessons.battle;for(const title of ['I tuoi scenari personalizzati','Configura uno scenario','Influenza e storico'])assert.ok(l.some(s=>s.title===title&&s.mode==='modal'));assert.equal(ctx.BCTutorialChapters.find(c=>c.id==='battle').version,2)});
 test('Tutorial cannot import even identical scenarios',()=>{const h=libraryHarness();h.L.save(customSample());ctx.__tutOpen=true;try{assert.throws(()=>h.L.importText(CS.serialize(customSample())))}finally{ctx.__tutOpen=false}assert.equal(h.L.list().length,1)});
 test('Custom scenario is disabled in guided official scenario picker',()=>{const src=fs.readFileSync('www/js/post-battle.js','utf8');assert.ok(src.includes("if(custom)custom.disabled=true"));assert.ok(src.includes("if(draft&&!window.__tutOpen)"))});
+test('Custom scenario explanations precede virtual dice and block picker interaction',()=>{const l=ctx.BCTutorialLessons.battle,i=l.findIndex(s=>s.task==='battleDice'),steps=l.slice(i-3,i);eq(Array.from(steps,s=>s.title),['I tuoi scenari personalizzati','Configura uno scenario','Influenza e storico']);for(const st of steps){assert.equal(st.dialogExplanation,true);assert.equal(guard.allowed({open:true,step:st,dialog:{contains:()=>true},eventType:'click'},target('#bcScenarioSelect')),false)}});
 console.log('RULE TESTS: '+passed+' passed, '+failed+' failed');
 if(failed)process.exitCode=1;

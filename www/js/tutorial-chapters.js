@@ -41,6 +41,9 @@
  task('Avvia la battaglia','Premi Inizio battaglia per preparare la partita.','#endb','battleStart','battaglia'),
  {...task('Rating avversario','Inserisci un rating avversario superiore di almeno 30 punti al tuo e premi Conferma.','#advOpp','battleRating'),dialogStep:true,dialogAllow:'#advOpp,#advMdl [data-a="ok"]'},
  {...task('Vantaggio da rating','La compagnia con rating inferiore può ottenere un vantaggio. In questa esercitazione scegli Reroll, che concede due rilanci.','#advMdl [data-a="o:rr"]','battleAdvantage'),dialogStep:true,dialogAllow:'#advMdl [data-a="o:rr"]'},
+ {...modal('I tuoi scenari personalizzati','Nelle partite normali seleziona Scenario personalizzato e premi Personalizza scenario. Da I miei scenari puoi creare, modificare, duplicare, eliminare, importare o esportare scenari JSON. L’archivio è condiviso fra le tue armate, ma resta locale al dispositivo.'),dialogExplanation:true},
+ {...modal('Configura uno scenario','Nell’editor definisci nome, descrizione, fine partita, regole speciali e criteri PV fissi, progressivi, cumulativi o per turno. Assegna i criteri a entrambi i giocatori oppure a un ruolo. Verifica la simulazione e salva.'),dialogExplanation:true},
+ {...modal('Influenza e storico','Personalizza le ricompense in influenza con tre o cinque esiti. Gli esiti maggiori richiedono più del doppio dei PV avversari. Premi Gioca e scegli Attaccante o Difensore. Lo storico conserva una copia dello scenario. Questa spiegazione non modifica il tuo archivio reale.'),dialogExplanation:true},
  {...task('Come scegliere lo scenario','Puoi selezionarlo dal menu, inserire due D6 reali (tabella e scenario), oppure usare i dadi virtuali. Per questa prova premi Dadi virtuali.','#advMdl .bc-dice-trigger','battleDice'),dialogStep:true,dialogAllow:'#advMdl .bc-dice-trigger,#bcDiceModal [data-dice]'},
  {...task('Conferma lo scenario','I due dadi hanno determinato lo scenario. Consulta il risultato e premi Inizia battaglia.','#advMdl [data-a="ok"]','battleConfirm'),dialogStep:true,dialogAllow:'#advMdl [data-a="ok"]'},
  spot('Scenario e obiettivi','La scheda scenario contiene obiettivi, criteri dei punti vittoria, eventuali ricompense e avanzamenti bonus. Gli scenari ufficiali sono già configurati; gli scenari personalizzati si gestiscono separatamente.','.bc-scenario-guide','battaglia'),
@@ -54,9 +57,6 @@
  task('Conferma i punti vittoria','Premi Usa questi punteggi per trasferire il risultato al punteggio di partita.','[data-scenario-score-apply]','scoreApply','battaglia'),
  spot('Punteggio manuale','Puoi anche inserire direttamente i punti vittoria tuoi e dell’avversario. L’app calcola l’esito e l’influenza di base.','.scbox','battaglia'),
  task('Concludi la battaglia','Premi Concludi battaglia e conferma il risultato. L’app assegna l’esperienza e prepara il dopobattaglia.','#endb','battleEnd','battaglia'),
- modal('I tuoi scenari personalizzati','Nelle partite normali seleziona Scenario personalizzato e premi Personalizza scenario. Da I miei scenari puoi creare, modificare, duplicare, eliminare, importare o esportare scenari JSON. L’archivio è condiviso fra le tue armate, ma resta locale al dispositivo.'),
- modal('Configura uno scenario','Nell’editor definisci nome, descrizione, fine partita, regole speciali e criteri PV fissi, progressivi, cumulativi o per turno. Assegna i criteri a entrambi i giocatori oppure a un ruolo. Verifica la simulazione e salva.'),
- modal('Influenza e storico','Personalizza le ricompense in influenza con tre o cinque esiti. Gli esiti maggiori richiedono più del doppio dei PV avversari. Premi Gioca e scegli Attaccante o Difensore. Lo storico conserva una copia dello scenario. Questa spiegazione non modifica il tuo archivio reale.'),
  modal('Capitolo completato','Hai avviato e concluso una battaglia dimostrativa. Ferite, ricompense e avanzamenti saranno approfonditi nei capitoli successivi.')
  ]};
  window.BCTutorialLessons=Object.freeze(lessons);
