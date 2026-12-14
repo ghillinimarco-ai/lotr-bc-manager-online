@@ -19,6 +19,8 @@ il numero di esecuzione del workflow Build APK.
 
 ### Added
 
+- Remove duplicate scenario name below dice controls; the dropdown remains the single display of the selected scenario.
+
 - Simplify scenario selection for normal play and tutorial: display only the chosen scenario name, and place the virtual dice button after manual dice confirmation. Keep scenario objectives and scoring in the battle view.
 
 - Restore external animated mascot balloons for battle dialog lessons; fix short-target visibility calculation and retry PV scroll after layout settles.
