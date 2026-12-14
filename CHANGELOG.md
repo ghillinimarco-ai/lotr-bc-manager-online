@@ -19,6 +19,8 @@ il numero di esecuzione del workflow Build APK.
 
 ### Added
 
+- Step 19.4B: enable chapter 5 with guided troop D6 promotion, Path selection and hero 2D6 advancement using real procedures and isolated demo data. Fixed practice rolls only; two regression tests.
+
 - Step 19.4A: enable chapter 4 with guided troop injury, one-influence treatment, hero leg injury and post-battle explanations using isolated demo data and real injury procedures. Two regression tests.
 
 - Remove direct Promote to Hero button from normal troop cards; block direct promotion handler outside the isolated legacy tutorial. D6 advancement promotion remains available. Legacy tutorial compatibility retained until migration.

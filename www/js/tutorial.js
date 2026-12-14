@@ -1741,7 +1741,7 @@ document.addEventListener('visibilitychange',function(){
     function tutTick(){
       if(!window.__tutOpen)return;
       var i=window.__tutStep, st=STEPS[i];
-      if(activeChapter&&syncChapterDialog()&&!st?.dialogStep&&!['battleStart','troopInjury','troopCare','heroInjury'].includes(st?.task))return;
+      if(activeChapter&&syncChapterDialog()&&!st?.dialogStep&&!['battleStart','troopInjury','troopCare','heroInjury','advTroopOpen','advHeroOpen'].includes(st?.task))return;
       if(st&&st.mode==='spot'&&spotEls&&(st.scroll||st.half)&&visUntil&&Date.now()<visUntil){
         var tv=resolveTgts(st);
         if(tv.length&&ensureVisible(tv,st,false))layoutSpot();
@@ -1770,6 +1770,13 @@ document.addEventListener('visibilitychange',function(){
             ['troopInjuryNotice','troopCareNotice','heroInjuryNotice'].includes(st.task)?!document.querySelector('#injMdl'):
             st.task==='troopCare'?!!document.querySelector('#injMdl [data-a="heal"]'):
             st.task==='troopCareApply'?!!S.t[0]&&!S.t[0].injSkip&&!S.t[0].miss:
+            st.task==='advTroopOpen'?!!document.querySelector('#bcTroopRoll'):
+            st.task==='advTroopRoll'?!!document.querySelector('#bcTroopModal [data-troop-advance="hero"]'):
+            st.task==='advPromote'?!!document.querySelector('#bcHeroPath'):
+            st.task==='advPath'?S.h.length===4&&S.t.length===2&&!document.querySelector('#bcPathModal'):
+            st.task==='advHeroOpen'?!!document.querySelector('#bcHeroRoll0'):
+            st.task==='advHeroRoll'?!!document.querySelector('#bcHeroAdvanceModal .bc-hero-options'):
+            st.task==='advHeroApply'?BCAdvancement.pending(S.h[0])===0&&!document.querySelector('#bcHeroAdvanceModal'):
             st.task==='battleEnd'?!!taskBase&&!S.tm?.run&&!S.adv:false;
           if(taskArmed&&done){nextStep();return;}
         }

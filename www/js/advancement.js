@@ -714,6 +714,7 @@
                     return;
                 }
 
+                if(window.__tutChapter==='advancement'&&value!==6){toast('Per questa prova scegli 6.');return;}
                 unit.advTroopRoll = value;
 
                 if (!save()) {
@@ -1125,6 +1126,7 @@
                     }
                     values[idx]=v;
                 }
+                if(window.__tutChapter==='advancement'&&(values[0]!==6||values[1]!==9)){toast('Per questa prova scegli 6 e 9.');return;}
                 if(commitHeroChange(unit,()=>{
                     unit.advHeroRolls={path:unit.path,values};return true;
                 }))openHeroAdvancement(unit);

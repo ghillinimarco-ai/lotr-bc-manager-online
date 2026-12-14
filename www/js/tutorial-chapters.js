@@ -8,7 +8,7 @@
  ['advancement','Esperienza e avanzamenti','Dadi virtuali, promozioni e Path'],
  ['recruitment','Recluta nuovi guerrieri','Reinforcement Chart, Special Chart e limiti'],
  ['campaign','La tua campagna','Storico, statistiche, salvataggi e backup']
- ].map(([id,title,description],i)=>Object.freeze({id,title,description,number:i+1,version:id==='battle'?2:1,ready:i<4}));
+ ].map(([id,title,description],i)=>Object.freeze({id,title,description,number:i+1,version:id==='battle'?2:1,ready:i<5}));
  const modal=(title,body)=>({mode:'modal',title,body});
  const spot=(title,body,sel,tab)=>({mode:'spot',advance:'next',title,body,sel,autoTab:tab,scroll:'center',gap:12});
  const dialogControls={faction:'.bcui-dialog button,.mdl [data-q]',command:'#bcCommandModal select,#bcCommandModal [data-command-action]',battleStart:'#advMdl #advOpp,#advMdl [data-a="ok"],#advMdl [data-a="no"],#advMdl [data-a="o:rr"],#advMdl #bcScenarioSelect,#advMdl #bcScenarioTable,#advMdl #bcScenarioRoll,#advMdl [data-a="dice"],#advMdl .bc-dice-trigger,#bcDiceModal [data-dice]'};
@@ -74,6 +74,20 @@
  spot('Influenza disponibile','L’influenza guadagnata in battaglia può essere spesa per cure, reclute ed equipaggiamenti.','input[data-p="infl"]','panoramica'),
  modal('Ricompense dello scenario','Alcuni scenari ufficiali conferiscono ricompense specifiche, ad esempio equipaggiamento gratuito o un modificatore al reclutamento. Verifica le ricompense disponibili nella tua compagnia.'),
  modal('Capitolo completato','Hai risolto le ferite della truppa e dell’eroe e curato la truppa. Nel prossimo capitolo vedremo esperienza, avanzamenti e promozioni.')
+ ],
+ advancement:[
+ modal('Esperienza e avanzamenti','Ogni 5 XP maturi un avanzamento. Lo scudo lampeggiante indica che devi risolverlo prima della prossima battaglia. Questa compagnia dimostrativa ha due avanzamenti pendenti.'),
+ task('Avanzamento della truppa','Tocca lo scudo lampeggiante della prima truppa.','[data-lv="t.0"]','advTroopOpen','truppe'),
+ {...task('Tiro della truppa','Con un D6 puoi ottenere nessun cambiamento, una promozione di profilo o la possibilità di diventare eroe. Per questa prova scegli 6 e conferma.','#bcTroopRoll','advTroopRoll'),dialogStep:true,dialogAllow:'#bcTroopRoll,#bcTroopModal [data-troop-advance="roll"]'},
+ {...task('Promuovi a eroe','Il risultato 6 permette di scegliere la promozione a eroe. Premi Promuovi a eroe.','#bcTroopModal [data-troop-advance="hero"]','advPromote'),dialogStep:true,dialogAllow:'#bcTroopModal [data-troop-advance="hero"]'},
+ {...task('Scegli il Path','Scegli un Path a piacere e conferma la promozione. Il nuovo eroe riceve 1 Might, 1 Will e 1 Fate.','#bcHeroPath','advPath'),dialogStep:true,dialogAllow:'#bcHeroPath,#bcPathModal [data-path-action="confirm"]'},
+ modal('Un nuovo eroe','La truppa è stata trasferita nella sezione eroi con il suo profilo e il Path scelto. Gli avanzamenti vengono consumati solo quando risolti.'),
+ task('Avanzamento di un eroe','Apri lo scudo lampeggiante del primo eroe, Aldor. Il suo Path è Combat.','[data-lv="h.0"]','advHeroOpen','eroi'),
+ {...task('Due risultati da 2D6','Per ogni avanzamento di un eroe inserisci due risultati da 2D6. Per questa prova scegli 6 e 9, poi premi Conferma risultati.','#bcHeroRoll0','advHeroRoll'),dialogStep:true,dialogAllow:'#bcHeroRoll0,#bcHeroRoll1,#bcHeroAdvanceModal [data-hero-advance="confirm-rolls"]'},
+ {...task('Scegli un miglioramento','I risultati disponibili dipendono dal Path e dai limiti delle caratteristiche. Scegli un miglioramento da uno dei due risultati e premi Applica risultato.','#bcHeroAdvanceModal .bc-hero-options','advHeroApply'),dialogStep:true,dialogAllow:'#bcHeroAdvanceModal .bc-hero-option,#bcHeroAdvanceModal [data-hero-advance^="apply:"]'},
+ spot('Caratteristiche aggiornate','Il miglioramento è stato applicato automaticamente. Il rating e lo scudo del personaggio si aggiornano.','[data-lv="h.0"]','eroi'),
+ modal('Dadi virtuali e limiti','Nelle partite normali puoi usare i dadi virtuali al posto di quelli reali. Se un risultato è esaurito, il motore richiede un nuovo tiro. Alcuni esiti consentono di conservare anche il secondo risultato.'),
+ modal('Capitolo completato','Hai promosso una truppa a eroe, scelto un Path e risolto un avanzamento eroe. La compagnia reale non è stata modificata.')
  ]
  };
  window.BCTutorialLessons=Object.freeze(lessons);

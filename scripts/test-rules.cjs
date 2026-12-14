@@ -112,7 +112,7 @@ load('www/js/tutorial-chapters.js');
 const chapters=ctx.BCTutorialChapters;
 test('Tutorial catalogue contains seven distinct chapters',()=>{assert.equal(chapters.length,7);assert.equal(new Set(chapters.map(c=>c.id)).size,7)});
 test('Tutorial chapter numbering and version',()=>{chapters.forEach((c,i)=>{assert.equal(c.number,i+1);assert.equal(c.version,c.id==='battle'?2:1);assert.ok(c.title&&c.description)})});
-test('Only migrated chapters can be started',()=>eq(chapters.filter(c=>c.ready).map(c=>c.id),['company','characters','battle','aftermath']));
+test('Only migrated chapters can be started',()=>eq(chapters.filter(c=>c.ready).map(c=>c.id),['company','characters','battle','aftermath','advancement']));
 load('www/js/tutorial-fixtures.js');
 const fixtureUnit=()=>({model:'',name:'',g:{bw:Array(6).fill(''),aw:[]},xp:0});
 const fixtures=ctx.BCTutorialFixturesFactory({fresh:()=>({bc:'',h:[],t:[],infl:0}),newH:fixtureUnit,newT:fixtureUnit,gear:()=>['Shield'],pending:(u,n)=>{u.advPending=n},theme:noop});
@@ -269,5 +269,7 @@ test('Custom scenario explanations precede virtual dice and block picker interac
 test('Manual troop promotion is restricted to legacy tutorial; automatic promotion remains',()=>{const cards=fs.readFileSync('www/js/cards.js','utf8'),app=fs.readFileSync('www/js/app.js','utf8'),adv=fs.readFileSync('www/js/advancement.js','utf8');assert.ok(cards.includes("window.__tutOpen&&!window.__tutChapter&&id[0]==='t'"));assert.ok(app.includes('if(!window.__tutOpen||window.__tutChapter)return;'));assert.ok(adv.includes('openHeroPromotion(unit, true)'))});
 test('Aftermath tutorial orders injury, treatment and hero injury tasks',()=>{const l=ctx.BCTutorialLessons.aftermath;eq(Array.from(l.filter(s=>s.task),s=>s.task),['troopInjury','troopInjuryRoll','troopInjuryNotice','troopCare','troopCareApply','troopCareNotice','heroInjury','heroInjuryRoll','heroInjuryNotice']);assert.equal(l.find(s=>s.task==='troopCareApply').dialogAllow,'#injMdl [data-a="heal"]')});
 test('Aftermath tutorial permits only guided injury roll fields',()=>{const st=ctx.BCTutorialLessons.aftermath.find(s=>s.task==='troopInjuryRoll');const dialog={contains:()=>true};assert.equal(guard.allowed({open:true,step:st,dialog},target(st.dialogAllow)),true);assert.equal(guard.allowed({open:true,step:st,dialog},target('[data-a="no"]')),false)});
+test('Advancement chapter guides troop promotion and hero advancement',()=>{const l=ctx.BCTutorialLessons.advancement;eq(Array.from(l.filter(s=>s.task),s=>s.task),['advTroopOpen','advTroopRoll','advPromote','advPath','advHeroOpen','advHeroRoll','advHeroApply']);assert.ok(l.find(s=>s.task==='advHeroRoll').dialogAllow.includes('#bcHeroRoll1'))});
+test('Advancement chapter permits only the promotion path controls',()=>{const st=ctx.BCTutorialLessons.advancement.find(s=>s.task==='advPath'),dialog={contains:()=>true};assert.equal(guard.allowed({open:true,step:st,dialog},target(st.dialogAllow)),true);assert.equal(guard.allowed({open:true,step:st,dialog},target('[data-path-action="cancel"]')),false)});
 console.log('RULE TESTS: '+passed+' passed, '+failed+' failed');
 if(failed)process.exitCode=1;
