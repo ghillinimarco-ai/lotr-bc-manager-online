@@ -190,7 +190,7 @@ function scenarioDialog(draft){
  if(action!=='ok'&&action!=='skip')return;
  if(window.__tutChapter==='battle'&&(action!=='ok'||sel.value==='Scenario personalizzato'||el.dataset.tutorialDiceReady!=='1'||!usedDice))return toast('Per questa esercitazione scegli uno scenario ufficiale.');
  if(action==='ok'&&!names.includes(sel.value))return toast('Scegli uno scenario oppure prosegui senza scenario.');
- if(action==='ok'&&sel.value==='Scenario personalizzato'&&window.BCScenarioEditor){closeM();BCScenarioEditor.open({draft,onBack:function(next){if(S===armyData&&S.adv===adv)scenarioDialog(next)}});return;}
+ if(action==='ok'&&sel.value==='Scenario personalizzato'&&window.BCScenarioLibraryUI){closeM();BCScenarioLibraryUI.open({draft,onBack:function(next){if(S===armyData&&S.adv===adv)scenarioDialog(next)}});return;}
  var oldReward=S.scenarioRewards;
  adv.scenario=action==='skip'?'':sel.value;adv.scenarioChosen=true;adv.scenarioBonus={};adv.blessingActive=reward.blessing||'';
  S.scenarioRewards={...reward};delete S.scenarioRewards.rendezvous;if(action==='ok'&&usedDice)delete S.scenarioRewards.vantage;

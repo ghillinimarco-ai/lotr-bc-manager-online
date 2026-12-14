@@ -3,7 +3,7 @@
  'use strict';
  const C=window.BCCustomScenarios;
  function blank(){return {format:C.FORMAT,version:C.VERSION,id:'scenario-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,10),name:'',description:'',ending:{type:'turns',turns:8},criteria:[{label:'',type:'fixed',side:'both',points:3}],rules:''}}
- function open({draft,onBack}={}){
+ function open({draft,onBack,onSave,existing=false}={}){
   if(window.__tutOpen)return;
   if(document.getElementById('bcScenarioEditor'))return;
   let data=draft?JSON.parse(JSON.stringify(draft)):blank();
@@ -24,7 +24,7 @@
    wrap.append(el);parent.append(wrap);return el;
   }
   const header=node('header',undefined,'bc-se-heading'),heading=node('h3','Editor scenario');heading.id='bcScenarioEditorTitle';header.append(heading);box.append(header);
-  box.append(node('p','Crea una bozza. In questa versione puoi compilarla e verificarla; archivio e utilizzo in battaglia saranno attivati nei prossimi step.','mu'));
+  box.append(node('p','Configura e verifica lo scenario, quindi salvalo nell’archivio. L’utilizzo in battaglia sarà attivato nei prossimi step.','mu'));
   const general=node('section',undefined,'bc-se-section');general.append(node('h4','Informazioni generali'));box.append(general);
   field(general,'Nome scenario',data.name,v=>data.name=v,{maxLength:120});
   field(general,'Descrizione',data.description,v=>data.description=v,{long:true,maxLength:8000});
@@ -82,9 +82,10 @@
    preview.append(table,total,button('Azzera simulazione',()=>{previewKey='';renderSimulation()}));update();
   }
   const foot=node('div',undefined,'bc-se-row');box.append(foot);
-  const back=button('Torna alla scelta',()=>{overlay.remove();if(onBack)onBack(data)});
+  const back=button('Torna all’archivio',()=>{overlay.remove();if(onBack)onBack(existing?null:data)});
   const verify=button('Verifica bozza',()=>{try{C.normalize(data);refresh();status.textContent+=' · Bozza valida. Non ancora salvata.'}catch(e){status.textContent=e.message;status.dataset.valid='0'}},true);
-  foot.append(back,verify);
+  const store=button('Salva scenario',()=>{try{const saved=BCScenarioLibrary.save(data,{replace:existing});overlay.remove();onSave?.(saved)}catch(e){status.textContent='Salvataggio non riuscito: '+e.message;status.dataset.valid='0'}},true);
+  foot.append(back,verify,store);
   function refresh(){try{const m=C.maxima(data);status.textContent='PV massimi · Attaccante '+m.attacker+' · Difensore '+m.defender+(m.attacker!==m.defender?' · Attenzione: massimi differenti':'');status.dataset.valid='1'}catch(e){status.textContent='Bozza da completare: '+e.message;status.dataset.valid='0'}renderSimulation()}
   renderEnding();renderCriteria();refresh();document.body.append(overlay);box.querySelector('input')?.focus();
  }

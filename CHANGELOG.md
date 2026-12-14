@@ -19,6 +19,8 @@ il numero di esecuzione del workflow Build APK.
 
 ### Added
 
+- Step 19.3D: independent local scenario archive, create/edit/duplicate/delete, explicit overwrite and deletion protection, corruption and storage error handling. Eight regression tests. Battle use and file exchange follow in later steps.
+
 - Step 19.3C: labeled scoring options, role-aware live score simulator and reset in custom scenario editor; fix obsolete picker regression assertion from 19.3B. Four new tests.
 
 - Step 19.3B: responsive draft editor with scenario details, ending types, four scoring criterion types, role-specific maxima, validation and return to scenario picker. Drafts are not yet persisted or playable; official scenarios unchanged.

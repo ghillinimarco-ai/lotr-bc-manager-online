@@ -82,7 +82,9 @@ const SHELL=[
     'js/tutorial.js',
     'js/interface-guards.js',
     'js/custom-scenarios.js',
+    'js/custom-scenario-library.js',
     'js/custom-scenario-editor.js',
+    'js/custom-scenario-library-ui.js',
     'js/post-battle.js',
     'js/storage-ui.js',
 'js/pwa-update.js'
