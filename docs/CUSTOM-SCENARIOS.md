@@ -1,0 +1,9 @@
+# Custom scenarios — version 1
+
+The model is plain JSON with format `bc-custom-scenario` and version 1. Required fields: id, name, description, ending, criteria, rules. The model is independent of army data. Normalization returns a fresh object containing only supported fields. Text is plain text; the future UI must render it with textContent or escape it.
+
+Ending types: turns (turns), quarter, broken (d6 threshold), objective (text), custom (text). These describe tabletop conditions, not automated game termination.
+
+Criteria have label, side (both, attacker, defender), type. Fixed uses points; progressive uses increasing levels with labels and points; cumulative and perTurn use points and limit. Zero is always an available score. Levels are alternatives, not additive. Scoring takes one pair of values per criterion and a player role; ineligible sides must have zero. Maxima are calculated separately for attacker and defender. Balance warnings will be advisory. Numeric and text bounds are technical safeguards rather than official game rules.
+
+The initial implementation provides validation and calculation only. Future steps add the editor, persistent library, versioned import/export, battle integration and snapshots in history. Official scenarios remain unchanged.
