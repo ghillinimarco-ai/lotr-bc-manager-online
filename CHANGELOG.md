@@ -19,6 +19,8 @@ il numero di esecuzione del workflow Build APK.
 
 ### Added
 
+- Custom scenarios: hide dice controls on custom selection; configurable 3/5-outcome base influence rewards, strict greater-than-double threshold, backward-compatible defaults, live editor simulation, battle preview and history. Rating bonuses unchanged. Eight tests.
+
 - Step 19.3F: play saved custom scenarios with attacker/defender role, validated guided scoring, independent scenario snapshots in active battle and history, backup validation; official rewards remain separate. Four regression tests.
 
 - Step 19.3E: single scenario and whole archive JSON import/export, reuse Android native save/share, validate entire file before writing, skip identical entries and preserve conflicting entries as new copies. Eight regression checks.

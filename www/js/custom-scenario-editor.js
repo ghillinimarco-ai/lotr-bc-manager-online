@@ -2,7 +2,7 @@
 (function(){
  'use strict';
  const C=window.BCCustomScenarios;
- function blank(){return {format:C.FORMAT,version:C.VERSION,id:'scenario-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,10),name:'',description:'',ending:{type:'turns',turns:8},criteria:[{label:'',type:'fixed',side:'both',points:3}],rules:''}}
+ function blank(){return {format:C.FORMAT,version:C.VERSION,id:'scenario-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,10),name:'',description:'',ending:{type:'turns',turns:8},criteria:[{label:'',type:'fixed',side:'both',points:3}],rules:'',influence:C.normalizeInfluence()}}
  function open({draft,onBack,onSave,existing=false}={}){
   if(window.__tutOpen)return;
   if(document.getElementById('bcScenarioEditor'))return;
@@ -16,7 +16,7 @@
    const wrap=node('label',undefined,'bc-se-field');wrap.append(node('span',label));
    const el=node(options.choices?'select':options.long?'textarea':'input');
    if(options.choices){for(const [v,title] of options.choices){const o=node('option',title);o.value=v;el.append(o)}}
-   else if(options.numeric){el.type='number';el.min=options.min||1;el.max=options.max||1000;el.step='1';el.inputMode='numeric'}
+   else if(options.numeric){el.type='number';el.min=options.min??1;el.max=options.max||1000;el.step='1';el.inputMode='numeric'}
    else if(!options.long)el.type='text';
    if(options.long)el.rows=3;
    if(options.maxLength)el.maxLength=options.maxLength;
@@ -55,6 +55,20 @@
   }
   const rules=node('section',undefined,'bc-se-section');rules.append(node('h4','Regole speciali'));box.append(rules);
   field(rules,'Testo libero',data.rules,v=>data.rules=v,{long:true,maxLength:12000});
+  const influence=node('section',undefined,'bc-se-section');influence.append(node('h4','Ricompensa in punti influenza'));box.append(influence);
+  data.influence=C.normalizeInfluence(data.influence);
+  const influenceFields=node('div');
+  field(influence,'Sistema di esiti',data.influence.mode,v=>{
+   const t=data.influence.table;
+   data.influence={mode:v,table:v==='extended'?{majorLoss:t.majorLoss??0,loss:t.loss,draw:t.draw,win:t.win,majorWin:t.majorWin??6}:{loss:t.loss,draw:t.draw,win:t.win}};
+   renderInfluence();
+  },{choices:[['standard','3 esiti'],['extended','5 esiti']]});
+  influence.append(node('p','Gli esiti maggiori richiedono più del doppio dei PV avversari. Esattamente il doppio vale come esito ordinario; 0–0 è pareggio. I vantaggi da rating restano aggiuntivi.','mu'),influenceFields);
+  function renderInfluence(){
+   influenceFields.replaceChildren();
+   const labels={majorLoss:'Sconfitta maggiore',loss:'Sconfitta',draw:'Pareggio',win:'Vittoria',majorWin:'Vittoria maggiore'};
+   for(const k of Object.keys(labels))if(Object.prototype.hasOwnProperty.call(data.influence.table,k))field(influenceFields,labels[k],data.influence.table[k],v=>data.influence.table[k]=v,{numeric:true,min:0,max:1000});
+  }
   const status=node('div',undefined,'bc-se-status');status.setAttribute('role','status');box.append(status);
   const simulation=node('section',undefined,'bc-se-section bc-se-simulation');box.append(simulation);
   simulation.append(node('h4','Simulazione dei punti vittoria'),node('p','Verifica le combinazioni dei PV senza modificare la bozza o una battaglia.','mu'));
@@ -63,13 +77,13 @@
   function renderSimulation(){
    let s;
    try{s=C.normalize(data)}catch(e){if(previewKey!=='invalid'){previewKey='invalid';preview.replaceChildren(node('p','Completa i campi richiesti per provare il punteggio.','mu'))}return}
-   const key=JSON.stringify(s.criteria);
+   const key=JSON.stringify([s.criteria,s.influence]);
    if(key===previewKey)return;
    previewKey=key;previewValues=s.criteria.map(()=>[0,0]);preview.replaceChildren();
    const table=node('div',undefined,'bc-se-score-grid');
    for(const label of ['Criterio','Attaccante','Difensore'])table.append(node('strong',label));
    const total=node('div',undefined,'bc-se-score-total');
-   function update(){const v=C.totals(s,previewValues,'attacker');total.textContent='Risultato simulato: '+v[0]+' – '+v[1]+' PV · '+(v[0]===v[1]?'Pareggio':v[0]>v[1]?'Vittoria attaccante':'Vittoria difensore')}
+   function update(){const v=C.totals(s,previewValues,'attacker');const r=C.resolveInfluence(s.influence,v[0],v[1]),q=C.resolveInfluence(s.influence,v[1],v[0]);total.textContent='Risultato simulato: '+v[0]+' – '+v[1]+' PV · Attaccante: '+r.label+' (+'+r.influence+' influenza) · Difensore: '+q.label+' (+'+q.influence+' influenza)'}
    s.criteria.forEach((c,i)=>{
     table.append(node('span',c.label));
     ['attacker','defender'].forEach((role,j)=>{
@@ -87,7 +101,7 @@
   const store=button('Salva scenario',()=>{try{const saved=BCScenarioLibrary.save(data,{replace:existing});overlay.remove();onSave?.(saved)}catch(e){status.textContent='Salvataggio non riuscito: '+e.message;status.dataset.valid='0'}},true);
   foot.append(back,verify,store);
   function refresh(){try{const m=C.maxima(data);status.textContent='PV massimi · Attaccante '+m.attacker+' · Difensore '+m.defender+(m.attacker!==m.defender?' · Attenzione: massimi differenti':'');status.dataset.valid='1'}catch(e){status.textContent='Bozza da completare: '+e.message;status.dataset.valid='0'}renderSimulation()}
-  renderEnding();renderCriteria();refresh();document.body.append(overlay);box.querySelector('input')?.focus();
+  renderEnding();renderCriteria();renderInfluence();refresh();document.body.append(overlay);box.querySelector('input')?.focus();
  }
  window.BCScenarioEditor=Object.freeze({open,blank});
 })();

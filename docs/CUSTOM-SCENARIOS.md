@@ -15,3 +15,7 @@ Single scenario files use the version 1 scenario format. Archive files use `bc-c
 ## Battle integration
 
 The active battle uses the internal scenario marker `Scenario personalizzato` plus an independent `customScenario` object containing a normalized definition and player role. This prevents official reward rules from triggering on custom names. Score rows are validated against the definition and role. The history preserves the definition and role even if the library entry is modified or deleted. Ending conditions and special rules remain descriptive; no automatic custom reward or termination engine is introduced.
+
+## Custom influence
+
+Optional version-1 `influence` field: `{mode:'standard',table:{loss:2,draw:3,win:4}}` (default for existing files). Extended mode additionally requires `majorLoss` and `majorWin`. All values are non-negative integers up to 1000. Major outcomes require strictly more than twice the opposing score; exact double is ordinary, 0–0 is a draw. Base scenario reward replaces standard 2/3/4; rating bonuses remain additional. Snapshot retains table; history derives the outcome and base reward from the saved final score.

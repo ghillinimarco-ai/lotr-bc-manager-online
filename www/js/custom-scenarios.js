@@ -35,13 +35,28 @@
   }
   return {label,side,type,points:int(v.points,1,1000,'PV per unità'),limit:int(v.limit,1,100,'Limite')};
  }
+ function normalizeInfluence(v){
+  if(v===undefined)return {mode:'standard',table:{loss:2,draw:3,win:4}};
+  if(!record(v)||!record(v.table))fail('Tabella influenza non valida');
+  const mode=choice(v.mode,['standard','extended'],'Modalità influenza');
+  const keys=mode==='extended'?['majorLoss','loss','draw','win','majorWin']:['loss','draw','win'];
+  const table={};for(const k of keys)table[k]=int(v.table[k],0,1000,'Influenza '+k);
+  return {mode,table};
+ }
+ function resolveInfluence(v,m,o){
+  const cfg=normalizeInfluence(v);int(m,0,Number.MAX_SAFE_INTEGER,'PV propri');int(o,0,Number.MAX_SAFE_INTEGER,'PV avversari');
+  let key=m===o?'draw':m>o?'win':'loss';
+  if(cfg.mode==='extended'){if(m>2*o)key='majorWin';else if(o>2*m)key='majorLoss'}
+  const labels={majorLoss:'Sconfitta maggiore',loss:'Sconfitta',draw:'Pareggio',win:'Vittoria',majorWin:'Vittoria maggiore'};
+  return {key,label:labels[key],influence:cfg.table[key]};
+ }
  function normalize(v){
   if(!record(v)||v.format!==FORMAT||v.version!==VERSION)fail('Formato o versione scenario non supportati');
   const id=str(v.id,100,'ID',true);if(!/^[a-zA-Z0-9_-]+$/.test(id))fail('ID scenario non valido');
   const name=str(v.name,120,'Nome',true);
   if(!Array.isArray(v.criteria)||v.criteria.length<1||v.criteria.length>50)fail('Inserisci da 1 a 50 criteri');
   const criteria=v.criteria.map(criterion);
-  return {format:FORMAT,version:VERSION,id,name,description:str(v.description,8000,'Descrizione'),ending:ending(v.ending),criteria,rules:str(v.rules,12000,'Regole speciali')};
+  return {format:FORMAT,version:VERSION,id,name,description:str(v.description,8000,'Descrizione'),ending:ending(v.ending),criteria,rules:str(v.rules,12000,'Regole speciali'),influence:normalizeInfluence(v.influence)};
  }
  function maxPoints(c){return c.type==='progressive'?c.levels[c.levels.length-1].points:c.type==='fixed'?c.points:c.points*c.limit}
  function maxima(v){
@@ -90,5 +105,5 @@
   return normalize(JSON.parse(json));
  }
  function serialize(v){return JSON.stringify(normalize(v),null,2)}
- window.BCCustomScenarios=Object.freeze({VERSION,FORMAT,normalize,allowedPoints,scoreOptions,maxima,totals,battleSnapshot,battleTotals,parse,serialize});
+ window.BCCustomScenarios=Object.freeze({VERSION,FORMAT,normalize,allowedPoints,scoreOptions,maxima,totals,battleSnapshot,battleTotals,normalizeInfluence,resolveInfluence,parse,serialize});
 })();

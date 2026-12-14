@@ -197,6 +197,7 @@ function scenarioDialog(draft){
  if(S!==armyData||S.adv!==adv)return;
  var sel=el.querySelector('#bcScenarioSelect');
  if(action==='dice'){
+  if(sel.value==='Scenario personalizzato')return;
   var raw=Number(el.querySelector('#bcScenarioRoll').value),mod=Number(el.querySelector('#bcVantage')?.value||0);
   if(!Number.isInteger(raw)||raw<1||raw>6||![-1,0,1].includes(mod)||raw+mod<1||raw+mod>6)return toast('Risultato modificato non valido.');
   var name=scenarioFromDice(Number(el.querySelector('#bcScenarioTable').value),raw+mod);
@@ -221,10 +222,18 @@ function scenarioDialog(draft){
  if(!save()){S.scenarioRewards=oldReward;delete adv.scenario;delete adv.scenarioChosen;delete adv.scenarioBonus;delete adv.blessingActive;return toast('Scenario non salvato.')}
  closeM();startTimer();
  });
- function syncScenarioButton(el){el.querySelector('[data-a="ok"]').textContent=el.querySelector('#bcScenarioSelect').value==='Scenario personalizzato'?'Personalizza scenario':'Inizia battaglia';}
+ function syncScenarioButton(el){
+  const custom=el.querySelector('#bcScenarioSelect').value==='Scenario personalizzato';
+  el.querySelector('[data-a="ok"]').textContent=custom?'Personalizza scenario':'Inizia battaglia';
+  const controls=[el.querySelector('#bcScenarioTable')?.closest('.two'),el.querySelector('#bcVantage')?.closest('label'),el.querySelector('[data-a="dice"]')?.closest('.advrow'),el.querySelector('.bc-dice-launcher')];
+  for(const node of controls)if(node)node.style.display=custom?'none':'';
+  for(const id of ['bcScenarioTable','bcScenarioRoll','bcVantage']){const field=el.querySelector('#'+id);if(field){field.disabled=custom;if(custom)field.value=id==='bcVantage'?'0':''}}
+  for(const selector of ['[data-a="dice"]','.bc-dice-trigger']){const btn=el.querySelector(selector);if(btn)btn.disabled=custom}
+ }
  o.querySelector('#bcScenarioSelect').addEventListener('change',function(){usedDice=false;syncScenarioButton(o)});
  if(draft)o.querySelector('#bcScenarioSelect').value='Scenario personalizzato';syncScenarioButton(o);
  if(window.BCDice)BCDice.attach(o,[{selector:'#bcScenarioTable',count:1},{selector:'#bcScenarioRoll',count:1}]);
+ syncScenarioButton(o);
 }
 function scenarioHTML(){
  var a=S.adv;if(!a||!a.scenario||!a.scenarioChosen||(window.__tutOpen&&!window.__tutChapter))return '';
@@ -727,8 +736,8 @@ return r};
   '<section id="bcHistoryBattles"><div class="card bc-history-toolbar"><h3>Battaglie</h3><label for="bcHistoryFilter">Esito</label><select id="bcHistoryFilter">'+[['all','Tutte'],['w','Vittorie'],['d','Pareggi'],['l','Sconfitte']].map(([k,l])=>'<option value="'+k+'" '+(state.filter===k?'selected':'')+'>'+l+'</option>').join('')+'</select><small>'+filtered.length+' / '+rows.length+' battaglie</small></div><div class="bc-history-battle-grid">'+
   (p.rows.length?p.rows.map((v,i)=>{
    const score=Array.isArray(v.score)?v.score:[0,0],units=Array.isArray(v.units)?v.units.filter(u=>u&&typeof u==='object'):[],mvp=units.filter(u=>u.mvp).map(u=>u.name),out=units.filter(u=>u.out).map(u=>u.name);
-   const result=v.result==='w'?'Vittoria':v.result==='d'?'Pareggio':'Sconfitta';
-   return '<section class="card bc-history-entry"><div class="bc-history-head"><div><small>'+esc(date(v.date))+'</small><h3>'+esc(v.scenario)+'</h3></div><b class="bc-history-result '+(v.result==='w'?'win':v.result==='l'?'loss':'draw')+'">'+result+'</b></div><div class="bc-history-score">'+num(score[0])+' – '+num(score[1])+'</div><p>Rating: '+num(v.rating)+' / '+(v.opponentRating==null?'—':num(v.opponentRating))+' · Durata: '+fmt(Math.max(0,num(v.duration)))+'</p><p>Influenza: +'+num(v.influence)+' · XP: +'+num(v.xp)+'</p><p>MVP: '+esc(mvp.join(', ')||'—')+'</p><details><summary>Dettagli della battaglia</summary>'+(v.customScenario?'<p>Scenario personalizzato · '+(v.customScenario.role==='attacker'?'Attaccante':'Difensore')+'</p><p>'+esc(v.customScenario.definition.description)+'</p>':'')+'<p>Fuori combattimento: '+esc(out.join(', ')||'Nessuno')+'</p>'+units.map(u=>'<div class="ro"><span style="flex:1">'+esc(u.name)+' <small>'+esc(u.model)+'</small></span><b>+'+num(u.xp)+' XP'+(u.advances?' · '+num(u.advances)+' avanz.':'')+'</b></div>').join('')+'</details></section>';
+   const result=v.customScenario?BCCustomScenarios.resolveInfluence(v.customScenario.definition.influence,score[0],score[1]).label:v.result==='w'?'Vittoria':v.result==='d'?'Pareggio':'Sconfitta';
+   return '<section class="card bc-history-entry"><div class="bc-history-head"><div><small>'+esc(date(v.date))+'</small><h3>'+esc(v.scenario)+'</h3></div><b class="bc-history-result '+(v.result==='w'?'win':v.result==='l'?'loss':'draw')+'">'+result+'</b></div><div class="bc-history-score">'+num(score[0])+' – '+num(score[1])+'</div><p>Rating: '+num(v.rating)+' / '+(v.opponentRating==null?'—':num(v.opponentRating))+' · Durata: '+fmt(Math.max(0,num(v.duration)))+'</p><p>Influenza: +'+num(v.influence)+' · XP: +'+num(v.xp)+'</p><p>MVP: '+esc(mvp.join(', ')||'—')+'</p><details><summary>Dettagli della battaglia</summary>'+(v.customScenario?'<p>Scenario personalizzato · '+(v.customScenario.role==='attacker'?'Attaccante':'Difensore')+'</p><p>Influenza base scenario: +'+BCCustomScenarios.resolveInfluence(v.customScenario.definition.influence,score[0],score[1]).influence+'</p><p>'+esc(v.customScenario.definition.description)+'</p>':'')+'<p>Fuori combattimento: '+esc(out.join(', ')||'Nessuno')+'</p>'+units.map(u=>'<div class="ro"><span style="flex:1">'+esc(u.name)+' <small>'+esc(u.model)+'</small></span><b>+'+num(u.xp)+' XP'+(u.advances?' · '+num(u.advances)+' avanz.':'')+'</b></div>').join('')+'</details></section>';
   }).join(''):'<section class="card"><p class="mu">'+(rows.length?'Nessuna battaglia per questo filtro.':'Nessuna battaglia registrata. Le prossime partite concluse verranno salvate automaticamente.')+'</p></section>')+'</div>'+pager(p,'battle')+'</section>';
  }
  window.BCHistory=Object.freeze({html,history,record,events,page,sampleRating});

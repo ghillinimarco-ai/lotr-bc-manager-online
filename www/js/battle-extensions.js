@@ -29,6 +29,8 @@ fixBattle();
 })();
 }catch(e){console.error('[BAT-PATCH v25]',e)}
 ;
+/* Shared battle reward: custom scenario base replaces official base, not rating bonuses. */
+window.BCBattleInfluence=function(m,a,adv){return adv?.customScenario?window.BCCustomScenarios.resolveInfluence(adv.customScenario.definition.influence,m,a):{label:m>a?'Vittoria':m===a?'Pareggio':'Sconfitta',influence:m>a?4:m===a?3:2}};
 /* ----- [16/36] SCORE-PATCH v32 ----- */
 try{
 /*SCORE-PATCH v32*/
@@ -38,19 +40,19 @@ if(!Array.isArray(S.sc))S.sc=[0,0];
 function scoreSec(){
 if(!Array.isArray(S.sc))S.sc=[0,0];
 var m=+S.sc[0]||0,a=+S.sc[1]||0,es;
-if(m===0&&a===0)es='inserisci i punteggi per calcolare l\'esito';
-else es=m>a?'VITTORIA · +4 influenza':(m===a?'PAREGGIO · +3 influenza':'SCONFITTA · +2 influenza');
+if(m===0&&a===0&&!S.adv?.customScenario)es='inserisci i punteggi per calcolare l\'esito';
+else {const r=window.BCBattleInfluence(m,a,S.adv);es=r.label.toUpperCase()+' · +'+r.influence+' influenza'}
 return '<div class="card" style="margin-top:12px"><h3>Punteggio di partita</h3><div class="two"><div><label>Tuo punteggio</label><input data-p="sc.0" data-t="n" type="number" min="0" value="'+m+'"></div><div><label>Punteggio avversario</label><input data-p="sc.1" data-t="n" type="number" min="0" value="'+a+'"></div></div><p class="mu" style="margin:8px 0 0;font-weight:700">Esito: '+es+'</p></div>';
 }
 window.scoreSec=scoreSec;
 var _eb=window.endBattle;
 window.endBattle=function(){
 var m=+(S.sc&&S.sc[0])||0,a=+(S.sc&&S.sc[1])||0;
-var gain=m>a?4:(m===a?3:2);
+var outcome=window.BCBattleInfluence(m,a,S.adv),gain=outcome.influence;
 var r=_eb.apply(this,arguments);
 S.infl=(+S.infl||0)+gain;
 try{save()}catch(e){}
-toast('Esito: '+(m>a?'vittoria':(m===a?'pareggio':'sconfitta'))+' · +'+gain+' punti influenza');
+toast('Esito: '+outcome.label+' · +'+gain+' punti influenza');
 render();
 return r};
 render();
@@ -65,8 +67,8 @@ if(!document.getElementById('sc33css')){var st=document.createElement('style');s
 function scoreSec(){
 if(!Array.isArray(S.sc))S.sc=[0,0];
 var m=+S.sc[0]||0,a=+S.sc[1]||0,es;
-if(m===0&&a===0)es="inserisci i punteggi per calcolare l'esito";
-else es=m>a?'VITTORIA · +4 influenza':(m===a?'PAREGGIO · +3 influenza':'SCONFITTA · +2 influenza');
+if(m===0&&a===0&&!S.adv?.customScenario)es="inserisci i punteggi per calcolare l'esito";
+else {const r=window.BCBattleInfluence(m,a,S.adv);es=r.label.toUpperCase()+' · +'+r.influence+' influenza'}
 return '<div class="card" style="margin-top:12px"><h3>Punteggio di partita</h3><div class="two">'+
 '<div class="scbox"><label>Tuo punteggio</label><div class="stp2"><button class="btn" data-sc="0.-1" aria-label="Meno">−</button><input data-p="sc.0" data-t="n" type="number" min="0" value="'+m+'"><button class="btn" data-sc="0.1" aria-label="Più">+</button></div></div>'+
 '<div class="scbox"><label>Punteggio avversario</label><div class="stp2"><button class="btn" data-sc="1.-1" aria-label="Meno">−</button><input data-p="sc.1" data-t="n" type="number" min="0" value="'+a+'"><button class="btn" data-sc="1.1" aria-label="Più">+</button></div></div>'+
@@ -105,14 +107,11 @@ function updateBattleScore(button){
 
     var es;
 
-    if(m===0&&a===0){
+    if(m===0&&a===0&&!S.adv?.customScenario){
         es="inserisci i punteggi per calcolare l'esito";
     }else{
-        es=m>a?
-            'VITTORIA · +4 influenza':
-            (m===a?
-                'PAREGGIO · +3 influenza':
-                'SCONFITTA · +2 influenza');
+        const r=window.BCBattleInfluence(m,a,S.adv);
+        es=r.label.toUpperCase()+' · +'+r.influence+' influenza';
     }
 
     if(mine.value!==String(m)){
