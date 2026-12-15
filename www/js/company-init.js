@@ -370,9 +370,6 @@ b.addEventListener('click',function(){view=s;refresh()});body.appendChild(b)});
 }else{
 body.className='bcui-list';
 var G=SIDES[view];
-if(!window.__tutOpen){
-var custom=document.createElement('button');custom.type='button';custom.className='btn pri bcui-company';custom.textContent='Battle company personale';custom.addEventListener('click',function(){openPersonalCompany(view)});body.appendChild(custom);
-}
 for(var g in G){
 var wrap=document.createElement('div');wrap.className='bcui-group';
 var gh=document.createElement('div');gh.className='bcui-group-title';gh.textContent=g;wrap.appendChild(gh);
@@ -386,6 +383,9 @@ b.innerHTML='<span class="bcui-name">'+esc2(nameOf(id))+'</span>'+emb;
 b.addEventListener('click',function(){pick(id)});
 wrap.appendChild(b)});
 body.appendChild(wrap);
+}
+if(!window.__tutOpen){
+var custom=document.createElement('button');custom.type='button';custom.className='btn pri bcui-company bcui-personal';custom.textContent='Battle company personale';custom.addEventListener('click',function(){openPersonalCompany(view)});body.appendChild(custom);
 }
 }
 box.appendChild(body);panel.appendChild(box);

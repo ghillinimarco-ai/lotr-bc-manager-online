@@ -93,6 +93,14 @@
     font-weight:600;
 }
 
+.mdl.bcui-dialog .bcui-company.bcui-personal {
+    grid-column:1 / -1;
+    justify-content:center;
+    text-align:center;
+    min-height:44px;
+    margin:10px 0 3px;
+}
+
 .mdl.bcui-dialog .bcui-emblem {
     width:20px;
     height:20px;
