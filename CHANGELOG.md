@@ -19,6 +19,8 @@ il numero di esecuzione del workflow Build APK.
 
 ### Added
 
+- Tutorial navigation: Avanti, Esci on the left, and chapter-local Indietro with in-memory sandbox checkpoints, rollback of roster, battle timer, influence, XP, history and UI state. Live dialog chains rewind to the opening task; future checkpoints discarded. Navigation remains available in dialog and hidden-mascot states. Four regression tests.
+
 - Fix full-course recruitment confirmation deadlock by detecting the actual increase in occupied company slots instead of a fixed troop-array length. Promotion completion likewise uses relative model counts. Add regression coverage for both standalone and progressive recruitment rosters.
 
 - Step 19.7: continuous seven-chapter course using one isolated company, guided Minas Tirith and Combat founding, actual casualty steps, demo XP/influence preparation, real sandbox history and events, independent chapters retained. Two regression tests. Legacy engine code retained pending end-to-end verification.

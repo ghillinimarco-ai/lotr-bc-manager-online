@@ -143,7 +143,7 @@
       /* 38 */ { mode:'modal', title:'Tutorial completato',
         body:'Grazie per aver terminato il tutorial! Ora sai gestire correttamente la tua armata e sei pronto per una grande avventura!' }
     ];
-    var fullCourse=false;
+    var fullCourse=false, chapterCheckpoints=null, initialDialogs=null;
     var legacySteps=STEPS, activeChapter=null, taskBase=null, taskArmed=false, guardBypass=false;
     var IX={}; STEPS.forEach(function(s,k){ if(s.id)IX[s.id]=k; }); window.__tutIX=IX;
 
@@ -374,6 +374,24 @@ function alignTail(balloon, mascot){
         balloon._tailTimers.push(setTimeout(apply,tks[i]));
       }
     }
+    function appendBackButton(foot){
+      if(!activeChapter||window.__tutStep<=0)return;
+      var b=document.createElement('button');b.type='button';b.className='tut-btn tut-back';b.textContent='Indietro';
+      b.title='Torna al punto precedente e annulla le modifiche successive';
+      b.addEventListener('click',function(e){e.stopPropagation();previousStep()});foot.appendChild(b);
+    }
+    function clearTutorialNavigation(){
+      document.querySelectorAll('.tut-dialog-nav,.tut-mini-nav').forEach(el=>el.remove());
+    }
+    function addTutorialNavigation(top,show){
+      var cls=top?'tut-dialog-nav':'tut-mini-nav',host=top?.querySelector('.mb')||document.body;
+      if(host.querySelector('.'+cls))return;
+      var foot=document.createElement('div');foot.className=cls+' tut-scene tut-foot';
+      var exit=document.createElement('button');exit.type='button';exit.className='tut-btn tut-skip';exit.textContent='Esci';exit.addEventListener('click',function(e){e.stopPropagation();closeTut()});foot.appendChild(exit);
+      appendBackButton(foot);
+      if(show){var b=document.createElement('button');b.type='button';b.className='tut-btn tut-ok';b.textContent='Mostra';b.addEventListener('click',function(e){e.stopPropagation();popHidden=false;foot.remove();if(top)syncChapterDialog();else showSpot(window.__tutStep)});foot.appendChild(b)}
+      foot.addEventListener('click',e=>e.stopPropagation());host.appendChild(foot);
+    }
     function buildScene(title, bodyText, interactive, typewrite, flip){
       var scene=document.createElement('div');
       scene.className='tut-scene'+(flip?' tut-flip':'');
@@ -392,9 +410,9 @@ function alignTail(balloon, mascot){
       var skip=null, ok=null;
       if(interactive){
         var foot=document.createElement('div'); foot.className='tut-foot';
-        skip=document.createElement('button'); skip.type='button'; skip.className='tut-btn tut-skip'; skip.textContent='Salta';
-        ok=document.createElement('button'); ok.type='button'; ok.className='tut-btn tut-ok'; ok.textContent='NEXT';
-        foot.appendChild(skip); foot.appendChild(ok);
+        skip=document.createElement('button'); skip.type='button'; skip.className='tut-btn tut-skip'; skip.textContent='Esci';
+        ok=document.createElement('button'); ok.type='button'; ok.className='tut-btn tut-ok'; ok.textContent='Avanti';
+        foot.appendChild(skip); appendBackButton(foot); foot.appendChild(ok);
         balloon.appendChild(foot);
       }
       if(flip){ scene.appendChild(balloon); scene.appendChild(wrap); }
@@ -1376,7 +1394,7 @@ function alignTail(balloon, mascot){
         document.body.appendChild(scene);
         alignTail(balloon, mascot);
         if(sc.skip)sc.skip.addEventListener('click',closeTut);
-        if(sc.ok){if(activeChapter&&st.task){sc.ok.textContent='Nascondi';sc.ok.addEventListener('click',function(){popHidden=true;if(spotEls?.scene){spotEls.scene.style.pointerEvents='none';fadeOutRemove(spotEls.scene,OUT_MS);spotEls.scene=null;spotEls.balloon=null;spotEls.mascot=null;}});}else sc.ok.addEventListener('click',nextStep);}
+        if(sc.ok){if(activeChapter&&st.task){sc.ok.textContent='Nascondi';sc.ok.addEventListener('click',function(){popHidden=true;if(spotEls?.scene){spotEls.scene.style.pointerEvents='none';fadeOutRemove(spotEls.scene,OUT_MS);spotEls.scene=null;spotEls.balloon=null;spotEls.mascot=null;}var dialogs=Array.from(document.querySelectorAll('.mdl')).filter(visible);addTutorialNavigation(dialogs.at(-1)||null,true);});}else sc.ok.addEventListener('click',nextStep);}
       }
       spotEls={cv:cv,holes:holes,scene:scene,balloon:balloon,mascot:mascot,tgts:tgts,rects:rects,menuHole:null,menuBtn:null,viewportW:window.innerWidth,viewportH:window.innerHeight};
       window.addEventListener('resize',onResizeSpot);
@@ -1563,7 +1581,29 @@ function alignTail(balloon, mascot){
       settleLayout();
     }
 
+    function dismissDemoDialogs(){
+      var bypass=guardBypass;guardBypass=true;
+      try{
+        clearTutorialNavigation();clearRaised();chapterDialogOpen=false;
+        document.querySelectorAll('.mdl').forEach(el=>{
+          if(initialDialogs?.has(el))return;
+          if(el.matches('.bcui-dialog'))el.querySelector('.bcui-head > .bcui-head-button')?.click();
+          el.remove();
+        });
+      }finally{guardBypass=bypass;}
+    }
+    function previousStep(){
+      if(!activeChapter||!BCTutorialSandbox.active||window.__tutStep<=0)return;
+      var point=chapterCheckpoints?.previous(window.__tutStep);if(!point)return;
+      stepToken++;typeTok++;
+      dismissDemoDialogs();removeModal();removeSpot();clearMenuDecor();
+      document.querySelectorAll('.tut-out').forEach(el=>el.remove());
+      if(!BCTutorialSandbox.rewind(point.value))return;
+      chapterCheckpoints.truncate(point.index);taskBase=null;
+      render();enterStep(point.index);
+    }
     function enterStep(i){
+      clearTutorialNavigation();
       stepToken++;
       var tok=stepToken;
       window.__tutStep=i;
@@ -1579,6 +1619,7 @@ function alignTail(balloon, mascot){
       var pb=document.getElementById('tutPanoramaBtn'); if(pb)pb.remove();
       var mb=document.getElementById('tutBtn'); if(mb)mb.remove();
       var st=STEPS[i];
+      if(activeChapter&&BCTutorialIsCheckpoint(st)&&chapterCheckpoints){var snap=BCTutorialSandbox.checkpoint();if(snap)chapterCheckpoints.remember(i,snap);}
       if(activeChapter&&st.task==='rename')taskBase=S.t[0]?.name;
       if(activeChapter&&st.task==='battleEnd')taskBase=!!S.tm?.run;
       if(activeChapter&&st.task==='recApply')taskBase=BCRecruitment.count(S);
@@ -1661,7 +1702,7 @@ document.addEventListener('visibilitychange',function(){
       startTut('full');
     }
     function continueCourse(chapter){
-      activeChapter=chapter;window.__tutChapter=chapter;STEPS=BCTutorialFullLesson(chapter);
+      activeChapter=chapter;window.__tutChapter=chapter;STEPS=BCTutorialFullLesson(chapter);chapterCheckpoints.reset();
       if(chapter==='advancement'){
         [S.h[0],S.t[0]].forEach(u=>{if(BCAdvancement.pending(u)===0)BCAdvancement.addXP(u,5-(Number(u.xp)||0)%5)});
       }
@@ -1674,6 +1715,7 @@ document.addEventListener('visibilitychange',function(){
       var lesson=window.BCTutorialLessons?.[chapter];
       if(chapter!=='full'&&(!Array.isArray(lesson)||!BCTutorialChapters.some(c=>c.id===chapter&&c.ready)))return;
       if(!window.BCTutorialSandbox||!BCTutorialSandbox.enter(lesson?BCTutorialFixtures.create(chapter):null)){toast('Impossibile avviare il tutorial: verifica il salvataggio.');return;}
+      chapterCheckpoints=BCTutorialCheckpointFactory();initialDialogs=new Set(document.querySelectorAll('.mdl'));
       fullCourse=isFull;window.__tutFull=isFull;activeChapter=chapter;STEPS=isFull?BCTutorialFullLesson(chapter):lesson;window.__tutChapter=activeChapter;
       window.__tutOpen=true; window.__tutDone1=false; window.__tutDone9=false; window.__tutDone16=false; window.__tutDone17=false;
       delayPending=false;
@@ -1687,7 +1729,8 @@ document.addEventListener('visibilitychange',function(){
     function closeTut(){
       window.__tutStep=-1;
       guardBypass=true;
-      if(activeChapter){document.querySelectorAll('.mdl[data-tut-dialog]').forEach(el=>{var close=el.querySelector('[data-command-action="close"],.bcui-head-button:last-child,[data-m="no"],[data-q="no"]');if(close)close.click();else el.remove();});}
+      if(activeChapter)dismissDemoDialogs();
+      chapterCheckpoints?.reset();chapterCheckpoints=null;initialDialogs=null;
       chapterDialogOpen=false;fullCourse=false;window.__tutFull=false;activeChapter=null;window.__tutChapter=null;STEPS=legacySteps;taskBase=null;
       stepToken++;
       guardBypass=false;taskArmed=false;
@@ -1737,11 +1780,14 @@ document.addEventListener('visibilitychange',function(){
         dialogs.forEach(raiseOverlay);
         var st=STEPS[window.__tutStep],top=dialogs.at(-1);
         if(st?.dialogExplanation){
+          top.querySelector('.tut-dialog-nav')?.remove();
           // Keep the real picker open but place the read-only mascot overlay above it.
           if(!document.getElementById('tutOverlay'))renderModal();
         }else if(st?.dialogStep&&top.id!=='bcDiceModal'){
           var box=top.querySelector('.mb'),target=box?.querySelector(st.sel);if(!target&&st.sel){target=Array.from(document.querySelectorAll(st.sel)).find(el=>top.contains(el));}
           if(target){
+            if(popHidden){addTutorialNavigation(top,true);return true;}
+            top.querySelector('.tut-dialog-nav')?.remove();
             target.classList.add('bc-tut-dialog-target');
             if(!spotEls||!spotEls.tgts?.includes(target)){
               target.scrollIntoView({block:'nearest',behavior:'instant'});
@@ -1752,9 +1798,10 @@ document.addEventListener('visibilitychange',function(){
             }
           }
         }else if(st?.dialogStep&&top.id==='bcDiceModal'&&spotEls){removeSpot();}
+        if(!st?.dialogExplanation&&(!st?.dialogStep||top.id==='bcDiceModal'||!spotEls?.scene))addTutorialNavigation(top,false);
         return true;
       }
-      if(chapterDialogOpen){chapterDialogOpen=false;clearRaised();spotTgts=null;spotOff=false;}
+      if(chapterDialogOpen){chapterDialogOpen=false;clearRaised();spotTgts=null;spotOff=false;document.querySelectorAll('.tut-dialog-nav').forEach(el=>el.remove());}
       return false;
     }
     function tutTick(){

@@ -14,3 +14,6 @@ body.tut4-open .mdl[data-tut-dialog]{z-index:2147483647!important}body.tut4-open
 
 /* External tutorial scene stays above guided application dialogs. */
 body.tut4-open .tut-pop-scene{z-index:2147483647} 
+
+/* Tutorial navigation: exit left, rewind and forward right. Keep controls reachable on narrow displays. */
+.tut-foot{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap}.tut-foot>.tut-skip{margin-right:auto}.tut-back{background:#edf1f5;color:#22303f;border-color:#c3ced8}.tut-back:hover{background:#e0e7ed}.tut-dialog-nav{box-sizing:border-box;width:100%;margin-top:12px;padding-top:10px;border-top:1px solid var(--bd,#c3ced8);max-width:100%;animation:none}.tut-mini-nav{position:fixed;right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:2147483647;background:#fffdf7;border:2px solid #141414;border-radius:12px;padding:8px;box-shadow:0 4px 16px #0005}.tut-dialog-nav .tut-skip,.tut-mini-nav .tut-skip{background:#fffdf7;color:#4a5b6c}@media(max-width:480px){.tut-foot{gap:5px}.tut-foot .tut-btn{padding:7px 10px;font-size:12px}}
