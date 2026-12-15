@@ -282,5 +282,28 @@ test('Tutorial rewind checkpoints group live dialogs and dependent tasks',()=>{c
 test('Chapter rewind isolates nested snapshots and discards future checkpoints',()=>{const c=ctx.BCTutorialCheckpointFactory(),data={t:[{xp:5}],infl:12};c.remember(0,data);data.t[0].xp=8;c.remember(2,data);data.infl=7;c.remember(5,data);let p=c.previous(5);assert.equal(p.index,2);assert.equal(p.value.infl,12);p.value.t[0].xp=99;assert.equal(c.previous(5).value.t[0].xp,8);c.truncate(2);assert.equal(c.previous(99).index,2);c.reset();assert.equal(c.previous(99),null)});
 test('Sandbox checkpoint rewind never restores real data or shares mutable snapshots',()=>{let state={xp:7,infl:15,t:['Warrior']};const real=state;const box=makeSandbox({save:()=>true,make:()=>({xp:0,infl:15,t:['Demo']}),capture:()=>state,install:d=>state=d,restore:d=>state=d,checkpoint:()=>state,rewind:d=>state=d});assert.equal(box.checkpoint(),null);assert.equal(box.rewind({}),false);box.enter();const p=box.checkpoint();state.infl=10;state.t.push('Knight');assert.equal(box.rewind(p),true);assert.equal(state.infl,15);assert.equal(state.t.length,1);state.t.push('Other');assert.equal(p.t.length,1);box.exit();assert.equal(state,real);assert.equal(real.xp,7)});
 test('Tutorial navigation labels and chapter boundary reset',()=>{const src=fs.readFileSync('www/js/tutorial.js','utf8');assert.ok(src.includes("skip.textContent='Esci'"));assert.ok(src.includes("ok.textContent='Avanti'"));assert.ok(src.includes("b.textContent='Indietro'"));assert.ok(src.includes('chapterCheckpoints.reset()'));assert.ok(src.includes('window.__tutStep<=0'));assert.ok(src.includes('chapterCheckpoints.truncate(point.index)'))});
+test('Showing a hidden dialog tutorial scene recreates it even when its target is unchanged',()=>{
+ const src=fs.readFileSync('www/js/tutorial.js','utf8'),start=src.indexOf('    function syncChapterDialog(){'),end=src.indexOf('    function tutTick(){',start);
+ assert.ok(start>=0&&end>start);
+ let builds=0,adds=0,removes=0,nav=true;
+ const target={classList:{add:noop},scrollIntoView:noop},top={id:'advMdl',closest:()=>null,querySelector:s=>s==='.mb'?{querySelector:()=>target}:s==='.tut-dialog-nav'&&nav?{remove:()=>{nav=false;removes++}}:null};
+ const document={querySelectorAll:s=>s==='.mdl'?[top]:[],getElementById:()=>null};
+ const run=new Function('document','target','top','position','addNav','noop',`let activeChapter='battle',chapterDialogOpen=true,popHidden=false,spotEls={scene:null,tgts:[target]},STEPS=[{dialogStep:true,sel:'#advOpp'}],window={__tutStep:0},visible=()=>true,raiseOverlay=noop,removeSpot=noop,removeModal=noop,renderModal=noop,clearRaised=noop,Z_SPOT=1,Z_MODAL=2;
+ function positionSpot(t,s,w){spotEls=position(t,s,w)}
+ function addTutorialNavigation(t,s){addNav(t,s)}
+ `+src.slice(start,end)+`return {sync:syncChapterDialog,hide(){popHidden=true;spotEls.scene=null},show(){popHidden=false}};`);
+ const api=run(document,target,top,t=>{builds++;return {scene:{isConnected:true,style:{}},tgts:t}},()=>{adds++;nav=true},noop);
+ api.sync();api.sync();assert.equal(builds,1);assert.equal(removes,1);assert.equal(adds,0);
+ api.hide();api.sync();assert.equal(builds,1);assert.equal(adds,1);
+ api.show();api.sync();api.sync();assert.equal(builds,2);assert.equal(removes,2);assert.equal(adds,1);
+});
+test('Fallback dialog navigation is not removed when the scene cannot be positioned',()=>{
+ const src=fs.readFileSync('www/js/tutorial.js','utf8'),start=src.indexOf('    function syncChapterDialog(){'),end=src.indexOf('    function tutTick(){',start);
+ let removes=0,adds=0;
+ const target={classList:{add:noop},scrollIntoView:noop},top={id:'advMdl',closest:()=>null,querySelector:s=>s==='.mb'?{querySelector:()=>target}:{remove:()=>removes++}};
+ const document={querySelectorAll:()=>[top]};
+ const run=new Function('document','target','noop','addNav',`let activeChapter='battle',chapterDialogOpen=true,popHidden=false,spotEls={scene:null,tgts:[target]},STEPS=[{dialogStep:true,sel:'#advOpp'}],window={__tutStep:0},visible=()=>true,raiseOverlay=noop,positionSpot=noop,removeSpot=noop,removeModal=noop,Z_SPOT=1,Z_MODAL=2;function addTutorialNavigation(t,s){addNav(s)}`+src.slice(start,end)+`return syncChapterDialog;`);
+ const sync=run(document,target,noop,show=>{assert.equal(show,true);adds++});sync();sync();assert.equal(removes,0);assert.equal(adds,2);
+});
 console.log('RULE TESTS: '+passed+' passed, '+failed+' failed');
 if(failed)process.exitCode=1;

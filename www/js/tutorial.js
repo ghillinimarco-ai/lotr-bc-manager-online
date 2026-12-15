@@ -385,8 +385,10 @@ function alignTail(balloon, mascot){
     }
     function addTutorialNavigation(top,show){
       var cls=top?'tut-dialog-nav':'tut-mini-nav',host=top?.querySelector('.mb')||document.body;
-      if(host.querySelector('.'+cls))return;
-      var foot=document.createElement('div');foot.className=cls+' tut-scene tut-foot';
+      var existing=host.querySelector('.'+cls);
+      if(existing&&existing.dataset.tutShow===String(!!show))return;
+      if(existing)existing.remove();
+      var foot=document.createElement('div');foot.className=cls+' tut-scene tut-foot';foot.dataset.tutShow=String(!!show);
       var exit=document.createElement('button');exit.type='button';exit.className='tut-btn tut-skip';exit.textContent='Esci';exit.addEventListener('click',function(e){e.stopPropagation();closeTut()});foot.appendChild(exit);
       appendBackButton(foot);
       if(show){var b=document.createElement('button');b.type='button';b.className='tut-btn tut-ok';b.textContent='Mostra';b.addEventListener('click',function(e){e.stopPropagation();popHidden=false;foot.remove();if(top)syncChapterDialog();else showSpot(window.__tutStep)});foot.appendChild(b)}
@@ -1787,18 +1789,20 @@ document.addEventListener('visibilitychange',function(){
           var box=top.querySelector('.mb'),target=box?.querySelector(st.sel);if(!target&&st.sel){target=Array.from(document.querySelectorAll(st.sel)).find(el=>top.contains(el));}
           if(target){
             if(popHidden){addTutorialNavigation(top,true);return true;}
-            top.querySelector('.tut-dialog-nav')?.remove();
             target.classList.add('bc-tut-dialog-target');
-            if(!spotEls||!spotEls.tgts?.includes(target)){
+            // A hidden scene leaves its spotlight and targets intact. Rebuild if the scene itself is gone.
+            if(!spotEls?.scene?.isConnected||!spotEls.tgts?.includes(target)){
               target.scrollIntoView({block:'nearest',behavior:'instant'});
               // Standard external mascot scene; keep the real modal above the dimming canvas.
               positionSpot([target],st,true);
               if(spotEls?.cv)spotEls.cv.style.zIndex=String(Z_SPOT);
               if(spotEls?.scene)spotEls.scene.style.zIndex=String(Z_MODAL);
             }
+            // Remove fallback navigation only after a real scene exists. Otherwise leave it stable.
+            if(spotEls?.scene?.isConnected)top.querySelector('.tut-dialog-nav')?.remove();
           }
         }else if(st?.dialogStep&&top.id==='bcDiceModal'&&spotEls){removeSpot();}
-        if(!st?.dialogExplanation&&(!st?.dialogStep||top.id==='bcDiceModal'||!spotEls?.scene))addTutorialNavigation(top,false);
+        if(!st?.dialogExplanation&&(!st?.dialogStep||top.id==='bcDiceModal'||!spotEls?.scene?.isConnected))addTutorialNavigation(top,!!st?.dialogStep&&top.id!=='bcDiceModal');
         return true;
       }
       if(chapterDialogOpen){chapterDialogOpen=false;clearRaised();spotTgts=null;spotOff=false;document.querySelectorAll('.tut-dialog-nav').forEach(el=>el.remove());}
