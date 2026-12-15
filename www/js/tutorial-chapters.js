@@ -8,7 +8,7 @@
  ['advancement','Esperienza e avanzamenti','Dadi virtuali, promozioni e Path'],
  ['recruitment','Recluta nuovi guerrieri','Reinforcement Chart, Special Chart e limiti'],
  ['campaign','La tua campagna','Storico, statistiche, salvataggi e backup']
- ].map(([id,title,description],i)=>Object.freeze({id,title,description,number:i+1,version:({company:3,characters:3,battle:2,aftermath:2,recruitment:2})[id]||1,ready:i<7}));
+ ].map(([id,title,description],i)=>Object.freeze({id,title,description,number:i+1,version:({company:3,characters:4,battle:2,aftermath:3,recruitment:2})[id]||1,ready:i<7}));
  const modal=(title,body)=>({mode:'modal',title,body});
  const spot=(title,body,sel,tab)=>({mode:'spot',advance:'next',title,body,sel,autoTab:tab,scroll:'center',gap:12});
  const dialogControls={faction:'.bcui-dialog button,.mdl [data-q]',command:'#bcCommandModal select,#bcCommandModal [data-command-action]',battleStart:'#advMdl #advOpp,#advMdl [data-a="ok"],#advMdl [data-a="no"],#advMdl [data-a="o:rr"],#advMdl #bcScenarioSelect,#advMdl #bcScenarioTable,#advMdl #bcScenarioRoll,#advMdl [data-a="dice"],#advMdl .bc-dice-trigger,#bcDiceModal [data-dice]'};
@@ -33,7 +33,7 @@
  {mode:'spot',advance:'next',title:'Wargear ed equipaggiamento',body:'Il wargear di base è di sola lettura e dipende dal modello. Puoi acquistare wargear aggiuntivo ed equipaggiamento compatibile pagando il costo previsto.',titles:['PROFILO BASE'],sel:'.card',match:'contains',first:true,autoTab:'truppe',half:'bottom',scroll:'center',gap:12},
  {mode:'spot',advance:'next',title:'Eroi e modificatori',body:'I modificatori delle caratteristiche, le regole speciali e le azioni eroiche sono di sola lettura: vengono aggiornati dai risultati degli avanzamenti. La modifica libera è disponibile soltanto nella ricostruzione di una Battle company già avviata, prima della conferma.',find:'modifiers',autoTab:'eroi',scroll:'center',gap:12},
  {mode:'spot',advance:'next',title:'Might, Will e Fate',body:'I valori permanenti di Might, Will e Fate sono consultabili qui e cambiano solo con avanzamenti o altri esiti previsti dalle regole. Durante la battaglia si utilizzano i contatori temporanei. Gli XP si assegnano automaticamente a fine battaglia.',find:'mwf',autoTab:'eroi',scroll:'center',gap:12},
- {mode:'spot',advance:'next',title:'Salta la prossima partita',body:'Questo indicatore di sola lettura segnala se il personaggio deve saltare la prossima battaglia in base alle ferite o alle cure. Si aggiorna automaticamente.',find:'skipbox',autoTab:'eroi',scroll:'center',gap:12},
+ modal('Salta la prossima partita','Quando ferite o cure impongono al personaggio di saltare la prossima partita, compare un avviso rosso a tutta larghezza sulla sua scheda. Se il personaggio è disponibile, non compare alcun avviso. Lo vedrai nel capitolo dedicato al dopobattaglia.'),
  modal('Capitolo completato','Ora sai leggere e personalizzare le schede di eroi e truppe. Gli avanzamenti e il reclutamento saranno trattati nei capitoli dedicati.')
  ],
  battle:[
@@ -64,7 +64,7 @@
  modal('Il dopobattaglia','Due personaggi della compagnia dimostrativa sono usciti dal combattimento. Risolveremo le ferite prima di iniziare una nuova partita. Nessun dato reale verrà modificato.'),
  task('Ferite della truppa','Premi la croce rossa sulla prima truppa. Il risultato della tabella delle ferite si ottiene con due D6.','[data-injx="t.0"]','troopInjury','truppe'),
  {...task('Tiro delle ferite','Per questa prova inserisci 5 e conferma: la truppa dovrà saltare la prossima battaglia.','#injIn','troopInjuryRoll'),dialogStep:true,dialogAllow:'#injIn,#injMdl [data-a="ok"]'},
- {...task('Esito della ferita','Leggi il risultato e premi OK. La casella Salta prossima partita è stata impostata automaticamente.','#injMdl [data-a="ok"]','troopInjuryNotice'),dialogStep:true,dialogAllow:'#injMdl [data-a="ok"]'},
+ {...task('Esito della ferita','Leggi il risultato e premi OK. Sulla scheda della truppa comparirà automaticamente l’avviso rosso Salta la prossima partita.','#injMdl [data-a="ok"]','troopInjuryNotice'),dialogStep:true,dialogAllow:'#injMdl [data-a="ok"]'},
  task('Cura la truppa','Puoi spendere un punto influenza per rimuovere questa ferita. Premi Cura ferita.','[data-injcare="t.0"]','troopCare','truppe'),
  {...task('Conferma la cura','Premi Cura · 1 influenza. La truppa potrà partecipare alla prossima partita.','#injMdl [data-a="heal"]','troopCareApply'),dialogStep:true,dialogAllow:'#injMdl [data-a="heal"]'},
  {...task('Cura completata','Il punto influenza è stato scalato dal saldo dimostrativo. Premi OK.','#injMdl [data-a="ok"]','troopCareNotice'),dialogStep:true,dialogAllow:'#injMdl [data-a="ok"]'},

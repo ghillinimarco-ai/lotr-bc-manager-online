@@ -111,7 +111,7 @@ test('Tutorial repeated session starts fresh',()=>{let h=demoHarness();h.sandbox
 load('www/js/tutorial-chapters.js');
 const chapters=ctx.BCTutorialChapters;
 test('Tutorial catalogue contains seven distinct chapters',()=>{assert.equal(chapters.length,7);assert.equal(new Set(chapters.map(c=>c.id)).size,7)});
-test('Tutorial chapter numbering and version',()=>{chapters.forEach((c,i)=>{assert.equal(c.number,i+1);assert.equal(c.version,({company:3,characters:3,battle:2,aftermath:2,recruitment:2})[c.id]||1);assert.ok(c.title&&c.description)})});
+test('Tutorial chapter numbering and version',()=>{chapters.forEach((c,i)=>{assert.equal(c.number,i+1);assert.equal(c.version,({company:3,characters:4,battle:2,aftermath:3,recruitment:2})[c.id]||1);assert.ok(c.title&&c.description)})});
 test('Only migrated chapters can be started',()=>eq(chapters.filter(c=>c.ready).map(c=>c.id),['company','characters','battle','aftermath','advancement','recruitment','campaign']));
 load('www/js/tutorial-fixtures.js');
 const fixtureUnit=()=>({model:'',name:'',g:{bw:Array(6).fill(''),aw:[]},xp:0});
@@ -356,7 +356,7 @@ test('Company protection locks profile rank base gear balances wanderer and skip
 });
 test('Removal and skip controls are draft-only and normal status is read-only',()=>{
  const src=fs.readFileSync('www/js/cards.js','utf8'),S={},f=new Function('S','pend',src+'return delb;')(S,'');
- assert.ok(f('h.0',{miss:true}).includes('disabled'));assert.ok(f('h.0',{miss:true}).includes('checked'));assert.ok(!f('h.0',{miss:true}).includes('data-del='));
+ for(const id of ['h.0','t.0']){assert.equal(f(id,{miss:false}),'');const notice=f(id,{miss:true});assert.ok(notice.includes('bc-skip-notice'));assert.ok(notice.includes('Salta la prossima partita'));assert.ok(!notice.includes('input'));assert.ok(!notice.includes('data-del='));}
  S.customCompanyDraft=true;assert.ok(f('h.0',{miss:false}).includes('data-del="h.0"'));assert.ok(f('h.0',{miss:false}).includes('data-p="h.0.miss"'));
 });
 test('Direct roster removal reset balance and audit actions reject standard companies',()=>{
@@ -373,5 +373,14 @@ test('Existing wanderer and skip status expire after a completed battle',()=>{
  assert.ok(src.includes('if(u.injSkip||u.miss){u.miss=false;u.injSkip=false}'));
 });
 test('Company tutorial highlights the protected influence balance',()=>{for(const id of ['company','aftermath','recruitment'])assert.ok(ctx.BCTutorialLessons[id].some(s=>s.sel==='input[data-balance="infl"]'));});
+test('Base wargear slot count is visible only during reconstruction',()=>{
+ const src=fs.readFileSync('www/js/cards.js','utf8'),S={h:[{}],t:[{}]},f=new Function('S','OP','window',src+'return slots;')(S,{},{});
+ const g={bw:['Shield','',''],aw:['Sword','']},defs={bw:['Wargear base',3],aw:['Wargear aggiuntivo',2]},opt={bw:['Shield'],aw:['Sword']};
+ for(const id of ['h.0','t.0']){
+  const html=f(id,g,defs,opt,[]);assert.ok(html.includes('<summary>Wargear base</summary>'));assert.ok(!html.includes('Wargear base (1/3)'));assert.ok(html.includes('Wargear aggiuntivo (1/2)'));assert.ok(html.includes('Shield'));
+  S.customCompanyDraft=true;assert.ok(f(id,g,defs,opt,[]).includes('Wargear base (1/3)'));delete S.customCompanyDraft;
+ }
+});
+test('Character tutorial explains conditional absence without targeting missing controls',()=>{const lesson=ctx.BCTutorialLessons.characters.find(s=>s.title==='Salta la prossima partita');assert.equal(lesson.mode,'modal');assert.ok(lesson.body.includes('a tutta larghezza'));assert.ok(!lesson.find);});
 console.log('RULE TESTS: '+passed+' passed, '+failed+' failed');
 if(failed)process.exitCode=1;
