@@ -277,7 +277,7 @@ setTimeout(function(){var i=document.getElementById('advOpp');if(i)i.focus()},50
 
 /* 2) scelta del vantaggio */
 function step2(mine,opp,diff){
-var own=mine<opp,av=OPTS.filter(function(o){return diff>=o.min});
+var own=mine<opp,av=OPTS.filter(function(o){return diff>=o.min&&!(own&&S.wand&&o.k==='wd')});
 modal('<h3>Vantaggio da rating</h3><p style="margin:0">Differenza: <b>'+diff+'</b> punti (tu '+mine+' · avversario '+opp+')</p><p class="advwho '+(own?'me':'op')+'">Il vantaggio è <b>'+(own?'tuo':'dell\'avversario')+'</b> (rating più basso).'+(own?'':'<br><b>Nessuna modifica verrà applicata alla tua armata.</b>')+'</p><p class="mu" style="margin:0 0 4px">Scegli 1 opzione:</p>'+av.map(function(o){return '<button class="btn advo" data-a="o:'+o.k+'"><b>'+o.t+'</b><small>'+o.d+'</small></button>'}).join('')+'<div class="advrow"><button class="btn" data-a="no">Annulla</button></div>',function(a){
 if(a==='no'){closeM();return}
 if(window.__tutOpen&&a!=='o:rr')return;
@@ -403,7 +403,9 @@ if(a&&a.mineLow&&a.kind==='xp'){var bn=res==='w'?2:1,n=0;
  });
 toast('Vantaggio Esperienza: +'+bn+' XP a '+n+' unità')}
 S.h.concat(S.t).forEach(function(u){if(u.g&&u.g.tk)u.g.tk=Array(12).fill('')});
-if(S.ex)delete S.ex.aw;
+if(S.ex){delete S.ex.aw;if(S.wand)delete S.ex.w;}
+// Previously selected/reconstructed wanderers carry over for one match only.
+S.wand='';
 S.adv=null;
 try{save()}catch(e){}
 render();
@@ -618,7 +620,7 @@ var zero=[];
 try{S.h.concat(S.t).forEach(function(u){if((u.model||u.name)&&!u.miss){var k=kindOf(u),w=wnd(u,k);if(w.m>0&&w.c===0)zero.push(u)}})}catch(e){if(window.BCBattleTransactionActive)throw e}
 var r=_eb.apply(this,arguments);
 try{
-S.h.concat(S.t).forEach(function(u){if(u.injSkip){u.miss=false;u.injSkip=false}});
+S.h.concat(S.t).forEach(function(u){if(u.injSkip||u.miss){u.miss=false;u.injSkip=false}});
 zero.forEach(function(u){u.inj=1});
 S.recruitLocked=false;
 try{save()}catch(e){}

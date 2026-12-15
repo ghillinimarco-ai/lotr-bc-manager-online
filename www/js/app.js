@@ -218,6 +218,10 @@ function updateBattleExperience(el,k,i,u){
 document.addEventListener('toggle',e=>{const d=e.target;if(d.dataset&&d.dataset.k)OP[d.dataset.k]=d.open},true);
 document.addEventListener('input',e=>{const i=e.target.id;if(i==='c1'||i==='c2'){S[i]=e.target.value;delete S.cAuto;applyTheme();save()}
  if(i==='bgo'||i==='bgb'){S[i]=+e.target.value;e.target.style.setProperty('--p',i==='bgo'?S[i]:Math.round(S[i]/12*100));applyBg();const l=document.getElementById(i==='bgo'?'bgov':'bgbv');if(l)l.textContent=S[i]+(i==='bgo'?'%':'px');save()}});
+// Reject prohibited edits before any legacy capture-phase purchase or preset listener.
+document.addEventListener('change',e=>{
+    if(rosterFieldLocked(S,e.target?.dataset?.p)){e.stopImmediatePropagation();e.preventDefault();render();}
+},true);
 document.addEventListener('change',e=>{const el=e.target,p=el.dataset.p;
  if(rosterFieldLocked(S,p)){e.stopImmediatePropagation();e.preventDefault();render();return;}
  if(S.customCompanyDraft!==true&&/^h\.\d+\.path$/.test(p||'')&&!Object.keys(D.paths).includes(el.value)){e.stopImmediatePropagation();render();return;}
@@ -473,10 +477,10 @@ if(kb){
 }
 
  if(e.target.id==='endb'){confirmBox('Attenzione: i contatori saranno ripristinati e 1xp sarà assegnato a ogni partecipante. Gli xp aggiuntivi saranno calcolati e assegnati in base alle caselle fleggate. Confermare il punteggio di '+((S.sc||[0,0])[0]||0)+' - '+((S.sc||[0,0])[1]||0)+'?',function(){var part=S.h.concat(S.t).filter(function(u){return (u.model||u.name)&&!u.miss});if(!part.some(function(u){return u.bx&&u.bx[3]})){infoBox(["Attenzione scegliere l'MVP prima di concludere la battaglia"]);return}endBattle()});return}
- if(e.target.id==='afix'){if(pend!=='fix'){pend='fix';render();setTimeout(()=>{if(pend==='fix'){pend='';render()}},3000);return}pend='';const n=audit(S).map(i=>i.clear()).length;render();toast(`Rimosse ${n} voci non valide`);return}
+ if(e.target.id==='afix'){if(S.customCompanyDraft!==true)return;if(pend!=='fix'){pend='fix';render();setTimeout(()=>{if(pend==='fix'){pend='';render()}},3000);return}pend='';const n=audit(S).map(i=>i.clear()).length;render();toast(`Rimosse ${n} voci non valide`);return}
  if(e.target.closest&&e.target.closest('#mbb')){mb=!mb;render();return}
  if(e.target.closest&&e.target.closest('#mcb')){mc=!mc;render();return}
- const inf=e.target.closest&&e.target.closest('[data-inf]');if(inf){S.infl=Math.max(0,(+S.infl||0)+(+inf.dataset.inf));const y=scrollY;render();scrollTo(0,y);return}
+ const inf=e.target.closest&&e.target.closest('[data-inf]');if(inf){if(S.customCompanyDraft!==true)return;S.infl=Math.max(0,(+S.infl||0)+(+inf.dataset.inf));const y=scrollY;render();scrollTo(0,y);return}
 const xb=e.target.closest&&e.target.closest('[data-xp]');
 
 if(xb){
@@ -631,8 +635,8 @@ if(a==='storage'){
   if(a==='del'){if(DB.list.length>1){DB.list=DB.list.filter(x=>x.id!==DB.cur);DB.cur=DB.list[0].id}else army().data=fresh()}
   S=army().data;render();scrollTo(0,0);return}const rm=e.target.closest('[data-rm]');if(rm){const[a,i]=rm.dataset.rm.split('.');if(a==='logo')S.logo='';else if(a==='bg')S.bg='';else if(a==='ex')exs(i).img='';else S[a][i].img='';render();return}
 
- const dl=e.target.closest('[data-del]');if(dl){const id=dl.dataset.del;if(pend!=='d'+id){pend='d'+id;render();setTimeout(()=>{if(pend==='d'+id){pend='';render()}},3000);return}pend='';const[a,i]=id.split('.');if(!window.__tutOpen&&window.BCLegality){const issues=window.BCLegality.removal(S,a,+i);if(issues.length){render();infoBox(['⚠ Rimozione non consentita','Il modello non è stato rimosso.',...window.BCLegality.explain(issues)]);return}}S[a].splice(+i,1);Object.keys(OP).forEach(k=>{if(k.startsWith(a+'.'))delete OP[k]});render();return}const t=e.target.closest('[data-tab]');if(t){tab=t.dataset.tab;render();scrollTo(0,0)}
- if(e.target.id==='rs'){if(pend!=='rs'){pend='rs';e.target.textContent='Conferma azzeramento?';setTimeout(()=>{pend='';render()},3000)}else{pend='';army().data=S=fresh();render()}}});
+ const dl=e.target.closest('[data-del]');if(dl){if(S.customCompanyDraft!==true)return;const id=dl.dataset.del;if(pend!=='d'+id){pend='d'+id;render();setTimeout(()=>{if(pend==='d'+id){pend='';render()}},3000);return}pend='';const[a,i]=id.split('.');if(!window.__tutOpen&&window.BCLegality){const issues=window.BCLegality.removal(S,a,+i);if(issues.length){render();infoBox(['⚠ Rimozione non consentita','Il modello non è stato rimosso.',...window.BCLegality.explain(issues)]);return}}S[a].splice(+i,1);Object.keys(OP).forEach(k=>{if(k.startsWith(a+'.'))delete OP[k]});render();return}const t=e.target.closest('[data-tab]');if(t){tab=t.dataset.tab;render();scrollTo(0,0)}
+ if(e.target.id==='rs'){if(S.customCompanyDraft!==true)return;if(pend!=='rs'){pend='rs';e.target.textContent='Conferma azzeramento?';setTimeout(()=>{pend='';render()},3000)}else{pend='';army().data=S=fresh();render()}}});
 /* ==========================================================================
    LOTR Battle Company Roster
    BATTLE CLOCK & APPLICATION LIFECYCLE

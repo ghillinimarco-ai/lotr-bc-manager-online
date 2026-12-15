@@ -149,12 +149,12 @@ return}
 var m=p.match(/^t\.(\d+)\.model$/);if(m){var t=S.t[+m[1]];if(t&&(t.bwa||!t.g.bw.some(Boolean))){fillBW(t);render()}return}
 if(/^t\.\d+\.g\.bw\./.test(p)){var t2=S.t[+p.split('.')[1]];if(t2)t2.bwa=0}});
 document.addEventListener('click',function(e){var x=e.target.closest?e.target.closest('[data-xp],[data-del],[data-pro],[data-act]'):null;if(!x)return;var d=x.dataset;
-if((d.xp&&S.customCompanyDraft===true&&/^t\./.test(d.xp))||(d.del&&/^t\./.test(d.del))||(d.pro&&/^t\./.test(d.pro))||(d.act==='addt'&&S.customCompanyDraft===true)){S.tDirty=true;save()}},true);
+if((d.xp&&S.customCompanyDraft===true&&/^t\./.test(d.xp))||(d.del&&S.customCompanyDraft===true&&/^t\./.test(d.del))||(d.pro&&/^t\./.test(d.pro))||(d.act==='addt'&&S.customCompanyDraft===true)){S.tDirty=true;save()}},true);
 function injectOro(){var hl=document.querySelector('.hl');if(!hl||hl.dataset.oro)return;hl.dataset.oro=1;hl.style.gridTemplateColumns='repeat(auto-fit,minmax(180px,1fr))';
-var b=document.createElement('div');b.className='hlc o';b.innerHTML='<h4><span class="ic">🪙</span>Oro</h4><div class="stp2"><button class="btn" data-oro="-1">−</button><input data-p="oro" data-t="n" type="number" min="0" value="'+(S.oro||0)+'"><button class="btn" data-oro="1">+</button></div>';
+var b=document.createElement('div');b.className='hlc o';b.innerHTML='<h4><span class="ic">🪙</span>Oro</h4><div class="stp2">'+(S.customCompanyDraft===true?'<button class="btn" data-oro="-1">−</button><input data-p="oro" data-t="n" type="number" min="0" value="'+(S.oro||0)+'"><button class="btn" data-oro="1">+</button>':'<input type="number" data-balance="oro" value="'+(Number(S.oro)||0)+'" readonly aria-label="Oro disponibile">')+'</div>';
 hl.insertBefore(b,hl.children[1]||null)}
 var _r=window.render;window.render=function(){var x=_r.apply(this,arguments);injectOro();return x};
-document.addEventListener('click',function(e){var b=e.target.closest?e.target.closest('[data-oro]'):null;if(!b)return;S.oro=Math.max(0,(+S.oro||0)+(+b.dataset.oro));render()});
+document.addEventListener('click',function(e){var b=e.target.closest?e.target.closest('[data-oro]'):null;if(!b||S.customCompanyDraft!==true)return;S.oro=Math.max(0,(+S.oro||0)+(+b.dataset.oro));render()});
 render();
 })();
 }catch(e){console.error('[PRESET-PATCH v6]',e)}
@@ -247,13 +247,9 @@ try{
 if(typeof S!=='undefined'&&S&&(!isFinite(S.oro)||S.oro==null))S.oro=+S.oro||0;
 function fixNest(){var o=document.querySelector('.hlc.o');if(!o)return;var p=o.parentNode;
 if(p&&!p.classList.contains('hl')){var hl=document.querySelector('.hl');if(hl){hl.insertBefore(o,hl.children[1]||null)}}}
-function syncOro(){fixNest();var i=document.querySelector('input[data-p="oro"]');if(i&&document.activeElement!==i&&i.value!==String(S.oro||0))i.value=(S.oro||0)}
+function syncOro(){fixNest();var i=document.querySelector('input[data-p="oro"],input[data-balance="oro"]');if(i&&document.activeElement!==i&&i.value!==String(S.oro||0))i.value=(S.oro||0)}
 var _r=window.render;window.render=function(){var x=_r.apply(this,arguments);syncOro();return x};
-document.addEventListener('click',function(e){var t=e.target;window.__og={pre:S.oro,allow:!!(t&&t.hasAttribute&&t.hasAttribute('data-oro'))}},true);
-document.addEventListener('change',function(e){var t=e.target,p=t&&t.dataset?t.dataset.p:null;window.__og={pre:S.oro,allow:p==='oro'||p==='bc'}},true);
-function guard(){var g=window.__og;window.__og=null;if(g&&!g.allow&&S.oro!==g.pre){S.oro=g.pre;render()}}
-document.addEventListener('click',guard,false);
-document.addEventListener('change',guard,false);
+// Balance protection is enforced at the edit handlers, not by rolling back valid purchases or army switches.
 syncOro();render();
 })();
 }catch(e){console.error('[ORO-FIX v13]',e)}
@@ -279,7 +275,7 @@ try{
 var ORO={"Minas_Tirith":4,"Osgiliath_Ithilien":4,"Fiefdoms":0,"Fornost":1,"Arnor":4,"The_Last_Alliance":1,"Rohan":2,"Helms_Deep":1,"Paths_of_the_Druadan":5,"Erebor_Dale":3,"Defenders_of_the_North":0,"Lothorien":3,"Rivendell":2,"Halls_of_Thranduil":4,"Durins_Folk":6,"Iron_Hills":1,"Lake_Town":1,"Wanderers_in_the_Wild":0,"Rangers_of_the_North":0,"Shire":0,"Mordor":0,"Cirith_Ungol":0,"Minas_Morgul":0,"Angmar_Carn_Dum":4,"Burning_of_the_Westfold":0,"Muster_of_Isengard":0,"Wolves_of_Isengard":3,"Hill_Tribes_of_Dunland":0,"Sharkeys_Rogues":0,"Moria":0,"Mirkwood":0,"Harad":4,"City_of_Umbar":0,"Easterlings":3,"Grand_Army_of_the_South":3,"Dol_Goldur":1,"Goblin_town":0,"Gundabad":0};
 D.presets=D.presets||{};
 for(var id in ORO){D.presets[id]=D.presets[id]||{};D.presets[id].o=ORO[id];D.presets[id].u=D.presets[id].u||[]}
-function syncInput(){var i=document.querySelector('input[data-p="oro"]');if(i&&document.activeElement!==i&&i.value!==String(S.oro||0))i.value=(S.oro||0)}
+function syncInput(){var i=document.querySelector('input[data-p="oro"],input[data-balance="oro"]');if(i&&document.activeElement!==i&&i.value!==String(S.oro||0))i.value=(S.oro||0)}
 function force(){if(!S.bc)return;S.oro=ORO[S.bc]||0;try{save()}catch(e){}syncInput()}
 function forceIfNoModal(){if(document.querySelector('.mdl'))return;force()}
 if(S.bc&&(S.oro==null||S.oro===''))force();
@@ -288,7 +284,7 @@ if(p==='bc')return; // preset handler already sets the initial gold synchronousl
 if(e.target.id==='asel'){setTimeout(function(){if(S.bc&&(S.oro==null||S.oro===''))force()},0)}
 },false);
 document.addEventListener('click',function(e){var t=e.target,c=t.closest?function(s){return t.closest(s)}:function(){return null};
-if(c('[data-q="ok"]')){setTimeout(force,0);return}
+if(c('[data-q="ok"]'))return; // company preset already sets gold synchronously
 if(c('[data-oro]')){setTimeout(syncInput,0);return}
 if(c('[data-act="new"],[data-act="dup"]')){setTimeout(function(){if(S.bc&&(S.oro==null||S.oro===''))force()},0);return}
 },true);

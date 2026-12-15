@@ -111,7 +111,7 @@ test('Tutorial repeated session starts fresh',()=>{let h=demoHarness();h.sandbox
 load('www/js/tutorial-chapters.js');
 const chapters=ctx.BCTutorialChapters;
 test('Tutorial catalogue contains seven distinct chapters',()=>{assert.equal(chapters.length,7);assert.equal(new Set(chapters.map(c=>c.id)).size,7)});
-test('Tutorial chapter numbering and version',()=>{chapters.forEach((c,i)=>{assert.equal(c.number,i+1);assert.equal(c.version,['battle','company','characters'].includes(c.id)?2:1);assert.ok(c.title&&c.description)})});
+test('Tutorial chapter numbering and version',()=>{chapters.forEach((c,i)=>{assert.equal(c.number,i+1);assert.equal(c.version,({company:3,characters:3,battle:2,aftermath:2,recruitment:2})[c.id]||1);assert.ok(c.title&&c.description)})});
 test('Only migrated chapters can be started',()=>eq(chapters.filter(c=>c.ready).map(c=>c.id),['company','characters','battle','aftermath','advancement','recruitment','campaign']));
 load('www/js/tutorial-fixtures.js');
 const fixtureUnit=()=>({model:'',name:'',g:{bw:Array(6).fill(''),aw:[]},xp:0});
@@ -327,7 +327,7 @@ test('Permanent roster fields are protected outside an unconfirmed reconstructio
  for(const p of ['h.0.mod.1','h.0.mfw.0','h.0.xp','t.0.xp','t.0.mod.8','h.0.g.mn.0','h.0.g.sp.0','h.0.g.cu.0','h.0.g.spl.0','h.0.g.ha.0','h.0.g.inj.0','t.0.g.inj.0','t.0.g.tk.0','h.0.path']){
   assert.equal(locked(a,p),true,p);assert.equal(locked({...a,customCompanyDraft:false},p),true,p);assert.equal(locked({...a,customCompanyDraft:true},p),false,p);
  }
- for(const p of ['h.0.name','h.0.g.aw.0','t.0.g.eq.0','bc','infl'])assert.equal(locked(a,p),false,p);
+ for(const p of ['h.0.name','h.0.g.aw.0','t.0.g.eq.0','bc'])assert.equal(locked(a,p),false,p);
  assert.equal(locked({h:[{model:'Warrior',path:''}]},'h.0.path'),false);
 });
 test('Normal hero and troop cards display XP and automatic upgrades without input controls',()=>{
@@ -346,5 +346,32 @@ test('Permanent Might Will Fate controls are available only in the reconstructio
  S.customCompanyDraft=false;assert.ok(!mfw(0,0,2).includes('data-mfw'));
 });
 test('Character tutorial explains read-only progression and locates the new modifiers legend',()=>{assert.ok(ctx.BCTutorialLessons.characters.some(s=>s.title==='Eroi e modificatori'&&s.body.includes('sola lettura')));assert.ok(fs.readFileSync('www/js/tutorial.js','utf8').includes('Riga superiore: modificatori automatici'));});
+test('Company protection locks profile rank base gear balances wanderer and skip flag',()=>{
+ const src=fs.readFileSync('www/js/cards.js','utf8'),end=src.indexOf('const delb='),locked=new Function(src.slice(0,end)+'return rosterFieldLocked;')();
+ const a={h:[{model:'Warrior',path:'Combat'}],t:[{model:'Warrior'}]};
+ for(const p of ['h.0.model','t.0.model','h.0.rank','h.0.g.bw.0','t.0.g.bw.0','infl','oro','wand','h.0.miss','t.0.miss']){
+  assert.equal(locked(a,p),true,p);assert.equal(locked({...a,customCompanyDraft:false},p),true,p);assert.equal(locked({...a,customCompanyDraft:true},p),false,p);
+ }
+ for(const p of ['h.0.name','t.0.name','h.0.g.aw.0','t.0.g.eq.0','notes'])assert.equal(locked(a,p),false,p);
+});
+test('Removal and skip controls are draft-only and normal status is read-only',()=>{
+ const src=fs.readFileSync('www/js/cards.js','utf8'),S={},f=new Function('S','pend',src+'return delb;')(S,'');
+ assert.ok(f('h.0',{miss:true}).includes('disabled'));assert.ok(f('h.0',{miss:true}).includes('checked'));assert.ok(!f('h.0',{miss:true}).includes('data-del='));
+ S.customCompanyDraft=true;assert.ok(f('h.0',{miss:false}).includes('data-del="h.0"'));assert.ok(f('h.0',{miss:false}).includes('data-p="h.0.miss"'));
+});
+test('Direct roster removal reset balance and audit actions reject standard companies',()=>{
+ const src=fs.readFileSync('www/js/app.js','utf8');
+ for(const marker of ["if(dl){if(S.customCompanyDraft!==true)return;","if(e.target.id==='rs'){if(S.customCompanyDraft!==true)return;","if(inf){if(S.customCompanyDraft!==true)return;","if(e.target.id==='afix'){if(S.customCompanyDraft!==true)return;"])assert.ok(src.includes(marker),marker);
+ assert.ok(src.includes('if(rosterFieldLocked(S,e.target?.dataset?.p))'));
+ const ci=fs.readFileSync('www/js/company-init.js','utf8');assert.ok(ci.includes('if(!b||S.customCompanyDraft!==true)return;S.oro='));
+ assert.ok(!ci.includes('window.__og'));
+});
+test('Existing wanderer and skip status expire after a completed battle',()=>{
+ const src=fs.readFileSync('www/js/post-battle.js','utf8');
+ assert.ok(src.includes("S.wand='';\nS.adv=null;")||src.includes("S.wand='';\r\nS.adv=null;"));
+ assert.ok(src.includes("!(own&&S.wand&&o.k==='wd')"));
+ assert.ok(src.includes('if(u.injSkip||u.miss){u.miss=false;u.injSkip=false}'));
+});
+test('Company tutorial highlights the protected influence balance',()=>{for(const id of ['company','aftermath','recruitment'])assert.ok(ctx.BCTutorialLessons[id].some(s=>s.sel==='input[data-balance="infl"]'));});
 console.log('RULE TESTS: '+passed+' passed, '+failed+' failed');
 if(failed)process.exitCode=1;

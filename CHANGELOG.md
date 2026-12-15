@@ -17,6 +17,8 @@ il numero di esecuzione del workflow Build APK.
 
 ## [Unreleased]
 
+- Protect base profile, command rank, starting wargear, influence, gold, wanderer selection, skip flag, manual character removal and roster reset outside the reconstruction draft. Preserve paid equipment, automatic succession, injury and rating advantage workflows. Existing/reconstructed wanderers and skip status expire after the next completed battle; no additional own wanderer advantage while one is already assigned. Remove legacy gold rollback that could overwrite legitimate changes. Update tutorial and regression checks.
+
 - Protect permanent character advancement outside an unconfirmed existing-company reconstruction: read-only stat modifiers, Might/Will/Fate, XP, special/minor rules, company upgrades, spells, heroic actions and manual injury/kit slots. Preserve first Path selection for heroes that have none, normal advancement and injury workflows, and paid equipment. Update character tutorial and its spotlight target. Four regression tests.
 
 - Rename the personal reconstruction option to “Battle company già avviata” throughout the UI and tutorial. Restrict manual add hero/troop cards and their action handlers to the unconfirmed reconstruction draft. Two regression tests.
