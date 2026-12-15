@@ -641,7 +641,7 @@ return r};
   a.campaignEvents=[{id:uid(),date:new Date().toISOString(),type,units:names,detail:String(detail),rating:rH()+rT()+rW()},...events(a)];
  }
  const PAGE_SIZE=12,viewStates=new WeakMap();
- function view(a){if(!viewStates.has(a))viewStates.set(a,{battle:0,event:0,filter:'all'});return viewStates.get(a)}
+ function view(a){if(!viewStates.has(a))viewStates.set(a,{battle:0,event:0,filter:'all',eventsOpen:false});return viewStates.get(a)}
  function page(rows,index,size=PAGE_SIZE){
   const count=Math.max(1,Math.ceil(rows.length/size)),current=Math.max(0,Math.min(count-1,Number.isSafeInteger(index)?index:0));
   return {rows:rows.slice(current*size,(current+1)*size),index:current,count,total:rows.length};
@@ -671,7 +671,8 @@ return r};
  function eventHTML(a){
   const names={recruit:'Reclutamento',hero:'Promozione a eroe',promotion:'Promozione truppa',death:'Caduto',retire:'Ritiro definitivo'};
   const all=events(a),state=view(a),p=page(all,state.event);state.event=p.index;
-  return '<section class="card" id="bcHistoryEvents"><h3>Eventi della compagnia</h3>'+(all.length?p.rows.map(v=>'<div class="bc-history-event"><small>'+esc(date(v.date))+'</small><b>'+esc(names[v.type]||v.type)+'</b><span>'+esc((Array.isArray(v.units)?v.units.filter(u=>u&&typeof u==='object'):[]).map(u=>u.name+(u.name!==u.model?' · '+u.model:'')).join(', '))+'</span>'+(v.detail?'<small>'+esc(v.detail)+'</small>':'')+'<small>Rating: '+num(v.rating)+' pt</small></div>') .join(''):'<p class="mu">Nessun evento registrato.</p>')+pager(p,'event')+'</section>';
+  const open=state.eventsOpen||(window.__tutOpen&&window.__tutChapter==='campaign');
+  return '<details class="card bc-history-events" id="bcHistoryEvents"'+(open?' open':'')+'><summary class="bc-history-events-heading"><span>Eventi della compagnia</span><span class="bc-history-event-count">'+all.length+' '+(all.length===1?'evento':'eventi')+'</span><span class="bc-history-events-arrow" aria-hidden="true"></span></summary><div class="bc-history-events-body">'+(all.length?p.rows.map(v=>'<div class="bc-history-event"><small>'+esc(date(v.date))+'</small><b>'+esc(names[v.type]||v.type)+'</b><span>'+esc((Array.isArray(v.units)?v.units.filter(u=>u&&typeof u==='object'):[]).map(u=>u.name+(u.name!==u.model?' · '+u.model:'')).join(', '))+'</span>'+(v.detail?'<small>'+esc(v.detail)+'</small>':'')+'<small>Rating: '+num(v.rating)+' pt</small></div>') .join(''):'<p class="mu">Nessun evento registrato.</p>')+pager(p,'event')+'</div></details>';
  }
  async function exportDiary(a){
   const data=JSON.stringify({format:'bc-campaign-diary',version:1,company:army().name,faction:a.bc,exportedAt:new Date().toISOString(),currentRating:rH()+rT()+rW(),notes:a.notes||'',battles:history(a),events:events(a)},null,2);
@@ -697,6 +698,11 @@ return r};
   if(b.hasAttribute('data-history-export')){exportDiary(S);return}
   const [kind,delta]=b.dataset.historyPage.split(':');if(!['battle','event'].includes(kind)||!['-1','1'].includes(delta)||b.disabled)return;
   const state=view(S);state[kind]=Math.max(0,state[kind]+Number(delta));refreshSection(kind==='battle'?'bcHistoryBattles':'bcHistoryEvents');
+ },true);
+ document.addEventListener('toggle',e=>{
+  const el=e.target;
+  if(el.id!=='bcHistoryEvents'||!el.isConnected||window.__tutOpen||document.getElementById('bcHistoryEvents')!==el)return;
+  view(S).eventsOpen=el.open;
  },true);
  document.addEventListener('change',e=>{
   if(e.target.id!=='bcHistoryFilter')return;
@@ -790,5 +796,5 @@ return r};
    return '<section class="card bc-history-entry"><div class="bc-history-head"><div><small>'+esc(date(v.date))+'</small><h3>'+esc(v.scenario)+'</h3></div><b class="bc-history-result '+(v.result==='w'?'win':v.result==='l'?'loss':'draw')+'">'+result+'</b></div><div class="bc-history-score">'+num(score[0])+' – '+num(score[1])+'</div><p>Rating: '+num(v.rating)+' / '+(v.opponentRating==null?'—':num(v.opponentRating))+' · Durata: '+fmt(Math.max(0,num(v.duration)))+'</p><p>Influenza: +'+num(v.influence)+' · XP: +'+num(v.xp)+'</p><p>MVP: '+esc(mvp.join(', ')||'—')+'</p><details><summary>Dettagli della battaglia</summary>'+(v.customScenario?'<p>Scenario personalizzato · '+(v.customScenario.role==='attacker'?'Attaccante':'Difensore')+'</p><p>Influenza base scenario: +'+BCCustomScenarios.resolveInfluence(v.customScenario.definition.influence,score[0],score[1]).influence+'</p><p>'+esc(v.customScenario.definition.description)+'</p>':'')+'<p>Fuori combattimento: '+esc(out.join(', ')||'Nessuno')+'</p>'+units.map(u=>'<div class="ro"><span style="flex:1">'+esc(u.name)+' <small>'+esc(u.model)+'</small></span><b>+'+num(u.xp)+' XP'+(u.advances?' · '+num(u.advances)+' avanz.':'')+'</b></div>').join('')+'</details></section>';
   }).join(''):'<section class="card"><p class="mu">'+(rows.length?'Nessuna battaglia per questo filtro.':'Nessuna battaglia registrata. Le prossime partite concluse verranno salvate automaticamente.')+'</p></section>')+'</div>'+pager(p,'battle')+'</section>';
  }
- window.BCHistory=Object.freeze({html,history,record,events,page,sampleRating});
+ window.BCHistory=Object.freeze({html,history,record,events,page,sampleRating,eventHTML});
 })();

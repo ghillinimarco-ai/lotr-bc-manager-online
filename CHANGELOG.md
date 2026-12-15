@@ -19,6 +19,8 @@ il numero di esecuzione del workflow Build APK.
 
 ### Added
 
+- Campaign history: collapsible company events, closed by default, visible event count, remembered open state per army during the session, pagination preserved and automatic expansion during the campaign tutorial. Two regression tests.
+
 - Pre-release: defer normal end-of-battle writes until XP, influence, scenario rewards, injuries and history are complete; restore the pre-close army on a failed final save or calculation. Queue success messages and level-up notices until commit. Keep validated tutorial in-memory path. Four regression tests.
 
 - Step 19.7 accepted: remove retired tutorial lesson array, old action dispatch and permissive guard branches, obsolete direct manual troop promotion UI and handler, and old fixed rating/injury tutorial restrictions. Preserve shared mascot, positioning, checkpoint and chapter runtime. Regression assertions updated.
