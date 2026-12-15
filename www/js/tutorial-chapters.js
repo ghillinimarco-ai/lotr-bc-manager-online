@@ -8,7 +8,7 @@
  ['advancement','Esperienza e avanzamenti','Dadi virtuali, promozioni e Path'],
  ['recruitment','Recluta nuovi guerrieri','Reinforcement Chart, Special Chart e limiti'],
  ['campaign','La tua campagna','Storico, statistiche, salvataggi e backup']
- ].map(([id,title,description],i)=>Object.freeze({id,title,description,number:i+1,version:({company:3,characters:4,battle:2,aftermath:3,recruitment:2})[id]||1,ready:i<7}));
+ ].map(([id,title,description],i)=>Object.freeze({id,title,description,number:i+1,version:({company:4,characters:4,battle:2,aftermath:4,recruitment:3})[id]||1,ready:i<7}));
  const modal=(title,body)=>({mode:'modal',title,body});
  const spot=(title,body,sel,tab)=>({mode:'spot',advance:'next',title,body,sel,autoTab:tab,scroll:'center',gap:12});
  const dialogControls={faction:'.bcui-dialog button,.mdl [data-q]',command:'#bcCommandModal select,#bcCommandModal [data-command-action]',battleStart:'#advMdl #advOpp,#advMdl [data-a="ok"],#advMdl [data-a="no"],#advMdl [data-a="o:rr"],#advMdl #bcScenarioSelect,#advMdl #bcScenarioTable,#advMdl #bcScenarioRoll,#advMdl [data-a="dice"],#advMdl .bc-dice-trigger,#bcDiceModal [data-dice]'};
@@ -20,8 +20,9 @@
  task('Scegli una compagnia','Seleziona una fazione dal menu e conferma la composizione iniziale.','.bcui-btn','faction'),
  spot('Rating totale','Il rating misura il valore della compagnia. Cambia quando recluti, acquisti equipaggiamento o migliori i personaggi.','.tile.big','panoramica'),
  task('Fondazione della compagnia','Tocca Scegli Leader e Sergenti iniziali. Scegli tre personaggi diversi e i loro Path, poi conferma. Se la fazione ha requisiti particolari, rispettali.','[data-command-open="found"]','command','panoramica'),
- spot('Compagnia fondata!','Il Leader e i due Sergenti guidano la compagnia. La panoramica mostra i loro nomi; una perdita definitiva può richiedere una successione.','.bc-summary-tile .bc-rank-names','panoramica'),
- spot('Influenza','Influenza e oro sono saldi di sola lettura: l’app applica automaticamente ricompense e spese. L’influenza si usa per reclutare, acquistare equipaggiamento e curare i feriti.','input[data-balance="infl"]','panoramica'),
+ spot('Compagnia fondata!','Il Leader e i due Sergenti guidano la compagnia. La panoramica mostra i loro nomi; una perdita definitiva può richiedere una successione.','.bc-overview-actions .bc-summary-tile .bc-rank-names','panoramica'),
+ spot('Influenza','L’influenza è un saldo di sola lettura: l’app applica automaticamente ricompense e spese. Si usa per reclutare, acquistare equipaggiamento e curare i feriti.','.bc-balance-infl','panoramica'),
+ spot('Oro','Anche l’oro è un saldo protetto, disponibile per gli acquisti previsti. Entrambi i saldi sono nella riga superiore accanto al rating.','.bc-balance-oro','panoramica'),
  {mode:'spot',advance:'next',title:'Limiti della compagnia',body:'Controlla i posti occupati, le armi da tiro, la cavalleria e le eventuali eccezioni della fazione.',titles:['LIMITI DELLA COMPAGNIA'],sel:'.card',match:'contains',first:true,scroll:'center',gap:12,autoTab:'panoramica'},
  modal('Battle company già avviata','Se hai già una campagna fuori dall’app, scegli Battle company già avviata nello schieramento Bene o Male, poi seleziona la compagnia di riferimento. Nelle schede puoi aggiungere personaggi, equipaggiamenti e miglioramenti gratis, promuovere truppe senza dadi e inserire l’esperienza già maturata. Le battaglie restano bloccate. Quando sei pronto premi Conferma armata: da quel momento valgono le normali regole. Questa è una spiegazione, non modifica la compagnia dimostrativa.'),
  modal('Capitolo completato','Hai creato e organizzato la tua prima compagnia. Puoi ripetere questo capitolo quando vuoi.')
@@ -72,7 +73,7 @@
  {...task('Tiro delle ferite eroe','Per questa prova inserisci 4 e conferma: otterrai una ferita alla gamba.','#injIn','heroInjuryRoll'),dialogStep:true,dialogAllow:'#injIn,#injMdl [data-a="ok"]'},
  {...task('Ferita permanente','La ferita alla gamba riduce il Movimento di 1. Premi OK.','#injMdl [data-a="ok"]','heroInjuryNotice'),dialogStep:true,dialogAllow:'#injMdl [data-a="ok"]'},
  spot('Trattamento degli eroi','Puoi tentare una cura spendendo influenza oppure inviare l’eroe dai guaritori, facendogli saltare una partita.','[data-injcare="h.1"]','eroi'),
- spot('Influenza disponibile','L’influenza guadagnata in battaglia può essere spesa per cure, reclute ed equipaggiamenti.','input[data-balance="infl"]','panoramica'),
+ spot('Influenza disponibile','L’influenza guadagnata in battaglia può essere spesa per cure, reclute ed equipaggiamenti.','.bc-balance-infl','panoramica'),
  modal('Ricompense dello scenario','Alcuni scenari ufficiali conferiscono ricompense specifiche, ad esempio equipaggiamento gratuito o un modificatore al reclutamento. Verifica le ricompense disponibili nella tua compagnia.'),
  modal('Capitolo completato','Hai risolto le ferite della truppa e dell’eroe e curato la truppa. Nel prossimo capitolo vedremo esperienza, avanzamenti e promozioni.')
  ],
@@ -100,8 +101,8 @@
  {...task('Scegli il rinforzo','Seleziona Knight of Minas Tirith tra le opzioni del risultato 3.','#bcRecruitModal [data-a="pick-0-0"]','recPick'),dialogStep:true,dialogAllow:'#bcRecruitModal [data-a="pick-0-0"]'},
  {...task('Conferma il reclutamento','Premi Conferma risultato. Il nuovo guerriero viene aggiunto con il suo equipaggiamento base; i limiti della compagnia vengono verificati.','#bcRecruitModal [data-a="ok"]','recApply'),dialogStep:true,dialogAllow:'#bcRecruitModal [data-a="ok"]'},
  {...task('Rinforzi reclutati','Premi OK per chiudere la conferma.','.mdl [data-m="ok"]','recNotice'),dialogStep:true,dialogAllow:'.mdl [data-m="ok"]'},
- spot('Posti occupati','La compagnia ora ha sette personaggi. Il reclutamento verifica i posti disponibili e le restrizioni della fazione.','.bc-summary-tile:has([data-bc-recruit="1"])','panoramica'),
- spot('Influenza residua','Sono stati spesi cinque punti influenza: tre per il tiro base e due per aumentarlo. Rimangono dieci punti.','input[data-balance="infl"]','panoramica'),
+ spot('Posti occupati','La compagnia ora ha sette personaggi. Il reclutamento verifica i posti disponibili e le restrizioni della fazione.','.bc-overview-actions .bc-summary-tile:has([data-bc-recruit="1"])','panoramica'),
+ spot('Influenza residua','Sono stati spesi cinque punti influenza: tre per il tiro base e due per aumentarlo. Rimangono dieci punti.','.bc-balance-infl','panoramica'),
  modal('Altre possibilità','Nelle partite normali puoi scegliere i dadi virtuali, acquistare unità speciali quando disponibili e riprendere un reclutamento in sospeso. Un tiro naturale di 1 può impedire altri tentativi fino alla prossima battaglia.'),
  modal('Capitolo completato','Hai utilizzato la Reinforcement Chart, modificato il tiro, consultato la Special Chart e reclutato un nuovo guerriero. La compagnia reale non è stata modificata.')
  ],

@@ -264,3 +264,24 @@
 
 /* Compact campaign event accordion. Native details/summary supports keyboard and touch. */
 .bc-history-events-heading{display:flex;align-items:center;gap:8px;cursor:pointer;list-style:none;font-weight:800;min-height:32px;overflow-wrap:anywhere}.bc-history-events-heading::-webkit-details-marker{display:none}.bc-history-events-heading>span:first-child{flex:1;min-width:0}.bc-history-event-count{color:var(--mu);font-size:12px;font-weight:500;white-space:nowrap}.bc-history-events-arrow{width:9px;height:9px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg);margin:0 4px 4px 3px;flex-shrink:0}.bc-history-events[open] .bc-history-events-arrow{transform:rotate(225deg);margin-top:5px;margin-bottom:0}.bc-history-events[open] .bc-history-events-body{margin-top:8px;border-top:1px solid var(--bd)}.bc-history-events-heading:focus-visible{outline:2px solid var(--ac);outline-offset:3px;border-radius:4px}
+
+/* Overview: three compact numeric tiles, then full-width command/recruitment. */
+#app .bc-overview-balances{grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(5px,1.5vw,18px)}
+#app .bc-overview-balances .tile{min-width:0;box-sizing:border-box;justify-content:center;min-height:clamp(86px,11vw,120px);padding:clamp(6px,1.2vw,12px);overflow-wrap:anywhere}
+#app .bc-overview-balances .tile small{min-height:2em;font-size:clamp(10px,1.4vw,14px);letter-spacing:0}
+#app .bc-balance-value{display:block;width:100%;min-width:0;max-width:100%;box-sizing:border-box;margin:0;padding:2px 0;border:0;background:transparent;color:var(--ac);text-align:center;font-size:clamp(24px,5vw,42px);font-weight:800;line-height:1.15;appearance:textfield;-moz-appearance:textfield;font-variant-numeric:tabular-nums}
+#app .bc-balance-value::-webkit-inner-spin-button,#app .bc-balance-value::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+#app .bc-balance-infl{border-color:var(--ac)}
+#app .bc-balance-oro{border-color:#b99746}
+#app .bc-balance-controls{display:flex;width:100%;gap:3px;justify-content:center}
+#app .bc-balance-controls .btn{flex:1;min-width:0;min-height:32px;padding:3px;font-size:16px}
+#app .bc-overview-actions{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;margin:12px 0}
+#app .bc-overview-actions:empty{display:none}
+#app .bc-overview-actions .bc-summary-tile{min-width:0;width:100%;box-sizing:border-box;text-align:left;padding:14px;overflow-wrap:anywhere}
+#app .bc-overview-actions .bc-summary-tile small{display:block;font-size:clamp(13px,1.7vw,17px);font-weight:800;text-transform:uppercase;letter-spacing:.025em;margin-bottom:8px}
+#app .bc-overview-actions .bc-summary-tile .btn{display:block;width:100%;box-sizing:border-box;white-space:normal;overflow-wrap:anywhere;min-height:44px;margin:10px 0 0;padding:10px;font-size:clamp(13px,1.6vw,16px)}
+#app .bc-overview-actions .bc-rank-names{display:grid;gap:6px;margin:8px 0;font-size:clamp(13px,1.8vw,19px);line-height:1.4;color:var(--ac)}
+#app .bc-overview-actions .bc-rank-names span{color:var(--mu);font-weight:500}
+#app .bc-overview-actions .bc-summary-tile .n{font-size:clamp(25px,4vw,36px);margin:4px 0}
+#app .bc-overview-actions .bc-summary-tile em{display:block;font-style:normal;color:var(--mu);font-size:13px}
+#app .bc-overview-wanderers{grid-template-columns:minmax(0,1fr)}

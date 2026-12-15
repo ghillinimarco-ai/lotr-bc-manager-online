@@ -111,7 +111,7 @@ test('Tutorial repeated session starts fresh',()=>{let h=demoHarness();h.sandbox
 load('www/js/tutorial-chapters.js');
 const chapters=ctx.BCTutorialChapters;
 test('Tutorial catalogue contains seven distinct chapters',()=>{assert.equal(chapters.length,7);assert.equal(new Set(chapters.map(c=>c.id)).size,7)});
-test('Tutorial chapter numbering and version',()=>{chapters.forEach((c,i)=>{assert.equal(c.number,i+1);assert.equal(c.version,({company:3,characters:4,battle:2,aftermath:3,recruitment:2})[c.id]||1);assert.ok(c.title&&c.description)})});
+test('Tutorial chapter numbering and version',()=>{chapters.forEach((c,i)=>{assert.equal(c.number,i+1);assert.equal(c.version,({company:4,characters:4,battle:2,aftermath:4,recruitment:3})[c.id]||1);assert.ok(c.title&&c.description)})});
 test('Only migrated chapters can be started',()=>eq(chapters.filter(c=>c.ready).map(c=>c.id),['company','characters','battle','aftermath','advancement','recruitment','campaign']));
 load('www/js/tutorial-fixtures.js');
 const fixtureUnit=()=>({model:'',name:'',g:{bw:Array(6).fill(''),aw:[]},xp:0});
@@ -372,7 +372,7 @@ test('Existing wanderer and skip status expire after a completed battle',()=>{
  assert.ok(src.includes("!(own&&S.wand&&o.k==='wd')"));
  assert.ok(src.includes('if(u.injSkip||u.miss){u.miss=false;u.injSkip=false}'));
 });
-test('Company tutorial highlights the protected influence balance',()=>{for(const id of ['company','aftermath','recruitment'])assert.ok(ctx.BCTutorialLessons[id].some(s=>s.sel==='input[data-balance="infl"]'));});
+test('Company tutorial highlights the protected influence balance',()=>{for(const id of ['company','aftermath','recruitment'])assert.ok(ctx.BCTutorialLessons[id].some(s=>s.sel==='.bc-balance-infl'));});
 test('Base wargear slot count is visible only during reconstruction',()=>{
  const src=fs.readFileSync('www/js/cards.js','utf8'),S={h:[{}],t:[{}]},f=new Function('S','OP','window',src+'return slots;')(S,{},{});
  const g={bw:['Shield','',''],aw:['Sword','']},defs={bw:['Wargear base',3],aw:['Wargear aggiuntivo',2]},opt={bw:['Shield'],aw:['Sword']};
@@ -389,5 +389,13 @@ test('Vault Warden Team label is directly below the troop name and appears only 
  assert.equal(card.split('Vault Warden Team').length,2);
 });
 test('Background music playlist contains all five bundled tracks',()=>{const html=fs.readFileSync('www/index.html','utf8'),match=html.match(/var NAMES=(\[[^\r\n]+\]);/);assert.ok(match);const tracks=new Function('return '+match[1])();assert.deepEqual(tracks,Array.from({length:5},(_,i)=>'Brano ('+(i+1)+').mp3'));for(const name of tracks)assert.ok(fs.statSync('www/music/'+name).size>0,name);assert.ok(html.includes("load(Math.floor(Math.random()*NAMES.length))"));assert.ok(html.includes("load(i+1);tick();"));});
+test('Overview balances preserve draft controls and protected standard values',()=>{
+ const src=fs.readFileSync('www/js/render.js','utf8'),start=src.indexOf('function overviewBalance('),end=src.indexOf('function summary()',start),f=new Function('esc',src.slice(start,end)+'return overviewBalance;')(String);
+ for(const key of ['infl','oro']){const a={[key]:12},html=f(a,key,key);assert.ok(html.includes('data-balance="'+key+'" readonly'));assert.ok(!html.includes('data-p='));assert.ok(!html.includes('bc-balance-controls'));const draft=f({...a,customCompanyDraft:true},key,key);assert.ok(draft.includes('data-p="'+key+'"'));assert.ok(draft.includes('data-'+(key==='infl'?'inf':'oro')+'="1"'));assert.ok(!draft.includes('readonly'));}
+});
+test('Overview renders numeric tiles before full-width actions and keeps tutorial targets',()=>{
+ const src=fs.readFileSync('www/js/render.js','utf8'),style=fs.readFileSync('www/css/company.css','utf8'),ci=fs.readFileSync('www/js/company-init.js','utf8');
+ const top=src.indexOf('tiles bc-overview-balances'),actions=src.indexOf('class="bc-overview-actions"',top);assert.ok(top>=0&&actions>top);assert.ok(src.indexOf("overviewBalance(S,'infl'",top)<actions);assert.ok(src.indexOf("overviewBalance(S,'oro'",top)<actions);assert.ok(!ci.includes('function injectOro()'));assert.ok(style.includes('.bc-overview-actions .bc-summary-tile .btn{display:block;width:100%'));assert.ok(ctx.BCTutorialLessons.company.some(s=>s.sel==='.bc-balance-oro'));assert.ok(ctx.BCTutorialLessons.recruitment.some(s=>s.sel==='.bc-overview-actions .bc-summary-tile:has([data-bc-recruit="1"])'));
+});
 console.log('RULE TESTS: '+passed+' passed, '+failed+' failed');
 if(failed)process.exitCode=1;

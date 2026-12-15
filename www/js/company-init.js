@@ -150,10 +150,6 @@ var m=p.match(/^t\.(\d+)\.model$/);if(m){var t=S.t[+m[1]];if(t&&(t.bwa||!t.g.bw.
 if(/^t\.\d+\.g\.bw\./.test(p)){var t2=S.t[+p.split('.')[1]];if(t2)t2.bwa=0}});
 document.addEventListener('click',function(e){var x=e.target.closest?e.target.closest('[data-xp],[data-del],[data-pro],[data-act]'):null;if(!x)return;var d=x.dataset;
 if((d.xp&&S.customCompanyDraft===true&&/^t\./.test(d.xp))||(d.del&&S.customCompanyDraft===true&&/^t\./.test(d.del))||(d.pro&&/^t\./.test(d.pro))||(d.act==='addt'&&S.customCompanyDraft===true)){S.tDirty=true;save()}},true);
-function injectOro(){var hl=document.querySelector('.hl');if(!hl||hl.dataset.oro)return;hl.dataset.oro=1;hl.style.gridTemplateColumns='repeat(auto-fit,minmax(180px,1fr))';
-var b=document.createElement('div');b.className='hlc o';b.innerHTML='<h4><span class="ic">🪙</span>Oro</h4><div class="stp2">'+(S.customCompanyDraft===true?'<button class="btn" data-oro="-1">−</button><input data-p="oro" data-t="n" type="number" min="0" value="'+(S.oro||0)+'"><button class="btn" data-oro="1">+</button>':'<input type="number" data-balance="oro" value="'+(Number(S.oro)||0)+'" readonly aria-label="Oro disponibile">')+'</div>';
-hl.insertBefore(b,hl.children[1]||null)}
-var _r=window.render;window.render=function(){var x=_r.apply(this,arguments);injectOro();return x};
 document.addEventListener('click',function(e){var b=e.target.closest?e.target.closest('[data-oro]'):null;if(!b||S.customCompanyDraft!==true)return;S.oro=Math.max(0,(+S.oro||0)+(+b.dataset.oro));render()});
 render();
 })();
@@ -245,9 +241,7 @@ try{
 /*ORO-FIX v13*/
 (function(){
 if(typeof S!=='undefined'&&S&&(!isFinite(S.oro)||S.oro==null))S.oro=+S.oro||0;
-function fixNest(){var o=document.querySelector('.hlc.o');if(!o)return;var p=o.parentNode;
-if(p&&!p.classList.contains('hl')){var hl=document.querySelector('.hl');if(hl){hl.insertBefore(o,hl.children[1]||null)}}}
-function syncOro(){fixNest();var i=document.querySelector('input[data-p="oro"],input[data-balance="oro"]');if(i&&document.activeElement!==i&&i.value!==String(S.oro||0))i.value=(S.oro||0)}
+function syncOro(){var i=document.querySelector('input[data-p="oro"],input[data-balance="oro"]');if(i&&document.activeElement!==i&&i.value!==String(S.oro||0))i.value=(S.oro||0)}
 var _r=window.render;window.render=function(){var x=_r.apply(this,arguments);syncOro();return x};
 // Balance protection is enforced at the edit handlers, not by rolling back valid purchases or army switches.
 syncOro();render();

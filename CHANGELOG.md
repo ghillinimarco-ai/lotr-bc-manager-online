@@ -17,6 +17,8 @@ il numero di esecuzione del workflow Build APK.
 
 ## [Unreleased]
 
+- Overview on all device sizes: compact rating, influence and gold tiles; full-width command and recruitment sections with wide buttons; preserve draft balance controls. Replace legacy gold DOM injection with direct rendering and update the company, aftermath and recruitment tutorial targets. New candidate requires targeted UI retest.
+
 - Extend background music rotation to five bundled tracks, including Brano (4) and Brano (5), preserving random initial playback and existing audio controls. Add a playlist and asset regression check.
 
 - Move the Vault Warden Team label directly beneath the troop name and emphasize it on both members' cards.
