@@ -112,7 +112,7 @@
  spot('Eventi della compagnia','Qui vengono registrati reclutamenti, promozioni e altri eventi della campagna.','#bcHistoryEvents','storico'),
  task('Esplora una battaglia','Apri Dettagli della battaglia nella prima scheda per consultare i personaggi e l’esperienza ottenuta.','.bc-history-entry:first-child details summary','histDetails','storico'),
  task('Scorri le battaglie','Lo storico è suddiviso in pagine. Premi Succ. per vedere le battaglie precedenti.','#bcHistoryBattles [data-history-page="battle:1"]','histNext','storico'),
- task('Filtra i risultati','Seleziona Vittorie nel menu Esito per visualizzare soltanto le battaglie vinte.','#bcHistoryFilter','histFilter','storico'),
+ task('Filtra i risultati','Seleziona Vittorie nel menu Esito per visualizzare soltanto le battaglie vinte. Se non hai ancora vinto una battaglia, la lista sarà vuota.','#bcHistoryFilter','histFilter','storico'),
  spot('Esporta il diario','Il pulsante Esporta diario JSON salva una copia dello storico e degli eventi. Non equivale a un backup completo dell’armata. Durante questa prova non verrà creato alcun file.','[data-history-export]','storico'),
  modal('Salvataggi e backup','Le modifiche alla compagnia vengono salvate localmente. Usa l’esportazione JSON dell’armata per conservarne un backup e l’importazione per recuperarlo. Il diario della campagna è invece destinato alla consultazione e alla condivisione.'),
  modal('Scenari personalizzati','L’archivio degli scenari personalizzati è separato dalle armate: esportalo dal menu I miei scenari per conservarne una copia. Le battaglie registrate mantengono la definizione dello scenario utilizzato.'),

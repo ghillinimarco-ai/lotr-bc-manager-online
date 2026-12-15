@@ -1581,6 +1581,8 @@ function alignTail(balloon, mascot){
       var st=STEPS[i];
       if(activeChapter&&st.task==='rename')taskBase=S.t[0]?.name;
       if(activeChapter&&st.task==='battleEnd')taskBase=!!S.tm?.run;
+      if(activeChapter&&st.task==='recApply')taskBase=BCRecruitment.count(S);
+      if(activeChapter&&st.task==='advPath')taskBase={heroes:S.h.filter(u=>u.model).length,troops:S.t.filter(u=>u.model).length};
       if(!activeChapter&&i===16){
         promClicked=false;
         promBase=(typeof S!=='undefined'&&S)?{h:(S.h||[]).length,t:(S.t||[]).length}:null;
@@ -1790,7 +1792,7 @@ document.addEventListener('visibilitychange',function(){
             st.task==='advTroopOpen'?!!document.querySelector('#bcTroopRoll'):
             st.task==='advTroopRoll'?!!document.querySelector('#bcTroopModal [data-troop-advance="hero"]'):
             st.task==='advPromote'?!!document.querySelector('#bcHeroPath'):
-            st.task==='advPath'?S.h.length===4&&S.t.length===2&&!document.querySelector('#bcPathModal'):
+            st.task==='advPath'?!!taskBase&&S.h.filter(u=>u.model).length===taskBase.heroes+1&&S.t.filter(u=>u.model).length===taskBase.troops-1&&!document.querySelector('#bcPathModal'):
             st.task==='advHeroOpen'?!!document.querySelector('#bcHeroRoll0'):
             st.task==='advHeroRoll'?!!document.querySelector('#bcHeroAdvanceModal .bc-hero-options'):
             st.task==='advHeroApply'?BCAdvancement.pending(S.h[0])===0&&!document.querySelector('#bcHeroAdvanceModal'):
@@ -1800,7 +1802,7 @@ document.addEventListener('visibilitychange',function(){
             st.task==='recSpecial'?S.recruitment?.phase==='special-wait'&&!!document.querySelector('#bcRecruitRoll'):
             st.task==='recSpecialRoll'?S.recruitment?.phase==='special'&&!!document.querySelector('#bcRecruitPreview'):
             st.task==='recPick'?document.querySelector('#bcRecruitModal [data-a="pick-0-0"]')?.getAttribute('aria-pressed')==='true':
-            st.task==='recApply'?S.t.length===4&&!S.recruitment&&!document.querySelector('#bcRecruitModal'):
+            st.task==='recApply'?Number.isInteger(taskBase)&&BCRecruitment.count(S)>taskBase&&!S.recruitment&&!document.querySelector('#bcRecruitModal'):
             st.task==='recNotice'?!document.querySelector('.mdl'):
             st.task==='histOpen'?tab==='hist'&&!!document.querySelector('.bc-history-stats'):
             st.task==='histDetails'?!!document.querySelector('.bc-history-entry:first-child details[open]'):
