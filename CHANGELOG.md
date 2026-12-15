@@ -17,6 +17,8 @@ il numero di esecuzione del workflow Build APK.
 
 ## [Unreleased]
 
+- Extend background music rotation to five bundled tracks, including Brano (4) and Brano (5), preserving random initial playback and existing audio controls. Add a playlist and asset regression check.
+
 - Move the Vault Warden Team label directly beneath the troop name and emphasize it on both members' cards.
 
 - Remove the base wargear slot counter in confirmed companies. Replace the disabled skip-next-match checkbox with a full-width conditional absence notice on hero and troop cards, preserving manual reconstruction controls. Update character and aftermath tutorials and regression tests.

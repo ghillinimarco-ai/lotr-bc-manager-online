@@ -388,5 +388,6 @@ test('Vault Warden Team label is directly below the troop name and appears only 
  assert.ok(card.includes("t.vaultTeam?'<div class=\"bc-vault-team-label\">Vault Warden Team</div>':''"));
  assert.equal(card.split('Vault Warden Team').length,2);
 });
+test('Background music playlist contains all five bundled tracks',()=>{const html=fs.readFileSync('www/index.html','utf8'),match=html.match(/var NAMES=(\[[^\r\n]+\]);/);assert.ok(match);const tracks=new Function('return '+match[1])();assert.deepEqual(tracks,Array.from({length:5},(_,i)=>'Brano ('+(i+1)+').mp3'));for(const name of tracks)assert.ok(fs.statSync('www/music/'+name).size>0,name);assert.ok(html.includes("load(Math.floor(Math.random()*NAMES.length))"));assert.ok(html.includes("load(i+1);tick();"));});
 console.log('RULE TESTS: '+passed+' passed, '+failed+' failed');
 if(failed)process.exitCode=1;
