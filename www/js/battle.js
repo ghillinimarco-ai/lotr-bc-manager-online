@@ -33,7 +33,7 @@ const exs=k=>{S.ex=S.ex||{};return S.ex[k]=S.ex[k]||{}};
 function wandererExtra(name,temp=false,state={}){
  if(!name||!D.profiles[name])return null;
  const stats=D.profiles[name].slice(0,9);if(!temp&&state.hi?.leg)stats[0]=Math.max(1,Number(stats[0])-state.hi.leg);
- return {key:temp?'aw':'w',model:name,name,kind:'Wanderer',temp,miss:!temp&&!!state.miss,stats,mfw:(!temp&&state.mfw)||D.wmwf?.[name]||[1,1,1],info:(w=>w?[...[['Wargear',w.wargear],['Azioni eroiche',w.heroic],['Regole speciali',w.special]].map(([l,a])=>[l,(a||[]).join(', ')]),...(w.extra||[])].filter(a=>a[1]):null)(D.wdata?.[name])};
+ return {key:temp?'aw':'w',model:name,name,kind:'Wanderer',temp,miss:!temp&&!!state.miss,stats,mfw:[...((!temp&&state.mfw)||D.wmwf?.[name]||[1,1,1])],info:(w=>w?[...[['Wargear',w.wargear],['Azioni eroiche',w.heroic],['Regole speciali',w.special]].map(([l,a])=>[l,(a||[]).join(', ')]),...(w.extra||[])].filter(a=>a[1]):null)(D.wdata?.[name])};
 }
 function extras(){const E={h:[],t:[]};
  const w=wandererExtra(S.wand,false,S.ex?.w);if(w)E.h.push(w);
