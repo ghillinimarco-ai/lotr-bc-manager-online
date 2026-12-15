@@ -166,18 +166,19 @@ il numero di esecuzione del workflow Build APK.
 - Build APK #101 e Deploy PWA #80: superati sulla candidata precedente alle ultime rifiniture.
 - Collaudi funzionali di truppe, eroi, eccezioni e Android confermati dall'utente.
 - Ultime modifiche ai dadi virtuali collaudate nella PWA dall'utente.
-- Nuova compilazione Android e collaudo finale richiesti prima della pubblicazione stabile.
+- Candidata applicativa `8ddd312d13ad5798e59df08555743b8ace11b977`, 15 dicembre 2026.
+- Build PWA #202 e PWA Test #69: superate, stesso commit sorgente.
+- Step 20: 16/16 controlli funzionali confermati dall'utente.
+- Build APK #104 (1.0.104): superata; 270/270 test automatici, audit npm completo e produzione con 0 vulnerabilità rilevate, firma permanente, identità, versione e checksum verificati.
+- Step 21: 24/24 controlli Android confermati dall'utente.
+- Step 22: consolidamento documentale e preparazione del merge. GO e pubblicazione su main non ancora autorizzati.
 
-### Known limitations / Next development cycle
+### Known limitations
 
-- Step 12: cure tramite influenza e limite Fate dipendente dal Path.
-- Step 13: successione Leader/Sergenti e Path degli eroi iniziali.
-- Step 14: reclutamento guidato, Special Chart, modificatori e unità Rare.
-- Step 15: verifica completa dei limiti delle compagnie, equipaggiamenti e profili mancanti.
-- Step 16: scenari e avanzamenti bonus indipendenti dagli XP.
-- Step 17: storico della campagna.
-
-Le eccezioni delle singole compagnie e la legalità degli equipaggiamenti non sono ancora verificate esaustivamente.
+- Gli Step 12–20 sono implementati; la copertura automatica e i collaudi eseguiti non garantiscono tutte le combinazioni di fazioni, equipaggiamenti e dispositivi.
+- MP3 e MP4 non sono inclusi nella cache offline della PWA.
+- Nessuna nuova regola di congedo volontario; rimozione in campagna tramite gli esiti implementati.
+- Le modifiche manuali dei parametri permanenti sono disponibili esclusivamente prima della conferma della compagnia già avviata.
 
 ---
 

@@ -39,6 +39,13 @@ il collegamento all'ultima release.
 
 ## Funzionalità principali
 
+- Fondazione guidata, successione e reclutamento secondo le regole implementate.
+- Avanzamenti automatici, ferite, cure, dadi virtuali e ricompense scenario.
+- Battle company già avviata: ricostruzione libera di una compagnia esistente, seguita da conferma definitiva e gestione automatica.
+- Parametri permanenti e saldi protetti nelle compagnie confermate; acquisti e scelte di gioco attraverso le procedure previste.
+- Storico della campagna e diario JSON; scenari personalizzati con archivio, criteri PV, ricompense e import/export.
+- Tutorial in sette capitoli, ripetibili separatamente o in sequenza, con ambiente dimostrativo isolato.
+
 - Creazione e gestione di più compagnie di battaglia.
 - Gestione dei membri delle compagnie.
 - Gestione delle ferite e della progressione.
@@ -263,9 +270,7 @@ Procedura raccomandata:
 7. Integrare nel branch main.
 8. Verificare la pubblicazione in produzione.
 
-Il branch refactor/js-modularization-step1 rappresenta
-il riferimento storico del refactoring concluso
-con la Stable Release v97.
+Il branch `refactor/js-modularization-step1` ospita anche il ciclo di sviluppo successivo alla Stable Release v97. Il branch `patch-testing` è riservato alle correzioni di prova. Il repository PWA Test pubblica una candidata identificata da uno specifico commit sorgente, separatamente dalla produzione.
 
 Non utilizzare main come ambiente sperimentale.
 
@@ -313,6 +318,16 @@ Non utilizzare main come ambiente sperimentale.
 
 Il progetto di riorganizzazione è stato completato
 il 4 dicembre 2026.
+
+### Stato della candidata del 15 dicembre 2026
+
+- Commit applicativo collaudato: `8ddd312d13ad5798e59df08555743b8ace11b977`.
+- Android 1.0.104: [Build APK #104](https://github.com/ghillinimarco-ai/lotr-bc-manager2/actions/runs/49646430874), 24/24 controlli manuali confermati dall'utente.
+- PWA: [Build #202](https://github.com/ghillinimarco-ai/lotr-bc-manager2/actions/runs/49645297259) e [Deploy PWA Test #69](https://github.com/ghillinimarco-ai/lotr-bc-manager2-pwa-test/actions/runs/49645698272); 16/16 controlli Step 20 confermati dall'utente.
+- 270/270 test automatici, audit npm senza vulnerabilità rilevate, firma e integrità APK verificate.
+- La candidata non è ancora una release stabile. La pubblicazione richiede autorizzazione esplicita e verifica dei workflow di produzione.
+
+La PWA esclude MP3 e MP4 dalla cache offline; l'APK include i file musicali distribuiti con l'applicazione.
 
 ## Sviluppi futuri
 
