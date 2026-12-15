@@ -292,3 +292,5 @@
 .bc-draft-spell>select:only-child{grid-column:1/-1}
 .bc-spell-cast{display:flex;flex-direction:column;gap:3px;min-width:0;font-size:12px}
 .bc-spell-cast select{width:100%;min-width:0;font-weight:700}
+.bc-wanderer-buy{display:block;width:100%;margin-top:12px;min-height:44px;white-space:normal}
+#bcWandererPurchase .advrow{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}#bcWandererPurchase .advrow .btn{flex:1;min-width:100px}

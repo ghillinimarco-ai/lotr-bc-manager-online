@@ -1417,10 +1417,10 @@
 (function(){
 'use strict';
 function config(a){return window.BCRecruitmentData&&window.BCRecruitmentData.tables[a.bc]}
-function count(a){return a.h.concat(a.t).filter(u=>u.model).reduce((n,u)=>n+(u.model==='Warg Marauder'?3:1),0)}
+function count(a){return a.h.concat(a.t).filter(u=>u.model).reduce((n,u)=>n+(u.model==='Warg Marauder'?3:1),a.wand?1:0)}
 function balance(a){return Math.max(0,Math.floor(+a.infl||0))}
 function active(a){return !!(a.adv||(a.tm&&a.tm.run)||tmNow()>0)}
-function available(a){return a.customCompanyDraft!==true&&!active(a)&&!a.h.concat(a.t).some(u=>u.inj||u.injTreatment)&&!BCAdvancement.hasPending(a)&&!BCAdvancement.commandPending(a)}
+function available(a){return a.customCompanyDraft!==true&&!active(a)&&!a.h.concat(a.t,a.wand&&a.ex?.w?[a.ex.w]:[]).some(u=>u.inj||u.injTreatment)&&!BCAdvancement.hasPending(a)&&!BCAdvancement.commandPending(a)}
 function match(model,key){return model===key||model.startsWith(key+' with ')||model.startsWith(key+' ')}
 function rareMatch(model,key){return match(model,key)||(key==='Hobbit'&&/^(Tookish Hunter|Battlin’ Brandybuck)$/.test(model))}
 function maxSlots(a){return window.BCRecruitmentData.limits[a.bc]||15}

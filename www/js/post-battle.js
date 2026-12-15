@@ -354,8 +354,7 @@ window.render=function(){if(S&&S.adv&&S.adv.phase==='tk'&&tab!=='h'&&tab!=='t')t
 var _ex=window.extras;
 window.extras=function(){
 var E=_ex.apply(this,arguments);
-try{var a=S.adv;if(a&&a.wd&&D.profiles[a.wd]){var sv=S.wand;S.wand=a.wd;var E2;try{E2=_ex.apply(this,arguments)}finally{S.wand=sv}
-var w=E2.h.find(function(x){return x.key==='w'});if(w)E.h.push(Object.assign({},w,{key:'aw',temp:true}))}}catch(e){}
+try{var a=S.adv;if(a&&a.wd&&!S.wand){var w=wandererExtra(a.wd,true);if(w)E.h.push(w)}}catch(e){}
 return E};
 
 /* riepilogo vantaggio + caselle reroll, prima del punteggio di partita */
@@ -394,9 +393,8 @@ if(a&&a.mineLow&&a.kind==='xp'){var bn=res==='w'?2:1,n=0;
  });
 toast('Vantaggio Esperienza: +'+bn+' XP a '+n+' unità')}
 S.h.concat(S.t).forEach(function(u){if(u.g&&u.g.tk)u.g.tk=Array(12).fill('')});
-if(S.ex){delete S.ex.aw;if(S.wand)delete S.ex.w;}
-// Previously selected/reconstructed wanderers carry over for one match only.
-S.wand='';
+// Only Against the Odds hire expires; an Armoury wanderer and its state persist.
+if(S.ex)delete S.ex.aw;
 S.adv=null;
 try{save()}catch(e){}
 render();
@@ -426,7 +424,7 @@ function hi(u){return u.hi=u.hi||{arm:0,leg:0,hon:0}}
 function nm(u){return u.name||u.model||'Unità'}
 function kindOf(u){return S.h.indexOf(u)>=0?'h':'t'}
 function wnd(u,k){var m=+(k==='h'?hero(u).tot[6]:troop(u).p[6])||0;var c=u.bt&&u.bt[3]!=null?Math.min(u.bt[3],m):m;return{c:c,m:m}}
-window.advPendingInj=function(){return S.h.concat(S.t).some(function(u){return u.inj||treatmentPending(u)})};
+window.advPendingInj=function(){return S.h.concat(S.t,S.wand&&S.ex?.w?[S.ex.w]:[]).some(function(u){return u.inj||treatmentPending(u)})};
 var shieldNo=function(n){return !/Shield/.test(n)};
 
 /* ---- ferita al braccio: lo scudo non dà il +1 a Difesa ---- */
@@ -484,7 +482,7 @@ function treatmentActive(){return !!(S.adv||(S.tm&&S.tm.run)||tmNow()>0)}
 function treatmentKeys(u){return ['arm','leg','hon'].filter(x=>u.hi&&u.hi[x]>0)}
 function treatmentPending(u){return !!(u.injTreatment&&treatmentKeys(u).includes(u.injTreatment.key)&&Number.isInteger(u.injTreatment.roll)&&u.injTreatment.roll>=1&&u.injTreatment.roll<=6)}
 function treatmentAvailable(k,u){
-return !u.inj&&(k==='h'?(treatmentKeys(u).length>0||treatmentPending(u)):!!(u.injSkip&&u.miss))
+return !u.inj&&(k!=='t'?(treatmentKeys(u).length>0||treatmentPending(u)):!!(u.injSkip&&u.miss))
 }
 function cureOne(u,key){
 if(!treatmentKeys(u).includes(key))return false;
@@ -500,9 +498,9 @@ function treatmentDone(lines){
 save();render();notice(lines)
 }
 function openTreatment(k,i){
-var army=S,u=(k==='h'?S.h:S.t)[i];
+var army=S,u=k==='w'?(S.wand&&S.ex?.w):(k==='h'?S.h:S.t)[i];
 if(!u||!treatmentAvailable(k,u))return;
-function valid(){return S===army&&S[k].includes(u)&&!treatmentActive()&&treatmentAvailable(k,u)}
+function valid(){return S===army&&(k==='w'?S.wand&&S.ex?.w===u:S[k].includes(u))&&!treatmentActive()&&treatmentAvailable(k,u)}
 function canPay(cost){return valid()&&treatmentBalance()>=cost}
 function reject(){closeM();notice(['Trattamento non disponibile: verifica la compagnia, le ferite, la battaglia e i punti influenza.'])}
 function cancelButton(){return '<div class="advrow"><button type="button" class="btn" data-a="no">Annulla</button></div>'}
@@ -559,6 +557,7 @@ S.infl=treatmentBalance()-1;u.injTreatment={key:key,roll:v};save();render();sett
 function skipNext(u){u.miss=true;u.injSkip=true}
 function finish(u,lines){u.inj=0;try{save()}catch(e){}render();notice(lines)}
 function retire(k,u,why){
+if(S.wand&&S.ex?.w===u){const name=S.wand;S.wand='';delete S.ex.w;if(window.BCHistory)BCHistory.record(S,why==='Morto.'?'death':'retire',[{name,model:name}],why);save();render();notice([name+': '+why]);return;}
 var i=S[k==='h'?'h':'t'].indexOf(u),n=nm(u);
 if(i>=0){var a=k==='h'?'h':'t';if(k==='h'&&!window.__tutOpen)BCAdvancement.noteCommandLoss(S,u);S[a].splice(i,1);if(window.BCHistory)BCHistory.record(S,why==='Morto.'?'death':'retire',[u],why);Object.keys(OP).forEach(function(x){if(x.indexOf(a+'.')===0)delete OP[x]})}
 try{save()}catch(e){}render();notice([n+': '+why,'L\'unità e tutti i suoi equipaggiamenti sono stati rimossi dal roster.'].concat(S.commandSuccession?['Completa la successione nella Panoramica dopo aver risolto tutte le ferite.']:[]))}
@@ -595,8 +594,8 @@ var d3=Math.ceil(v/2),x0=Math.max(0,parseInt(u.xp)||0),l=['Lezione appresa: guar
  }
 finish(u,l)})}
 function openInj(k,i){
-var u=(k==='h'?S.h:S.t)[i];if(!u)return;
-askNum('Ferite · '+nm(u),'Inserisci il risultato del tiro sulla tabella delle ferite '+(k==='h'?'degli eroi':'dei guerrieri')+' (2–12).',2,12,function(r){k==='h'?heroRes(u,r,false):warRes(u,r)})}
+var u=k==='w'?(S.wand&&S.ex?.w):(k==='h'?S.h:S.t)[i];if(!u||!u.inj)return;
+askNum('Ferite · '+nm(u),'Inserisci il risultato del tiro sulla tabella delle ferite '+(k!=='t'?'degli eroi':'dei guerrieri')+' (2–12).',2,12,function(r){k!=='t'?heroRes(u,r,false):warRes(u,r)})}
 window.addEventListener('click',function(e){
 var b=e.target&&e.target.closest?e.target.closest('[data-injx],[data-injcare]'):null;if(!b)return;
 if(window.__tutChapter==='aftermath'&&window.BCTutorialGuard){const st=window.BCTutorialLessons.aftermath[window.__tutStep];if(!st?.task||!b.matches(st.sel)){e.stopImmediatePropagation();e.preventDefault();return}}
@@ -604,15 +603,22 @@ e.stopImmediatePropagation();e.preventDefault();
 if(b.dataset.injcare){var c=b.dataset.injcare.split('.');openTreatment(c[0],+c[1]);return}
 var q=b.dataset.injx.split('.');openInj(q[0],+q[1])},true);
 
+window.BCWandererInjuryHTML=function(u){
+ if(!S.wand||!S.ex?.w)return '';
+ return hinjHTML(u)+(u.miss?'<div class="bc-skip-notice">⚠ Salta la prossima partita</div>':'')+(u.inj?'<button class="btn pri bc-wanderer-buy" data-injx="w.0">Gestisci ferite del Wanderer</button>':treatmentHTML('w',0,u));
+};
 /* ---- fine battaglia: segna chi è a 0 ferite, libera i "salta partita" automatici ---- */
 var _eb=window.endBattle;
 window.endBattle=function(){
 var zero=[];
+var permanent=S.wand&&S.ex?.w;
+var wandererOut=!!(permanent&&!permanent.miss&&permanent.bt?.[3]===0);
 try{S.h.concat(S.t).forEach(function(u){if((u.model||u.name)&&!u.miss){var k=kindOf(u),w=wnd(u,k);if(w.m>0&&w.c===0)zero.push(u)}})}catch(e){if(window.BCBattleTransactionActive)throw e}
 var r=_eb.apply(this,arguments);
 try{
 S.h.concat(S.t).forEach(function(u){if(u.injSkip||u.miss){u.miss=false;u.injSkip=false}});
 zero.forEach(function(u){u.inj=1});
+if(permanent){if(permanent.injSkip||permanent.miss){permanent.miss=false;permanent.injSkip=false;}if(wandererOut){permanent.model=S.wand;permanent.name=S.wand;permanent.mfw=permanent.mfw||[...(D.wmwf?.[S.wand]||[1,1,1])];permanent.inj=1;}}
 S.recruitLocked=false;
 try{save()}catch(e){}
 render();

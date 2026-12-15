@@ -6,6 +6,37 @@ function applyBg(){let e=document.getElementById('bgl');if(!e){e=document.create
  const th=TH(),rs=document.documentElement.style;rs.removeProperty('--cb');if(th&&th.ban&&S.bgt!==false){if(th.cb)rs.setProperty('--cb',th.cb);rs.setProperty('--tb',th.ban.bg);rs.setProperty('--tt',th.ban.top);rs.setProperty('--tbt',th.ban.bot);rs.setProperty('--tbw',th.ban.bw||'170px')}
 if(isSafeImageData(S.bg)){e.style.background='';e.style.backgroundImage=`url("${S.bg}")`;e.style.opacity=safeThemeNumber(S.bgo,0,100,40)/100;e.style.filter=`blur(${safeThemeNumber(S.bgb,0,12,0)}px)`;e.style.display='block';document.body.classList.add('has-bg')}else if(th&&th.bg&&S.bgt!==false){e.style.background=th.bg;e.style.opacity=1;e.style.filter='none';e.style.display='block';document.body.classList.add('has-bg')}else{e.style.display='none';document.body.classList.remove('has-bg')}}
 const bcSel=()=>`<select data-p="bc"><option value="">Scegli la Battle Company…</option>${D.races.map(r=>{const l=D.bcs.filter(b=>b.race===r||(r===D.races[D.races.length-1]&&!D.races.includes(b.race))).sort((a,b)=>a.name.localeCompare(b.name));return l.length?`<optgroup label="${esc(r)} (${l.length})">${l.map(b=>`<option value="${b.id}"${b.id===S.bc?' selected':''}>${esc(b.name)}</option>`).join('')}</optgroup>`:''}).join('')}</select>`;
+// Armoury, Wanderers (Beta 1.0, p.31): permanent hire, separate from Against the Odds.
+const BCWanderers=Object.freeze({
+ cost:{infl:9,oro:70},
+ reason(a,name,cur){
+  if(!a.bc||a.customCompanyDraft===true||a.wand||a.adv||a.tm?.run||Number(a.tm?.acc)>0)return 'Acquisto non disponibile per questa compagnia.';
+  if(!D.wanderers.includes(name)||!['infl','oro'].includes(cur))return 'Scelta non valida.';
+  if(window.BCLegality&&BCLegality.worsened(a,{...a,wand:name}).length)return 'Limiti della compagnia superati.';
+  if((Number(a[cur])||0)<this.cost[cur])return 'Risorse insufficienti.';
+  return '';
+ },
+ purchase(a,name,cur,write){
+  if(this.reason(a,name,cur))return false;
+  const old={wand:a.wand,ex:a.ex,balance:a[cur],events:a.campaignEvents};
+  a.wand=name;a[cur]=Number(a[cur])-this.cost[cur];a.ex={...(a.ex||{})};delete a.ex.w;
+  try{
+   if(window.BCHistory)BCHistory.record(a,'recruit',[{name,model:name}],'Wanderer permanente · '+this.cost[cur]+' '+cur);
+   if(write())return true;
+  }catch(e){}
+  a.wand=old.wand;a[cur]=old.balance;
+  if(old.ex===undefined)delete a.ex;else a.ex=old.ex;
+  if(old.events===undefined)delete a.campaignEvents;else a.campaignEvents=old.events;
+  return false;
+ }
+});
+function overviewWanderers(a){
+ const draft=a.customCompanyDraft===true,temp=a.adv?.wd;
+ return '<div class="hlc w"><h4><span class="ic">🧙</span>Wanderers</h4>'+
+ (draft?sel('wand',D.wanderers,a.wand,'Nessuno'):'<div class="chips"><span>'+esc(temp||a.wand||'Nessuno')+'</span></div>')+
+ '<div class="wb">'+(temp?'Vantaggio temporaneo da rating':a.wand?'Wanderer permanente · '+(a.ex?.w?.miss?'Salta la prossima partita':'70 pt al rating'):draft?'Nessun wanderer':'Recluta un Wanderer permanente · 9 influenza')+'</div>'+
+ (!draft&&a.bc&&!a.wand&&!a.adv&&!a.tm?.run&&!a.tm?.acc?'<button class="btn pri bc-wanderer-buy" data-wanderer-open="1">Acquista Wanderer</button>':'')+'</div>';
+}
 function overviewBalance(a,key,label){
  const draft=a.customCompanyDraft===true,value=Math.max(0,Number(a[key])||0),attr=key==='infl'?'data-inf':'data-oro';
  return `<section class="tile bc-balance-tile bc-balance-${key}"><small>${esc(label)}</small><input class="bc-balance-value" type="number" min="0" value="${value}" ${draft?'data-p="'+key+'" data-t="n"':'data-balance="'+key+'" readonly'} aria-label="${esc(label)}">${draft?`<div class="bc-balance-controls"><button class="btn" ${attr}="-1" aria-label="Diminuisci ${esc(label)}">−</button><button class="btn" ${attr}="1" aria-label="Aumenta ${esc(label)}">+</button></div>`:''}</section>`;
@@ -19,7 +50,7 @@ function summary(){const th=TH(),tOn=!!(th&&th.ban&&S.bgt!==false);const eh=rH()
  ${auditBanner()}<div class="tiles bc-overview-balances"><div class="tile big"><small>Rating totale</small><div class="n">${tot}</div><em>punti</em></div>${overviewBalance(S,'infl','Influenza')}${overviewBalance(S,'oro','Oro')}</div>
  <div class="bc-overview-actions">${(window.BCAdvancement&&BCAdvancement.commandHTML(S,true))||''}${(window.BCRecruitment&&BCRecruitment.html(S,true))||''}</div>
  <div class="hl bc-overview-wanderers">
- <div class="hlc w"><h4><span class="ic">🧙</span>Wanderers</h4>${S.customCompanyDraft===true?sel('wand',D.wanderers,S.wand,'Nessuno'):`<div class="chips"><span>${esc(S.adv?.wd||S.wand||'Nessuno')}</span></div>`}<div class="wb">${S.adv?.wd?'Vantaggio temporaneo da rating':S.wand?'+70 pt al rating · fino alla fine della prossima battaglia':S.customCompanyDraft===true?'Nessun wanderer':'Disponibile come vantaggio da rating'}</div></div></div>
+ ${overviewWanderers(S)}</div>
  ${window.BCScenarios?BCScenarios.rewards(S):''}
  ${window.BCLegality?window.BCLegality.html(S):''}
  <div class="card dn"><svg viewBox="0 0 100 100" class="donut">${(()=>{let c=0;const CI=251.33;return[[eh,'var(--ac)'],[et,'var(--s,#12b886)'],[w,'#7c4dff']].map(([v,col])=>{if(!tot||!v)return'';const l=Math.max(0,v/tot*CI-2.5),s=`<circle cx="50" cy="50" r="40" stroke="${col}" stroke-dasharray="${l.toFixed(1)} ${(CI-l).toFixed(1)}" stroke-dashoffset="${(-c).toFixed(1)}"/>`;c+=v/tot*CI;return s}).join('')})()}</svg><div class="dc"><b>${tot}</b><small>pt</small></div>

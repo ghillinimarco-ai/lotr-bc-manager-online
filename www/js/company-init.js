@@ -1057,7 +1057,7 @@ window.BCRecruitmentData = {
  const isCavalry=u=>gear(u).some(v=>/^(Horse|Armoured Horse|Warg|Fell Warg|Goat|Galadhrim Steed|Pony|War Camel)(?:$| \()/i.test(v))||/^(Warg Marauder|.*Warg Rider|Rider of Rohan|Son of Eorl|Mirkwood Cavalry|Galadhrim Knight|Rivendell Knight|Haradrim Raider|Serpent Rider|Easterling Kataphrakt|Khandish Horseman|Iron Hills Goat Rider|Knight of Minas Tirith|Knight of Dale|Knight of Arnor|Black Númenórean Knight)(?:$| with )/i.test(u.model);
  const size=u=>u.model==='Warg Marauder'?3:1;
  function report(a){
-  const all=[...(a.h||[]),...(a.t||[])].filter(u=>u.model),n=all.reduce((t,u)=>t+size(u),0);
+  const all=[...(a.h||[]),...(a.t||[])].filter(u=>u.model);if(a.wand)all.push({model:a.wand,g:{bw:D.wdata?.[a.wand]?.wargear||[]}});const n=all.reduce((t,u)=>t+size(u),0);
   const bowExempt=u=>['Rohan','Paths_of_the_Druadan'].includes(a.bc)&&/^Rider of Rohan(?:$| with )/i.test(u.model);
   const cavalryExempt=u=>a.bc==='Rohan'&&/^Rider of Rohan(?:$| with )/i.test(u.model);
   const bowN=all.length, bowMax=Math.ceil(bowN*(['Harad','Osgiliath_Ithilien'].includes(a.bc)?1/2:1/3));

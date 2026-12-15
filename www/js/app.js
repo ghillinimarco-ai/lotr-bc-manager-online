@@ -415,6 +415,7 @@ if(window.BCNewImages){
      }
  }
  o[k[k.length-1]]=v;
+ if(p==='wand'&&v!==oldValue&&S.ex)delete S.ex.w;
  if(S.customCompanyDraft===true&&/^[ht]\.\d+\.model$/.test(p)&&v!==oldValue){
      const u=S[k[0]][+k[1]],size=(k[0]==='h'?HS:TS).bw[1],base=(D.bwbase[v]||[]).slice();
      while(base.length<size)base.push('');
@@ -430,6 +431,22 @@ render();
 scrollTo(0,y)});
 
 document.addEventListener('click',e=>{
+    const buy=e.target.closest&&e.target.closest('[data-wanderer-open]');
+    if(buy){
+        if(window.__tutOpen||S.customCompanyDraft===true||!S.bc||S.wand||S.adv||S.tm?.run||S.tm?.acc)return;
+        const a=S,o=document.createElement('div');o.className='mdl';o.id='bcWandererPurchase';
+        o.innerHTML='<div class="mb" role="dialog" aria-modal="true"><h3>Acquista Wanderer</h3><p>Un solo Wanderer per compagnia. Rimane nella campagna, non ottiene XP o avanzamenti.</p><p>Influenza: <b>'+esc(a.infl||0)+'</b> · Oro: <b>'+esc(a.oro||0)+'</b></p><label>Profilo</label><select id="bcWandererChoice">'+D.wanderers.map(n=>'<option value="'+esc(n)+'">'+esc(n)+'</option>').join('')+'</select><div class="advrow"><button class="btn" data-wanderer-pay="cancel">Annulla</button><button class="btn pri" data-wanderer-pay="infl">9 influenza</button><button class="btn" data-wanderer-pay="oro">70 oro</button></div><p role="status" id="bcWandererError"></p></div>';
+        o.addEventListener('click',ev=>{
+            ev.stopPropagation();const b=ev.target.closest('[data-wanderer-pay]');if(!b)return;
+            const cur=b.dataset.wandererPay;if(cur==='cancel'){o.remove();return;}
+            const name=o.querySelector('#bcWandererChoice').value,err=BCWanderers.reason(a,name,cur);
+            if(S!==a||err){o.querySelector('#bcWandererError').textContent=err||'Compagnia cambiata.';return;}
+            o.remove();confirmBox('Acquistare '+name+' per '+BCWanderers.cost[cur]+' '+(cur==='oro'?'oro':'influenza')+'?',function(){
+                if(S!==a||!BCWanderers.purchase(a,name,cur,save)){toast('Acquisto non effettuato: verifica risorse, limiti e salvataggio.');return;}
+                render();toast(name+' reclutato.');
+            });
+        });document.body.appendChild(o);return;
+    }
     const promote=e.target.closest&&e.target.closest('[data-custom-promote]');
     if(promote){if(S.customCompanyDraft===true&&!window.__tutOpen)BCAdvancement.openHeroPromotion(S.t[+promote.dataset.customPromote],false);return;}
     const confirm=e.target.closest&&e.target.closest('[data-custom-confirm]');

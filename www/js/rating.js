@@ -43,4 +43,4 @@ function troop(t){
 
     return {p,d,c};
 }
-const rH=()=>sum(S.h,h=>hero(h).c.rating),rT=()=>sum(S.t,t=>troop(t).c.rating),rW=()=>S.wand?70:0;
+const rH=()=>sum(S.h,h=>hero(h).c.rating),rT=()=>sum(S.t,t=>troop(t).c.rating),rW=()=>S.wand&&!S.ex?.w?.miss?70:0;

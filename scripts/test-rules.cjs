@@ -111,7 +111,7 @@ test('Tutorial repeated session starts fresh',()=>{let h=demoHarness();h.sandbox
 load('www/js/tutorial-chapters.js');
 const chapters=ctx.BCTutorialChapters;
 test('Tutorial catalogue contains seven distinct chapters',()=>{assert.equal(chapters.length,7);assert.equal(new Set(chapters.map(c=>c.id)).size,7)});
-test('Tutorial chapter numbering and version',()=>{chapters.forEach((c,i)=>{assert.equal(c.number,i+1);assert.equal(c.version,({company:5,characters:4,battle:2,aftermath:4,recruitment:3})[c.id]||1);assert.ok(c.title&&c.description)})});
+test('Tutorial chapter numbering and version',()=>{chapters.forEach((c,i)=>{assert.equal(c.number,i+1);assert.equal(c.version,({company:6,characters:4,battle:2,aftermath:4,recruitment:3})[c.id]||1);assert.ok(c.title&&c.description)})});
 test('Only migrated chapters can be started',()=>eq(chapters.filter(c=>c.ready).map(c=>c.id),['company','characters','battle','aftermath','advancement','recruitment','campaign']));
 load('www/js/tutorial-fixtures.js');
 const fixtureUnit=()=>({model:'',name:'',g:{bw:Array(6).fill(''),aw:[]},xp:0});
@@ -366,9 +366,9 @@ test('Direct roster removal reset balance and audit actions reject standard comp
  const ci=fs.readFileSync('www/js/company-init.js','utf8');assert.ok(ci.includes('if(!b||S.customCompanyDraft!==true)return;S.oro='));
  assert.ok(!ci.includes('window.__og'));
 });
-test('Existing wanderer and skip status expire after a completed battle',()=>{
+test('Only temporary wanderer and skip status expire after a completed battle',()=>{
  const src=fs.readFileSync('www/js/post-battle.js','utf8');
- assert.ok(src.includes("S.wand='';\nS.adv=null;")||src.includes("S.wand='';\r\nS.adv=null;"));
+ assert.ok(src.includes("if(S.ex)delete S.ex.aw;"));assert.ok(!src.includes("S.wand='';\nS.adv=null;"));
  assert.ok(src.includes("!(own&&S.wand&&o.k==='wd')"));
  assert.ok(src.includes('if(u.injSkip||u.miss){u.miss=false;u.injSkip=false}'));
 });
@@ -429,6 +429,23 @@ test('End battle ignores legacy scenario bonus flags but keeps Rescue extra XP',
  const u=Object.assign(unit(0),{id:'legacy',rank:'Leader'}),S={h:[u],t:[],adv:{scenario:'Rescue',scenarioBonus:{legacy:1},rewardFacts:{survived:true}},tm:{}};
  const f=new Function('S','BCAdvancement','render','toast',src.slice(start,end)+'return endBattle;')(S,A,()=>{},()=>{});
  f();assert.equal(u.xp,2);assert.equal(A.pending(u),0);
+});
+test('Permanent Wanderer purchase validates funds, single hire, active battle and rollback',()=>{
+ const src=fs.readFileSync('www/js/render.js','utf8'),start=src.indexOf('const BCWanderers='),end=src.indexOf('function overviewWanderers',start);
+ const f=new Function('D','window',src.slice(start,end)+'return BCWanderers;')({wanderers:['Wandering Sage','Wandering Marksman']},{});
+ const a={bc:'Minas_Tirith',h:[],t:[],infl:9,oro:70,wand:''};
+ assert.equal(f.purchase(a,'Wandering Sage','infl',()=>false),false);assert.equal(a.infl,9);assert.equal(a.wand,'');
+ assert.equal(f.purchase(a,'Wandering Sage','infl',()=>true),true);assert.equal(a.infl,0);assert.equal(a.wand,'Wandering Sage');
+ assert.equal(f.purchase(a,'Wandering Marksman','oro',()=>true),false);assert.equal(a.oro,70);
+ const b={bc:'Minas_Tirith',infl:8,oro:70,wand:''};assert.equal(f.purchase(b,'Wandering Marksman','infl',()=>true),false);
+ assert.equal(f.purchase({...b,adv:{}},'Wandering Marksman','oro',()=>true),false);
+ assert.equal(f.purchase(b,'Wandering Marksman','oro',()=>true),true);assert.equal(b.oro,0);
+});
+test('Permanent Wanderer counts toward company capacity and temporary one does not',()=>{
+ const a={bc:'Minas_Tirith',h:[],t:[unit()],wand:'Wandering Marksman'};assert.equal(R.count(a),2);assert.equal(L.report(a).find(x=>x.key==='size').n,2);assert.equal(R.count({...a,wand:'',adv:{wd:'Wandering Marksman'}}),1);
+});
+test('Wanderer injury state is not discarded by battle completion',()=>{
+ const src=fs.readFileSync('www/js/post-battle.js','utf8');assert.ok(src.includes('if(S.ex)delete S.ex.aw;'));assert.ok(src.includes('if(wandererOut)'));assert.ok(src.includes('data-injx="w.0"'));
 });
 console.log('RULE TESTS: '+passed+' passed, '+failed+' failed');
 if(failed)process.exitCode=1;
