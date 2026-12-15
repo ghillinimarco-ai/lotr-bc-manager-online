@@ -149,7 +149,7 @@ return}
 var m=p.match(/^t\.(\d+)\.model$/);if(m){var t=S.t[+m[1]];if(t&&(t.bwa||!t.g.bw.some(Boolean))){fillBW(t);render()}return}
 if(/^t\.\d+\.g\.bw\./.test(p)){var t2=S.t[+p.split('.')[1]];if(t2)t2.bwa=0}});
 document.addEventListener('click',function(e){var x=e.target.closest?e.target.closest('[data-xp],[data-del],[data-pro],[data-act]'):null;if(!x)return;var d=x.dataset;
-if((d.xp&&/^t\./.test(d.xp))||(d.del&&/^t\./.test(d.del))||(d.pro&&/^t\./.test(d.pro))||(d.act==='addt'&&S.customCompanyDraft===true)){S.tDirty=true;save()}},true);
+if((d.xp&&S.customCompanyDraft===true&&/^t\./.test(d.xp))||(d.del&&/^t\./.test(d.del))||(d.pro&&/^t\./.test(d.pro))||(d.act==='addt'&&S.customCompanyDraft===true)){S.tDirty=true;save()}},true);
 function injectOro(){var hl=document.querySelector('.hl');if(!hl||hl.dataset.oro)return;hl.dataset.oro=1;hl.style.gridTemplateColumns='repeat(auto-fit,minmax(180px,1fr))';
 var b=document.createElement('div');b.className='hlc o';b.innerHTML='<h4><span class="ic">🪙</span>Oro</h4><div class="stp2"><button class="btn" data-oro="-1">−</button><input data-p="oro" data-t="n" type="number" min="0" value="'+(S.oro||0)+'"><button class="btn" data-oro="1">+</button></div>';
 hl.insertBefore(b,hl.children[1]||null)}

@@ -17,6 +17,8 @@ il numero di esecuzione del workflow Build APK.
 
 ## [Unreleased]
 
+- Protect permanent character advancement outside an unconfirmed existing-company reconstruction: read-only stat modifiers, Might/Will/Fate, XP, special/minor rules, company upgrades, spells, heroic actions and manual injury/kit slots. Preserve first Path selection for heroes that have none, normal advancement and injury workflows, and paid equipment. Update character tutorial and its spotlight target. Four regression tests.
+
 - Rename the personal reconstruction option to “Battle company già avviata” throughout the UI and tutorial. Restrict manual add hero/troop cards and their action handlers to the unconfirmed reconstruction draft. Two regression tests.
 
 - Personal company selector: move the reconstruction option below all faction groups in both alignments, spanning the responsive grid without shifting other groups. One regression test.

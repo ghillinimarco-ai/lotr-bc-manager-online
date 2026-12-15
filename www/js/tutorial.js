@@ -897,7 +897,7 @@ function alignTail(balloon, mascot){
         var r=el.getBoundingClientRect();
         if(r.width<=0||r.height<=0)continue;
         var a=r.width*r.height;
-        if(t.indexOf('Riga editabile')>=0&&a<la){la=a;legend=el;}
+        if((t.indexOf('Riga editabile')>=0||t.indexOf('Riga superiore: modificatori automatici')>=0)&&a<la){la=a;legend=el;}
         var nt=normTitle(t);
         if(nt.indexOf('MV')===0&&nt.indexOf('FV')>=0&&a<ha){ha=a;header=el;}
       }

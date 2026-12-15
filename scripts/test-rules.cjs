@@ -111,7 +111,7 @@ test('Tutorial repeated session starts fresh',()=>{let h=demoHarness();h.sandbox
 load('www/js/tutorial-chapters.js');
 const chapters=ctx.BCTutorialChapters;
 test('Tutorial catalogue contains seven distinct chapters',()=>{assert.equal(chapters.length,7);assert.equal(new Set(chapters.map(c=>c.id)).size,7)});
-test('Tutorial chapter numbering and version',()=>{chapters.forEach((c,i)=>{assert.equal(c.number,i+1);assert.equal(c.version,['battle','company'].includes(c.id)?2:1);assert.ok(c.title&&c.description)})});
+test('Tutorial chapter numbering and version',()=>{chapters.forEach((c,i)=>{assert.equal(c.number,i+1);assert.equal(c.version,['battle','company','characters'].includes(c.id)?2:1);assert.ok(c.title&&c.description)})});
 test('Only migrated chapters can be started',()=>eq(chapters.filter(c=>c.ready).map(c=>c.id),['company','characters','battle','aftermath','advancement','recruitment','campaign']));
 load('www/js/tutorial-fixtures.js');
 const fixtureUnit=()=>({model:'',name:'',g:{bw:Array(6).fill(''),aw:[]},xp:0});
@@ -321,5 +321,30 @@ test('Company tutorial explains personal roster reconstruction',()=>{assert.ok(c
 test('Personal company appears after all faction groups and spans the responsive grid',()=>{const src=fs.readFileSync('www/js/company-init.js','utf8'),css=fs.readFileSync('www/css/company.css','utf8'),start=src.indexOf('var G=SIDES[view];'),end=src.indexOf('box.appendChild(body);panel.appendChild(box);',start),list=src.slice(start,end);assert.ok(start>=0&&end>start);assert.ok(list.indexOf('body.appendChild(wrap);')<list.indexOf('body.appendChild(custom);'));assert.ok(list.includes("bcui-company bcui-personal"));assert.match(css,/\.bcui-company\.bcui-personal\s*\{[^}]*grid-column\s*:\s*1\s*\/\s*-1/);});
 test('Manual add cards are rendered exclusively during personal company preparation',()=>{const src=fs.readFileSync('www/js/render.js','utf8'),start=src.indexOf('S.customCompanyDraft===true?`<div class="card add"'),end=src.indexOf('</div>`:\'\'}',start);assert.ok(start>=0&&end>start);const expr=src.slice(start,end+'</div>`:\'\''.length),html=new Function('S','tab','SILH','SILT','return '+expr);for(const tab of ['h','t']){assert.equal(html({},tab,'H','T'),'');assert.equal(html({customCompanyDraft:false},tab,'H','T'),'');assert.ok(html({customCompanyDraft:true},tab,'H','T').includes(tab==='h'?'data-act="addh"':'data-act="addt"'));}});
 test('Manual character addition action rejects standard and confirmed companies',()=>{const src=fs.readFileSync('www/js/app.js','utf8'),start=src.indexOf("if(a==='addh'||a==='addt')"),end=src.indexOf("if(a==='del'",start);assert.ok(start>=0&&end>start);const action=new Function('a','S','newH','newT','render',src.slice(start,end));for(const flag of [undefined,false,true]){let s={customCompanyDraft:flag,h:[],t:[]};action('addh',s,()=>({}),()=>({}),()=>{});action('addt',s,()=>({}),()=>({}),()=>{});assert.equal(s.h.length,flag===true?1:0);assert.equal(s.t.length,flag===true?1:0);}});
+test('Permanent roster fields are protected outside an unconfirmed reconstruction',()=>{
+ const src=fs.readFileSync('www/js/cards.js','utf8'),end=src.indexOf('const delb='),locked=new Function(src.slice(0,end)+'return rosterFieldLocked;')();
+ const a={h:[{model:'Warrior',path:'Combat'}],t:[{model:'Warrior'}]};
+ for(const p of ['h.0.mod.1','h.0.mfw.0','h.0.xp','t.0.xp','t.0.mod.8','h.0.g.mn.0','h.0.g.sp.0','h.0.g.cu.0','h.0.g.spl.0','h.0.g.ha.0','h.0.g.inj.0','t.0.g.inj.0','t.0.g.tk.0','h.0.path']){
+  assert.equal(locked(a,p),true,p);assert.equal(locked({...a,customCompanyDraft:false},p),true,p);assert.equal(locked({...a,customCompanyDraft:true},p),false,p);
+ }
+ for(const p of ['h.0.name','h.0.g.aw.0','t.0.g.eq.0','bc','infl'])assert.equal(locked(a,p),false,p);
+ assert.equal(locked({h:[{model:'Warrior',path:''}]},'h.0.path'),false);
+});
+test('Normal hero and troop cards display XP and automatic upgrades without input controls',()=>{
+ const src=fs.readFileSync('www/js/cards.js','utf8'),D={paths:{Combat:['Skill']},bcs:[],wg:{},eq:{heroHi:{},troop:{}},minor:[],heroic:[],injuries:[]},S={h:[{model:'Warrior',path:'Combat',xp:24,g:{sp:['Skill']}}],t:[{model:'Warrior',xp:14}]};
+ const api=new Function('S','D','BCAdvancement','OP','window',src+'return {xpBar,slots};')(S,D,{pending:()=>1,ownPath:()=>false},{},{});
+ assert.ok(api.xpBar('h.0',24).includes('data-lv="h.0"'));assert.ok(!api.xpBar('h.0',24).includes('data-xp='));
+ assert.ok(!api.xpBar('t.0',14).includes('data-xp='));
+ const html=api.slots('h.0',S.h[0].g,{sp:['Regole speciali',1]},{sp:['Skill']},[]);
+ assert.ok(html.includes('Skill'));assert.ok(!html.includes('data-p="h.0.g.sp.0"'));
+ S.customCompanyDraft=true;assert.ok(api.xpBar('h.0',24).includes('data-p="h.0.xp"'));assert.ok(api.slots('h.0',S.h[0].g,{sp:['Regole speciali',1]},{sp:['Skill']},[]).includes('data-p="h.0.g.sp.0"'));
+});
+test('Permanent Might Will Fate controls are available only in the reconstruction draft',()=>{
+ const src=fs.readFileSync('www/js/app.js','utf8'),start=src.indexOf('function mfwStep('),code=src.slice(start),S={},mfw=new Function('S',code+'return mfwStep;')(S);
+ assert.ok(mfw(0,0,2).includes('<b>2</b>'));assert.ok(!mfw(0,0,2).includes('data-mfw'));
+ S.customCompanyDraft=true;assert.ok(mfw(0,0,2).includes('data-mfw="0.0.1"'));
+ S.customCompanyDraft=false;assert.ok(!mfw(0,0,2).includes('data-mfw'));
+});
+test('Character tutorial explains read-only progression and locates the new modifiers legend',()=>{assert.ok(ctx.BCTutorialLessons.characters.some(s=>s.title==='Eroi e modificatori'&&s.body.includes('sola lettura')));assert.ok(fs.readFileSync('www/js/tutorial.js','utf8').includes('Riga superiore: modificatori automatici'));});
 console.log('RULE TESTS: '+passed+' passed, '+failed+' failed');
 if(failed)process.exitCode=1;

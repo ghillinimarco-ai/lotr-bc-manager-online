@@ -219,6 +219,8 @@ document.addEventListener('toggle',e=>{const d=e.target;if(d.dataset&&d.dataset.
 document.addEventListener('input',e=>{const i=e.target.id;if(i==='c1'||i==='c2'){S[i]=e.target.value;delete S.cAuto;applyTheme();save()}
  if(i==='bgo'||i==='bgb'){S[i]=+e.target.value;e.target.style.setProperty('--p',i==='bgo'?S[i]:Math.round(S[i]/12*100));applyBg();const l=document.getElementById(i==='bgo'?'bgov':'bgbv');if(l)l.textContent=S[i]+(i==='bgo'?'%':'px');save()}});
 document.addEventListener('change',e=>{const el=e.target,p=el.dataset.p;
+ if(rosterFieldLocked(S,p)){e.stopImmediatePropagation();e.preventDefault();render();return;}
+ if(S.customCompanyDraft!==true&&/^h\.\d+\.path$/.test(p||'')&&!Object.keys(D.paths).includes(el.value)){e.stopImmediatePropagation();render();return;}
  if(el.id==='bgt'){S.bgt=el.checked;render();return}
  if(el.dataset.bx){
 
@@ -479,6 +481,7 @@ const xb=e.target.closest&&e.target.closest('[data-xp]');
 
 if(xb){
 
+    if(S.customCompanyDraft!==true)return;
     const[k,i,d]=xb.dataset.xp.split('.');
     const u=(k==='h'?S.h:S.t)[+i];
 
@@ -494,8 +497,7 @@ if(xb){
         return;
     }
 
-    if(S.customCompanyDraft===true)BCAdvancement.setInitialXP(S,u,next);
-    else BCAdvancement.updateXP(u,next);
+    BCAdvancement.setInitialXP(S,u,next);
 
     if(updateRosterXP(xb,k,i,u,previous))return;
 
@@ -688,4 +690,5 @@ render();if(aliasN){save();toast(`Aggiornate ${aliasN} voci rinominate nelle arm
 ;
 /* ----- [CUSTOM-01] MFW-UI ----- */
 function mfwStep(i,j,v){v=+v||0;var N=['Might','Will','Fate'][j];
-return '<div class="mfwc"><div class="mfwh">'+N+'</div><div class="mfwrow"><button type="button" class="mfwb" data-mfw="'+i+'.'+j+'.-1">&#8722;</button><div class="mfwv"><b>'+v+'</b><span>/'+v+'</span></div><button type="button" class="mfwb" data-mfw="'+i+'.'+j+'.1">+</button></div></div>';}
+var editable=S.customCompanyDraft===true;
+ return '<div class="mfwc"><div class="mfwh">'+N+'</div><div class="mfwrow">'+(editable?'<button type="button" class="mfwb" data-mfw="'+i+'.'+j+'.-1">&#8722;</button>':'')+'<div class="mfwv"><b>'+v+'</b><span>/'+v+'</span></div>'+(editable?'<button type="button" class="mfwb" data-mfw="'+i+'.'+j+'.1">+</button>':'')+'</div></div>';}

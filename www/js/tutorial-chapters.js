@@ -8,7 +8,7 @@
  ['advancement','Esperienza e avanzamenti','Dadi virtuali, promozioni e Path'],
  ['recruitment','Recluta nuovi guerrieri','Reinforcement Chart, Special Chart e limiti'],
  ['campaign','La tua campagna','Storico, statistiche, salvataggi e backup']
- ].map(([id,title,description],i)=>Object.freeze({id,title,description,number:i+1,version:['battle','company'].includes(id)?2:1,ready:i<7}));
+ ].map(([id,title,description],i)=>Object.freeze({id,title,description,number:i+1,version:['battle','company','characters'].includes(id)?2:1,ready:i<7}));
  const modal=(title,body)=>({mode:'modal',title,body});
  const spot=(title,body,sel,tab)=>({mode:'spot',advance:'next',title,body,sel,autoTab:tab,scroll:'center',gap:12});
  const dialogControls={faction:'.bcui-dialog button,.mdl [data-q]',command:'#bcCommandModal select,#bcCommandModal [data-command-action]',battleStart:'#advMdl #advOpp,#advMdl [data-a="ok"],#advMdl [data-a="no"],#advMdl [data-a="o:rr"],#advMdl #bcScenarioSelect,#advMdl #bcScenarioTable,#advMdl #bcScenarioRoll,#advMdl [data-a="dice"],#advMdl .bc-dice-trigger,#bcDiceModal [data-dice]'};
@@ -31,8 +31,8 @@
  {mode:'spot',advance:'next',title:'Profilo della truppa',body:'Il profilo base contiene caratteristiche, nome, foto e rating. Modifica i dati solo quando previsto dalle regole.',titles:['PROFILO BASE'],sel:'.card',match:'contains',first:true,autoTab:'truppe',half:'top',scroll:'center',gap:12},
  task('Personalizza una truppa','Cambia il nome della prima truppa dimostrativa: scegli un nome a piacere.','[data-p="t.0.name"]','rename','truppe'),
  {mode:'spot',advance:'next',title:'Wargear ed equipaggiamento',body:'Il wargear di base dipende dal modello. Puoi aggiungere equipaggiamento compatibile; verifica costi e limiti della compagnia.',titles:['PROFILO BASE'],sel:'.card',match:'contains',first:true,autoTab:'truppe',half:'bottom',scroll:'center',gap:12},
- {mode:'spot',advance:'next',title:'Eroi e modificatori',body:'Le schede degli eroi includono modificatori delle caratteristiche, Path e regole speciali. Gli avanzamenti automatici li aggiorneranno quando previsto.',find:'modifiers',autoTab:'eroi',scroll:'center',gap:12},
- {mode:'spot',advance:'next',title:'Might, Will e Fate',body:'I valori permanenti si trovano nella scheda dell’eroe. Durante la battaglia si utilizzano i contatori temporanei.',find:'mwf',autoTab:'eroi',scroll:'center',gap:12},
+ {mode:'spot',advance:'next',title:'Eroi e modificatori',body:'I modificatori delle caratteristiche, le regole speciali e le azioni eroiche sono di sola lettura: vengono aggiornati dai risultati degli avanzamenti. La modifica libera è disponibile soltanto nella ricostruzione di una Battle company già avviata, prima della conferma.',find:'modifiers',autoTab:'eroi',scroll:'center',gap:12},
+ {mode:'spot',advance:'next',title:'Might, Will e Fate',body:'I valori permanenti di Might, Will e Fate sono consultabili qui e cambiano solo con avanzamenti o altri esiti previsti dalle regole. Durante la battaglia si utilizzano i contatori temporanei. Gli XP si assegnano automaticamente a fine battaglia.',find:'mwf',autoTab:'eroi',scroll:'center',gap:12},
  {mode:'spot',advance:'next',title:'Salta la prossima partita',body:'Questa opzione esclude il personaggio dalla prossima battaglia. Alcuni esiti delle ferite la applicano automaticamente.',find:'skipbox',autoTab:'eroi',scroll:'center',gap:12},
  modal('Capitolo completato','Ora sai leggere e personalizzare le schede di eroi e truppe. Gli avanzamenti e il reclutamento saranno trattati nei capitoli dedicati.')
  ],
