@@ -185,6 +185,8 @@ function companyBlockedNotice(){
 }
 
 const save=()=>{
+    // Battle completion commits only after all synchronous calculation stages succeed.
+    if(window.BCBattleTransactionActive?.deferSave)return true;
     if(!companyInitializing.has(S))protectCompany(S);
     // Demo changes are memory-only, including render-triggered saves.
     if(window.BCTutorialSandbox?.active)return true;

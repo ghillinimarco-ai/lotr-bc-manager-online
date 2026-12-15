@@ -407,7 +407,7 @@ S.adv=null;
 try{save()}catch(e){}
 render();
 if(ups.length)BCAdvancement.showLevelUpNotice(ups)
-}catch(e){console.error('[RATING-ADV end]',e)}
+}catch(e){if(window.BCBattleTransactionActive)throw e;console.error('[RATING-ADV end]',e)}
 return r};
 })();
 }catch(e){console.error('[RATING-ADV v90]',e)}
@@ -614,7 +614,7 @@ var q=b.dataset.injx.split('.');openInj(q[0],+q[1])},true);
 var _eb=window.endBattle;
 window.endBattle=function(){
 var zero=[];
-try{S.h.concat(S.t).forEach(function(u){if((u.model||u.name)&&!u.miss){var k=kindOf(u),w=wnd(u,k);if(w.m>0&&w.c===0)zero.push(u)}})}catch(e){}
+try{S.h.concat(S.t).forEach(function(u){if((u.model||u.name)&&!u.miss){var k=kindOf(u),w=wnd(u,k);if(w.m>0&&w.c===0)zero.push(u)}})}catch(e){if(window.BCBattleTransactionActive)throw e}
 var r=_eb.apply(this,arguments);
 try{
 S.h.concat(S.t).forEach(function(u){if(u.injSkip){u.miss=false;u.injSkip=false}});
@@ -623,7 +623,7 @@ S.recruitLocked=false;
 try{save()}catch(e){}
 render();
 if(zero.length)toast(zero.length+(zero.length===1?' unità a 0 ferite':' unità a 0 ferite')+': tocca la croce rossa sulla scheda')
-}catch(e){console.error('[INJURIES end]',e)}
+}catch(e){if(window.BCBattleTransactionActive)throw e;console.error('[INJURIES end]',e)}
 return r};
 })();
 }catch(e){console.error('[INJURIES v91]',e)}
@@ -714,8 +714,23 @@ return r};
   const row={id:b.id,date:b.date,scenario:b.scenario,...(b.customScenario?{customScenario:b.customScenario}:{}),duration:b.duration,rating:b.rating,opponentRating:b.opponentRating,score:b.score,result:b.result,influence:num(a.infl)-b.infl,xp:entries.reduce((s,u)=>s+u.xp,0),units:entries};
   if(history(a).some(x=>x.id===row.id))return;
   a.campaignHistory=[row,...history(a)];
-  if(!save())toast('Storico non salvato: verifica lo spazio di archiviazione.');
+  // The outer battle transaction persists history together with the other effects.
  }
+ // Synchronous transaction around the real battle pipeline; no intermediate durable writes.
+ function transaction(adapter){
+  let before;
+  try{before=adapter.snapshot()}catch(error){return {ok:false,error}}
+  try{
+   adapter.begin();
+   const value=adapter.apply();
+   if(!adapter.commit())throw Error('Salvataggio finale non riuscito');
+   return {ok:true,value};
+  }catch(error){
+   adapter.rollback(before);
+   return {ok:false,error};
+  }finally{adapter.end()}
+ }
+ window.BCBattleTransaction=transaction;
  const previous=window.endBattle;
  let closing=false;
  window.endBattle=function(){
@@ -724,12 +739,42 @@ return r};
   const a=S;
   if(!a.adv&&!a.tm?.run&&tmNow()<=0)return toast('Nessuna battaglia in corso.');
   if(a.adv?.historyId&&history(a).some(x=>x.id===a.adv.historyId))return toast('Battaglia già registrata.');
-  const b=snapshot(a);closing=true;
+  closing=true;
   try{
-   if(a.adv)a.adv.historyId=b.id;
-   const result=previous.apply(this,arguments);
-   if(S===a)complete(a,b);
-   render();return result;
+   const b=snapshot(a);
+   // Individual/full tutorials retain their validated in-memory progression.
+   if(window.__tutOpen){
+    if(a.adv)a.adv.historyId=b.id;
+    const result=previous.apply(this,arguments);
+    if(S===a)complete(a,b);
+    render();return result;
+   }
+   const originalRender=window.render,originalToast=window.toast,context=this,args=arguments;
+   const tx={deferSave:true,notices:new Set()},messages=[];
+   const result=transaction({
+    snapshot:()=>JSON.parse(JSON.stringify(a)),
+    begin:()=>{window.BCBattleTransactionActive=tx;window.render=()=>{};window.toast=m=>messages.push(m)},
+    apply:()=>{
+     if(a.adv)a.adv.historyId=b.id;
+     const value=previous.apply(context,args);
+     if(S!==a||a.adv||a.tm?.run||tmNow()>0)throw Error('Conclusione della battaglia incompleta');
+     complete(a,b);return value;
+    },
+    commit:()=>{tx.deferSave=false;return save()},
+    rollback:before=>{army().data=S=before},
+    end:()=>{window.render=originalRender;window.toast=originalToast;delete window.BCBattleTransactionActive}
+   });
+   // Refresh UI without an additional storage write, even on failure.
+   window.BCBattleTransactionActive={deferSave:true};
+   try{render()}finally{delete window.BCBattleTransactionActive}
+   if(!result.ok){
+    console.error('[BATTLE-TRANSACTION]',result.error);
+    infoBox(['Battaglia non salvata','La battaglia è stata ripristinata. Esperienza, influenza, ferite e storico non sono stati applicati. Verifica lo spazio disponibile e riprova.']);
+    return false;
+   }
+   messages.forEach(m=>toast(m));
+   if(tx.notices.size)BCAdvancement.showLevelUpNotice([...tx.notices]);
+   return result.value;
   }finally{closing=false}
  };
  function date(v){const d=new Date(v);return Number.isFinite(d.getTime())?d.toLocaleDateString('it-IT'):'—'}

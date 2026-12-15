@@ -866,6 +866,7 @@
     function showLevelUpNotice(units) {
         const list = (Array.isArray(units) ? units : [units]).filter(Boolean);
         if (!list.length) return;
+        if(window.BCBattleTransactionActive?.notices){list.forEach(u=>window.BCBattleTransactionActive.notices.add(u));return;}
         if(window.__tutFull)return;
         if (window.__tutOpen) {
             infoBox(list.map(u=>'Attenzione: '+(u.name||u.model)+' è salito di livello'));
