@@ -307,7 +307,7 @@ S.adv.wd=name;notice([name+' è stato aggiunto alla sezione Eroi e verrà rimoss
 /* intercetta "Inizio battaglia" e il play del cronometro PRIMA delle altre patch */
 window.addEventListener('click',function(e){
 var t=e.target&&e.target.closest?e.target.closest('#endb,#tgo'):null;if(!t)return;
-if(S.customCompanyDraft===true){e.stopImmediatePropagation();e.preventDefault();infoBox(['Armata non confermata','Conferma l’armata personale prima di iniziare una battaglia.']);return}
+if(S.customCompanyDraft===true){e.stopImmediatePropagation();e.preventDefault();infoBox(['Armata non confermata','Conferma l’armata già avviata prima di iniziare una battaglia.']);return}
 var m=S.tm||{};if(m.run||tmNow()>0)return;
 if(window.BCLegality){var issues=window.BCLegality.violations(S);if(issues.length){e.stopImmediatePropagation();e.preventDefault();infoBox(['⚠ Battaglia non consentita','Correggi la composizione della compagnia prima di iniziare.',...window.BCLegality.explain(issues)]);return}}
 if(window.advPendingInj&&advPendingInj()){e.stopImmediatePropagation();e.preventDefault();infoBox(['Ferite pendenti','Non puoi iniziare una nuova battaglia. Risolvi prima le ferite e i trattamenti pendenti sulle schede.']);return}

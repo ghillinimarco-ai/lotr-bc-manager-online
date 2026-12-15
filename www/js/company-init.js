@@ -149,7 +149,7 @@ return}
 var m=p.match(/^t\.(\d+)\.model$/);if(m){var t=S.t[+m[1]];if(t&&(t.bwa||!t.g.bw.some(Boolean))){fillBW(t);render()}return}
 if(/^t\.\d+\.g\.bw\./.test(p)){var t2=S.t[+p.split('.')[1]];if(t2)t2.bwa=0}});
 document.addEventListener('click',function(e){var x=e.target.closest?e.target.closest('[data-xp],[data-del],[data-pro],[data-act]'):null;if(!x)return;var d=x.dataset;
-if((d.xp&&/^t\./.test(d.xp))||(d.del&&/^t\./.test(d.del))||(d.pro&&/^t\./.test(d.pro))||d.act==='addt'){S.tDirty=true;save()}},true);
+if((d.xp&&/^t\./.test(d.xp))||(d.del&&/^t\./.test(d.del))||(d.pro&&/^t\./.test(d.pro))||(d.act==='addt'&&S.customCompanyDraft===true)){S.tDirty=true;save()}},true);
 function injectOro(){var hl=document.querySelector('.hl');if(!hl||hl.dataset.oro)return;hl.dataset.oro=1;hl.style.gridTemplateColumns='repeat(auto-fit,minmax(180px,1fr))';
 var b=document.createElement('div');b.className='hlc o';b.innerHTML='<h4><span class="ic">🪙</span>Oro</h4><div class="stp2"><button class="btn" data-oro="-1">−</button><input data-p="oro" data-t="n" type="number" min="0" value="'+(S.oro||0)+'"><button class="btn" data-oro="1">+</button></div>';
 hl.insertBefore(b,hl.children[1]||null)}
@@ -334,7 +334,7 @@ if(window.__tutOpen||companyIsLocked(S))return;
 var original=S, group=SIDES[side], ids=Object.values(group).flat();
 closePanel();
 var o=document.createElement('div');o.className='mdl';o.id='bcPersonalPicker';
-o.innerHTML='<div class="mb" role="dialog" aria-modal="true"><h3>Battle company personale</h3><p>Scegli la compagnia di riferimento dello schieramento '+esc2(side)+'. Potrai ricostruire il tuo roster senza costi o tiri di dado.</p><label>Compagnia di riferimento</label><select id="bcPersonalReference"><option value="">Seleziona una compagnia…</option>'+ids.map(id=>'<option value="'+esc2(id)+'">'+esc2(nameOf(id))+'</option>').join('')+'</select><div><button class="btn" data-personal-picker="cancel">Annulla</button><button class="btn pri" data-personal-picker="ok">Crea compagnia personale</button></div></div>';
+o.innerHTML='<div class="mb" role="dialog" aria-modal="true"><h3>Battle company già avviata</h3><p>Scegli la compagnia di riferimento dello schieramento '+esc2(side)+'. Potrai ricostruire il tuo roster senza costi o tiri di dado.</p><label>Compagnia di riferimento</label><select id="bcPersonalReference"><option value="">Seleziona una compagnia…</option>'+ids.map(id=>'<option value="'+esc2(id)+'">'+esc2(nameOf(id))+'</option>').join('')+'</select><div><button class="btn" data-personal-picker="cancel">Annulla</button><button class="btn pri" data-personal-picker="ok">Ricostruisci compagnia</button></div></div>';
 o.addEventListener('click',function(e){
 e.stopPropagation();
 var b=e.target.closest('[data-personal-picker]');if(!b)return;
@@ -385,7 +385,7 @@ wrap.appendChild(b)});
 body.appendChild(wrap);
 }
 if(!window.__tutOpen){
-var custom=document.createElement('button');custom.type='button';custom.className='btn pri bcui-company bcui-personal';custom.textContent='Battle company personale';custom.addEventListener('click',function(){openPersonalCompany(view)});body.appendChild(custom);
+var custom=document.createElement('button');custom.type='button';custom.className='btn pri bcui-company bcui-personal';custom.textContent='Battle company già avviata';custom.addEventListener('click',function(){openPersonalCompany(view)});body.appendChild(custom);
 }
 }
 box.appendChild(body);panel.appendChild(box);
@@ -402,7 +402,7 @@ var btn=host.querySelector('.bcui-btn');
 if(!btn){btn=document.createElement('button');btn.type='button';btn.className='btn bcui-btn';btn.addEventListener('click',function(e){e.stopPropagation();openPanel()});host.insertBefore(btn,sel)}
 btn.style.cssText='width:100%;font-style:italic;font-weight:700;padding:8px 10px';
 var locked=companyIsLocked(S);btn.setAttribute('aria-disabled',String(locked));btn.title=locked?'Compagnia protetta: crea una nuova armata per cambiarla':'Scegli la Battle Company';
-var label=S.bc?(S.customCompanyDraft===true?'Battle company personale · ':'')+nameOf(S.bc):'Scegli la Battle Company…';
+var label=S.bc?(S.customCompanyDraft===true?'Battle company già avviata · ':'')+nameOf(S.bc):'Scegli la Battle Company…';
 if(btn.textContent!==label||btn.childNodes.length!==1||btn.firstChild.nodeType!==3)btn.textContent=label;
 }
 var _r=window.render;window.render=function(){var x=_r.apply(this,arguments);inject();return x};

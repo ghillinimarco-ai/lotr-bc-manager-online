@@ -624,7 +624,7 @@ if(a==='storage'){
     return;
 }
 
-  if(a==='addh'||a==='addt'){a==='addh'?S.h.push(newH()):S.t.push(newT());render();return}if(a==='del'&&pend!=='del'){pend='del';render();setTimeout(()=>{pend='';render()},3000);return}pend='';mo=false;
+  if(a==='addh'||a==='addt'){if(S.customCompanyDraft!==true)return;a==='addh'?S.h.push(newH()):S.t.push(newT());render();return}if(a==='del'&&pend!=='del'){pend='del';render();setTimeout(()=>{pend='';render()},3000);return}pend='';mo=false;
   if(a==='new'||a==='dup'){const n={id:uid(),name:a==='new'?'Armata '+(DB.list.length+1):army().name+' (copia)',data:a==='new'?fresh():JSON.parse(JSON.stringify(S))};DB.list.push(n);DB.cur=n.id}
   if(a==='del'){if(DB.list.length>1){DB.list=DB.list.filter(x=>x.id!==DB.cur);DB.cur=DB.list[0].id}else army().data=fresh()}
   S=army().data;render();scrollTo(0,0);return}const rm=e.target.closest('[data-rm]');if(rm){const[a,i]=rm.dataset.rm.split('.');if(a==='logo')S.logo='';else if(a==='bg')S.bg='';else if(a==='ex')exs(i).img='';else S[a][i].img='';render();return}

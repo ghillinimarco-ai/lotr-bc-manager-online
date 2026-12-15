@@ -17,6 +17,8 @@ il numero di esecuzione del workflow Build APK.
 
 ## [Unreleased]
 
+- Rename the personal reconstruction option to “Battle company già avviata” throughout the UI and tutorial. Restrict manual add hero/troop cards and their action handlers to the unconfirmed reconstruction draft. Two regression tests.
+
 - Personal company selector: move the reconstruction option below all faction groups in both alignments, spanning the responsive grid without shifting other groups. One regression test.
 
 - Personal battle company reconstruction: choose a Good or Evil reference faction, prepare an empty roster with free models, equipment and existing progress, assign historical XP without triggering advancements, promote troops without dice, block battles until irreversible confirmation and check composition limits. Per-army persisted draft state and company tutorial explanation. Six regression tests.
