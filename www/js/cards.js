@@ -33,9 +33,9 @@ function troopCard(t,i){const r=troop(t),b=bc();
  const opt={bw:b.wargear,aw:b.wargear.filter(v=>!(b.awex||[]).includes(v)).concat(b.awadd||[]),eq:Object.keys(D.eq.troop),inj:D.injuries};
  return`<div class="card${t.miss?' miss':''}"><h3><span>Truppa ${i+1}</span><span>${r.c.rating} pt</span></h3>
  ${pic('t.'+i,t.img,1)}${inp(`t.${i}.name`,t.name,'text','placeholder="Nome"')}
+  ${t.vaultTeam?'<div class="bc-vault-team-label">Vault Warden Team</div>':''}
  <label>Profilo base (${t.model?r.c.pr+' pt':'—'})</label>${rosterFieldLocked(S,`t.${i}.model`)?`<div class="chips"><span>${esc(t.model||'—')}</span></div>`:sel(`t.${i}.model`,b.models,t.model)}
  <div class="st" style="margin-top:6px">${LBL.map(l=>`<b>${l}</b>`).join('')}${r.p.slice(0,9).map((x,j)=>`<span class="t">${j===4?r.d:x}</span>`).join('')}</div>
  ${slots(`t.${i}`,t.g,TS,opt,[])}
  ${D.bcMonsterRules&&D.bcMonsterRules[t.model]?`<details><summary>Regole speciali del profilo</summary><p>${esc(D.bcMonsterRules[t.model])}</p></details>`:''}
- ${t.vaultTeam?`<small>Vault Warden Team</small>`:''}
  ${S.customCompanyDraft===true&&t.model?`<label>Modificatori già ottenuti · Courage / Intelligence</label><div class="two">${[7,8].map(j=>inp(`t.${i}.mod.${j}`,t.mod[j],'n','step=1')).join('')}</div>${!BCAdvancement.ownPath(t)?`<button class="btn pri" data-custom-promote="${i}">Promuovi a eroe</button>`:''}`:''}${xpBar('t.'+i,t.xp)}${delb('t.'+i,t)}</div>`}

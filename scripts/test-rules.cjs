@@ -382,5 +382,11 @@ test('Base wargear slot count is visible only during reconstruction',()=>{
  }
 });
 test('Character tutorial explains conditional absence without targeting missing controls',()=>{const lesson=ctx.BCTutorialLessons.characters.find(s=>s.title==='Salta la prossima partita');assert.equal(lesson.mode,'modal');assert.ok(lesson.body.includes('a tutta larghezza'));assert.ok(!lesson.find);});
+test('Vault Warden Team label is directly below the troop name and appears only for team members',()=>{
+ const src=fs.readFileSync('www/js/cards.js','utf8'),card=src.slice(src.indexOf('function troopCard(')),name=card.indexOf('placeholder="Nome"'),label=card.indexOf('bc-vault-team-label'),profile=card.indexOf('Profilo base');
+ assert.ok(name>=0&&name<label&&label<profile);
+ assert.ok(card.includes("t.vaultTeam?'<div class=\"bc-vault-team-label\">Vault Warden Team</div>':''"));
+ assert.equal(card.split('Vault Warden Team').length,2);
+});
 console.log('RULE TESTS: '+passed+' passed, '+failed+' failed');
 if(failed)process.exitCode=1;

@@ -17,6 +17,8 @@ il numero di esecuzione del workflow Build APK.
 
 ## [Unreleased]
 
+- Move the Vault Warden Team label directly beneath the troop name and emphasize it on both members' cards.
+
 - Remove the base wargear slot counter in confirmed companies. Replace the disabled skip-next-match checkbox with a full-width conditional absence notice on hero and troop cards, preserving manual reconstruction controls. Update character and aftermath tutorials and regression tests.
 
 - Protect base profile, command rank, starting wargear, influence, gold, wanderer selection, skip flag, manual character removal and roster reset outside the reconstruction draft. Preserve paid equipment, automatic succession, injury and rating advantage workflows. Existing/reconstructed wanderers and skip status expire after the next completed battle; no additional own wanderer advantage while one is already assigned. Remove legacy gold rollback that could overwrite legitimate changes. Update tutorial and regression checks.
