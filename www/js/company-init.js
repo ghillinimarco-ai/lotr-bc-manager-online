@@ -329,6 +329,26 @@ var SVG_BENE="<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 320 160'><def
 var SVG_MALE="<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 320 160'><defs><linearGradient id='k' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='#4a4a4a'/><stop offset='.5' stop-color='#2b2b2b'/><stop offset='1' stop-color='#151210'/></linearGradient><radialGradient id='e' cx='.5' cy='.5' r='.5'><stop offset='0' stop-color='#ffd24a'/><stop offset='.35' stop-color='#ff8c1a'/><stop offset='1' stop-color='#ff8c1a' stop-opacity='0'/></radialGradient><linearGradient id='l' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='#ff9a3c'/><stop offset='1' stop-color='#7a1d0a' stop-opacity='0'/></linearGradient></defs><rect width='320' height='160' fill='url(#k)'/><ellipse cx='70' cy='30' rx='90' ry='26' fill='#5a5a5a' opacity='.5'/><ellipse cx='240' cy='22' rx='110' ry='30' fill='#3f3f3f' opacity='.6'/><ellipse cx='160' cy='52' rx='140' ry='24' fill='#242424' opacity='.7'/><path d='M320 160L320 60L268 26L214 160Z' fill='#1c1815'/><path d='M268 26L262 60L270 92L262 128L268 160' stroke='url(#l)' stroke-width='6' fill='none'/><path d='M268 26L280 64L274 100L282 140' stroke='url(#l)' stroke-width='4' fill='none' opacity='.8'/><circle cx='268' cy='26' r='16' fill='url(#e)'/><path d='M96 160L100 64L92 60L104 54L102 34L110 30L108 16L118 12L128 16L126 30L134 34L132 54L144 60L136 64L140 160Z' fill='#0b0b0b'/><path d='M104 54L96 40L106 46Z' fill='#0b0b0b'/><path d='M132 54L140 40L130 46Z' fill='#0b0b0b'/><circle cx='118' cy='22' r='14' fill='url(#e)'/><path d='M110 22Q118 14 126 22Q118 30 110 22Z' fill='#ffe9a3'/><circle cx='118' cy='22' r='2.5' fill='#1a0d05'/><path d='M0 160L0 128L40 116L80 132L120 122L160 138L200 126L240 140L280 130L320 142L320 160Z' fill='#0d0b0a'/><ellipse cx='118' cy='158' rx='90' ry='14' fill='#ff8c1a' opacity='.12'/></svg>";if(window.IMG_MALE)SVG_MALE=window.IMG_MALE;
 var SCENES={Bene:{svg:SVG_BENE,bd:'rgba(143,198,189,.85)'},Male:{svg:SVG_MALE,bd:'rgba(232,100,28,.7)'}};
 function sceneBG(sv){if(typeof sv=="string"&&(sv.indexOf("data:")===0||/^assets\/images\/[a-z0-9_-]+\.svg$/i.test(sv)))return 'linear-gradient(180deg,rgba(0,0,0,.02) 0%,rgba(0,0,0,.12) 52%,rgba(0,0,0,.66) 100%), url("'+sv+'") center/cover no-repeat';return 'linear-gradient(180deg,rgba(0,0,0,.02) 0%,rgba(0,0,0,.12) 52%,rgba(0,0,0,.66) 100%), url("data:image/svg+xml,'+encodeURIComponent(sv)+'") center/cover no-repeat'}
+function openPersonalCompany(side){
+if(window.__tutOpen||companyIsLocked(S))return;
+var original=S, group=SIDES[side], ids=Object.values(group).flat();
+closePanel();
+var o=document.createElement('div');o.className='mdl';o.id='bcPersonalPicker';
+o.innerHTML='<div class="mb" role="dialog" aria-modal="true"><h3>Battle company personale</h3><p>Scegli la compagnia di riferimento dello schieramento '+esc2(side)+'. Potrai ricostruire il tuo roster senza costi o tiri di dado.</p><label>Compagnia di riferimento</label><select id="bcPersonalReference"><option value="">Seleziona una compagnia…</option>'+ids.map(id=>'<option value="'+esc2(id)+'">'+esc2(nameOf(id))+'</option>').join('')+'</select><div><button class="btn" data-personal-picker="cancel">Annulla</button><button class="btn pri" data-personal-picker="ok">Crea compagnia personale</button></div></div>';
+o.addEventListener('click',function(e){
+e.stopPropagation();
+var b=e.target.closest('[data-personal-picker]');if(!b)return;
+if(b.dataset.personalPicker==='cancel'){o.remove();view=side;openPanel();return}
+var id=o.querySelector('#bcPersonalReference').value;
+if(!ids.includes(id)){toast('Seleziona una compagnia di riferimento.');return}
+if(S!==original||companyIsLocked(S)||window.__tutOpen){o.remove();return}
+var draft=fresh();draft.bc=id;draft.h=[];draft.t=[];draft.infl=0;draft.oro=0;draft.customCompanyDraft=true;draft.companyLocked=true;
+army().data=S=draft;raceTheme(S);
+if(!save()){army().data=S=original;toast('Creazione non salvata. Riprova.');return}
+o.remove();tab='sum';render();scrollTo(0,0);
+});
+document.body.appendChild(o);
+}
 function build(){
 panel=document.createElement('div');panel.className='mdl bcui-dialog';
 var box=document.createElement('div');box.className='mb bcui-panel';
@@ -350,6 +370,9 @@ b.addEventListener('click',function(){view=s;refresh()});body.appendChild(b)});
 }else{
 body.className='bcui-list';
 var G=SIDES[view];
+if(!window.__tutOpen){
+var custom=document.createElement('button');custom.type='button';custom.className='btn pri bcui-company';custom.textContent='Battle company personale';custom.addEventListener('click',function(){openPersonalCompany(view)});body.appendChild(custom);
+}
 for(var g in G){
 var wrap=document.createElement('div');wrap.className='bcui-group';
 var gh=document.createElement('div');gh.className='bcui-group-title';gh.textContent=g;wrap.appendChild(gh);
@@ -379,7 +402,7 @@ var btn=host.querySelector('.bcui-btn');
 if(!btn){btn=document.createElement('button');btn.type='button';btn.className='btn bcui-btn';btn.addEventListener('click',function(e){e.stopPropagation();openPanel()});host.insertBefore(btn,sel)}
 btn.style.cssText='width:100%;font-style:italic;font-weight:700;padding:8px 10px';
 var locked=companyIsLocked(S);btn.setAttribute('aria-disabled',String(locked));btn.title=locked?'Compagnia protetta: crea una nuova armata per cambiarla':'Scegli la Battle Company';
-var label=S.bc?nameOf(S.bc):'Scegli la Battle Company…';
+var label=S.bc?(S.customCompanyDraft===true?'Battle company personale · ':'')+nameOf(S.bc):'Scegli la Battle Company…';
 if(btn.textContent!==label||btn.childNodes.length!==1||btn.firstChild.nodeType!==3)btn.textContent=label;
 }
 var _r=window.render;window.render=function(){var x=_r.apply(this,arguments);inject();return x};
@@ -1062,7 +1085,7 @@ window.BCRecruitmentData = {
   }
   return rows;
  }
- function worsened(a,next){const old=new Map(report(a).map(v=>[v.key,Math.max(0,v.n-v.max)]));return report(next).filter(v=>v.n-v.max>(old.get(v.key)||0));}
+ function worsened(a,next){if(a.customCompanyDraft===true)return [];const old=new Map(report(a).map(v=>[v.key,Math.max(0,v.n-v.max)]));return report(next).filter(v=>v.n-v.max>(old.get(v.key)||0));}
  function addition(a,units){return worsened(a,{...a,t:a.t.concat(units)});}
  function replacement(a,old,u){return worsened(a,{...a,t:a.t.map(v=>v===old?u:v),h:a.h.map(v=>v===old?u:v)});}
  function html(a){if(!a.bc||(window.__tutOpen&&!window.__tutChapter))return '';const rows=report(a),bad=rows.filter(v=>v.n>v.max);return '<section class="card"><h3>Limiti della compagnia</h3>'+rows.map(v=>'<div class="ro"><span style="flex:1">'+esc(v.label)+'</span><b style="color:'+(v.n>v.max?'#d85a50':'var(--tx)')+'">'+v.n+'/'+v.max+'</b></div>').join('')+'<p role="status">'+(bad.length?'⚠ Limiti superati: '+bad.map(v=>esc(v.label)).join(', '):'✓ Limiti di composizione rispettati')+'</p></section>'}

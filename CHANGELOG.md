@@ -17,6 +17,8 @@ il numero di esecuzione del workflow Build APK.
 
 ## [Unreleased]
 
+- Personal battle company reconstruction: choose a Good or Evil reference faction, prepare an empty roster with free models, equipment and existing progress, assign historical XP without triggering advancements, promote troops without dice, block battles until irreversible confirmation and check composition limits. Per-army persisted draft state and company tutorial explanation. Six regression tests.
+
 ### Added
 
 - Campaign history: collapsible company events, closed by default, visible event count, remembered open state per army during the session, pagination preserved and automatic expansion during the campaign tutorial. Two regression tests.

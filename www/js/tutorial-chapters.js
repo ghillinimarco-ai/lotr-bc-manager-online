@@ -8,7 +8,7 @@
  ['advancement','Esperienza e avanzamenti','Dadi virtuali, promozioni e Path'],
  ['recruitment','Recluta nuovi guerrieri','Reinforcement Chart, Special Chart e limiti'],
  ['campaign','La tua campagna','Storico, statistiche, salvataggi e backup']
- ].map(([id,title,description],i)=>Object.freeze({id,title,description,number:i+1,version:id==='battle'?2:1,ready:i<7}));
+ ].map(([id,title,description],i)=>Object.freeze({id,title,description,number:i+1,version:['battle','company'].includes(id)?2:1,ready:i<7}));
  const modal=(title,body)=>({mode:'modal',title,body});
  const spot=(title,body,sel,tab)=>({mode:'spot',advance:'next',title,body,sel,autoTab:tab,scroll:'center',gap:12});
  const dialogControls={faction:'.bcui-dialog button,.mdl [data-q]',command:'#bcCommandModal select,#bcCommandModal [data-command-action]',battleStart:'#advMdl #advOpp,#advMdl [data-a="ok"],#advMdl [data-a="no"],#advMdl [data-a="o:rr"],#advMdl #bcScenarioSelect,#advMdl #bcScenarioTable,#advMdl #bcScenarioRoll,#advMdl [data-a="dice"],#advMdl .bc-dice-trigger,#bcDiceModal [data-dice]'};
@@ -23,6 +23,7 @@
  spot('Compagnia fondata!','Il Leader e i due Sergenti guidano la compagnia. La panoramica mostra i loro nomi; una perdita definitiva può richiedere una successione.','.bc-summary-tile .bc-rank-names','panoramica'),
  spot('Influenza','I punti influenza si guadagnano durante la campagna e si spendono per reclutare, acquistare equipaggiamento e curare i feriti.','input[data-p="infl"]','panoramica'),
  {mode:'spot',advance:'next',title:'Limiti della compagnia',body:'Controlla i posti occupati, le armi da tiro, la cavalleria e le eventuali eccezioni della fazione.',titles:['LIMITI DELLA COMPAGNIA'],sel:'.card',match:'contains',first:true,scroll:'center',gap:12,autoTab:'panoramica'},
+ modal('Battle company personale','Se hai già una campagna fuori dall’app, scegli Battle company personale nello schieramento Bene o Male, poi seleziona la compagnia di riferimento. Nelle schede puoi aggiungere personaggi, equipaggiamenti e miglioramenti gratis, promuovere truppe senza dadi e inserire l’esperienza già maturata. Le battaglie restano bloccate. Quando sei pronto premi Conferma armata: da quel momento valgono le normali regole. Questa è una spiegazione, non modifica la compagnia dimostrativa.'),
  modal('Capitolo completato','Hai creato e organizzato la tua prima compagnia. Puoi ripetere questo capitolo quando vuoi.')
  ],
  characters:[

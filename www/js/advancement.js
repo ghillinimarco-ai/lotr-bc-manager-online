@@ -55,6 +55,35 @@
         return unit.advPending;
     }
 
+    // Imported campaign progress is already resolved: no retroactive rolls.
+    function setInitialXP(a,unit,value){
+        if(!a||a.customCompanyDraft!==true||!unit||!a.h.concat(a.t).includes(unit))return false;
+        unit.xp=xpValue(value);
+        unit.advBonusPending=0;
+        setPending(unit,0);
+        return true;
+    }
+
+    function confirmInitialCompany(a,write){
+        if(!a||a.customCompanyDraft!==true||typeof write!=='function')return false;
+        const units=a.h.concat(a.t);
+        if(!units.some(u=>u.model)||units.some(u=>u.name&&!u.model))return false;
+        if(window.BCLegality&&window.BCLegality.violations(a).length)return false;
+        const old={...a};
+        const oldUnits=units.map(u=>({...u}));
+        for(const u of units)setInitialXP(a,u,xpValue(u.xp));
+        delete a.customCompanyDraft;
+        a.companyLocked=true;delete a.companyBaseline;
+        let ok=false;
+        try{ok=write()===true;}catch(e){ok=false;}
+        if(!ok){
+            for(const k of Object.keys(a))delete a[k];
+            Object.assign(a,old);
+            units.forEach((u,i)=>{for(const k of Object.keys(u))delete u[k];Object.assign(u,oldUnits[i]);});
+        }
+        return ok;
+    }
+
     function updateXP(unit, value) {
         if (!unit) return 0;
 
@@ -256,7 +285,7 @@
         S.t.splice(index, 1);
         S.tDirty = true;
         const oldEvents=S.campaignEvents;
-        if(window.BCHistory)BCHistory.record(S,'hero',[hero],'Path of '+path);
+        if(S.customCompanyDraft!==true&&window.BCHistory)BCHistory.record(S,'hero',[hero],'Path of '+path);
 
         if (!save()) {
             S.campaignEvents=oldEvents;
@@ -281,7 +310,7 @@
         render();
         scrollTo(0, 0);
 
-        celebrateAdvancement('Un nuovo eroe!', hero, 'Path of '+path+' · Might, Will e Fate: 1');
+        if(S.customCompanyDraft!==true)celebrateAdvancement('Un nuovo eroe!', hero, 'Path of '+path+' · Might, Will e Fate: 1');
         toast('Promozione a eroe completata!');
 
         return true;
@@ -1338,7 +1367,7 @@
         return (tile?'<section class="tile te bc-summary-tile"><small>Gerarchia della compagnia</small>'+ranks+'':'<section class="card bc-command-card"><h3>Gerarchia della compagnia</h3><p>Leader: '+c.leader+'/1 · Sergenti: '+c.sergeant+'/2</p>')+
             (c.leader>1||c.sergeant>2?'<p class="bc-command-warning">Gradi in eccesso: correggi le schede degli eroi.</p>':'')+
             (pending?'<p class="bc-command-warning">Successione da completare.</p><button class="btn pri" data-command-open="succession">Gestisci successione</button>':
-            canFoundCommand(armyData)?'<button class="btn pri" data-command-open="found">Scegli Leader e Sergenti iniziali</button>':'')+'</section>';
+            armyData.customCompanyDraft!==true&&canFoundCommand(armyData)?'<button class="btn pri" data-command-open="found">Scegli Leader e Sergenti iniziali</button>':'')+'</section>';
     }
     document.addEventListener('click',e=>{
         const b=e.target.closest&&e.target.closest('[data-command-open]');
@@ -1359,6 +1388,8 @@
         pending,
         setPending,
         updateXP,
+        setInitialXP,
+        confirmInitialCompany,
         addXP,
         addBonus,
         completeOne,
@@ -1389,7 +1420,7 @@ function config(a){return window.BCRecruitmentData&&window.BCRecruitmentData.tab
 function count(a){return a.h.concat(a.t).filter(u=>u.model).reduce((n,u)=>n+(u.model==='Warg Marauder'?3:1),0)}
 function balance(a){return Math.max(0,Math.floor(+a.infl||0))}
 function active(a){return !!(a.adv||(a.tm&&a.tm.run)||tmNow()>0)}
-function available(a){return !active(a)&&!a.h.concat(a.t).some(u=>u.inj||u.injTreatment)&&!BCAdvancement.hasPending(a)&&!BCAdvancement.commandPending(a)}
+function available(a){return a.customCompanyDraft!==true&&!active(a)&&!a.h.concat(a.t).some(u=>u.inj||u.injTreatment)&&!BCAdvancement.hasPending(a)&&!BCAdvancement.commandPending(a)}
 function match(model,key){return model===key||model.startsWith(key+' with ')||model.startsWith(key+' ')}
 function rareMatch(model,key){return match(model,key)||(key==='Hobbit'&&/^(Tookish Hunter|Battlin’ Brandybuck)$/.test(model))}
 function maxSlots(a){return window.BCRecruitmentData.limits[a.bc]||15}
@@ -1627,7 +1658,7 @@ function direct(){
  if(persist(a,()=>{a.infl=balance(a)-cost;a.t=a.t.concat(u);a.tDirty=true;return true})){close();render();infoBox(['Unità speciale reclutata',picked])}
  })
 }
-function html(a,tile=false){if((window.__tutOpen&&window.__tutChapter!=='recruitment')||!config(a))return '';let d=window.BCRecruitmentData.special[a.bc];return (tile?'<section class="tile ts bc-summary-tile"><small>Reclutamento</small><div class="n">'+count(a)+'/'+maxSlots(a)+'</div><em>'+config(a)[0]+' influenza · Posti occupati</em>':'<section class="card bc-command-card"><h3>Reclutamento</h3><p>Costo: '+config(a)[0]+' influenza · Posti: '+count(a)+'/'+maxSlots(a)+'</p>')+'<button class="btn pri" data-bc-recruit="1">'+(state(a)?'Completa reclutamento':a.recruitLocked?'Reclutamento sospeso':'Recluta rinforzi')+'</button>'+(d&&!state(a)?'<button class="btn" data-bc-recruit="direct">'+esc(d[0])+' · '+d[1]+' influenza</button>':'')+'</section>'}
+function html(a,tile=false){if(a.customCompanyDraft===true)return '';if((window.__tutOpen&&window.__tutChapter!=='recruitment')||!config(a))return '';let d=window.BCRecruitmentData.special[a.bc];return (tile?'<section class="tile ts bc-summary-tile"><small>Reclutamento</small><div class="n">'+count(a)+'/'+maxSlots(a)+'</div><em>'+config(a)[0]+' influenza · Posti occupati</em>':'<section class="card bc-command-card"><h3>Reclutamento</h3><p>Costo: '+config(a)[0]+' influenza · Posti: '+count(a)+'/'+maxSlots(a)+'</p>')+'<button class="btn pri" data-bc-recruit="1">'+(state(a)?'Completa reclutamento':a.recruitLocked?'Reclutamento sospeso':'Recluta rinforzi')+'</button>'+(d&&!state(a)?'<button class="btn" data-bc-recruit="direct">'+esc(d[0])+' · '+d[1]+' influenza</button>':'')+'</section>'}
 document.addEventListener('click',e=>{let b=e.target.closest&&e.target.closest('[data-bc-recruit]');if(!b)return;e.stopImmediatePropagation();e.preventDefault();if(window.__tutChapter==='recruitment'&&(window.BCTutorialLessons.recruitment[window.__tutStep]?.task!=='recOpen'||b.dataset.bcRecruit!=='1'))return;if(b.dataset.bcRecruit==='direct')direct();else open()},true);
 window.BCRecruitment=Object.freeze({html,open,pending:a=>!!state(a),legal,resolve,chart,count,outcome,resultTable,costFor,resultOptions,resultSummary});
 })();

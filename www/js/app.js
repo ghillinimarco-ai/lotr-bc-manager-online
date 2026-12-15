@@ -383,6 +383,9 @@ if(window.BCNewImages){
  if(p==='bc'&&v!==S.bc&&companyIsLocked(S)){el.value=S.bc;companyBlockedNotice();return;}
  if(p==='bc'&&v!==S.bc){companyInitializing.add(S);delete S.companyBaseline;delete S.companyLocked;}
  const k=p.split('.');let o=S;for(let i=0;i<k.length-1;i++)o=o[k[i]];const oldValue=o[k[k.length-1]];
+ if(S.customCompanyDraft===true&&/^[ht]\.\d+\.xp$/.test(p)){
+     BCAdvancement.setInitialXP(S,S[k[0]][+k[1]],Math.max(0,Math.floor(+el.value||0)));render();return;
+ }
  if(/^h\.\d+\.rank$/.test(p)&&!BCAdvancement.rankAllowed(S,o,v)){el.value=oldValue||'';infoBox(['Gerarchia non valida','La compagnia può avere un solo Leader e al massimo due Sergenti.']);return}
  const rosterEdit=/^([ht])\.(\d+)\.(model|g\.(bw|aw)\.(\d+))$/.exec(p);
  if(rosterEdit&&window.BCLegality){
@@ -396,6 +399,11 @@ if(window.BCNewImages){
      }
  }
  o[k[k.length-1]]=v;
+ if(S.customCompanyDraft===true&&/^[ht]\.\d+\.model$/.test(p)&&v!==oldValue){
+     const u=S[k[0]][+k[1]],size=(k[0]==='h'?HS:TS).bw[1],base=(D.bwbase[v]||[]).slice();
+     while(base.length<size)base.push('');
+     u.g.bw=base;u.bwa=1;
+ }
  if(p==='h.'+k[1]+'.path'&&k[2]==='path'&&v!==oldValue){const h=S.h[k[1]];h.g.sp=Array(5).fill('');h.g.spl=Array(6).fill('');if(!window.__tutOpen&&!oldValue&&v)BCAdvancement.applyInitialPath(h,v)}
  if(p==='bc')raceTheme(S);
 
@@ -406,6 +414,22 @@ render();
 scrollTo(0,y)});
 
 document.addEventListener('click',e=>{
+    const promote=e.target.closest&&e.target.closest('[data-custom-promote]');
+    if(promote){if(S.customCompanyDraft===true&&!window.__tutOpen)BCAdvancement.openHeroPromotion(S.t[+promote.dataset.customPromote],false);return;}
+    const confirm=e.target.closest&&e.target.closest('[data-custom-confirm]');
+    if(confirm){
+        if(S.customCompanyDraft!==true||window.__tutOpen)return;
+        const a=S, units=a.h.concat(a.t);
+        if(!units.some(u=>u.model)){infoBox(['Aggiungi almeno un personaggio prima di confermare.']);return;}
+        if(units.some(u=>u.name&&!u.model)){infoBox(['Assegna un profilo ai personaggi con un nome prima di confermare.']);return;}
+        const issues=window.BCLegality?BCLegality.violations(a):[];
+        if(issues.length){infoBox(['Limiti della compagnia','Correggi la composizione prima di confermare.',...BCLegality.explain(issues)]);return;}
+        confirmBox('Confermare definitivamente l’armata? Da questo momento valgono le normali regole, i costi e gli avanzamenti. Non potrai tornare alla preparazione libera.',function(){
+            if(S!==a||a.customCompanyDraft!==true)return;
+            if(!BCAdvancement.confirmInitialCompany(a,save)){toast('Conferma non salvata. Riprova.');return;}
+            tab='sum';render();scrollTo(0,0);infoBox(['Armata confermata!','La compagnia è pronta per iniziare la campagna.']);
+        });return;
+    }
     const lvb=e.target.closest&&e.target.closest('[data-lv]');
 
     if(lvb){
@@ -470,7 +494,8 @@ if(xb){
         return;
     }
 
-    BCAdvancement.updateXP(u,next);
+    if(S.customCompanyDraft===true)BCAdvancement.setInitialXP(S,u,next);
+    else BCAdvancement.updateXP(u,next);
 
     if(updateRosterXP(xb,k,i,u,previous))return;
 

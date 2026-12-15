@@ -17,6 +17,7 @@ function choice(nv,ci,cg,cb){var o=document.createElement('div');o.className='md
 o.addEventListener('click',function(e){e.stopPropagation();var c=e.target&&e.target.dataset?e.target.dataset.c:null;if(c){o.remove();if(c==='oro')cb('oro');else if(c==='infl')cb('infl')}});document.body.appendChild(o)}
 document.addEventListener('change',function(e){
 var el=e.target,p=el&&el.dataset?el.dataset.p:null;if(!p)return;if(window.__dupVeto&&window.__dupVeto(e)){return}
+if(S.customCompanyDraft===true)return; // Free reconstruction, never charge gold or influence.
 var mT=p.match(/^t\.(\d+)\.model$/);
 if(mT){var t=S.t[+mT[1]];var old=t?t.model:'';var c=IC_T[S.bc]||0;
 if(!old&&el.value&&c){if(c>(+S.infl||0)){e.stopImmediatePropagation();e.preventDefault();el.value=old||'';msg('Attenzione, punti influenza insufficienti');return}
