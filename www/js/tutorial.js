@@ -1,4 +1,4 @@
-    /* ----- [CUSTOM-04] TUTORIAL v43 (39 step, testi aggiornati) ----- */
+    /* Tutorial runtime: chapter lessons, sandbox, guarded navigation and mascot scenes. */
     try{
     (function(){
     if(window.__tut4v43){return;} window.__tut4v43=1;
@@ -44,108 +44,10 @@
     var BELOW_RE=/wargear|equipaggiamento|infortuni|regole minori|regole speciali|upgrade di compagnia|azioni eroiche|esperienza aggiuntiva|xp|salta prossima|promuovi|rimuovi/;
 
     try{ window.__bcUnliftMenu=(typeof unliftMenu==="function")?unliftMenu:null; }catch(e){}
-    var STEPS=[
-      /* 0 */ { mode:'modal', title:'Tutorial',
-        body:'Benvenuto all\'interno del tutorial, ti guider\u00f2 alla creazione e alla gestione della tua prima armata!' },
-      /* 1 */ { mode:'spot', advance:'action', sel:'.bcui-btn', title:'Passo 1',
-        body:'Inizia selezionando la tua armata preferita.', gap:14 },
-      /* 2 */ { mode:'modal', title:'Passo 2',
-        body:'Ottima scelta! Ora passiamo al funzionamento dell\'applicazione.' },
-      /* 3 */ { mode:'spot', advance:'next', titles:['RATING TOTALE','EROI','TRUPPE'], title:'Rating',
-        body:'In queste schede \u00e8 indicato il rating totale della tua armata, suddiviso in rating eroi e rating truppe.', gap:14 },
-      /* 4 */ { mode:'spot', advance:'next', titles:['PUNTI INFLUENZA'], title:'Punti influenza',
-        body:'In questa sezione verranno accumulati i punti influenza disponibili per la tua armata.', gap:14 },
-      /* 5 */ { mode:'spot', advance:'next', titles:['ORO'], title:'Oro',
-        body:'In questa scheda, se disponibile, \u00e8 presente l\'oro a disposizione per la tua armata.', gap:14 },
-      /* 6 */ { mode:'spot', advance:'next', titles:['WANDERERS'], title:'Wanderers 1/2',
-        body:'Da questo men\u00f9, pagando i punti influenza necessari, potrai selezionare il mercenario per la tua compagnia.', gap:14 },
-      /* 7 */ { mode:'spot', advance:'next', titles:['WANDERERS'], title:'Wanderers 2/2',
-        body:'Quando viene selezionato un mercenario la sua scheda viene automaticamente aggiunta alla sezione Eroi che vedremo dopo.', gap:14 },
-      /* 8 */ { mode:'spot', advance:'next', sel:'#gcbtn', title:'Gestione BC 1/2',
-        body:'Da questa scheda sar\u00e0 possibile gestire il tuo esercito, troverai due sezioni distinte per truppe ed eroi.', gap:14 },
-      /* 9 */ { mode:'spot', advance:'action', lock:'truppe', sel:'#gcbtn', title:'Gestione BC 2/2',
-        body:'Ora scegli la sezione truppe e ti spiego come \u00e8 composta.', gap:14 },
-      /* 10 */ { mode:'spot', advance:'next', delay:1000, sel:'.card', titles:['PROFILO BASE'], match:'contains', first:true, scroll:'center', title:'Truppa 1/3',
-        body:'In questa sezione trovi una scheda per ogni truppa del tuo esercito.', gap:14 },
-      /* 11 */ { mode:'spot', advance:'next', sel:'.card', titles:['PROFILO BASE'], match:'contains', first:true, half:'top', scroll:'center', title:'Truppa 2/3',
-        body:'Nella parte alta della scheda puoi modificare il nome, il profilo base e aggiungere una foto personalizzata della tua unit\u00e0.', gap:14 },
-      /* 12 */ { mode:'spot', advance:'next', sel:'.card', titles:['PROFILO BASE'], match:'contains', first:true, half:'top', scroll:'center', title:'Truppa 3/3',
-        body:'Inoltre qui \u00e8 riportato il suo rating attuale e le sue statistiche complete.', gap:14 },
-      /* 13 */ { mode:'spot', advance:'next', sel:'.card', titles:['PROFILO BASE'], match:'contains', first:true, half:'bottom', scroll:'center', title:'Equipaggiamento e livello 1/2',
-        body:'In questa sezione potrai assegnare equipaggiamenti e wargear aggiuntivi (acquistabili tramite oro o punti influenza).', gap:14 },
-      /* 14 */ { mode:'spot', advance:'next', sel:'.card', titles:['PROFILO BASE'], match:'contains', first:true, half:'bottom', scroll:'center', title:'Equipaggiamento e livello 2/2',
-        body:'Ogni 5 XP lo scudo lampeggia: toccalo per inserire il risultato del D6 e risolvere l\'avanzamento. Puoi anche segnare se la truppa salter\u00e0 la prossima partita.', gap:14 },
-      /* 15 */ { mode:'spot', advance:'next', find:'promuovi', scroll:'center', title:'Promuovi a eroe 1/2',
-        body:'Tramite questo pulsante \u00e8 possibile promuovere l\'unit\u00e0 e rendere la tua truppa un eroe.', gap:14 },
-      /* 16 */ { mode:'spot', advance:'action', lock:'promuovi', find:'promuovi', scroll:'center', title:'Promuovi a eroe 2/2',
-        body:'Clicca su \'promuovi a eroe\', conferma, scegli il Path nella finestra e conferma la promozione.', gap:14 },
-      /* 17 */ { mode:'spot', advance:'action', lock:'eroi', sel:'#gcbtn', title:'Gestione BC',
-        body:'Hai promosso la tua prima truppa ad eroe! Ora vediamo le parti aggiuntive delle schede rispetto alle truppe.', gap:14 },
-      /* 18 */ { mode:'spot', advance:'next', find:'modifiers', scroll:'center', title:'Modificatori',
-        body:'Nella scheda eroi, sopra alle statistiche del personaggio, ci sono i modificatori che serviranno ad aumentare le caratteristiche durante la progressione dell\'eroe.', gap:14 },
-      /* 19 */ { mode:'spot', advance:'next', find:'mwf', scroll:'center', title:'Might / Will / Fate 1/2',
-        body:'In queste schede vengono visualizzati i valori di Might, Will e Fate dell\'eroe.', gap:14 },
-      /* 20 */ { mode:'spot', advance:'next', find:'mwf', scroll:'center', title:'Might / Will / Fate 2/2',
-        body:'Quando una truppa viene promossa gli vengono assegnati automaticamente 1 punto per ogni valore.', gap:14 },
-      /* 21 */ { mode:'spot', advance:'next', sel:'.card', titles:['AZIONI EROICHE'], match:'contains', first:true, half:'bottom', scroll:'center', title:'Opzioni eroe',
-        body:'Qui puoi aggiungere wargear ed equipaggiamenti. Ogni 5 XP tocca lo scudo lampeggiante, inserisci due risultati da 2D6 e scegli l\'avanzamento previsto dal Path.', gap:14 },
-      /* 22 */ { mode:'spot', advance:'next', find:'skipbox', scroll:'center', title:'Salta la prossima partita',
-        body:'La casella \'Salta la prossima partita\' permette di rimuovere la scheda eroe (o truppa) dalla sezione \'battaglia\' che ora andremo esplorare.', gap:14 },
-      /* 23 */ { mode:'spot', advance:'action', sel:'button[data-tab="bat"]', scroll:'center', title:'Battaglia',
-        body:'Passiamo ora ad analizzare la modalit\u00e0 battaglia.', gap:14 },
-      /* 24 */ { mode:'modal', title:'Battaglia',
-        body:'In questa sezione \u00e8 possibile gestire la propria armata durante la partita.' },
-      /* 25 */ { mode:'spot', advance:'next', find:'timeronly', scroll:'center', title:'Cronometro',
-        body:'Da qui \u00e8 possibile impostare il timer in base alla durata prevista della partita.', gap:14 },
-      /* 26 */ { id:'start', mode:'spot', advance:'action', lock:'start', find:'startonly', scroll:'center', popAlign:'left', title:'Inizio battaglia',
-        body:'Da qui si fa partire il cronometro e si inizia la battaglia. Premi \'Inizia battaglia\'.', gap:22 },
-      /* adv1 */ { id:'adv1', mode:'spot', advance:'next', lock:'advview', find:'advpop', title:'Calcolo vantaggi 1/2',
-        body:'Qua va inserito il rating dell\'avversario. In caso di una differenza in punti superiore a 15 verranno mostrate le opzioni disponibili', gap:14 },
-      /* adv2 */ { id:'adv2', mode:'spot', advance:'action', lock:'advedit', find:'advpop', title:'Calcolo vantaggi 2/2',
-        body:'Inserisci adesso un rating pari a 200 per mostrare tutte le opzioni disponibili', gap:14 },
-      /* adv3 */ { id:'adv3', mode:'spot', advance:'action', lock:'advreroll', find:'advopt', title:'Vantaggi disponibili',
-        body:'Qui sono mostrate tutte le opzioni disponibili in base alla differenza saranno mostrate solo quelle accessibili. Ora seleziona Reroll', gap:14 },
-      /* 27 */ { id:'views1', mode:'spot', advance:'next', find:'views', scroll:'center', title:'Visualizzazione 1/2',
-        body:'Sono disponibili due modalit\u00e0 di visualizzazione delle schede personaggio durante una battaglia.', gap:14 },
-      /* 28 */ { id:'views2', mode:'spot', advance:'action', lock:'classica', find:'views', scroll:'center', title:'Visualizzazione 2/2',
-        body:'Da qui \u00e8 possibile modificare la visualizzazione delle schede eroi e truppe passando da una all\'altra. Seleziona la visualizzazione completa.', gap:14 },
-      /* 29 */ { id:'bcard1', mode:'spot', advance:'next', find:'battlecard', scroll:'center', title:'Scheda in battaglia 1/2',
-        body:'In questa scheda si visualizza il profilo dell\'eroe (o truppa) completo di eventuali wargear e equipaggiamenti.', gap:14 },
-      /* 30 */ { mode:'spot', advance:'next', find:'battlecard', scroll:'center', title:'Scheda in battaglia 2/2',
-        body:'Da qui \u00e8 possibile durante la partita modificare le ferite e i valori di might will e fate senza cambiarli nel profilo.', gap:14 },
-      /* 31 */ { id:'exp1', mode:'spot', advance:'action', lock:'exp', find:'battlecard', half:'bottom', scroll:'center', title:'Esperienza aggiuntiva',
-        body:'Nella parte bassa della scheda apri la sezione esperienza aggiuntiva', gap:14 },
-      /* 32 */ { id:'mvp', mode:'spot', advance:'action', lock:'mvp', find:'expmvp', scroll:'center', title:'Esperienza aggiuntiva',
-        body:'In questa sezione puoi segnare l\'esperienza che verr\u00e0 assegnata a fine partita. Ora prova a selezionare la casella MVP', gap:14 },
-      /* wound1 */ { id:'wound1', mode:'spot', advance:'action', lock:'wound', find:'troopcard', scroll:'center', title:'Ferite 1/2',
-        body:'Prova ora a togliere una ferita all\'unit\u00e0', gap:14 },
-      /* wound2 */ { id:'wound2', mode:'spot', advance:'next', find:'troopcard', scroll:'center', title:'Ferite 2/2',
-        body:'La tua unit\u00e0 \u00e8 caduta in battaglia, ma non preoccuparti, a fine partita sar\u00e0 possibile salvarla', gap:14 },
-      /* 33 */ { mode:'spot', advance:'next', find:'score', scroll:'center', title:'Risultato partita',
-        body:'In fondo alla schermata \'battaglia\' \u00e8 possibile segnare il risultato della partita prima di concludere la partita.', gap:14 },
-      /* 34 */ { id:'endbtn', mode:'spot', advance:'action', lock:'end', find:'endbtn', scroll:'center', title:'Concludi battaglia',
-        body:'Adesso clicca su concludi battaglia per proseguire nel tutorial.', gap:14 },
-      /* 35 */ { id:'endconf', mode:'spot', advance:'action', lock:'endconfirm', find:'endconfirm', noPop:true, scroll:'center', title:'',
-        body:'', gap:14 },
-      /* 36 */ { id:'expassign', mode:'spot', advance:'next', autoTab:'trupp', delay:900, find:'expbars', scroll:'center', title:'Esperienza assegnata',
-        body:'A ogni truppa presente nella battaglia \u00e8 stato assegnato un punto esperienza, pi\u00f9 un punto aggiuntivo per ogni valore fleggato nell\'apposita sezione.', gap:14 },
-      /* cross */ { id:'cross', mode:'spot', advance:'action', lock:'injcross', find:'troopcross', scroll:'center', title:'Unit\u00e0 caduta',
-        body:'La tua truppa era caduta in battaglia. Nella parte alta della scheda vedi una croce lampeggiante, cliccaci sopra.', gap:14 },
-      /* inj1 */ { id:'inj1', mode:'spot', advance:'next', lock:'injview', find:'injpop', title:'Tiro salvezza 1/3',
-        body:'Qui \u00e8 possibile inserire il risultato del tiro salvezza per le tue truppe.', gap:14 },
-      /* inj2 */ { id:'inj2', mode:'spot', advance:'next', lock:'injview', find:'injpop', title:'Tiro salvezza 2/3',
-        body:'In base al risultato del tiro dei dadi la tua truppa pu\u00f2 guarire completamente, saltare la prossima partita o essere rimossa come perdita', gap:14 },
-      /* inj3 */ { id:'inj3', mode:'spot', advance:'action', lock:'injedit', find:'injpop', title:'Tiro salvezza 3/3',
-        body:'Inserisci ora per provare il risultato 7.', gap:14 },
-      /* injend */ { id:'injend', mode:'spot', advance:'action', lock:'injfinal', find:'injpop', noPop:true, title:'', body:'', gap:14 },
-      /* 37 */ { mode:'spot', advance:'next', autoTab:'panoramica', delay:900, titles:['PUNTI INFLUENZA'], scroll:'center', title:'Punti influenza',
-        body:'Quando si conclude una battaglia i punti influenza vengono aggiunti automaticamente al totale', gap:14 },
-      /* 38 */ { mode:'modal', title:'Tutorial completato',
-        body:'Grazie per aver terminato il tutorial! Ora sai gestire correttamente la tua armata e sei pronto per una grande avventura!' }
-    ];
+    var STEPS=[];
     var fullCourse=false, chapterCheckpoints=null, initialDialogs=null;
-    var legacySteps=STEPS, activeChapter=null, taskBase=null, taskArmed=false, guardBypass=false;
-    var IX={}; STEPS.forEach(function(s,k){ if(s.id)IX[s.id]=k; }); window.__tutIX=IX;
+    var activeChapter=null, taskBase=null, taskArmed=false, guardBypass=false;
+
 
 
     function fadeOutRemove(el, ms){
@@ -1626,22 +1528,12 @@ function alignTail(balloon, mascot){
       if(activeChapter&&st.task==='battleEnd')taskBase=!!S.tm?.run;
       if(activeChapter&&st.task==='recApply')taskBase=BCRecruitment.count(S);
       if(activeChapter&&st.task==='advPath')taskBase={heroes:S.h.filter(u=>u.model).length,troops:S.t.filter(u=>u.model).length};
-      if(!activeChapter&&i===16){
-        promClicked=false;
-        promBase=(typeof S!=='undefined'&&S)?{h:(S.h||[]).length,t:(S.t||[]).length}:null;
-        capturePromAnchor();
-      }
       if(st.autoTab){
-        if(activeChapter){var target={panoramica:'sum',truppe:'t',eroi:'h',battaglia:'bat',storico:'hist'}[st.autoTab];if(target&&tab!==target){tab=target;render();}}
-        else{var tb=tabBtn(st.autoTab);if(tb&&!tb.classList.contains('on')){guardBypass=true;try{tb.click()}catch(e){}finally{guardBypass=false;}}}
+        var target={panoramica:'sum',truppe:'t',eroi:'h',battaglia:'bat',storico:'hist'}[st.autoTab];if(target&&tab!==target){tab=target;render();}
       }
       if(activeChapter&&st.dialogStep){syncChapterDialog();return;}
       if(st.mode==='modal'){ renderModal(); }
       else if(st.mode==='spot'){
-        if(st.advance==='action' && i===1){ bcStart=(typeof S!=='undefined'&&S)?S.bc:null; }
-        if(i===IX.start){ timerPrev=timerText(); timerChanges=0; }
-        if(i===IX.endconf){ confirmSince=Date.now(); }
-        if(i===IX.mvp){ mvpSince=Date.now(); }
         if(st.delay){
           delayPending=true;
           setTimeout(function(){
@@ -1719,7 +1611,7 @@ document.addEventListener('visibilitychange',function(){
       if(!window.BCTutorialSandbox||!BCTutorialSandbox.enter(lesson?BCTutorialFixtures.create(chapter):null)){toast('Impossibile avviare il tutorial: verifica il salvataggio.');return;}
       chapterCheckpoints=BCTutorialCheckpointFactory();initialDialogs=new Set(document.querySelectorAll('.mdl'));
       fullCourse=isFull;window.__tutFull=isFull;activeChapter=chapter;STEPS=isFull?BCTutorialFullLesson(chapter):lesson;window.__tutChapter=activeChapter;
-      window.__tutOpen=true; window.__tutDone1=false; window.__tutDone9=false; window.__tutDone16=false; window.__tutDone17=false;
+      window.__tutOpen=true; 
       delayPending=false;
       unliftMenu(); clearRaised();
       document.body.classList.add('tut4-open');
@@ -1733,10 +1625,10 @@ document.addEventListener('visibilitychange',function(){
       guardBypass=true;
       if(activeChapter)dismissDemoDialogs();
       chapterCheckpoints?.reset();chapterCheckpoints=null;initialDialogs=null;
-      chapterDialogOpen=false;fullCourse=false;window.__tutFull=false;activeChapter=null;window.__tutChapter=null;STEPS=legacySteps;taskBase=null;
+      chapterDialogOpen=false;fullCourse=false;window.__tutFull=false;activeChapter=null;window.__tutChapter=null;STEPS=[];taskBase=null;
       stepToken++;
       guardBypass=false;taskArmed=false;
-      window.__tutOpen=false; window.__tutDone1=false; window.__tutDone9=false; window.__tutDone16=false; window.__tutDone17=false;
+      window.__tutOpen=false; 
       promClicked=false; viewClicked=false; spotTgts=null; promKey=null; promIdx=-1; expTries=0; expSince=0; spotOff=false;
       startClicked=false; endClicked=false; endConfirmed=false; mvpSince=0; timerPrev=null; timerChanges=0; visUntil=0; delayPending=false;
       stopTick();
@@ -1756,7 +1648,7 @@ document.addEventListener('visibilitychange',function(){
       var dialogs=Array.from(document.querySelectorAll('.mdl')).filter(el=>visible(el)&&!el.closest('.tut-out'));
       var dialog=dialogs.at(-1)||null;
       // Preserve the legacy read-only dialog explanation steps; their Next button stays usable.
-      return BCTutorialGuard.allowed({open:true,step:st,armed:taskArmed,dialog:dialog,legacy:!activeChapter,legacyAllowed:allowedTarget,eventType:e.type,factionPick:e.bcTutorialFactionPick===true},e.target);
+      return BCTutorialGuard.allowed({open:true,step:st,armed:taskArmed,dialog:dialog,eventType:e.type,factionPick:e.bcTutorialFactionPick===true},e.target);
     }
     ['pointerdown','mousedown','touchstart','click','dblclick','beforeinput','input','change','keydown','paste','drop','submit','contextmenu','focusin'].forEach(function(type){
       window.addEventListener(type,function(e){
@@ -1867,76 +1759,6 @@ document.addEventListener('visibilitychange',function(){
         if(!st.dialogStep&&st.mode==='spot'&&!spotEls&&!spotOff&&!delayPending&&!document.getElementById('tutOverlay'))showSpot(i);
         return;
       }
-      if(i===1 && !window.__tutDone1 && st.advance==='action'){
-        var currentCompany=(typeof S!=='undefined'&&S)?S.bc:null;
-        if(currentCompany && currentCompany!==bcStart){ window.__tutDone1=true; enterStep(2); return; }
-      }
-      if(i===9 && !window.__tutDone9){
-        if(truppaAperta()){ window.__tutDone9=true; enterStep(10); return; }
-      }
-      if(i===16 && !window.__tutDone16){
-        var done=false;
-        if(typeof S!=='undefined'&&S&&promBase){
-          var h=(S.h||[]).length, tt=(S.t||[]).length;
-          if(h>promBase.h || tt<promBase.t) done=true;
-        }
-        if(done){ window.__tutDone16=true; promClicked=false; enterStep(17); return; }
-      }
-      if(i===17 && !window.__tutDone17){
-        if(eroiOpen()){ window.__tutDone17=true; enterStep(18); return; }
-      }
-      if(i===23){
-        if(tabOn('battaglia')){ enterStep(24); return; }
-      }
-      if(i===IX.start){
-        if(document.getElementById('advMdl')){ enterStep(IX.adv1); return; }
-        if(startClicked || pausePresent()){ enterStep(IX.views1); return; }
-        var tn=timerText();
-        if(tn && timerPrev!==null && tn!==timerPrev){ timerChanges++; timerPrev=tn; }
-        else if(tn && timerPrev===null){ timerPrev=tn; }
-        if(timerChanges>=2){ enterStep(IX.views1); return; }
-      }
-      if(i===IX.views2 && viewClicked){
-        if(findBattleCard()){ enterStep(IX.bcard1); return; }
-      }
-      if(i===IX.exp1 && expSince){
-        if(expOpen()){ enterStep(IX.mvp); return; }
-        var el=Date.now()-expSince;
-        if(expTries<4 && el>expTries*260){ expTries++; tryOpenExp(); }
-        if(expOpen()){ enterStep(IX.mvp); return; }
-        if(el>2600){ enterStep(IX.mvp); return; }
-      }
-      if(i===IX.mvp){
-        if(mvpChecked() || anyExpChecked()){ enterStep(IX.wound1); return; }
-      }
-      if(i===IX.endbtn){
-        if(findConfirmDialog()){ enterStep(IX.endconf); return; }
-        if(endClicked && (Date.now()-endSince)>700){ enterStep(IX.endconf); return; }
-      }
-      if(i===IX.endconf){
-        if(endConfirmed){ enterStep(IX.expassign); return; }
-        if(!spotEls && findConfirmDialog()){ showSpot(IX.endconf); }
-        if(confirmSince && (Date.now()-confirmSince)>6000 && !findConfirmDialog()){ enterStep(IX.endbtn); return; }
-      }
-      if(typeof S!=='undefined'&&S){
-        if(i===IX.adv2 && document.querySelector('#advMdl .advo')){ enterStep(IX.adv3); return; }
-        if(i===IX.adv3 && S.tm && S.tm.run){ enterStep(IX.views1); return; }
-        if(i===IX.wound1){
-          var ti=firstTroopIdx();
-          if(ti>=0){
-            var wu=S.t[ti], wm=0; try{ wm=+troop(wu).p[6]||0; }catch(e){}
-            if(wu.bt && wu.bt[3]!=null && wm>0 && wu.bt[3]<wm){ wu.bt[3]=0; try{ save(); }catch(e){} enterStep(IX.wound2); try{ render(); }catch(e){} return; }
-          }
-        }
-        if(i===IX.cross && document.getElementById('injMdl')){ enterStep(IX.inj1); return; }
-        if(i===IX.inj3 && document.getElementById('injMdl') && !document.getElementById('injIn')){ enterStep(IX.injend); return; }
-        if(i===IX.injend && !document.getElementById('injMdl')){ nextStep(); return; }
-      }
-      var roLk=curLock(), ro=(roLk==='advview'||roLk==='injview');
-      ['advOpp','injIn'].forEach(function(id){ var el=document.getElementById(id); if(el){ el.readOnly=!!ro; if(ro&&document.activeElement===el)el.blur(); } });
-      if(st && st.mode==='spot' && !spotEls && !spotOff && !delayPending && !st.delay && !document.getElementById('tutOverlay')){
-        showSpot(i);
-      }
     }
 
     if(!window.__tut4v43clk){ window.__tut4v43clk=1;
@@ -1946,96 +1768,6 @@ document.addEventListener('visibilitychange',function(){
         if(!window.__tutOpen)return;
         var b=e.target.closest?e.target.closest('.tut-b'):null;
         if(b&&!b.closest('.tut-out')){ completeType(b); }
-        var st=STEPS[window.__tutStep];
-        if(activeChapter)return;
-        if(!st||st.mode!=='spot'||st.advance!=='action')return;
-        var t=e.target; var lk=st.lock;
-        if(t&&t.closest&&t.closest('.tut-out'))return;
-        if(lk==='start'){
-          var sb=findStartBtn();
-          var hit=(sb&&(t===sb||sb.contains(t)));
-          if(!hit){
-            var rc=t&&t.closest?t.closest('button,a,summary,input,[role="button"],[data-act],.btn,[class*="btn"]'):null;
-            if(rc){
-              var tc1=findTimerCard();
-              var sc=startScore(rc,tc1);
-              if(sc>=100)hit=true;
-              else if(sc>0&&tc1&&tc1.contains(rc))hit=true;
-            }
-          }
-          if(hit){ startClicked=true; spotOff=true; removeSpot(); }
-          return;
-        }
-        if(lk==='mvp'){
-          if(mvpHit(t)){
-            setTimeout(function(){ if(window.__tutOpen&&window.__tutStep===IX.mvp&&(mvpChecked()||anyExpChecked()))enterStep(IX.wound1); },70);
-          }
-          return;
-        }
-        if(lk==='end'){
-          var eb=findEndBtn();
-          if(eb&&(t===eb||eb.contains(t))){ endClicked=true; endSince=Date.now(); spotOff=true; removeSpot(); }
-          return;
-        }
-        if(lk==='endconfirm'){
-          var cd=findConfirmDialog();
-          if(!cd)return;
-          if(!(t===cd||cd.contains(t)))return;
-          var rb=t.closest?t.closest('button,.btn,[role="button"]'):null;
-          if(!rb)return;
-          var tx=btnText(rb);
-          if(CANCEL_RE.test(tx)){ enterStep(IX.endbtn); return; }
-          if(CONF_RE.test(tx)){ endConfirmed=true; spotOff=true; removeSpot(); }
-          return;
-        }
-        if(lk==='promuovi'){
-          var pb=findPromAction();
-          var hitPb=(pb&&(t===pb||pb.contains(t)));
-          if(!hitPb){ var rb2=t&&t.closest?t.closest('button,.btn,[role="button"]'):null;
-            if(rb2&&PROM_RE.test(btnText(rb2)))hitPb=true; }
-          if(hitPb)promClicked=true;
-          return;
-        }
-        if(lk==='classica'){ var cv=findViews()[0]; if(cv&&(t===cv||cv.contains(t))){ viewClicked=true; spotOff=true; removeSpot(); } return; }
-        if(lk==='exp'){
-          if(expBusy)return;
-          var h=expHeader();
-          var d=expDetails();
-          var hitE=(h&&(t===h||h.contains(t)||(t.contains&&t.contains(h))));
-          if(!hitE&&d){ var sm=d.querySelector('summary'); if(sm&&(t===sm||sm.contains(t)))hitE=true; }
-          if(hitE){
-            e.stopPropagation(); e.preventDefault();
-            expSince=Date.now(); expTries=1;
-            tryOpenExp();
-            if(expOpen()){ enterStep(IX.mvp); }
-          }
-          return;
-        }
-        if(!spotEls)return;
-        var tgtEl=st.sel?document.querySelector(st.sel):null;
-        if(tgtEl&&t&&(t===tgtEl||tgtEl.contains(t))){
-          if(lk==='truppe'||lk==='eroi'){
-            popHidden=true;
-            if(spotEls.scene){ fadeOutRemove(spotEls.scene,OUT_MS); spotEls.scene=null; spotEls.balloon=null; spotEls.mascot=null; }
-          }
-          else{ spotOff=true; removeSpot(); }
-        }
-      },true);
-    }
-
-    if(!window.__tut4v43blk){ window.__tut4v43blk=1;
-      document.addEventListener('click',function(e){
-        if(!window.__tutOpen)return;
-        if(activeChapter)return; // common window guard handles new lessons
-        if(!isLock())return;
-        if(promClicked)return;
-        if(expBusy)return;
-        if(curLock()==='classica'&&viewClicked)return;
-        if(curLock()==='start'&&startClicked)return;
-        if(curLock()==='end'&&endClicked)return;
-        if(curLock()==='endconfirm'&&endConfirmed)return;
-        if(allowedTarget(e.target))return;
-        e.stopPropagation(); e.preventDefault();
       },true);
     }
 

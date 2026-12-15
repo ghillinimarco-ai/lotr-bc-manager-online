@@ -383,9 +383,9 @@ if(window.BCNewImages){
  if(p==='bc'&&v!==S.bc&&companyIsLocked(S)){el.value=S.bc;companyBlockedNotice();return;}
  if(p==='bc'&&v!==S.bc){companyInitializing.add(S);delete S.companyBaseline;delete S.companyLocked;}
  const k=p.split('.');let o=S;for(let i=0;i<k.length-1;i++)o=o[k[i]];const oldValue=o[k[k.length-1]];
- if(/^h\.\d+\.rank$/.test(p)&&(!window.__tutOpen||window.__tutChapter)&&!BCAdvancement.rankAllowed(S,o,v)){el.value=oldValue||'';infoBox(['Gerarchia non valida','La compagnia può avere un solo Leader e al massimo due Sergenti.']);return}
+ if(/^h\.\d+\.rank$/.test(p)&&!BCAdvancement.rankAllowed(S,o,v)){el.value=oldValue||'';infoBox(['Gerarchia non valida','La compagnia può avere un solo Leader e al massimo due Sergenti.']);return}
  const rosterEdit=/^([ht])\.(\d+)\.(model|g\.(bw|aw)\.(\d+))$/.exec(p);
- if(rosterEdit&&(!window.__tutOpen||window.__tutChapter)&&window.BCLegality){
+ if(rosterEdit&&window.BCLegality){
      const L=window.BCLegality,kind=rosterEdit[1],idx=+rosterEdit[2],field=rosterEdit[3]==='model'?'model':'g',slot=rosterEdit[4],position=+rosterEdit[5];
      const issues=L.editPreview(S,kind,idx,field,v,slot,position);
      if(issues.length){
@@ -603,39 +603,6 @@ if(a==='storage'){
   if(a==='new'||a==='dup'){const n={id:uid(),name:a==='new'?'Armata '+(DB.list.length+1):army().name+' (copia)',data:a==='new'?fresh():JSON.parse(JSON.stringify(S))};DB.list.push(n);DB.cur=n.id}
   if(a==='del'){if(DB.list.length>1){DB.list=DB.list.filter(x=>x.id!==DB.cur);DB.cur=DB.list[0].id}else army().data=fresh()}
   S=army().data;render();scrollTo(0,0);return}const rm=e.target.closest('[data-rm]');if(rm){const[a,i]=rm.dataset.rm.split('.');if(a==='logo')S.logo='';else if(a==='bg')S.bg='';else if(a==='ex')exs(i).img='';else S[a][i].img='';render();return}
-
- const pr=e.target.closest('[data-pro]');
-
- if(pr){
-     // Compatibility only for the legacy isolated tutorial; normal promotions use advancement.
-     if(!window.__tutOpen||window.__tutChapter)return;
-     const id=pr.dataset.pro;
-
-     if(pend!=='p'+id){
-         pend='p'+id;
-         render();
-
-         setTimeout(()=>{
-             if(pend==='p'+id){
-                 pend='';
-                 render();
-             }
-         },3000);
-
-         return;
-     }
-
-     pend='';
-
-     const i=+id.split('.')[1];
-     const unit=S.t[i];
-
-     render();
-
-     BCAdvancement.openHeroPromotion(unit,false);
-
-     return;
- }
 
  const dl=e.target.closest('[data-del]');if(dl){const id=dl.dataset.del;if(pend!=='d'+id){pend='d'+id;render();setTimeout(()=>{if(pend==='d'+id){pend='';render()}},3000);return}pend='';const[a,i]=id.split('.');if(!window.__tutOpen&&window.BCLegality){const issues=window.BCLegality.removal(S,a,+i);if(issues.length){render();infoBox(['⚠ Rimozione non consentita','Il modello non è stato rimosso.',...window.BCLegality.explain(issues)]);return}}S[a].splice(+i,1);Object.keys(OP).forEach(k=>{if(k.startsWith(a+'.'))delete OP[k]});render();return}const t=e.target.closest('[data-tab]');if(t){tab=t.dataset.tab;render();scrollTo(0,0)}
  if(e.target.id==='rs'){if(pend!=='rs'){pend='rs';e.target.textContent='Conferma azzeramento?';setTimeout(()=>{pend='';render()},3000)}else{pend='';army().data=S=fresh();render()}}});

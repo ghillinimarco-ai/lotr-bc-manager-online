@@ -19,6 +19,8 @@ il numero di esecuzione del workflow Build APK.
 
 ### Added
 
+- Step 19.7 accepted: remove retired tutorial lesson array, old action dispatch and permissive guard branches, obsolete direct manual troop promotion UI and handler, and old fixed rating/injury tutorial restrictions. Preserve shared mascot, positioning, checkpoint and chapter runtime. Regression assertions updated.
+
 - Fix tutorial Show/Mostra restoring a hidden mascot scene for the same dialog target. Make fallback navigation stable when no scene can be placed, preventing a MutationObserver remove/add loop. Two regression tests exercise the real synchronization function.
 
 - Tutorial navigation: Avanti, Esci on the left, and chapter-local Indietro with in-memory sandbox checkpoints, rollback of roster, battle timer, influence, XP, history and UI state. Live dialog chains rewind to the opening task; future checkpoints discarded. Navigation remains available in dialog and hidden-mascot states. Four regression tests.

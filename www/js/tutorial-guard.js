@@ -9,16 +9,16 @@
   const st=state.step;
   if(!st)return false;
   // The faction picker closes its modal before dispatching a change on the hidden select.
-  if(state.eventType==='change'&&state.factionPick&&target.closest('select[data-p="bc"]')&&((st.task==='faction'&&state.armed)||(state.legacy&&st.sel==='.bcui-btn'&&st.advance==='action')))return true;
+  if(state.eventType==='change'&&state.factionPick&&target.closest('select[data-p="bc"]')&&(st.task==='faction'&&state.armed))return true;
   if(state.dialog){
    if(!state.dialog.contains(target))return false;
    if(st.task==='battleDice'&&state.eventType==='click'&&state.dialog.id==='advMdl'&&state.dialog.dataset?.tutorialDiceReady==='1'&&target.closest('[data-a="dice"]'))return true;
    if(st.task)return !!(st.dialogAllow&&target.closest(st.dialogAllow));
-   return !!(state.legacy&&st.advance==='action'&&state.legacyAllowed(target));
+   return false;
   }
   if(st.mode!=='spot'||st.advance!=='action')return false;
   if(st.task)return !!(state.armed&&st.sel&&target.closest(st.sel));
-  return !!(state.legacy&&(st.lock?state.legacyAllowed(target):st.sel&&target.closest(st.sel)));
+  return false;
  }
  window.BCTutorialGuard=Object.freeze({allowed});
 })();

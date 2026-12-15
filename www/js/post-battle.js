@@ -88,7 +88,7 @@ function scenarioFromDice(a,b){
 }
 function rewardState(a){return a.scenarioRewards&&a.scenarioRewards.bc===a.bc?a.scenarioRewards:{bc:a.bc}}
 function rewardHTML(){
- var a=S.adv;if(!a||!a.scenario||(window.__tutOpen&&!window.__tutChapter))return '';
+ var a=S.adv;if(!a||!a.scenario)return '';
  var h='',v=a.rewardFacts||{};
  if(a.scenario==='Rescue')h='<label><input type="checkbox" data-scenario-fact="survived"'+(v.survived?' checked':'')+'> Leader non rimosso dal campo</label>';
  if(a.scenario==='Baggage Train')h='<label><input type="checkbox" data-scenario-fact="cargo"'+(v.cargo?' checked':'')+'> Tutti e cinque i carichi ottenuti</label>';
@@ -139,7 +139,7 @@ function redeemEquipment(a,r){
  o.querySelector('#bcGiftUnit').addEventListener('change',function(e){var x=e.target.value===''?null:rows[Number(e.target.value)];o.querySelector('#bcGiftItem').innerHTML='<option value="">Scegli equipaggiamento</option>'+(x?x.options.map(n=>'<option value="'+esc(n)+'">'+esc(n)+' · valore '+rewardEquipment[n][0]+' influenza</option>').join(''):'')});
 }
 function battleRewardBadge(u){
- var a=S.adv;if(!a||!u||(window.__tutOpen&&!window.__tutChapter))return '';
+ var a=S.adv;if(!a||!u)return '';
  var h=a.blessingActive&&u.id===a.blessingActive?'<div class="bc-battle-reward"><b>Fortify Spirit</b><small>Beneficio temporaneo della reliquia · anche senza Will residuo</small></div>':'';
  var leader=S.h.find(x=>x.model&&!x.miss&&x.rank==='Leader')||S.h.filter(x=>x.model&&!x.miss&&['Sargente','Sergeant'].includes(x.rank)).sort((x,y)=>hero(y).c.rating-hero(x).c.rating)[0];
  if(a.scenario==='Show of Strength'&&u===leader)h+='<div class="bc-battle-reward"><b>The Last Stand</b><small>Recupera 1 Might speso per ogni eroe o modello con più Ferite eliminato dal comandante.</small><button class="btn sm" data-scenario-might="1">Conferma eliminazione · +1 Might</button></div>';
@@ -159,7 +159,7 @@ window.addEventListener('click',function(e){
  });
 },true);
 function pendingRewardHTML(a){
- if((window.__tutOpen&&!window.__tutChapter))return '';
+ 
  var r=rewardState(a),items=[];
  if(r.rendezvous)items.push('Rendezvous · ±1 al prossimo tiro rinforzi');
  if(r.vantage)items.push('Vantage Point · ±1 al secondo D6 scenario');
@@ -178,7 +178,7 @@ window.addEventListener('click',function(e){
  redeemEquipment(a,r);
 },true);
 function settleRewards(a,res){
- if(!a||(window.__tutOpen&&!window.__tutChapter)||!a.scenarioChosen)return;
+ if(!a||!a.scenarioChosen)return;
  var r={...rewardState(S)},v=a.rewardFacts||{},notices=[];
  // Expire the previous post-battle reinforcement window and previous battle blessing.
  delete r.rendezvous;
@@ -237,7 +237,7 @@ function scenarioDialog(draft){
  syncScenarioButton(o);
 }
 function scenarioHTML(){
- var a=S.adv;if(!a||!a.scenario||!a.scenarioChosen||(window.__tutOpen&&!window.__tutChapter))return '';
+ var a=S.adv;if(!a||!a.scenario||!a.scenarioChosen)return '';
  if(a.scenario==='Scenario personalizzato')return '<section class="card"><h3>'+esc(a.customScenario?.definition?.name||'Scenario personalizzato')+'</h3>'+ (a.customScenario?scenarioScoreHTML(a):'')+'</section>';
  var rows=S.h.concat(S.t).filter(function(u){return u.model&&!u.miss&&!BCAdvancement.ownPath(u)});
  var bonus=a.scenarioBonus||{};
@@ -254,8 +254,8 @@ window.addEventListener('change',function(e){
  if(!save()){if(old)a.scenarioBonus[u.id]=old;else delete a.scenarioBonus[u.id];el.checked=!!old;toast('Bonus non salvato.')}
 },true);
 function startTimer(){
-if(!(window.__tutOpen&&!window.__tutChapter)&&window.BCLegality){var issues=window.BCLegality.violations(S);if(issues.length){infoBox(['⚠ Battaglia non consentita','Correggi la composizione della compagnia prima di iniziare.',...window.BCLegality.explain(issues)]);return}}
-if(!(window.__tutOpen&&!window.__tutChapter)&&S.adv&&!S.adv.scenarioChosen){scenarioDialog();return}
+if(window.BCLegality){var issues=window.BCLegality.violations(S);if(issues.length){infoBox(['⚠ Battaglia non consentita','Correggi la composizione della compagnia prima di iniziare.',...window.BCLegality.explain(issues)]);return}}
+if(S.adv&&!S.adv.scenarioChosen){scenarioDialog();return}
 var m=S.tm=S.tm||{run:false,t0:0,acc:0,fired:false};
 if(!m.run){m.t0=Date.now();m.run=true;S.sc=[0,0]}
 try{save()}catch(e){}render();scrollTo(0,0)}
@@ -264,22 +264,22 @@ try{save()}catch(e){}render();scrollTo(0,0)}
 function step1(){
 var mine=myRating();
 modal('<h3>Inserisci il punteggio dell\'avversario</h3><p class="mu" style="margin:0 0 8px">Il tuo rating: <b>'+mine+'</b></p><input id="advOpp" type="number" inputmode="numeric" min="0" step="1" value="'+esc(lastOpp)+'" placeholder="Rating avversario" style="width:100%;box-sizing:border-box;font-size:20px;text-align:center"><div class="advrow"><button class="btn" data-a="no">Annulla</button><button class="btn pri" data-a="ok">Conferma</button></div>',function(a,o){
-if(a==='no'){if((window.__tutOpen&&!window.__tutChapter))return;closeM();return}
+if(a==='no'){closeM();return}
 var inp=document.getElementById('advOpp'),v=parseInt(inp.value,10);
 if(isNaN(v)||v<0){inp.focus();inp.style.outline='2px solid #e03131';return}
-if((window.__tutOpen&&!window.__tutChapter)&&v!==200){inp.style.outline='2px solid #e03131';toast('Nel tutorial inserisci 200');return}
+
 if(window.__tutChapter==='battle'&&v<mine+30){toast('Per questa esercitazione inserisci almeno '+(mine+30)+' punti.');return}
 lastOpp=String(v);closeM();
 var diff=Math.abs(mine-v);
 if(diff<15){S.adv={kind:'none',opp:v,mine:mine,diff:diff};toast('Differenza di '+diff+' punti: nessun vantaggio');startTimer();return}
 step2(mine,v,diff)});
-if(!(window.__tutOpen&&!window.__tutChapter))setTimeout(function(){var i=document.getElementById('advOpp');if(i)i.focus()},50)}
+setTimeout(function(){var i=document.getElementById('advOpp');if(i)i.focus()},50)}
 
 /* 2) scelta del vantaggio */
 function step2(mine,opp,diff){
 var own=mine<opp,av=OPTS.filter(function(o){return diff>=o.min});
 modal('<h3>Vantaggio da rating</h3><p style="margin:0">Differenza: <b>'+diff+'</b> punti (tu '+mine+' · avversario '+opp+')</p><p class="advwho '+(own?'me':'op')+'">Il vantaggio è <b>'+(own?'tuo':'dell\'avversario')+'</b> (rating più basso).'+(own?'':'<br><b>Nessuna modifica verrà applicata alla tua armata.</b>')+'</p><p class="mu" style="margin:0 0 4px">Scegli 1 opzione:</p>'+av.map(function(o){return '<button class="btn advo" data-a="o:'+o.k+'"><b>'+o.t+'</b><small>'+o.d+'</small></button>'}).join('')+'<div class="advrow"><button class="btn" data-a="no">Annulla</button></div>',function(a){
-if(a==='no'){if((window.__tutOpen&&!window.__tutChapter))return;closeM();return}
+if(a==='no'){closeM();return}
 if(window.__tutOpen&&a!=='o:rr')return;
 pick(a.slice(2),mine,opp,diff,own)})}
 
@@ -308,13 +308,13 @@ S.adv.wd=name;notice([name+' è stato aggiunto alla sezione Eroi e verrà rimoss
 window.addEventListener('click',function(e){
 var t=e.target&&e.target.closest?e.target.closest('#endb,#tgo'):null;if(!t)return;
 var m=S.tm||{};if(m.run||tmNow()>0)return;
-if(!(window.__tutOpen&&!window.__tutChapter)&&window.BCLegality){var issues=window.BCLegality.violations(S);if(issues.length){e.stopImmediatePropagation();e.preventDefault();infoBox(['⚠ Battaglia non consentita','Correggi la composizione della compagnia prima di iniziare.',...window.BCLegality.explain(issues)]);return}}
+if(window.BCLegality){var issues=window.BCLegality.violations(S);if(issues.length){e.stopImmediatePropagation();e.preventDefault();infoBox(['⚠ Battaglia non consentita','Correggi la composizione della compagnia prima di iniziare.',...window.BCLegality.explain(issues)]);return}}
 if(window.advPendingInj&&advPendingInj()){e.stopImmediatePropagation();e.preventDefault();infoBox(['Ferite pendenti','Non puoi iniziare una nuova battaglia. Risolvi prima le ferite e i trattamenti pendenti sulle schede.']);return}
-if(!(window.__tutOpen&&!window.__tutChapter)&&BCAdvancement.commandPending(S)){e.stopImmediatePropagation();e.preventDefault();BCAdvancement.openSuccession();return}
-if(!(window.__tutOpen&&!window.__tutChapter)&&BCAdvancement.hasPending(S)){e.stopImmediatePropagation();e.preventDefault();BCAdvancement.showPendingAdvancementsNotice();return}
-if(!(window.__tutOpen&&!window.__tutChapter)&&window.BCRecruitment&&BCRecruitment.pending(S)){e.stopImmediatePropagation();e.preventDefault();BCRecruitment.open();return}
+if(BCAdvancement.commandPending(S)){e.stopImmediatePropagation();e.preventDefault();BCAdvancement.openSuccession();return}
+if(BCAdvancement.hasPending(S)){e.stopImmediatePropagation();e.preventDefault();BCAdvancement.showPendingAdvancementsNotice();return}
+if(window.BCRecruitment&&BCRecruitment.pending(S)){e.stopImmediatePropagation();e.preventDefault();BCRecruitment.open();return}
 if(t.id==='tgo'&&S.adv){
- if(!(window.__tutOpen&&!window.__tutChapter)&&!S.adv.scenarioChosen&&S.adv.phase!=='tk'){e.stopImmediatePropagation();e.preventDefault();startTimer()}
+ if(!S.adv.scenarioChosen&&S.adv.phase!=='tk'){e.stopImmediatePropagation();e.preventDefault();startTimer()}
  return;
 }
 e.stopImmediatePropagation();e.preventDefault();
@@ -478,7 +478,7 @@ modal('<h3>'+esc(title)+'</h3><p>'+esc(text)+'</p><input id="injIn" type="number
 if(a==='no'){if(window.__tutOpen)return;closeM();return}
 var inp=document.getElementById('injIn'),v=parseInt(inp.value,10);
 if(isNaN(v)||v<min||v>max){inp.focus();inp.style.outline='2px solid #e03131';return}
-if(window.__tutOpen&&!window.__tutChapter&&title.indexOf('Ferite')===0&&v!==7){inp.style.outline='2px solid #e03131';toast('Nel tutorial inserisci 7');return}
+
 if(window.__tutChapter==='aftermath'&&title.indexOf('Ferite')===0){const st=window.BCTutorialLessons.aftermath[window.__tutStep];var expected=st?.task==='troopInjuryRoll'?5:4;if(v!==expected){toast('Per questa prova inserisci '+expected);return}}
 closeM();cb(v)});
 if(window.BCDice)window.BCDice.attach(document.getElementById('injMdl'),[{selector:'#injIn',count:max===12?2:1}]);
