@@ -211,13 +211,13 @@ function scenarioDialog(draft){
   if(S!==armyData||S.adv!==adv)return false;
   if(window.BCLegality&&BCLegality.violations(S).length){toast('Correggi la composizione prima di iniziare.');return false}
   const before={...adv},oldReward=S.scenarioRewards;
-  adv.scenario='Scenario personalizzato';adv.customScenario=BCCustomScenarios.battleSnapshot(definition,role);adv.scenarioChosen=true;adv.scenarioPoints={};adv.scenarioBonus={};adv.blessingActive=reward.blessing||'';
+  adv.scenario='Scenario personalizzato';adv.customScenario=BCCustomScenarios.battleSnapshot(definition,role);adv.scenarioChosen=true;adv.scenarioPoints={};adv.blessingActive=reward.blessing||'';
   S.scenarioRewards={...reward};delete S.scenarioRewards.rendezvous;
   if(!save()){S.scenarioRewards=oldReward;for(const k of Object.keys(adv))delete adv[k];Object.assign(adv,before);toast('Scenario non salvato.');return false}
   startTimer();return true;
  }});return;}
  var oldReward=S.scenarioRewards;
- adv.scenario=action==='skip'?'':sel.value;adv.scenarioChosen=true;adv.scenarioBonus={};adv.blessingActive=reward.blessing||'';
+ adv.scenario=action==='skip'?'':sel.value;adv.scenarioChosen=true;adv.blessingActive=reward.blessing||'';
  S.scenarioRewards={...reward};delete S.scenarioRewards.rendezvous;if(action==='ok'&&usedDice)delete S.scenarioRewards.vantage;
  if(!save()){S.scenarioRewards=oldReward;delete adv.scenario;delete adv.scenarioChosen;delete adv.scenarioBonus;delete adv.blessingActive;return toast('Scenario non salvato.')}
  closeM();startTimer();
@@ -239,20 +239,11 @@ function scenarioDialog(draft){
 function scenarioHTML(){
  var a=S.adv;if(!a||!a.scenario||!a.scenarioChosen)return '';
  if(a.scenario==='Scenario personalizzato')return '<section class="card"><h3>'+esc(a.customScenario?.definition?.name||'Scenario personalizzato')+'</h3>'+ (a.customScenario?scenarioScoreHTML(a):'')+'</section>';
- var rows=S.h.concat(S.t).filter(function(u){return u.model&&!u.miss&&!BCAdvancement.ownPath(u)});
- var bonus=a.scenarioBonus||{};
- return '<section class="card"><h3>Scenario · '+esc(a.scenario)+'</h3>'+scenarioScoreHTML(a)+rewardHTML()+'<details><summary>Avanzamenti bonus dello scenario</summary><p class="mu">Indica solo gli avanzamenti gratuiti effettivamente ottenuti secondo le regole dello scenario. Non vengono aggiunti XP.</p>'+rows.map(function(u){var k=S.h.includes(u)?'h':'t',i=S[k].indexOf(u);return '<label class="tgl" style="display:flex;align-items:center;gap:8px;margin:8px 0"><input type="checkbox" data-scenario-bonus="'+k+'.'+i+'"'+(u.id&&bonus[u.id]?' checked':'')+'> '+esc(u.name||u.model)+'</label>'}).join('')+'</details></section>';
+ // The Beta 1.0 scenario chapter grants no free advancement rolls.
+ // Specific scenario rewards (including Rescue's extra XP) remain available.
+ return '<section class="card"><h3>Scenario · '+esc(a.scenario)+'</h3>'+scenarioScoreHTML(a)+rewardHTML()+'</section>';
 }
 window.BCScenarios=Object.freeze({fromDice:scenarioFromDice,html:scenarioHTML,totals:scenarioTotals,rewards:pendingRewardHTML,battleBadge:battleRewardBadge});
-window.addEventListener('change',function(e){
- var el=e.target;if(!el||!el.dataset||el.dataset.scenarioBonus===undefined)return;
- e.stopImmediatePropagation();var a=S.adv;if(!a||!a.scenario||a.scenario==='Scenario personalizzato')return;
- var q=el.dataset.scenarioBonus.split('.'),u=(q[0]==='h'?S.h:S.t)[+q[1]];
- if(!u||!u.model||u.miss||BCAdvancement.ownPath(u))return;
- if(!u.id)u.id=uid();a.scenarioBonus=a.scenarioBonus||{};
- var old=a.scenarioBonus[u.id];if(el.checked)a.scenarioBonus[u.id]=1;else delete a.scenarioBonus[u.id];
- if(!save()){if(old)a.scenarioBonus[u.id]=old;else delete a.scenarioBonus[u.id];el.checked=!!old;toast('Bonus non salvato.')}
-},true);
 function startTimer(){
 if(window.BCLegality){var issues=window.BCLegality.violations(S);if(issues.length){infoBox(['⚠ Battaglia non consentita','Correggi la composizione della compagnia prima di iniziare.',...window.BCLegality.explain(issues)]);return}}
 if(S.adv&&!S.adv.scenarioChosen){scenarioDialog();return}

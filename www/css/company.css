@@ -285,3 +285,10 @@
 #app .bc-overview-actions .bc-summary-tile .n{font-size:clamp(25px,4vw,36px);margin:4px 0}
 #app .bc-overview-actions .bc-summary-tile em{display:block;font-style:normal;color:var(--mu);font-size:13px}
 #app .bc-overview-wanderers{grid-template-columns:minmax(0,1fr)}
+
+/* Draft Channeling spell and casting threshold controls. */
+.bc-draft-spell{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,76px);gap:8px;align-items:end;margin:6px 0}
+.bc-draft-spell>select{min-width:0;width:100%}
+.bc-draft-spell>select:only-child{grid-column:1/-1}
+.bc-spell-cast{display:flex;flex-direction:column;gap:3px;min-width:0;font-size:12px}
+.bc-spell-cast select{width:100%;min-width:0;font-weight:700}

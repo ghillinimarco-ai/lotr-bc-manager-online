@@ -17,8 +17,22 @@ const bc=()=>D.bcs.find(b=>b.id===S.bc)||{wargear:[],comp:[],models:[],name:''};
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const sel=(p,opts,v,ph='—')=>{opts=opts.slice();if(v&&!opts.includes(v))opts.unshift(v);return`<select data-p="${p}"><option value="">${ph}</option>${opts.map(o=>`<option value="${esc(o)}"${o===v?' selected':''}>${esc(o)}</option>`).join('')}</select>`};
 const inp=(p,v,t='text',x='')=>`<input data-p="${p}" data-t="${t}" type="${t==='n'?'number':'text'}" value="${esc(v)}" ${x}>`;
+// Use the existing spell-string storage format, retaining range and spell identity.
+function spellCastingVariants(list,value){
+ const m=String(value||'').match(/^(.*,\s*)(\d+)\+\)$/);
+ if(!m)return [];
+ const original=list.map(s=>String(s).match(/^(.*,\s*)(\d+)\+\)$/)).find(a=>a&&a[1]===m[1]);
+ if(!original)return [];
+ const max=Number(original[2]);
+ return Array.from({length:Math.max(0,max-1)},(_,i)=>original[1]+(i+2)+'+)');
+}
+function draftSpellSlot(p,list,value){
+ const variants=spellCastingVariants(list,value);
+ const options=list.map(s=>spellCastingVariants([s],value).includes(value)?value:s);
+ return '<div class="bc-draft-spell">'+sel(p,options,value)+(variants.includes(value)?'<label class="bc-spell-cast">Lancio<select data-p="'+esc(p)+'" aria-label="Valore di lancio di '+esc(value)+'">'+variants.map(v=>'<option value="'+esc(v)+'"'+(v===value?' selected':'')+'>'+esc(v.match(/\d+\+\)$/)[0].slice(0,-1))+'</option>').join('')+'</select></label>':'')+'</div>';
+}
 function slots(base,g,S_,opt,open){let o='';const isHero=base.startsWith('h.'),unit=(isHero?S.h:S.t)[+base.slice(2)];for(const k in S_){const list=opt[k];if(!list)continue;
- o+=`<details data-k="${base}.${k}"${(base+'.'+k in OP?OP[base+'.'+k]:open.includes(k))?' open':''}><summary>${S_[k][0]}${k==='bw'&&rosterFieldLocked(S,`${base}.g.${k}.0`)?'':` (${g[k].filter(Boolean).length}/${S_[k][1]})`}</summary>${rosterFieldLocked(S,`${base}.g.${k}.0`)?'<p class="mu" style="font-size:12px">Gestito automaticamente dalle regole della compagnia.</p>':g[k].map((v,i)=>sel(`${base}.g.${k}.${i}`,window.BCLegality&&['bw','aw','eq'].includes(k)?window.BCLegality.options(S,unit,isHero,k,i):list,v)).join('')}</details>${g[k].some(Boolean)?`<div class="chips">${g[k].filter(Boolean).map(v=>`<span>${esc(v)}</span>`).join('')}</div>`:''}`}if(window.BCLegality){const issues=window.BCLegality.warnings(S,unit,isHero);if(issues.length)o+='<p role="status" style="color:var(--tx);border-left:3px solid #d5a34b;padding-left:8px">⚠ '+issues.map(esc).join('<br>')+'</p>'}return o}
+ o+=`<details data-k="${base}.${k}"${(base+'.'+k in OP?OP[base+'.'+k]:open.includes(k))?' open':''}><summary>${S_[k][0]}${k==='bw'&&rosterFieldLocked(S,`${base}.g.${k}.0`)?'':` (${g[k].filter(Boolean).length}/${S_[k][1]})`}</summary>${rosterFieldLocked(S,`${base}.g.${k}.0`)?'<p class="mu" style="font-size:12px">Gestito automaticamente dalle regole della compagnia.</p>':g[k].map((v,i)=>k==='spl'&&S.customCompanyDraft===true?draftSpellSlot(`${base}.g.${k}.${i}`,list,v):sel(`${base}.g.${k}.${i}`,window.BCLegality&&['bw','aw','eq'].includes(k)?window.BCLegality.options(S,unit,isHero,k,i):list,v)).join('')}</details>${g[k].some(Boolean)?`<div class="chips">${g[k].filter(Boolean).map(v=>`<span>${esc(v)}</span>`).join('')}</div>`:''}`}if(window.BCLegality){const issues=window.BCLegality.warnings(S,unit,isHero);if(issues.length)o+='<p role="status" style="color:var(--tx);border-left:3px solid #d5a34b;padding-left:8px">⚠ '+issues.map(esc).join('<br>')+'</p>'}return o}
 function heroCard(h,i){const r=hero(h),b=bc(),path=D.paths[h.path]||[];
  const opt={bw:b.wargear,aw:b.wargear.filter(v=>!(b.awex||[]).includes(v)).concat(b.awadd||[]),eq:Object.keys(D.eq.heroHi),mn:D.minor,sp:path,cu:b.comp,spl:h.path==='Channeling'?D.spells:null,ha:D.heroic,inj:D.injuries};
  return`<div class="card${h.miss?' miss':''}"><h3><span>Eroe ${i+1}</span><span>${r.c.rating} pt</span></h3>

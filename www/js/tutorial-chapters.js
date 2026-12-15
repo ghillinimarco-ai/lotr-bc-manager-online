@@ -8,7 +8,7 @@
  ['advancement','Esperienza e avanzamenti','Dadi virtuali, promozioni e Path'],
  ['recruitment','Recluta nuovi guerrieri','Reinforcement Chart, Special Chart e limiti'],
  ['campaign','La tua campagna','Storico, statistiche, salvataggi e backup']
- ].map(([id,title,description],i)=>Object.freeze({id,title,description,number:i+1,version:({company:4,characters:4,battle:2,aftermath:4,recruitment:3})[id]||1,ready:i<7}));
+ ].map(([id,title,description],i)=>Object.freeze({id,title,description,number:i+1,version:({company:5,characters:4,battle:2,aftermath:4,recruitment:3})[id]||1,ready:i<7}));
  const modal=(title,body)=>({mode:'modal',title,body});
  const spot=(title,body,sel,tab)=>({mode:'spot',advance:'next',title,body,sel,autoTab:tab,scroll:'center',gap:12});
  const dialogControls={faction:'.bcui-dialog button,.mdl [data-q]',command:'#bcCommandModal select,#bcCommandModal [data-command-action]',battleStart:'#advMdl #advOpp,#advMdl [data-a="ok"],#advMdl [data-a="no"],#advMdl [data-a="o:rr"],#advMdl #bcScenarioSelect,#advMdl #bcScenarioTable,#advMdl #bcScenarioRoll,#advMdl [data-a="dice"],#advMdl .bc-dice-trigger,#bcDiceModal [data-dice]'};
@@ -24,7 +24,7 @@
  spot('Influenza','L’influenza è un saldo di sola lettura: l’app applica automaticamente ricompense e spese. Si usa per reclutare, acquistare equipaggiamento e curare i feriti.','.bc-balance-infl','panoramica'),
  spot('Oro','Anche l’oro è un saldo protetto, disponibile per gli acquisti previsti. Entrambi i saldi sono nella riga superiore accanto al rating.','.bc-balance-oro','panoramica'),
  {mode:'spot',advance:'next',title:'Limiti della compagnia',body:'Controlla i posti occupati, le armi da tiro, la cavalleria e le eventuali eccezioni della fazione.',titles:['LIMITI DELLA COMPAGNIA'],sel:'.card',match:'contains',first:true,scroll:'center',gap:12,autoTab:'panoramica'},
- modal('Battle company già avviata','Se hai già una campagna fuori dall’app, scegli Battle company già avviata nello schieramento Bene o Male, poi seleziona la compagnia di riferimento. Nelle schede puoi aggiungere personaggi, equipaggiamenti e miglioramenti gratis, promuovere truppe senza dadi e inserire l’esperienza già maturata. Le battaglie restano bloccate. Quando sei pronto premi Conferma armata: da quel momento valgono le normali regole. Questa è una spiegazione, non modifica la compagnia dimostrativa.'),
+ modal('Battle company già avviata','Se hai già una campagna fuori dall’app, scegli Battle company già avviata nello schieramento Bene o Male, poi seleziona la compagnia di riferimento. Nelle schede puoi aggiungere personaggi, equipaggiamenti e miglioramenti gratis, promuovere truppe senza dadi, impostare il valore di lancio degli incantesimi e inserire l’esperienza già maturata. Le battaglie restano bloccate. Quando sei pronto premi Conferma armata: da quel momento valgono le normali regole. Questa è una spiegazione, non modifica la compagnia dimostrativa.'),
  modal('Capitolo completato','Hai creato e organizzato la tua prima compagnia. Puoi ripetere questo capitolo quando vuoi.')
  ],
  characters:[

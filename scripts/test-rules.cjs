@@ -111,7 +111,7 @@ test('Tutorial repeated session starts fresh',()=>{let h=demoHarness();h.sandbox
 load('www/js/tutorial-chapters.js');
 const chapters=ctx.BCTutorialChapters;
 test('Tutorial catalogue contains seven distinct chapters',()=>{assert.equal(chapters.length,7);assert.equal(new Set(chapters.map(c=>c.id)).size,7)});
-test('Tutorial chapter numbering and version',()=>{chapters.forEach((c,i)=>{assert.equal(c.number,i+1);assert.equal(c.version,({company:4,characters:4,battle:2,aftermath:4,recruitment:3})[c.id]||1);assert.ok(c.title&&c.description)})});
+test('Tutorial chapter numbering and version',()=>{chapters.forEach((c,i)=>{assert.equal(c.number,i+1);assert.equal(c.version,({company:5,characters:4,battle:2,aftermath:4,recruitment:3})[c.id]||1);assert.ok(c.title&&c.description)})});
 test('Only migrated chapters can be started',()=>eq(chapters.filter(c=>c.ready).map(c=>c.id),['company','characters','battle','aftermath','advancement','recruitment','campaign']));
 load('www/js/tutorial-fixtures.js');
 const fixtureUnit=()=>({model:'',name:'',g:{bw:Array(6).fill(''),aw:[]},xp:0});
@@ -396,6 +396,39 @@ test('Overview balances preserve draft controls and protected standard values',(
 test('Overview renders numeric tiles before full-width actions and keeps tutorial targets',()=>{
  const src=fs.readFileSync('www/js/render.js','utf8'),style=fs.readFileSync('www/css/company.css','utf8'),ci=fs.readFileSync('www/js/company-init.js','utf8');
  const top=src.indexOf('tiles bc-overview-balances'),actions=src.indexOf('class="bc-overview-actions"',top);assert.ok(top>=0&&actions>top);assert.ok(src.indexOf("overviewBalance(S,'infl'",top)<actions);assert.ok(src.indexOf("overviewBalance(S,'oro'",top)<actions);assert.ok(!ci.includes('function injectOro()'));assert.ok(style.includes('.bc-overview-actions .bc-summary-tile .btn{display:block;width:100%'));assert.ok(ctx.BCTutorialLessons.company.some(s=>s.sel==='.bc-balance-oro'));assert.ok(ctx.BCTutorialLessons.recruitment.some(s=>s.sel==='.bc-overview-actions .bc-summary-tile:has([data-bc-recruit="1"])'));
+});
+test('Draft spell casting controls preserve spell identity and legal thresholds',()=>{
+ const src=fs.readFileSync('www/js/cards.js','utf8'),S={h:[{}],t:[],customCompanyDraft:true};
+ const f=new Function('S','OP','window',src+'return {spellCastingVariants,draftSpellSlot,slots};')(S,{},{});
+ const list=['Wither (12”, 5+)','Fury (X) (Self, 4+)'];
+ eq(f.spellCastingVariants(list,list[0]),[2,3,4,5].map(n=>'Wither (12”, '+n+'+)'));
+ eq(f.spellCastingVariants(list,list[1]),[2,3,4].map(n=>'Fury (X) (Self, '+n+'+)'));
+ assert.equal(f.spellCastingVariants(list,'Fake (Self, 5+)').length,0);
+ const value='Wither (12”, 3+)',g={spl:[value]},defs={spl:['Incantesimi',6]},opt={spl:list};
+ assert.ok(f.slots('h.0',g,defs,opt,[]).includes('bc-spell-cast'));
+ assert.ok(f.draftSpellSlot('h.0.g.spl.0',list,value).includes('selected>3+</option>'));
+ assert.ok(!f.draftSpellSlot('h.0.g.spl.0',list,'').includes('bc-spell-cast'));
+ assert.ok(!f.spellCastingVariants(list,value).includes('Wither (12”, 1+)'));
+ assert.ok(!f.spellCastingVariants(list,value).includes('Wither (12”, 6+)'));
+ S.customCompanyDraft=false;const html=f.slots('h.0',g,defs,opt,[]);assert.ok(!html.includes('bc-spell-cast'));assert.ok(html.includes(value));
+});
+test('All 18 published scenarios omit unsupported free advancement controls',()=>{
+ const oldS=ctx.S,oldEsc=ctx.esc;
+ try{
+  ctx.esc=String;
+  for(const name of expected.flat()){
+   ctx.S={h:[],t:[],adv:{scenario:name,scenarioChosen:true,scenarioBonus:{legacy:1},rewardFacts:{}}};
+   const html=C.html();assert.ok(html.includes(name));assert.ok(!html.includes('data-scenario-bonus'));assert.ok(!html.includes('Avanzamenti bonus'));
+   if(name==='Rescue')assert.ok(html.includes('data-scenario-fact="survived"'));
+  }
+  ctx.S={h:[],t:[],adv:{scenario:'Scenario personalizzato',scenarioChosen:true}};assert.ok(!C.html().includes('data-scenario-bonus'));
+ }finally{if(oldS===undefined)delete ctx.S;else ctx.S=oldS;if(oldEsc===undefined)delete ctx.esc;else ctx.esc=oldEsc;}
+});
+test('End battle ignores legacy scenario bonus flags but keeps Rescue extra XP',()=>{
+ const src=fs.readFileSync('www/js/battle.js','utf8'),start=src.indexOf('function endBattle()'),end=src.indexOf('const CIR=',start);
+ const u=Object.assign(unit(0),{id:'legacy',rank:'Leader'}),S={h:[u],t:[],adv:{scenario:'Rescue',scenarioBonus:{legacy:1},rewardFacts:{survived:true}},tm:{}};
+ const f=new Function('S','BCAdvancement','render','toast',src.slice(start,end)+'return endBattle;')(S,A,()=>{},()=>{});
+ f();assert.equal(u.xp,2);assert.equal(A.pending(u),0);
 });
 console.log('RULE TESTS: '+passed+' passed, '+failed+' failed');
 if(failed)process.exitCode=1;
