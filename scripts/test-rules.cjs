@@ -676,7 +676,7 @@ test('Battle Timer label preserves countdown mode and tutorial control detection
  const mode=new Function(line+'return MODE_RE;')();
  assert.ok(mode.test('timer mode:down pl'));assert.ok(!mode.test('inizio battaglia btn'));assert.ok(!mode.test('play timer-start'));
 });
-test('Tutorial navigation artwork activates only after loading and is available offline when cached',()=>{
+test('Tutorial navigation artwork activates after loading and is required in the offline shell',()=>{
  const js=fs.readFileSync('www/js/tutorial.js','utf8'),css=fs.readFileSync('www/css/tablet.css','utf8'),sw=fs.readFileSync('www/sw.js','utf8');
  const block=js.slice(js.indexOf('function injectPanoramaTutorialBtn()'),js.indexOf('function keepButtons()'));
  assert.ok(block.includes('b.id=\'tutPanoramaBtn\''));
@@ -687,11 +687,11 @@ test('Tutorial navigation artwork activates only after loading and is available 
  assert.ok(block.includes("b.classList.add('bc-tutorial-art-ready')"));
  assert.ok(block.includes("art.src='assets/images/navigation/tutorial.webp'"));
  assert.ok(css.includes('#tutPanoramaBtn.bc-tutorial-art-ready'));
- assert.ok(sw.includes("new URL('assets/images/navigation/tutorial.webp',SCOPE).href"));
- assert.ok(sw.includes("cache.add(new Request(TUTORIAL_ART_URL,{cache:'reload'})).catch(()=>{})"));
- assert.ok(sw.includes('if(url.href===TUTORIAL_ART_URL)'));
- const path='www/assets/images/navigation/tutorial.webp';
- if(fs.existsSync(path)){const bytes=fs.readFileSync(path);assert.equal(bytes.toString('ascii',0,4),'RIFF');assert.equal(bytes.toString('ascii',8,12),'WEBP');}
+ assert.ok(sw.includes("'assets/images/navigation/tutorial.webp',"));
+ assert.ok(sw.includes('SHELL.map(path=>'));
+ assert.ok(!sw.includes('TUTORIAL_ART_URL'));
+ const bytes=fs.readFileSync('www/assets/images/navigation/tutorial.webp');
+ assert.equal(bytes.toString('ascii',0,4),'RIFF');assert.equal(bytes.toString('ascii',8,12),'WEBP');
 });
 console.log('RULE TESTS: '+passed+' passed, '+failed+' failed');
 if(failed)process.exitCode=1;

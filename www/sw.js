@@ -45,6 +45,7 @@ const SHELL=[
     'assets/images/navigation/gestione-bc.webp',
     'assets/images/navigation/battaglia.webp',
     'assets/images/navigation/storico.webp',
+    'assets/images/navigation/tutorial.webp',
 
     // Core scripts
 
@@ -102,10 +103,6 @@ const SHELL_URLS=new Set(
 
 );
 
-// Optional illustrated tutorial tile: the previous button remains available
-// if this asset has not yet been added to the repository.
-const TUTORIAL_ART_URL=new URL('assets/images/navigation/tutorial.webp',SCOPE).href;
-
 /* INSTALL */
 
 self.addEventListener('install',event=>{
@@ -128,7 +125,7 @@ self.addEventListener('install',event=>{
 
                 )
 
-            ).then(()=>cache.add(new Request(TUTORIAL_ART_URL,{cache:'reload'})).catch(()=>{}))
+            )
 
         )
 
@@ -276,18 +273,6 @@ self.addEventListener('fetch',event=>{
 
         return;
 
-    }
-
-    // Optional tutorial artwork is cached when available, including offline use.
-    if(url.href===TUTORIAL_ART_URL){
-        event.respondWith(caches.open(CACHE).then(async cache=>{
-            const cached=await cache.match(request);
-            if(cached)return cached;
-            const response=await fetch(request);
-            if(response.ok)await cache.put(request,response.clone());
-            return response;
-        }));
-        return;
     }
 
     // Versioned application resources.

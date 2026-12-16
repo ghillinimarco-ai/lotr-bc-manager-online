@@ -17,7 +17,7 @@ il numero di esecuzione del workflow Build APK.
 
 ## [Unreleased]
 
-- Prepare the illustrated Tutorial navigation tile to use the approved tutorial.webp artwork when uploaded, with the same responsive image treatment as the other navigation buttons, original accessible action and optional offline caching. Retain the old icon if the artwork is unavailable.
+- Complete the illustrated Tutorial navigation tile using the approved tutorial.webp artwork, with the same responsive image treatment as the other navigation buttons, original accessible action and mandatory versioned offline caching. Retain the old icon if the artwork cannot load.
 
 - Rename the battle countdown mode button from Rovescia to Timer and align the tutorial heading and mode detection. Countdown behavior remains unchanged.
 

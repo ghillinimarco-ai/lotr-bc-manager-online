@@ -232,8 +232,8 @@
       var first=nav.children[0];
       if(first&&first.nextSibling)nav.insertBefore(b,first.nextSibling);
       else nav.appendChild(b);
-      // The approved artwork is optional until the WebP has been uploaded.
-      // Keep the original icon and accessible label if the image cannot load.
+      // Use the approved artwork; preserve the original icon and accessible
+      // label if the image cannot load.
       var art=new Image();
       art.onload=function(){
         b.style.setProperty('--bc-nav-art','url("'+art.src+'")');
