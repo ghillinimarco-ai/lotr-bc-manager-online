@@ -17,6 +17,8 @@ il numero di esecuzione del workflow Build APK.
 
 ## [Unreleased]
 
+- Apply the shared faction-aware fantasy dialog theme to the PWA update notice, with gold primary action, responsive scrolling and accessible progress messages. Preserve its non-blocking position, deferral, storage verification and service-worker activation.
+
 - Complete the illustrated Tutorial navigation tile using the approved tutorial.webp artwork, with the same responsive image treatment as the other navigation buttons, original accessible action and mandatory versioned offline caching. Retain the old icon if the artwork cannot load.
 
 - Rename the battle countdown mode button from Rovescia to Timer and align the tutorial heading and mode detection. Countdown behavior remains unchanged.
