@@ -743,5 +743,27 @@ test('Mascot tail stacks over the artwork and compact D6 keys keep their six out
  assert.ok(tablet.includes('aspect-ratio:1;min-height:0'));
  assert.ok(fs.readFileSync('www/js/graphics-effects.js','utf8').includes('input.value=String(n);sync();input.dispatchEvent'));
 });
+test('Tutorial shield and injury cross spotlight ignores pulse scale but follows real movement',()=>{
+ const src=fs.readFileSync('www/js/tutorial.js','utf8');
+ const start=src.indexOf('    function spotlightRect('),end=src.indexOf('    function paintCanvas(',start);
+ assert.ok(start>=0&&end>start);
+ const api=new Function(src.slice(start,end)+'return {computeRects,rectsEqual};')();
+ const make=(selector,width,height,cx,cy,scale)=>({
+  matches:s=>s.split(',').includes(selector),offsetWidth:width,offsetHeight:height,
+  getBoundingClientRect:()=>({left:cx-width*scale/2,top:cy-height*scale/2,right:cx+width*scale/2,bottom:cy+height*scale/2,width:width*scale,height:height*scale})
+ });
+ for(const [selector,w,h] of [['.lvl.blink',48,58],['.injx',34,34]]){
+  const first=api.computeRects([make(selector,w,h,100,200,1)],{});
+  assert.equal(first[0].width,w*1.14);assert.equal(first[0].height,h*1.14);
+  for(const scale of [1.01,1.05,1.1,1.14,1.07,1]){
+   const next=api.computeRects([make(selector,w,h,100,200,scale)],{});
+   assert.ok(api.rectsEqual(first,next));
+  }
+  assert.ok(!api.rectsEqual(first,api.computeRects([make(selector,w,h,100,160,1.08)],{})));
+  assert.ok(!api.rectsEqual(first,api.computeRects([make(selector,w+8,h,100,200,1.08)],{})));
+ }
+ const plain=api.computeRects([make('.btn',80,40,100,200,1.1)],{});
+ assert.equal(plain[0].width,80*1.1);
+});
 console.log('RULE TESTS: '+passed+' passed, '+failed+' failed');
 if(failed)process.exitCode=1;
