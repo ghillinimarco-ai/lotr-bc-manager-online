@@ -1310,3 +1310,164 @@ main#app:has(.tm2) > p.mu{display:table;padding:5px 9px;border-radius:6px;backgr
 @media(max-width:340px){
  main#app:has(.tm2) .tm2 .tr{flex:1 1 100%;max-width:100%}
 }
+
+/* Campaign character sheets: ornate heroes, restrained military troops.
+   The explicit roster grid is emitted only by management tabs. No changes
+   to character actions, locked fields, battle cards or tutorial dialogue. */
+main#app > .bc-roster-grid{
+ --bc-roster-ac:var(--ac,#385c98);
+ --bc-roster-secondary:var(--s,var(--ac,#385c98));
+ --bc-roster-gold:#d6b66a;
+ --bc-roster-ivory:#fff6dd;
+ --bc-roster-ink:#111923;
+ --bc-roster-panel:color-mix(in srgb,var(--bc-roster-ac) 16%,#202832);
+ --bc-roster-steel:color-mix(in srgb,var(--bc-roster-ac) 24%,#a5aeb7);
+ --bc-roster-width:310px;
+ --bc-roster-photo:230px;
+ grid-template-columns:repeat(auto-fill,minmax(min(100%,var(--bc-roster-width)),1fr));
+ gap:clamp(10px,1.3vw,20px);
+}
+main#app > .bc-roster-grid > .card{
+ --tx:#f7f1e4;--mu:#c7cbd0;--bd:var(--bc-roster-steel);
+ --bg:var(--bc-roster-ink);--card:var(--bc-roster-panel);
+ --ac:color-mix(in srgb,var(--bc-roster-ac) 40%,#f0dfb8);
+ --on:#fff9ed;
+ color:var(--tx);color-scheme:dark;min-width:0;box-sizing:border-box;
+}
+main#app > .bc-roster-grid > .card:not(.add){
+ padding:clamp(12px,1.4vw,18px);
+ border:1px solid var(--bc-roster-steel);border-radius:14px;
+ background:radial-gradient(ellipse at 50% 0%,color-mix(in srgb,var(--bc-roster-ac) 22%,#303b47),transparent 74%),linear-gradient(155deg,var(--bc-roster-panel),#11161e);
+ box-shadow:inset 0 0 0 2px #151b22,0 5px 16px #0005;
+ overflow-wrap:anywhere;
+}
+main#app > .bc-roster-grid > .card:not(.add) h3{
+ display:flex;align-items:center;justify-content:space-between;gap:8px;
+ flex-wrap:wrap;margin:0 0 10px;padding:8px 9px;
+ color:var(--bc-roster-ivory);
+ font:800 clamp(15px,1.7vw,21px)/1.2 Georgia,"Times New Roman",serif;
+ border-bottom:1px solid var(--bc-roster-steel);
+ background:linear-gradient(145deg,color-mix(in srgb,var(--bc-roster-ac) 36%,#394550),#17202b);
+ border-radius:7px;overflow-wrap:anywhere;
+}
+main#app > .bc-roster-grid > .card:not(.add) h3>span:first-child{min-width:0;flex:1}
+main#app > .bc-roster-grid > .card:not(.add) h3>span:last-child:not(:first-child){
+ flex:none;font:700 12px/1.3 system-ui,sans-serif;
+ font-variant-numeric:tabular-nums;padding:3px 7px;border-radius:6px;
+ color:var(--bc-roster-ivory);background:#111923;border:1px solid var(--bc-roster-steel);
+}
+main#app > .bc-roster-heroes > .card:not(.add){
+ border:3px double var(--bc-roster-gold);
+ background:radial-gradient(ellipse at 50% 0%,color-mix(in srgb,var(--bc-roster-ac) 32%,#3b4149),transparent 60%),linear-gradient(155deg,var(--bc-roster-panel),#11161e);
+ box-shadow:inset 0 0 0 2px #151b22,inset 0 0 0 3px #d6b66a35,0 6px 20px #0007;
+}
+main#app > .bc-roster-heroes > .card:not(.add) h3{
+ border:1px solid #d6b66a99;border-bottom:2px solid var(--bc-roster-gold);
+ border-radius:9px;color:#fff4d6;text-shadow:0 2px 2px #000;
+ background:linear-gradient(145deg,color-mix(in srgb,var(--bc-roster-ac) 48%,#434b54),color-mix(in srgb,var(--bc-roster-secondary) 24%,#111923));
+}
+main#app > .bc-roster-heroes > .card:not(.add) h3>span:first-child::before{
+ content:"✦";display:inline-block;margin-right:6px;color:var(--bc-roster-gold);font-size:.86em;
+}
+main#app > .bc-roster-heroes > .card:not(.add) h3>span:last-child:not(:first-child){color:#f5dc9a;border-color:var(--bc-roster-gold)}
+main#app > .bc-roster-troops > .card:not(.add){border-top:3px solid var(--bc-roster-steel)}
+main#app > .bc-roster-troops > .card:not(.add) h3{border-radius:5px;border-bottom:2px solid var(--bc-roster-steel)}
+main#app > .bc-roster-grid > .card:not(.add) .pic :is(img,.ph){
+ box-sizing:border-box;border:1px solid var(--bc-roster-steel);border-radius:8px;background:var(--bc-roster-ink);box-shadow:0 4px 10px #0005;
+}
+main#app > .bc-roster-grid > .card:not(.add) .pic.big img{width:100%;height:var(--bc-roster-photo);object-fit:cover;object-position:center 20%}
+main#app > .bc-roster-grid > .card:not(.add) .pic.big .ph{
+ width:100%;height:clamp(90px,9vw,140px);color:var(--mu);border-style:solid;
+ background:radial-gradient(ellipse at center,color-mix(in srgb,var(--bc-roster-ac) 25%,#27323b),#111923 80%);
+}
+main#app > .bc-roster-heroes > .card:not(.add) .pic :is(img,.ph){border:3px double var(--bc-roster-gold)}
+main#app > .bc-roster-grid > .card:not(.add) label{color:var(--mu)}
+main#app > .bc-roster-grid > .card:not(.add) .two{grid-template-columns:repeat(2,minmax(0,1fr))}
+main#app > .bc-roster-grid > .card:not(.add) :is(input:not([type=checkbox]):not([type=radio]):not([type=hidden]):not([type=file]),select,textarea){
+ min-width:0;max-width:100%;color:var(--tx);background:var(--bc-roster-ink);border:1px solid #85919c;border-radius:7px;
+}
+main#app > .bc-roster-grid > .card:not(.add) > input[data-p$=".name"]{
+ color:var(--bc-roster-ivory);font:700 clamp(16px,1.7vw,20px)/1.3 Georgia,"Times New Roman",serif;
+ padding:8px 9px;margin-bottom:4px;
+}
+main#app > .bc-roster-heroes > .card:not(.add) > input[data-p$=".name"]{border-color:var(--bc-roster-gold)}
+main#app > .bc-roster-grid > .card:not(.add) :is(input,textarea)::placeholder{color:#aab4bf}
+main#app > .bc-roster-grid > .card:not(.add) input[readonly]{border-color:#65717f;background:#26313e;color:#c7cbd0}
+main#app > .bc-roster-grid > .card:not(.add) :is(input[type=checkbox],input[type=radio]){accent-color:var(--bc-roster-gold)}
+main#app > .bc-roster-grid > .card:not(.add) .st{grid-template-columns:repeat(9,minmax(0,1fr));gap:3px}
+main#app > .bc-roster-grid > .card:not(.add) .st b{font-size:clamp(10px,1.1vw,12px);color:#c7cbd0}
+main#app > .bc-roster-grid > .card:not(.add) .st input{width:100%;min-width:0;padding:4px 1px;text-align:center;font-size:12px}
+main#app > .bc-roster-grid > .card:not(.add) .st .t{
+ min-width:0;padding:4px 0;border-radius:5px;color:#fff9ed;
+ background:linear-gradient(180deg,color-mix(in srgb,var(--bc-roster-ac) 60%,#445161),color-mix(in srgb,var(--bc-roster-secondary) 36%,#151b22));
+ box-shadow:inset 0 0 0 1px #ffffff22;font-size:clamp(15px,1.6vw,23px);line-height:1.35;
+}
+main#app > .bc-roster-heroes > .card:not(.add) .st .tt{box-shadow:inset 0 0 0 1px #d6b66a66}
+main#app > .bc-roster-grid > .card:not(.add) :is(.mfwc,.ctr,.cc,.xi,.bxi,.kl,.injs){
+ background:var(--bc-roster-ink);color:var(--tx);border-color:var(--bc-roster-steel);
+}
+main#app > .bc-roster-grid > .card:not(.add) :is(.ctr,.cc){border:1px solid #85919c88;border-radius:9px}
+main#app > .bc-roster-grid > .card:not(.add) :is(.mfwh,.ctr>b,.cc>b){
+ color:#fff9ed;background:linear-gradient(180deg,color-mix(in srgb,var(--bc-roster-ac) 55%,#445161),color-mix(in srgb,var(--bc-roster-secondary) 36%,#151b22));
+}
+main#app > .bc-roster-heroes > .card:not(.add) .mfwc{border-color:#d6b66a99}
+main#app > .bc-roster-grid > .card:not(.add) :is(.mfwv,.mfwv b,.mfv,.cv em,.cc em){color:#f1d48d}
+main#app > .bc-roster-grid > .card:not(.add) :is(.mfwv span,.injs small,.injs em){color:var(--mu)}
+main#app > .bc-roster-grid > .card:not(.add) .mfw{grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+main#app > .bc-roster-grid > .card:not(.add) .mfwrow{min-width:0;padding:5px 3px;gap:2px}
+main#app > .bc-roster-grid > .card:not(.add) .mfwb{width:clamp(23px,6.2vw,30px);height:clamp(23px,6.2vw,30px);color:var(--tx);background:#303e4d;border-color:#85919c}
+main#app > .bc-roster-grid > .card:not(.add) .mfwv{min-width:0}
+main#app > .bc-roster-grid > .card:not(.add) .xi{border-left:3px solid var(--bc-roster-gold);border-radius:8px}
+main#app > .bc-roster-grid > .card:not(.add) .xi b{color:#f1d48d}
+main#app > .bc-roster-grid > .card:not(.add) .btn{
+ box-sizing:border-box;max-width:100%;color:#fff9ed;border:1px solid var(--bc-roster-steel);
+ background:linear-gradient(180deg,color-mix(in srgb,var(--bc-roster-ac) 22%,#354353),#202936);
+ border-radius:8px;box-shadow:0 3px 0 #090e15;white-space:normal;overflow-wrap:anywhere;
+}
+main#app > .bc-roster-grid > .card:not(.add) .btn.pri{
+ color:#271d0b;border-color:#fff1bc;background:linear-gradient(180deg,#fff1bc,#e4c16d 55%,#b58a37);box-shadow:0 4px 0 #79591f;
+}
+main#app > .bc-roster-grid > .card:not(.add) .btn:disabled{opacity:.5;box-shadow:none}
+main#app > .bc-roster-grid > .card:not(.add) details{border-top:1px solid #85919c66;padding-top:7px;margin-top:8px}
+main#app > .bc-roster-grid > .card:not(.add) details>summary{color:#d8e0e7;font-weight:700;overflow-wrap:anywhere}
+main#app > .bc-roster-heroes > .card:not(.add) details>summary{color:#f1d48d}
+main#app > .bc-roster-grid > .card:not(.add) .chips span{
+ color:var(--tx);background:var(--bc-roster-ink);border-color:#85919c88;max-width:100%;overflow-wrap:anywhere;
+}
+main#app > .bc-roster-grid > .card:not(.add) .bc-vault-team-label{
+ color:#f1d48d;background:var(--bc-roster-ink);border-color:var(--bc-roster-steel);
+}
+main#app > .bc-roster-grid > .card:not(.add) .xpw{min-width:0}
+main#app > .bc-roster-grid > .card:not(.add) .xpb{
+ min-width:0;background:#111923;border:1px solid var(--bc-roster-steel);height:28px;
+}
+main#app > .bc-roster-grid > .card:not(.add) .xpb i{
+ background:linear-gradient(90deg,color-mix(in srgb,var(--bc-roster-ac) 78%,#27323b),color-mix(in srgb,var(--bc-roster-secondary) 45%,#c2a15f));
+}
+main#app > .bc-roster-grid > .card:not(.add) .lvl{
+ background:linear-gradient(155deg,color-mix(in srgb,var(--bc-roster-ac) 65%,#4c5966),#16202a);color:#fff9ed;
+}
+main#app > .bc-roster-heroes > .card:not(.add) .lvl:not(.blink){
+ background:linear-gradient(155deg,#eed18b,color-mix(in srgb,var(--bc-roster-ac) 48%,#332b20) 70%);color:#fff9ed;
+}
+main#app > .bc-roster-heroes > .card:not(.add) .xpb{border-color:#d6b66a99}
+main#app > .bc-roster-grid > .card:not(.add) .xpb span{color:white;font-size:12px;text-shadow:0 1px 3px #000,0 1px 2px #000}
+main#app > .bc-roster-grid > .card:not(.add) .bc-skip-notice{background:#a13228;border-color:#f0887f;color:#fff}
+main#app > .bc-roster-grid > .card.add{
+ border:2px dashed var(--bc-roster-steel);border-radius:14px;
+ background:radial-gradient(ellipse at 50% 20%,color-mix(in srgb,var(--bc-roster-ac) 20%,transparent),transparent 65%),linear-gradient(155deg,var(--bc-roster-panel),#11161e);
+ box-shadow:inset 0 0 0 2px #151b22,0 5px 16px #0004;color:var(--bc-roster-ivory);
+}
+main#app > .bc-roster-heroes > .card.add{border-color:var(--bc-roster-gold)}
+main#app > .bc-roster-grid > .card.add .sil{color:var(--bc-roster-ac)}
+main#app > .bc-roster-grid > .card.add .albl{
+ max-width:90%;text-align:center;white-space:normal;color:#271d0b;border:1px solid #fff1bc;
+ background:linear-gradient(180deg,#fff1bc,#e4c16d 55%,#b58a37);font:800 clamp(15px,1.8vw,20px)/1.25 Georgia,"Times New Roman",serif;box-shadow:0 4px 0 #79591f;
+}
+main#app > .bc-roster-grid > .card.add:hover{border-color:var(--bc-roster-gold)}
+main#app > .bc-roster-grid :is(button,input,select,summary):focus-visible,
+main#app > .bc-roster-grid > .card.add:focus-visible{outline:2px solid #ffdc80;outline-offset:2px}
+@media(min-width:768px){main#app > .bc-roster-grid{--roster-width:350px;--bc-roster-width:350px;--bc-roster-photo:260px}}
+@media(min-width:1024px){main#app > .bc-roster-grid{--roster-width:380px;--bc-roster-width:380px;--bc-roster-photo:300px}}
+@media(min-width:1440px){main#app > .bc-roster-grid{--roster-width:400px;--bc-roster-width:400px;--bc-roster-photo:340px}}
+@media(max-width:350px){main#app > .bc-roster-grid > .card:not(.add){padding:9px}main#app > .bc-roster-grid > .card:not(.add) .st{gap:2px}main#app > .bc-roster-grid > .card:not(.add) .mfwb{width:21px;height:24px}main#app > .bc-roster-grid > .card:not(.add) .mfwv b{font-size:14px}}

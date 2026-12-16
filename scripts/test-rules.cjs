@@ -623,5 +623,18 @@ test('Fantasy battle board is scoped to the battle screen and preserves gameplay
  for(const attr of ['data-bt','data-tm','data-vw','data-bx','data-kl'])assert.ok(battle.includes(attr));
  assert.ok(ext.includes('data-sc="0.-1"'));assert.ok(ext.includes('data-p="sc.1"'));
 });
+test('Fantasy roster styling distinguishes heroes and troops without changing controls',()=>{
+ const render=fs.readFileSync('www/js/render.js','utf8'),css=fs.readFileSync('www/css/tablet.css','utf8'),cards=fs.readFileSync('www/js/cards.js','utf8');
+ assert.ok(render.includes('grid bc-roster-grid'));assert.ok(render.includes("'bc-roster-heroes':'bc-roster-troops'"));
+ assert.ok(render.includes('S.customCompanyDraft===true?`<div class="card add"'));
+ const block=css.slice(css.indexOf('/* Campaign character sheets:'));
+ assert.ok(block.includes('--bc-roster-ac:var(--ac'));assert.ok(block.includes('--bc-roster-secondary:var(--s'));
+ assert.ok(block.includes('.bc-roster-heroes > .card:not(.add)'));assert.ok(block.includes('border:3px double var(--bc-roster-gold)'));
+ assert.ok(block.includes('.bc-roster-troops > .card:not(.add){border-top:3px solid var(--bc-roster-steel)}'));
+ assert.ok(block.includes('grid-template-columns:repeat(9,minmax(0,1fr))'));assert.ok(block.includes('input[readonly]'));
+ assert.ok(block.includes('.bc-skip-notice{background:#a13228'));assert.ok(block.includes('.lvl:not(.blink)'));
+ assert.ok(!block.includes('.tut-balloon'));assert.ok(!block.includes('.tm2'));assert.ok(!block.includes('.mdl'));
+ for(const marker of ['function heroCard','function troopCard','data-lv=','data-img=','rosterFieldLocked','data-custom-promote'])assert.ok(cards.includes(marker));
+});
 console.log('RULE TESTS: '+passed+' passed, '+failed+' failed');
 if(failed)process.exitCode=1;
