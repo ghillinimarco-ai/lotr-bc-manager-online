@@ -1,5 +1,5 @@
 
-# ⚔️ LOTR Battle Company Roster
+# ⚔️ LOTR Battle Company Manager
 
 [![Latest Release](https://img.shields.io/github/v/release/ghillinimarco-ai/lotr-bc-manager2)](https://github.com/ghillinimarco-ai/lotr-bc-manager2/releases/latest)
 ![Capacitor](https://img.shields.io/badge/Capacitor-8.6.3-blue)

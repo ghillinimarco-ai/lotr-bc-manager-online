@@ -1011,3 +1011,146 @@
 #bcHeroAdvanceModal .bc-hero-menu-list .bc-hero-option span{font-size:14px;line-height:1.35}
 #bcHeroAdvanceModal .bc-hero-menu-footer>.btn{width:100%}
 @media(max-height:500px){#bcHeroAdvanceModal .bc-hero-menu-list{max-height:32vh}}
+
+/* Main campaign masthead: match the operational fantasy dialogs.
+   Scope to the real application header; tutorial scenes and native dialogs
+   retain their own styling and all navigation IDs stay unchanged. */
+#bcAppHeader{
+ --bc-header-gold:#d6b66a;
+ --bc-header-ivory:#fff6dd;
+ --bc-header-ac:var(--ac,#385c98);
+ --bc-header-secondary:var(--s,var(--ac,#385c98));
+ --bc-header-panel:color-mix(in srgb,var(--bc-header-ac) 16%,#202832);
+ --bc-header-line:#aa8d53;
+ --tx:#f7f1e4;--mu:#c7cbd0;
+ color-scheme:dark;
+ background:radial-gradient(ellipse at 50% 0%,color-mix(in srgb,var(--bc-header-ac) 26%,#303b47),transparent 80%),linear-gradient(160deg,#202a35,#11161e);
+ color:var(--tx);border-bottom:2px solid var(--bc-header-gold);
+ box-shadow:inset 0 -4px 0 #141b23,0 5px 16px #0005;
+ padding:clamp(8px,1.3vw,16px) clamp(9px,1.8vw,24px) 10px;
+ gap:clamp(6px,1vw,12px);overflow:visible;
+}
+#bcAppHeader .bc-app-title{
+ display:flex;align-items:center;justify-content:center;gap:clamp(5px,1.2vw,16px);
+ flex:1 1 100%;min-width:0;margin:0;padding:3px 0;
+ text-align:center;color:var(--bc-header-ivory);
+ font:800 clamp(18px,4.7vw,34px)/1.12 Georgia,"Times New Roman",serif;
+ font-variant:small-caps;letter-spacing:.045em;
+ text-shadow:0 2px 1px #000,0 0 15px #d6b66a33;
+}
+#bcAppHeader .bc-app-title span{min-width:0;overflow-wrap:normal}
+#bcAppHeader .bc-app-title::before,#bcAppHeader .bc-app-title::after{
+ content:"";flex:0 1 clamp(16px,5vw,75px);height:16px;
+ background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 90 18'%3E%3Cg fill='none' stroke='%23d6b66a' stroke-width='1.15'%3E%3Cpath d='M1 9h70l8-6 10 6-10 6-8-6M14 9q13-12 24 0q-11 12-24 0M37 9q13-8 22 0q-9 8-22 0'/%3E%3C/g%3E%3C/svg%3E") center/100% 100% no-repeat;
+}
+#bcAppHeader .bc-app-title::after{transform:scaleX(-1)}
+#bcAppHeader #ar{
+ order:-1;flex:1 1 100%;min-width:0;max-width:100%;
+ display:flex;flex-wrap:wrap;align-items:center;gap:7px;
+ min-height:0;padding:8px;
+ border:1px solid var(--bc-header-line);border-radius:13px;
+ background:linear-gradient(150deg,var(--bc-header-panel),#111923);
+ box-shadow:inset 0 0 0 2px #141b23,0 3px 10px #0004;
+}
+#bcAppHeader #ar>#asel,#bcAppHeader #ar>#aname{
+ flex:1 1 145px;width:0;min-width:0;max-width:none;min-height:40px;
+ padding:8px 10px;border:1px solid #8997a2;border-radius:8px;
+ background-color:#111923;color:var(--tx);font-size:clamp(13px,1.6vw,15px);
+ box-shadow:inset 0 1px 5px #0005;
+}
+#bcAppHeader #ar>#asel{
+ appearance:auto;-webkit-appearance:menulist;background-image:none;
+ cursor:pointer;font-weight:700;
+}
+#bcAppHeader #ar>#aname{font-weight:500;font-style:normal;text-align:left;letter-spacing:normal}
+#bcAppHeader #ar>#aname::placeholder{color:#b0b9c3}
+#bcAppHeader #ar>button[data-act="new"],#bcAppHeader #ar>button.nb36{
+ flex:0 0 auto;min-height:40px;padding:8px 13px;border:1px solid #fff1bd;border-radius:8px;
+ background:linear-gradient(180deg,#fff1bc,#e4c16d 55%,#b58a37);
+ color:#271d0b;font:800 clamp(12px,1.5vw,14px)/1.2 Georgia,"Times New Roman",serif;
+ font-variant:small-caps;letter-spacing:.035em;box-shadow:0 3px 0 #79591f;
+}
+#bcAppHeader #ar #mbtn{
+ flex:0 0 auto;margin-left:0;width:40px;height:40px;min-height:40px;padding:0;
+ border:2px solid var(--bc-header-gold);border-radius:50%;
+ background:linear-gradient(180deg,color-mix(in srgb,var(--bc-header-ac) 55%,#465363),color-mix(in srgb,var(--bc-header-secondary) 42%,#111923));
+ color:#fff9ed;font-size:23px;line-height:1;box-shadow:0 3px 0 #090e15;
+}
+#bcAppHeader #ar .mn,#bcAppHeader #ar .mn36{
+ min-width:0;width:min(330px,calc(100vw - 28px));max-width:calc(100vw - 28px);
+ border:2px solid var(--bc-header-gold);border-radius:13px;
+ background:linear-gradient(155deg,var(--bc-header-panel),#11161e);
+ color:var(--tx);box-shadow:inset 0 0 0 2px #141b23,0 12px 30px #0009;
+ padding:7px;
+}
+#bcAppHeader #ar .mn>.pop{
+ position:static;inset:auto;min-width:0;width:100%;margin:0;padding:3px;
+ max-height:min(63vh,510px);max-height:min(63dvh,510px);
+ overflow:auto;overscroll-behavior:contain;border:0;border-radius:8px;background:transparent;
+ box-shadow:none;gap:6px;
+}
+#bcAppHeader #ar .pop :is(button.btn,label.btn){
+ display:block;width:100%;box-sizing:border-box;min-height:40px;
+ padding:9px 10px;margin:0;text-align:left;text-transform:none;
+ white-space:normal;overflow-wrap:anywhere;letter-spacing:0;font:700 13px/1.35 system-ui,sans-serif;
+ color:#f8f2e7;border:1px solid #8997a2;border-radius:8px;
+ background:linear-gradient(180deg,color-mix(in srgb,var(--bc-header-ac) 22%,#354353),#202936);
+}
+#bcAppHeader #ar .pop .sub{display:flex;justify-content:space-between;align-items:center;gap:8px}
+#bcAppHeader #ar .pop .pc{border-top-color:#d6b66a66}
+#bcAppHeader #ar .pop :is(label,.hint,.verl){color:var(--mu)}
+#bcAppHeader #ar .pop label.btn{color:var(--tx);cursor:pointer}
+#bcAppHeader #ar .pop input[type=range]{width:100%;max-width:100%;accent-color:var(--bc-header-gold)}
+#bcAppHeader #ar .pop input[type=checkbox]{width:auto;accent-color:var(--bc-header-gold)}
+#bcAppHeader #ar .pop input[type=color]{border-color:var(--bc-header-gold)}
+#bcAppHeader #ar .pop img.bgp{max-width:100%;object-fit:contain}
+#bcAppHeader #nav{flex:1 1 100%;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(5px,1vw,10px)}
+#bcAppHeader #nav button{
+ border:1px solid #ad9769;border-radius:11px;min-height:clamp(62px,13vw,94px);
+ background:linear-gradient(180deg,#f5edda,#c8bea9);
+ box-shadow:inset 0 0 0 2px #fff3,0 3px 0 #76674b;
+}
+#bcAppHeader #nav button i img.tic{padding:5px 4px 23px}
+#bcAppHeader #nav button span:not(.bat-lupo){
+ color:#241d16;background:linear-gradient(180deg,transparent,#e9e0cc 42%,#d1c5ad);
+ font-family:Georgia,"Times New Roman",serif;font-weight:800;
+ font-size:clamp(10px,2.7vw,14px);line-height:1.12;padding:9px 3px 5px;
+}
+#bcAppHeader #nav button.on{
+ background:linear-gradient(180deg,color-mix(in srgb,var(--bc-header-ac) 30%,#f4e7c7),color-mix(in srgb,var(--bc-header-ac) 48%,#b2a17d));
+ border:2px solid var(--bc-header-gold);
+ box-shadow:inset 0 0 0 1px #fff3,0 3px 0 #79602f,0 0 12px #d6b66a55;
+}
+#bcAppHeader #nav button.on span:not(.bat-lupo){
+ color:#fff9ed;background:linear-gradient(180deg,transparent,color-mix(in srgb,var(--bc-header-ac) 65%,#131923) 44%,color-mix(in srgb,var(--bc-header-secondary) 50%,#11161e));
+}
+#bcAppHeader #tot{flex:1 1 100%;min-width:0;color:#ead6a6;font-weight:700;font-size:clamp(12px,1.7vw,16px);overflow-wrap:anywhere}
+#bcAppHeader :is(button,select,input):focus-visible{outline:2px solid #ffdc80;outline-offset:2px}
+#gcmenu{background:linear-gradient(155deg,color-mix(in srgb,var(--ac,#385c98) 20%,#26323f),#11161e)!important;border:2px solid #d6b66a!important;max-width:calc(100vw - 16px)}
+#gcmenu>button{min-height:44px;font-family:Georgia,"Times New Roman",serif!important}
+@media(min-width:768px){
+ #bcAppHeader .bc-app-title{flex:1 1 300px;justify-content:flex-start;font-size:clamp(24px,2.5vw,36px)}
+ #bcAppHeader #nav{flex:0 1 min(48%,600px);grid-template-columns:repeat(4,minmax(0,1fr))}
+ #bcAppHeader #nav button{min-height:clamp(68px,8vw,98px)}
+ #bcAppHeader #tot{flex:1 1 100%}
+}
+@media(max-width:420px){
+ #bcAppHeader #ar{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto auto;gap:5px;padding:6px}
+ #bcAppHeader #ar>#asel,#bcAppHeader #ar>#aname{width:100%;min-width:0;padding-inline:5px;font-size:12px;min-height:38px}
+ #bcAppHeader #ar>button[data-act="new"],#bcAppHeader #ar>button.nb36{min-height:38px;padding-inline:7px;font-size:11px}
+ #bcAppHeader #ar #mbtn{width:36px;height:36px;min-height:36px}
+ #bcAppHeader .bc-app-title{font-size:clamp(17px,5vw,23px);letter-spacing:.018em;gap:5px}
+}
+@media(max-width:330px){
+ #bcAppHeader #ar{grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto}
+ #bcAppHeader #ar>#asel{grid-column:1/3}
+ #bcAppHeader #ar>#aname{grid-column:1/3;grid-row:2}
+ #bcAppHeader #ar>button[data-act="new"]{grid-column:3;grid-row:1}
+ #bcAppHeader #ar>#mbtn{grid-column:3;grid-row:2;justify-self:end}
+}
+@media(max-height:500px) and (orientation:landscape){
+ #bcAppHeader{padding-block:5px;gap:5px}
+ #bcAppHeader .bc-app-title{font-size:clamp(17px,2.7vw,25px)}
+ #bcAppHeader #nav button{min-height:58px}
+ #bcAppHeader #ar .mn>.pop{max-height:46dvh}
+}

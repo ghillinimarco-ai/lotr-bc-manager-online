@@ -17,6 +17,8 @@ il numero di esecuzione del workflow Build APK.
 
 ## [Unreleased]
 
+- Refresh the main navigation and army menu with the shared fantasy palette, gold trim, readable responsive controls and a decorated serif masthead. Rename the visible application to Battle Company Manager (browser, PWA, Android launcher and future release title). Preserve the application ID, package/storage keys, PWA scope, artifact names, navigation IDs and tutorial dialogues. Two regression checks.
+
 - Hero advancement: keep one to four choices inline; move longer lists to a dedicated searchable submenu grouped by improvement category, retaining original option indices and independent choices per roll. Confirm a selection before returning to the main advancement popup; applying the result still uses the original rule validation. Update the tutorial target, permissions and chapter version. Three regression checks.
 
 - Replace the shared virtual dice animation with native CSS 3D six-faced ivory dice, faction-coloured trays, independent tumbling, simulated bounces/recoil and animated shadows. Keep the actual random D6 outcome on the top face, reveal totals and enable confirmation only after 3000 ms (also with reduced motion). Reopening a cancelled launcher retains its uncommitted outcome. No new dependencies, no changes to manual input or tutorial permissions. Three regression checks.

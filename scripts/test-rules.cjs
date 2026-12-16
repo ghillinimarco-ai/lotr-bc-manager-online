@@ -586,5 +586,20 @@ test('Hero submenu selection is confirmed separately and allowed only during her
  assert.ok(st.dialogAllow.includes('[data-hero-menu]'));assert.ok(st.dialogAllow.includes('[data-hero-menu-search]'));
  const tutorial=fs.readFileSync('www/js/tutorial.js','utf8');assert.ok(tutorial.includes('.bc-hero-choice-view:not([hidden]) .bc-hero-options'));
 });
+test('Manager display name changes without changing Android or PWA identity',()=>{
+ const html=fs.readFileSync('www/index.html','utf8'),manifest=JSON.parse(fs.readFileSync('www/manifest.webmanifest','utf8')),cap=JSON.parse(fs.readFileSync('capacitor.config.json','utf8'));
+ assert.ok(html.includes('<title>LOTR Battle Company Manager</title>'));assert.ok(html.includes('<span>Battle Company Manager</span></h1>'));
+ assert.equal(cap.appName,'Battle Company Manager');assert.equal(cap.appId,'com.tuonome.lotrroster');assert.equal(cap.webDir,'www');
+ assert.equal(manifest.name,'LOTR Battle Company Manager');assert.equal(manifest.short_name,'BC Manager');assert.equal(manifest.start_url,'./');assert.equal(manifest.scope,'./');
+ const workflow=fs.readFileSync('.github/workflows/build-apk.yml','utf8');assert.ok(workflow.includes('name: LOTR Battle Company Manager v'));assert.ok(workflow.includes('dist/LOTR-Roster.apk'));
+});
+test('Fantasy masthead is scoped to the app and preserves navigation and tutorial anchors',()=>{
+ const html=fs.readFileSync('www/index.html','utf8'),css=fs.readFileSync('www/css/tablet.css','utf8'),render=fs.readFileSync('www/js/render.js','utf8');
+ assert.ok(html.includes('<header id="bcAppHeader">'));for(const id of ['nav','tot','ar'])assert.ok(html.includes('id="'+id+'"'));
+ for(const id of ['asel','aname','mbtn'])assert.ok(render.includes('id="'+id+'"'));
+ const block=css.slice(css.indexOf('/* Main campaign masthead:'));
+ assert.ok(block.includes('--bc-header-ac:var(--ac'));assert.ok(block.includes('#bcAppHeader #nav button.on'));assert.ok(block.includes('#bcAppHeader #ar .mn>.pop'));assert.ok(block.includes('@media(max-width:420px)'));assert.ok(block.includes('overflow:visible'));
+ assert.ok(!block.includes('.tut-balloon'));assert.ok(!block.includes('.tut-scene'));
+});
 console.log('RULE TESTS: '+passed+' passed, '+failed+' failed');
 if(failed)process.exitCode=1;
