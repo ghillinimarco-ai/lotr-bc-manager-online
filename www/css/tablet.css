@@ -1105,52 +1105,70 @@
 #bcAppHeader #ar .pop input[type=color]{border-color:var(--bc-header-gold)}
 #bcAppHeader #ar .pop img.bgp{max-width:100%;object-fit:contain}
 #bcAppHeader #nav{flex:1 1 100%;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(5px,1vw,10px)}
+/* Integrated engraved navigation nameplates; art stays behind readable captions. */
 #bcAppHeader #nav button{
- border:1px solid #ad9769;border-radius:11px;min-height:clamp(62px,13vw,94px);
- background:linear-gradient(180deg,#f5edda,#c8bea9);
+ border:1px solid #ad9769;border-radius:11px;min-height:clamp(74px,17vw,108px);
+ background:radial-gradient(ellipse at 50% 20%,#fff9e9 0%,#e8ddc4 48%,#bdb092 100%);
  box-shadow:inset 0 0 0 2px #fff3,0 3px 0 #76674b;
 }
-/* Real layout rows keep every emblem clear of its label, including Battaglia. */
 #bcAppHeader #nav>button{
- --bc-nav-icon-height:clamp(34px,8vw,60px);
- display:grid;grid-template-rows:var(--bc-nav-icon-height) minmax(2.35em,auto);
- align-content:stretch;align-items:stretch;justify-items:stretch;gap:0;
- padding:3px 0 0;overflow:hidden;
+ --bc-nav-icon-height:clamp(42px,10vw,66px);
+ --bc-nav-band:#292b2e;
+ --bc-nav-band-deep:#161b22;
+ position:relative;isolation:isolate;display:grid;
+ grid-template-rows:minmax(var(--bc-nav-icon-height),1fr) auto;
+ align-items:stretch;justify-items:stretch;gap:0;
+ min-width:0;padding:0;overflow:hidden;
 }
 #bcAppHeader #nav>button[style*="display: none"],#bcAppHeader #nav>button[style*="display:none"]{display:none}
 #bcAppHeader #nav>button>i{
- position:relative;inset:auto;display:block;width:100%;height:100%;
- min-height:0;min-width:0;padding:2px 4px 3px;overflow:hidden;
+ position:absolute;inset:3px 5px 9px;display:block;width:auto;height:auto;
+ min-height:0;min-width:0;padding:0;overflow:hidden;z-index:0;pointer-events:none;
 }
-#bcAppHeader #nav>button>i>img.tic{
+#bcAppHeader #nav>button>i>img.tic,
+#bcAppHeader #nav>button.on>i>img.tic{
  display:block;width:100%;height:100%;max-width:100%;max-height:100%;
- padding:0;margin:0 auto;object-fit:contain;object-position:center;
+ padding:0;margin:0 auto;object-fit:contain;object-position:center top;
+ filter:drop-shadow(0 2px 3px #0005);
 }
 #bcAppHeader #nav>button>i>.bat-lupo{
  position:static;inset:auto;display:block;width:100%;height:100%;margin:0;padding:0;
- background-repeat:no-repeat;background-position:center;background-size:contain;
+ background-repeat:no-repeat;background-position:center top;background-size:contain;
  transform:none;z-index:auto;pointer-events:none;
 }
 #bcAppHeader #nav>button>span:not(.bat-lupo){
- position:relative;inset:auto;display:flex;align-items:center;justify-content:center;
- min-width:0;min-height:2.35em;padding:3px 4px 5px;
- overflow-wrap:anywhere;white-space:normal;
-}
-@media(min-width:768px){#bcAppHeader #nav>button{--bc-nav-icon-height:clamp(38px,5vw,63px)}}
-@media(max-height:500px) and (orientation:landscape){#bcAppHeader #nav>button{--bc-nav-icon-height:32px}}
-#bcAppHeader #nav button span:not(.bat-lupo){
- color:#241d16;background:linear-gradient(180deg,transparent,#e9e0cc 42%,#d1c5ad);
+ grid-row:2;grid-column:1;position:relative;inset:auto;z-index:2;
+ display:flex;align-items:center;justify-content:center;align-self:end;
+ box-sizing:border-box;width:100%;min-width:0;min-height:3.2em;margin:0;
+ padding:9px 3px 5px;overflow-wrap:normal;white-space:normal;
+ text-align:center;color:#fff4da;
+ background:linear-gradient(180deg,transparent 0%,var(--bc-nav-band) 27%,var(--bc-nav-band-deep) 100%);
+ border:0;border-radius:0 0 9px 9px;
  font-family:Georgia,"Times New Roman",serif;font-weight:800;
- font-size:clamp(10px,2.7vw,14px);line-height:1.12;
+ font-size:clamp(10px,2.7vw,15px);line-height:1.15;letter-spacing:.012em;
+ text-shadow:0 1px 2px #000,0 1px 4px #000;
+}
+#bcAppHeader #nav>button>span:not(.bat-lupo)::before{
+ content:"";position:absolute;top:6px;left:8%;right:8%;height:1px;
+ background:linear-gradient(90deg,transparent,#d6b66a 30%,#f0d7a0 50%,#d6b66a 70%,transparent);
+ pointer-events:none;
+}
+#bcAppHeader #nav>button::after{
+ content:"";position:absolute;inset:2px;border:1px solid #d6b66a77;
+ border-radius:8px;z-index:3;pointer-events:none;
 }
 #bcAppHeader #nav button.on{
- background:linear-gradient(180deg,color-mix(in srgb,var(--bc-header-ac) 30%,#f4e7c7),color-mix(in srgb,var(--bc-header-ac) 48%,#b2a17d));
+ --bc-nav-band:color-mix(in srgb,var(--bc-header-ac) 45%,#20242c);
+ --bc-nav-band-deep:color-mix(in srgb,var(--bc-header-secondary) 25%,#10141c);
+ background:radial-gradient(ellipse at 50% 15%,color-mix(in srgb,var(--bc-header-ac) 20%,#fff4d8),color-mix(in srgb,var(--bc-header-ac) 54%,#b2a17d) 90%);
  border:2px solid var(--bc-header-gold);
  box-shadow:inset 0 0 0 1px #fff3,0 3px 0 #79602f,0 0 12px #d6b66a55;
 }
-#bcAppHeader #nav button.on span:not(.bat-lupo){
- color:#fff9ed;background:linear-gradient(180deg,transparent,color-mix(in srgb,var(--bc-header-ac) 65%,#131923) 44%,color-mix(in srgb,var(--bc-header-secondary) 50%,#11161e));
-}
+#bcAppHeader #nav button.on>span:not(.bat-lupo){color:#fff9ed}
+#bcAppHeader #nav button.on::after{border-color:#f1d48d99}
+@media(min-width:768px){#bcAppHeader #nav>button{--bc-nav-icon-height:clamp(44px,5vw,67px)}}
+@media(max-height:500px) and (orientation:landscape){#bcAppHeader #nav>button{--bc-nav-icon-height:30px}}
+@media(max-width:350px){#bcAppHeader #nav>button>span:not(.bat-lupo){font-size:10px;padding-inline:2px;letter-spacing:0}}
 #bcAppHeader #tot{flex:1 1 100%;min-width:0;color:#ead6a6;font-weight:700;font-size:clamp(12px,1.7vw,16px);overflow-wrap:anywhere}
 #bcAppHeader :is(button,select,input):focus-visible{outline:2px solid #ffdc80;outline-offset:2px}
 #gcmenu{background:linear-gradient(155deg,color-mix(in srgb,var(--ac,#385c98) 20%,#26323f),#11161e)!important;border:2px solid #d6b66a!important;max-width:calc(100vw - 16px)}

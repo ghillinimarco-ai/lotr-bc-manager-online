@@ -17,6 +17,8 @@ il numero di esecuzione del workflow Build APK.
 
 ## [Unreleased]
 
+- Refine the navigation tiles with integrated full-width engraved nameplates, gold detailing and a readable dark gradient. Original emblems may extend behind captions; explicit stacking keeps the lettering in front. Preserve faction accents, responsive layouts, navigation IDs and tutorial interactions.
+
 - Extend the faction-adaptive fantasy design to hero and troop management cards, including extras and draft add cards. Hero sheets have double gold borders and ornamental headers; troop sheets use restrained steel trim. Coordinate photographs, stat cells, Might/Will/Fate, XP, equipment chips, protected fields and responsive sizing. Preserve all character interactions, injury/level indicators and tutorial anchors. Battle, overview and dialogue styling remain separate.
 
 - Extend the fantasy visual theme to the battle board: faction-coloured dark timer, gold trim, start/end controls, complete/compact combat cards, counters, scenario and score panels. Scope CSS to the battle screen and retain gameplay logic, status indicators and tutorial selectors.

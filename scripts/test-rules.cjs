@@ -601,9 +601,15 @@ test('Fantasy masthead is scoped to the app and preserves navigation and tutoria
  assert.ok(block.includes('--bc-header-ac:var(--ac'));assert.ok(block.includes('#bcAppHeader #nav button.on'));assert.ok(block.includes('#bcAppHeader #ar .mn>.pop'));assert.ok(block.includes('@media(max-width:420px)'));assert.ok(block.includes('overflow:visible'));
  assert.ok(!block.includes('.tut-balloon'));assert.ok(!block.includes('.tut-scene'));
 });
-test('Navigation emblems occupy a separate bounded row above labels',()=>{
+test('Navigation nameplates are integrated and remain above overlapping emblems',()=>{
  const css=fs.readFileSync('www/css/tablet.css','utf8'),js=fs.readFileSync('www/js/faction-icons.js','utf8');
- assert.ok(css.includes('grid-template-rows:var(--bc-nav-icon-height) minmax(2.35em,auto)'));
+ assert.ok(css.includes('grid-template-rows:minmax(var(--bc-nav-icon-height),1fr) auto'));
+ assert.ok(css.includes('position:absolute;inset:3px 5px 9px'));
+ assert.ok(css.includes('grid-row:2;grid-column:1;position:relative;inset:auto;z-index:2'));
+ assert.ok(css.includes('var(--bc-nav-band) 27%,var(--bc-nav-band-deep) 100%'));
+ assert.ok(css.includes('text-shadow:0 1px 2px #000,0 1px 4px #000'));
+ assert.ok(css.includes('--bc-nav-band:color-mix(in srgb,var(--bc-header-ac)'));
+ assert.ok(css.includes('#bcAppHeader #nav>button>span:not(.bat-lupo)::before'));
  assert.ok(css.includes('#bcAppHeader #nav>button>i>.bat-lupo'));
  assert.ok(css.includes('background-size:contain'));
  assert.ok(css.includes('#bcAppHeader #nav>button>span:not(.bat-lupo)'));
