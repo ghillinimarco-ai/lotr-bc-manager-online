@@ -483,5 +483,23 @@ test('Active tutorial step guards no longer index the standalone lesson by runti
  assert.ok(src.includes("if(chapter==='recruitment')S.infl=15;"));
  assert.ok(src.includes('BCTutorialSandbox.rewind({data:BCTutorialFixtures.create(st.prepareFixture)'));
 });
+test('Themed operational dialogs preserve tutorial dialogue isolation',()=>{
+ const css=fs.readFileSync('www/css/tablet.css','utf8');
+ assert.ok(css.includes('.mdl:not(:where(#bcTutorialMenu,#tutOverlay,.tut-ov,.tut-scene,.tut-pop-scene)) > .mb'));
+ assert.ok(css.includes('--bc-modal-ac:var(--ac'));assert.ok(css.includes('100dvh'));assert.ok(css.includes('.bc-roll-key[aria-pressed="true"]'));
+ const adv=fs.readFileSync('www/js/advancement.js','utf8');for(const selector of ['bcTroopRoll','bcHeroRoll','data-hero-advance="cancel"','data-troop-advance="cancel"'])assert.ok(adv.includes(selector));
+});
+test('Manual roll tiles use the existing result fields and tutorial permissions',()=>{
+ const fx=fs.readFileSync('www/js/graphics-effects.js','utf8'),src=fs.readFileSync('www/js/tutorial.js','utf8');
+ assert.ok(fx.includes('inputs.forEach(f=>manualRollPicker(f.input,f.count))'));
+ assert.ok(fx.includes("input.value=String(n);sync();input.dispatchEvent"));
+ assert.ok(src.includes("target=target.closest('.bc-roll-picker')||target"));
+ const original={matches:s=>s==='#bcHeroRoll0'},picker={querySelector:()=>original};
+ const tile={closest:s=>s==='.bc-roll-picker'?picker:null};
+ const state={open:true,step:{task:'advHeroRoll',dialogAllow:'#bcHeroRoll0'},dialog:{contains:x=>x===tile||x===original},eventType:'click'};
+ assert.equal(guard.allowed(state,tile),true);
+ assert.equal(guard.allowed({...state,step:{task:'advHeroRoll',dialogAllow:'#bcHeroRoll1'}},tile),false);
+ assert.equal(guard.allowed({...state,step:{mode:'modal'}},tile),false);
+});
 console.log('RULE TESTS: '+passed+' passed, '+failed+' failed');
 if(failed)process.exitCode=1;

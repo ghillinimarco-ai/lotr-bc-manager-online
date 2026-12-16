@@ -629,9 +629,10 @@
 
         let html =
             '<div class="mb" role="dialog" aria-modal="true">' +
-            '<h3>Avanzamento truppa</h3>' +
-            '<p><b>' + esc(unit.name || unit.model) + '</b></p>' +
-            '<p>' + pending(unit) + ' avanzamenti pendenti</p>';
+            '<section class="bc-advance-header"><h3>✦ Avanzamento truppa ✦</h3>' +
+            '<strong class="bc-advance-name">' + esc(unit.name || unit.model) + '</strong>' +
+            '<button type="button" class="btn bc-modal-close" data-troop-advance="cancel" aria-label="Chiudi">×</button></section>' +
+            '<div class="bc-advance-ribbon">' + pending(unit) + ' in attesa</div>';
 
         function button(action, label, primary) {
             return '<button class="btn' +
@@ -702,9 +703,7 @@
             }
         }
 
-        html += '<hr><section class="bc-advance-footer">' +
-            button('cancel', 'Annulla', false) +
-            '</section></div>';
+        html += '<section class="bc-advance-footer"></section></div>';
 
         overlay.innerHTML = html;
 
@@ -1080,8 +1079,8 @@
         const button=(action,label,primary=false)=>'<button type="button" class="btn'+
             (primary?' pri':'')+'" data-hero-advance="'+esc(action)+'">'+esc(label)+'</button>';
         let html='<div class="mb" role="dialog" aria-modal="true" style="max-height:85vh;overflow:auto">'+
-            '<h3>Avanzamento eroe</h3><p><b>'+esc(unit.name||unit.model)+'</b></p>'+
-            '<p>'+pending(unit)+' avanzamenti pendenti</p>';
+            '<section class="bc-advance-header"><h3>✦ Avanzamento eroe ✦</h3><strong class="bc-advance-name">'+esc(unit.name||unit.model)+'</strong><button type="button" class="btn bc-modal-close" data-hero-advance="cancel" aria-label="Chiudi">×</button></section>'+
+            '<div class="bc-advance-ribbon">'+(validPath?'Path of '+esc(unit.path)+' · ':'')+pending(unit)+' in attesa</div>';
         const available=[];
         const exhausted=validPath && !Array.from({length:11},(_,i)=>i+2)
             .some(roll=>heroOptions(unit,roll).length);
@@ -1092,7 +1091,7 @@
         }else if(exhausted){
             html+='<p>Tutti i risultati del Path sono esauriti.</p>'+button('exhausted','Concludi avanzamento',true);
         }else{
-            html+='<p>Path of '+esc(unit.path)+'</p>';
+            // Path is already displayed in the ribbon.
             state.values.forEach((roll,i)=>{
                 const options=roll===null?[]:heroOptions(unit,roll);
                 available[i]=options;
@@ -1118,7 +1117,7 @@
                 html+='<p>'+button('confirm-rolls',state.values.length===1?'Conferma risultato':'Conferma risultati',true)+'</p>';
             }
         }
-        html+='<hr><section class="bc-advance-footer">'+button('cancel','Annulla')+'</section></div>';
+        html+='<section class="bc-advance-footer"></section></div>';
         overlay.innerHTML=html;
         overlay.addEventListener('change',e=>{
             if(e.target.matches('[data-hero-choice]')){

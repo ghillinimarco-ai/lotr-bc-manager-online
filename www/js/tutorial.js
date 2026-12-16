@@ -1687,7 +1687,7 @@ document.addEventListener('visibilitychange',function(){
       window.addEventListener(type,function(e){
         if(tutorialEventAllowed(e)){
           var st=STEPS[window.__tutStep];
-          if(activeChapter&&st?.task&&['pointerdown','mousedown','touchstart','focusin','click','keydown'].includes(type)&&e.target.closest?.(st.sel)&&!e.target.closest('.tut-scene,.tut-ov')&&(!e.target.closest('.mdl')||st.dialogStep)){
+          if(activeChapter&&st?.task&&['pointerdown','mousedown','touchstart','focusin','click','keydown'].includes(type)&&(e.target.closest?.(st.sel)||e.target.closest?.('.bc-roll-picker')?.querySelector('select.bc-roll-native')?.matches(st.sel))&&!e.target.closest('.tut-scene,.tut-ov')&&(!e.target.closest('.mdl')||st.dialogStep)){
             popHidden=true;
             if(spotEls?.scene){spotEls.scene.style.pointerEvents='none';fadeOutRemove(spotEls.scene,OUT_MS);spotEls.scene=null;spotEls.balloon=null;spotEls.mascot=null;}
           }
@@ -1713,6 +1713,7 @@ document.addEventListener('visibilitychange',function(){
         }else if(st?.dialogStep&&top.id!=='bcDiceModal'){
           var box=top.querySelector('.mb'),target=box?.querySelector(st.sel);if(!target&&st.sel){target=Array.from(document.querySelectorAll(st.sel)).find(el=>top.contains(el));}
           if(target){
+            target=target.closest('.bc-roll-picker')||target;
             if(popHidden){addTutorialNavigation(top,true);return true;}
             target.classList.add('bc-tut-dialog-target');
             // A hidden scene leaves its spotlight and targets intact. Rebuild if the scene itself is gone.

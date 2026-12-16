@@ -17,6 +17,8 @@ il numero di esecuzione del workflow Build APK.
 
 ## [Unreleased]
 
+- Unified fantasy-inspired styling for operational dialogs and nested windows: faction-responsive dark panels, gold frames and primary actions, responsive scrolling and accessible controls. Hero/troop advancement has dedicated title/ribbon, close button and manual dice grids retaining the original result selects. Tutorial interaction guards and spotlight targets follow the enhanced fields; dialogue bubbles and chapter picker styles are unchanged. Existing guided dice restrictions remain intact.
+
 - Rewrite all seven tutorial chapters using the user's revised dialogue file; split lengthy explanations into separate balloons, retaining guided selectors and one action per task. Keep user-supplied full-course variants and casualty tasks. Remove Combat-only foundation restriction, set the full-course recruitment balance to exactly 15 influence, and switch to the rich history fixture inside the existing sandbox for chapter 7. Use the actual active step for injury/recruitment/history guards after dialogue insertion. Update tutorial menu and regression checks.
 
 - Fix tutorial chapter picker clipping on short mobile viewports: use visual viewport bounds, safe-area padding, a scrollable panel and initial focus without scrolling. Replace fixed speech-bubble pointers with a responsive SVG tail anchored to the actual mascot mouth, including mirroring and animation. Preserve readable scrolling and navigation for long dialogues. No lesson text or guided actions changed.

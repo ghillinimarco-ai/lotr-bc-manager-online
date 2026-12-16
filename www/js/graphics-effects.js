@@ -431,9 +431,38 @@ try{
         const dots=pips[value].map(i=>'<circle cx="'+(16+(i%3)*24)+'" cy="'+(16+Math.floor(i/3)*24)+'" r="5.8" fill="#252019"/>').join('');
         return '<svg viewBox="0 0 80 80" width="72" height="72" aria-hidden="true"><rect x="1" y="1" width="78" height="78" rx="13" fill="#f3e5c7" stroke="#ad9360" stroke-width="2"/>'+dots+'</svg>';
     }
+    // Retain original selects as the single source of truth for rules and tutorial.
+    function manualRollPicker(input,count){
+        if(!input||!/^bc(?:TroopRoll|HeroRoll\d+)$/.test(input.id)||input.tagName!=='SELECT'||input.closest('.bc-roll-picker'))return;
+        const wrap=document.createElement('section');wrap.className='bc-roll-picker';
+        const title=document.createElement('section');title.className='bc-roll-heading';
+        const label=document.createElement('span');label.textContent='Risultato '+(count===1?'D6':'2D6');
+        const output=document.createElement('output');output.setAttribute('aria-live','polite');title.append(label,output);
+        const grid=document.createElement('section');grid.className='bc-roll-grid';grid.dataset.diceCount=String(count);
+        grid.setAttribute('role','group');grid.setAttribute('aria-label',label.textContent);
+        const buttons=[];
+        for(const option of input.options){
+            const n=Number(option.value);
+            if(!option.value||option.disabled||!Number.isInteger(n)||n<count||n>count*6)continue;
+            const key=document.createElement('button');key.type='button';key.className='bc-roll-key';key.dataset.rollValue=String(n);
+            key.setAttribute('aria-label','Risultato '+n);
+            if(count===1){
+                const dots=pips[n].map(i=>'<circle cx="'+(16+(i%3)*24)+'" cy="'+(16+Math.floor(i/3)*24)+'" r="6" fill="currentColor"/>').join('');
+                key.innerHTML='<svg viewBox="0 0 80 80" aria-hidden="true">'+dots+'</svg>'+(n===6?'<small>★ EROE</small>':'');
+            }else key.textContent=String(n);
+            key.addEventListener('click',()=>{if(input.disabled)return;input.value=String(n);sync();input.dispatchEvent(new Event('change',{bubbles:true}));});
+            buttons.push(key);grid.appendChild(key);
+        }
+        if(!buttons.length)return;
+        function sync(){output.textContent=input.value||'—';buttons.forEach(b=>{b.setAttribute('aria-pressed',String(b.dataset.rollValue===input.value));b.disabled=input.disabled;});}
+        input.before(wrap);wrap.append(title,grid,input);input.classList.add('bc-roll-native');input.tabIndex=-1;input.setAttribute('aria-hidden','true');
+        input.addEventListener('change',sync);input._bcSyncRoll=sync;sync();
+    }
     function attach(parent,fields){
-        if(!parent||(window.__tutOpen&&window.__tutChapter!=='battle')||parent.querySelector('.bc-dice-trigger'))return;
+        if(!parent)return;
         const inputs=fields.map((f,i)=>({input:parent.querySelector(f.selector),count:f.count,index:i})).filter(f=>f.input);
+        inputs.forEach(f=>manualRollPicker(f.input,f.count));
+        if((window.__tutOpen&&window.__tutChapter!=='battle')||parent.querySelector('.bc-dice-trigger'))return;
         if(!inputs.length)return;
         const box=parent.querySelector('.mb');
         if(!box)return;
@@ -442,7 +471,7 @@ try{
         const launch=document.createElement('button');
         launch.type='button';
         launch.className='btn bc-dice-trigger';
-        launch.textContent='⚄ Dadi virtuali';
+        launch.textContent='⚄ Lancia i dadi';
         wrap.appendChild(launch);
         // Insert as a direct full-width child of the dialog, not inside a flex paragraph.
         const confirm=box.querySelector('[data-a="dice"]')||box.querySelector('[data-hero-advance="confirm-rolls"],[data-troop-advance="roll"],[data-a="ok"]');
@@ -525,7 +554,7 @@ try{
             close.addEventListener('click',dismiss);
             use.addEventListener('click',()=>{
                 if(!values||busy||!parent.isConnected||!confirm.isConnected||confirm.disabled)return;
-                inputs.forEach((f,i)=>f.input.value=String(values[i].reduce((a,b)=>a+b,0)));
+                inputs.forEach((f,i)=>{f.input.value=String(values[i].reduce((a,b)=>a+b,0));f.input._bcSyncRoll?.();});
                 values=null;
                 use.disabled=true;
                 dismiss();

@@ -13,7 +13,13 @@
   if(state.dialog){
    if(!state.dialog.contains(target))return false;
    if(st.task==='battleDice'&&state.eventType==='click'&&state.dialog.id==='advMdl'&&state.dialog.dataset?.tutorialDiceReady==='1'&&target.closest('[data-a="dice"]'))return true;
-   if(st.task)return !!(st.dialogAllow&&target.closest(st.dialogAllow));
+   if(st.task){
+    if(!st.dialogAllow)return false;
+    const picker=target.closest('.bc-roll-picker');
+    const original=picker?.querySelector?.('select.bc-roll-native');
+    // A tile may act only on a native result field explicitly allowed by this step.
+    return !!(target.closest(st.dialogAllow)||(original&&state.dialog.contains(original)&&original.matches(st.dialogAllow)));
+   }
    return false;
   }
   if(st.mode!=='spot'||st.advance!=='action')return false;
