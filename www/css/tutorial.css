@@ -32,3 +32,76 @@ body.tut4-open .tut-pop-scene{z-index:2147483647}
 .tut-scene.tut-pop-scene>.tut-balloon,.tut-ov .tut-scene>.tut-balloon{box-sizing:border-box;min-height:0;max-height:calc(100vh - 40px);max-height:calc(100dvh - 40px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;overflow:visible}
 .tut-scene>.tut-balloon>.tut-b{min-height:0;overflow-y:auto;overscroll-behavior:contain;overflow-wrap:anywhere;white-space:pre-line}
 .tut-scene>.tut-balloon>.tut-h,.tut-scene>.tut-balloon>.tut-foot{flex:none}
+
+/* Fantasy chapter picker only; Tom's illustrated lesson balloons stay unchanged. */
+#bcTutorialMenu{
+ --bc-tutorial-ac:var(--ac,#385c98);
+ --bc-tutorial-gold:#d6b66a;
+ --bc-tutorial-ivory:#fff6dd;
+ --bc-tutorial-muted:#c7cbd0;
+ background:rgba(5,9,15,.74);
+}
+#bcTutorialMenu .bc-tutorial-panel{
+ color-scheme:dark;
+ color:#f7f1e4;
+ border:3px solid var(--bc-tutorial-gold);
+ background:radial-gradient(ellipse at 50% 12%,color-mix(in srgb,var(--bc-tutorial-ac) 22%,#303b47),transparent 65%),linear-gradient(155deg,#202a35,#11161e 88%);
+ box-shadow:inset 0 0 0 3px #151b22,inset 0 0 0 4px #b6bfc7,0 16px 48px #000b;
+ scrollbar-width:thin;
+}
+#bcTutorialMenu .bc-tutorial-heading{border-bottom:1px solid #d6b66a88;padding-bottom:12px}
+#bcTutorialMenu .bc-tutorial-heading img{filter:drop-shadow(0 3px 4px #0008)}
+#bcTutorialMenu .bc-tutorial-heading h2,#bcTutorialMenu .bc-tutorial-panel>h3{
+ color:var(--bc-tutorial-ivory);font-family:Georgia,"Times New Roman",serif;
+ font-weight:800;letter-spacing:.015em;text-shadow:0 2px 2px #000;
+}
+#bcTutorialMenu .bc-tutorial-panel>h3{font-size:clamp(17px,3vw,22px);margin:18px 0 10px}
+#bcTutorialMenu .bc-tutorial-heading p,#bcTutorialMenu .bc-tutorial-note{color:var(--bc-tutorial-muted);line-height:1.45}
+#bcTutorialMenu [data-tutorial-close]{
+ box-sizing:border-box;width:44px;min-height:44px;padding:0;
+ color:var(--bc-tutorial-ivory);border:1px solid var(--bc-tutorial-gold);border-radius:10px;
+ background:linear-gradient(180deg,color-mix(in srgb,var(--bc-tutorial-ac) 22%,#354353),#202936);
+ box-shadow:0 3px 0 #090e15;font-size:19px;
+}
+#bcTutorialMenu .bc-tutorial-full{
+ color:#271d0b;background:linear-gradient(180deg,#fff1bc,#e4c16d 55%,#b58a37);
+ border:1px solid #fff3cc;border-radius:10px;box-shadow:0 4px 0 #79591f;
+ font:800 clamp(16px,3vw,20px)/1.25 Georgia,"Times New Roman",serif;
+}
+#bcTutorialMenu .bc-tutorial-full small{color:#382a13;font:500 13px/1.35 system-ui,sans-serif}
+#bcTutorialMenu .bc-tutorial-progress{color:var(--bc-tutorial-muted)}
+#bcTutorialMenu .bc-tutorial-progress progress{
+ appearance:none;-webkit-appearance:none;display:block;height:10px;
+ border:1px solid #85919c;border-radius:20px;background:#111923;overflow:hidden;
+ accent-color:var(--bc-tutorial-gold);
+}
+#bcTutorialMenu .bc-tutorial-progress progress::-webkit-progress-bar{background:#111923;border-radius:20px}
+#bcTutorialMenu .bc-tutorial-progress progress::-webkit-progress-value{background:linear-gradient(90deg,#b58a37,#fff1bc);border-radius:20px}
+#bcTutorialMenu .bc-tutorial-progress progress::-moz-progress-bar{background:linear-gradient(90deg,#b58a37,#fff1bc);border-radius:20px}
+#bcTutorialMenu .bc-tutorial-chapter{
+ color:#f7f1e4;background:linear-gradient(155deg,color-mix(in srgb,var(--bc-tutorial-ac) 16%,#303b47),#17202b);
+ border:1px solid #d6b66a99;box-shadow:inset 0 0 0 2px #151b2266,0 3px 0 #090e15;
+ min-width:0;white-space:normal;
+}
+#bcTutorialMenu .bc-tutorial-chapter>span:last-child{min-width:0}
+#bcTutorialMenu .bc-tutorial-number{
+ flex:none;display:grid;place-items:center;min-width:36px;min-height:42px;padding:2px;
+ border:1px solid #d6b66a99;border-radius:8px;
+ background:#111923;color:var(--bc-tutorial-gold);font:800 21px/1 Georgia,"Times New Roman",serif;
+}
+#bcTutorialMenu .bc-tutorial-chapter b{color:var(--bc-tutorial-ivory);font-family:Georgia,"Times New Roman",serif;font-size:clamp(15px,2.7vw,17px)}
+#bcTutorialMenu .bc-tutorial-chapter small{color:var(--bc-tutorial-muted);line-height:1.35}
+#bcTutorialMenu .bc-tutorial-status{color:#f5dc9a}
+#bcTutorialMenu .bc-tutorial-status.completed{color:#a7e6bc}
+#bcTutorialMenu .bc-tutorial-status.updated{color:#f5dc9a}
+#bcTutorialMenu .bc-tutorial-chapter:disabled{opacity:.55;box-shadow:none}
+#bcTutorialMenu button:not(:disabled):hover{filter:brightness(1.09)}
+#bcTutorialMenu button:focus-visible{outline:2px solid #ffdc80;outline-offset:3px}
+#bcTutorialMenu button:not(:disabled):active{transform:translateY(2px);box-shadow:none}
+#bcTutorialMenu .bc-tutorial-note{border-top:1px solid #d6b66a55;padding-top:12px;margin-top:16px}
+@media(max-width:350px){
+ #bcTutorialMenu .bc-tutorial-heading{gap:7px}
+ #bcTutorialMenu .bc-tutorial-heading img{width:44px}
+ #bcTutorialMenu [data-tutorial-close]{width:40px;min-height:40px}
+ #bcTutorialMenu .bc-tutorial-panel{padding:13px}
+}
