@@ -959,7 +959,7 @@
 .bc-advance-header h3{margin:0 0 8px;font-size:14px!important;font-family:inherit!important;color:#f1d48d!important;text-shadow:none!important}
 .bc-advance-name{display:block;color:#fffdf6;font:800 clamp(23px,5vw,34px)/1.1 Georgia,"Times New Roman",serif;text-shadow:0 3px 1px #000;overflow-wrap:anywhere}
 #bcHeroAdvanceModal .bc-advance-header .bc-modal-close,#bcTroopModal .bc-advance-header .bc-modal-close{position:absolute;right:0;top:0;width:38px;min-height:38px;padding:0;border-radius:50%;border:2px solid var(--bc-modal-gold);background:color-mix(in srgb,var(--bc-modal-ac) 55%,#20232a);color:white;font-size:24px;line-height:1}
-.bc-advance-ribbon{display:block;text-align:center;padding:10px 6px;margin:0 0 14px;color:#fff7e5;background:linear-gradient(180deg,color-mix(in srgb,var(--bc-modal-ac) 62%,#43505b),color-mix(in srgb,var(--bc-modal-secondary) 55%,#111821));font:700 clamp(13px,3vw,17px)/1.35 Georgia,"Times New Roman",serif;border-block:1px solid #d6b66a77}
+#bcHeroAdvanceModal .mb>.bc-advance-ribbon,#bcTroopModal .mb>.bc-advance-ribbon{display:block;text-align:center;padding:10px 6px;margin:0 0 14px;color:#fff7e5;background:linear-gradient(180deg,color-mix(in srgb,var(--bc-modal-ac) 62%,#43505b),color-mix(in srgb,var(--bc-modal-secondary) 55%,#111821));font:700 clamp(13px,3vw,17px)/1.35 Georgia,"Times New Roman",serif;border-block:1px solid #d6b66a77}
 #bcHeroAdvanceModal .bc-hero-roll{padding:12px;margin:10px 0;border:1px solid #a4afb9;border-radius:13px;background:#101720aa}
 #bcHeroAdvanceModal .bc-hero-roll>b{font:700 17px Georgia,"Times New Roman",serif;color:#fff5da}
 #bcHeroAdvanceModal .bc-hero-option{background:var(--bg);border-color:#8997a2}
@@ -984,3 +984,8 @@
 .mdl .mb .bc-roll-grid .bc-roll-key[aria-pressed="true"]{background:linear-gradient(#ffebae,#d9ad47);border-color:#fff1b6;box-shadow:0 4px 0 #9c7328,0 0 15px #e6bd6488;color:#211d16}
 .mdl .mb .bc-roll-key:focus-visible{outline:2px solid #fff4bb;outline-offset:3px}
 @media(max-width:350px){.bc-roll-grid{gap:4px}.mdl .mb .bc-roll-grid .bc-roll-key{min-height:42px;border-radius:7px;font-size:17px}.mdl:not(:where(#bcTutorialMenu,#tutOverlay,.tut-ov,.tut-scene,.tut-pop-scene)) > .mb{padding:13px}.mdl .mb .bc-advance-header{padding-inline:34px}}
+
+/* Confirmations and secondary actions remain accessible even on narrow screens. */
+.mdl:not(:where(#bcTutorialMenu,#tutOverlay,.tut-ov,.tut-scene,.tut-pop-scene)) > .mb > div:has(>.btn){flex-wrap:wrap;gap:8px}
+.mdl:not(:where(#bcTutorialMenu,#tutOverlay,.tut-ov,.tut-scene,.tut-pop-scene)) > .mb > div:has(>.btn)>.btn{flex:1 1 105px}
+#bcHeroAdvanceModal .bc-hero-roll + p > .btn.pri,#bcTroopModal .mb > p > .btn.pri{min-height:48px}

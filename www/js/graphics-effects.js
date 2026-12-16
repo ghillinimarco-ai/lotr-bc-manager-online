@@ -471,7 +471,7 @@ try{
         const launch=document.createElement('button');
         launch.type='button';
         launch.className='btn bc-dice-trigger';
-        launch.textContent='⚄ Lancia i dadi';
+        launch.textContent=parent.id==='bcHeroAdvanceModal'||parent.id==='bcTroopModal'?'⚄ Lancia i dadi':'⚄ Dadi virtuali';
         wrap.appendChild(launch);
         // Insert as a direct full-width child of the dialog, not inside a flex paragraph.
         const confirm=box.querySelector('[data-a="dice"]')||box.querySelector('[data-hero-advance="confirm-rolls"],[data-troop-advance="roll"],[data-a="ok"]');
