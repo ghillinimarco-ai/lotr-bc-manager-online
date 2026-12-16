@@ -170,60 +170,47 @@
 
         box.id='bc-pwa-update';
 
-        box.className='card';
-
-        box.style.cssText=
-
-            'position:fixed;'+
-            'left:50%;'+
-            'transform:translateX(-50%);'+
-            'bottom:calc(16px + env(safe-area-inset-bottom,0px));'+
-            'width:calc(100% - 32px);'+
-            'max-width:420px;'+
-            'z-index:99995;'+
-            'padding:18px;'+
-            'box-sizing:border-box;'+
-            'box-shadow:0 6px 30px #0008;';
+        box.className='bc-pwa-dialog';
 
         box.setAttribute('role','dialog');
-
-        box.setAttribute(
-            'aria-label','Aggiornamento disponibile'
-        );
+        box.setAttribute('aria-labelledby','bc-pwa-title');
 
         box.innerHTML=`
 
-            <h2>↻ Aggiornamento disponibile</h2>
+            <div class="mb">
 
-            <p>
-                È disponibile una nuova versione
-                dell’applicazione.
-            </p>
+                <h3 id="bc-pwa-title">↻ Aggiornamento disponibile</h3>
 
-            <p id="bc-pwa-message"
-               style="font-size:13px">
+                <p>
+                    È disponibile una nuova versione
+                    dell’applicazione.
+                </p>
 
-                Salva le modifiche, termina eventuali
-                battaglie e aggiorna per utilizzare
-                gli ultimi miglioramenti.
+                <p id="bc-pwa-message" role="status" aria-live="polite">
 
-            </p>
+                    Salva le modifiche, termina eventuali
+                    battaglie e aggiorna per utilizzare
+                    gli ultimi miglioramenti.
 
-            <div style="display:grid;gap:8px">
+                </p>
 
-                <button class="btn pri"
-                        id="bc-pwa-install">
+                <div class="bc-pwa-actions">
 
-                    ↻ Aggiorna ora
+                    <button class="btn pri" type="button"
+                            id="bc-pwa-install">
 
-                </button>
+                        ↻ Aggiorna ora
 
-                <button class="btn"
-                        id="bc-pwa-later">
+                    </button>
 
-                    Più tardi
+                    <button class="btn" type="button"
+                            id="bc-pwa-later">
 
-                </button>
+                        Più tardi
+
+                    </button>
+
+                </div>
 
             </div>
         `;
