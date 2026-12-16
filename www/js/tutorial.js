@@ -38,7 +38,7 @@
     var PLAY_GLYPH=/[\u25B6\u25BA\u23F5\u25B8\u27A4\u25B7\u25BB]/;
     var RESET_GLYPH=/[\u21BA\u21BB\u27F2\u27F3]/;
     var PAUSE_RE=/[\u23F8\u2759\u275A]|pausa|pause|stop|termina|in corso/;
-    var MODE_RE=/cronometro|rovescia|countdown|countup|reset|ripristina|azzera/;
+    var MODE_RE=/cronometro|rovescia|countdown|countup|reset|ripristina|azzera|^timer\s/;
     var SECTION_KEYS=['wargear base','wargear aggiuntivo','wargear','equipaggiamento','infortuni','regole minori','regole speciali','upgrade di compagnia','azioni eroiche','esperienza aggiuntiva'];
     var BELOW_RE=/wargear|equipaggiamento|infortuni|regole minori|regole speciali|upgrade di compagnia|azioni eroiche|esperienza aggiuntiva|xp|salta prossima|promuovi|rimuovi/;
 

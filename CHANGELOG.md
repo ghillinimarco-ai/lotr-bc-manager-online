@@ -17,6 +17,8 @@ il numero di esecuzione del workflow Build APK.
 
 ## [Unreleased]
 
+- Rename the battle countdown mode button from Rovescia to Timer and align the tutorial heading and mode detection. Countdown behavior remains unchanged.
+
 - Complete the fantasy restyling of the overview and campaign chronicle: faction-aware dark surfaces, gold and steel trim, coordinated rating/influence/gold cards, command and recruitment panels, Wanderers, composition limits, rating chart, company list and notes. Style history statistics, rating chart, event accordion, results, filters and pagination while retaining their data and tutorial anchors. Preserve the existing faction banner artwork and locked/editable balance fields. One regression check.
 
 - Use the four approved illustrated WebP navigation buttons instead of recreating their engraved plaques with CSS. Preserve the artwork aspect ratio, existing action selectors and accessible labels; indicate active state with faction-coloured glow, tone down the baked red overview when inactive, retain legality warning and cache all four assets offline. Two columns only on very narrow portrait screens.

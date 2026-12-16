@@ -667,5 +667,14 @@ test('Fantasy overview and chronicle styling preserve existing data and tutorial
  for(const marker of ['bc-history-stats','bc-history-chart','bcHistoryEvents','bcHistoryFilter','data-history-page','data-history-export'])assert.ok(history.includes(marker));
  assert.ok(!block.includes('.tut-balloon'));assert.ok(!block.includes('.tut-scene'));assert.ok(!block.includes('.mdl'));
 });
+test('Battle Timer label preserves countdown mode and tutorial control detection',()=>{
+ const battle=fs.readFileSync('www/js/battle.js','utf8'),tutorial=fs.readFileSync('www/js/tutorial.js','utf8');
+ assert.ok(battle.includes('data-tm="mode:down">⏳ Timer</button>'));
+ assert.ok(battle.includes('data-tm="mode:up">⏱ Cronometro</button>'));
+ assert.ok(!battle.includes('>⏳ Rovescia</button>'));
+ const line=tutorial.split('\n').find(l=>l.includes('var MODE_RE='));
+ const mode=new Function(line+'return MODE_RE;')();
+ assert.ok(mode.test('timer mode:down pl'));assert.ok(!mode.test('inizio battaglia btn'));assert.ok(!mode.test('play timer-start'));
+});
 console.log('RULE TESTS: '+passed+' passed, '+failed+' failed');
 if(failed)process.exitCode=1;

@@ -26,7 +26,7 @@ function alarm(){try{navigator.vibrate&&navigator.vibrate([300,150,300,150,600])
 function tmCard(){const m=S.tm||{},dn=m.mode==='down',dur=m.dur||3600000,v=tmView();
  return`<div class="card tm tm2${m.run?' on':''}"><div class="tl"><div class="ringw"><svg viewBox="0 0 100 100"><circle class="trk" cx="50" cy="50" r="45"/><circle id="rg" class="rg${v.over?' ov':''}" cx="50" cy="50" r="45" style="stroke-dasharray:${CIR};stroke-dashoffset:${(CIR*(1-v.f)).toFixed(1)}"/></svg><div class="tc"><div class="tv${v.over?' ov':''}" id="tv">${v.t}</div><small id="tlb">${v.l}</small></div></div>
  <div class="tb"><button class="rb go${m.run?' run':''}" id="tgo" aria-label="Avvia / Ferma">${m.run?'❚❚':'▶'}</button><button class="rb" id="trs" aria-label="Reset">↺</button></div></div>
- <div class="tr"><button class="pl${dn?'':' on'}" data-tm="mode:up">⏱ Cronometro</button><button class="pl${dn?' on':''}" data-tm="mode:down">⏳ Rovescia</button>
+ <div class="tr"><button class="pl${dn?'':' on'}" data-tm="mode:up">⏱ Cronometro</button><button class="pl${dn?' on':''}" data-tm="mode:down">⏳ Timer</button>
  ${dn?`<div class="stp"><button data-tm="dur:-5">−5</button><b>${Math.round(dur/60000)}<small>min</small></b><button data-tm="dur:+5">+5</button></div><div class="pg">${[30,45,60,90,120].map(x=>`<button class="pl s${dur===x*60000?' on':''}" data-tm="dur:${x}">${x}'</button>`).join('')}</div>`:''}</div></div>`}
 const xoFor=()=>{const s=((D.racemeta||{})[bc().race]||{}).skull;return s?`<div class="xo"><svg viewBox="${s.vb}" aria-label="Morto"><path fill="#e11d2e" stroke="#fff" stroke-width="${s.sw==null?3:s.sw}" stroke-linejoin="round" fill-rule="evenodd" d="${s.d}"/></svg></div>`:XO};
 const exs=k=>{S.ex=S.ex||{};return S.ex[k]=S.ex[k]||{}};
