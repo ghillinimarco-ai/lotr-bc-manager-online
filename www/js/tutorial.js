@@ -1201,11 +1201,21 @@
       if(sc.ok){if(activeChapter&&s.task){sc.ok.textContent='Prova';sc.ok.addEventListener('click',function(){taskArmed=true;removeModal();spotOff=false;showSpot(window.__tutStep);});}else sc.ok.addEventListener('click',nextStep);}
     }
 
+    // Both lvb (level shield) and injPulse (injury cross) scale around
+    // their center from 1 to 1.14. Measure the layout box, not the animated
+    // visual size; reserve the maximum pulse so the whole icon stays lit.
+    function spotlightRect(el){
+      var r=el.getBoundingClientRect();
+      if(!el.matches?.('.lvl.blink,.injx')||!el.offsetWidth||!el.offsetHeight)return r;
+      var width=el.offsetWidth*1.14,height=el.offsetHeight*1.14;
+      var cx=(r.left+r.right)/2,cy=(r.top+r.bottom)/2;
+      return {left:cx-width/2,top:cy-height/2,right:cx+width/2,bottom:cy+height/2,width:width,height:height};
+    }
     function computeRects(tgts,st){
       var rects=[];
       for(var i=0;i<tgts.length;i++){
         var el=tgts[i];
-        var r=el.getBoundingClientRect();
+        var r=spotlightRect(el);
         var o={left:r.left,top:r.top,right:r.right,bottom:r.bottom,width:r.width,height:r.height};
         if(st.half==='top'||st.half==='bottom'){
           var y=splitYFor(el,o.top,o.height);
