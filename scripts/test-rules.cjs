@@ -642,5 +642,18 @@ test('Fantasy roster styling distinguishes heroes and troops without changing co
  assert.ok(!block.includes('.tut-balloon'));assert.ok(!block.includes('.tm2'));assert.ok(!block.includes('.mdl'));
  for(const marker of ['function heroCard','function troopCard','data-lv=','data-img=','rosterFieldLocked','data-custom-promote'])assert.ok(cards.includes(marker));
 });
+test('Approved illustrated navigation assets are cached and keep labels, state and warnings',()=>{
+ const css=fs.readFileSync('www/css/tablet.css','utf8'),sw=fs.readFileSync('www/sw.js','utf8'),render=fs.readFileSync('www/js/render.js','utf8'),nav=fs.readFileSync('www/js/navigation.js','utf8');
+ const block=css.slice(css.indexOf('/* Approved illustrated navigation artwork.'));
+ for(const name of ['panoramica-generale','gestione-bc','battaglia','storico']){
+  const path='assets/images/navigation/'+name+'.webp',bytes=fs.readFileSync('www/'+path);
+  assert.equal(bytes.toString('ascii',0,4),'RIFF');assert.equal(bytes.toString('ascii',8,12),'WEBP');
+  assert.ok(block.includes('../'+path));assert.ok(sw.includes("'"+path+"'"));
+ }
+ assert.ok(block.includes('background-size:100% 100%'));assert.ok(block.includes('aspect-ratio:1.425'));assert.ok(block.includes('clip-path:inset(50%)'));
+ assert.ok(block.includes('var(--bc-header-ac)'));assert.ok(block.includes('data-nav-warning="1"'));assert.ok(render.includes('data-nav-warning="1"'));
+ assert.ok(render.includes('aria-label="${esc(l)}"'));assert.ok(nav.includes("gc.setAttribute('aria-label','Gestione BC')"));
+ assert.ok(block.includes('grid-template-columns:repeat(2,minmax(0,1fr))'));
+});
 console.log('RULE TESTS: '+passed+' passed, '+failed+' failed');
 if(failed)process.exitCode=1;

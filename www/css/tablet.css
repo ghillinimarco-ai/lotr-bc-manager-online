@@ -1489,3 +1489,53 @@ main#app > .bc-roster-grid > .card.add:focus-visible{outline:2px solid #ffdc80;o
 @media(min-width:1024px){main#app > .bc-roster-grid{--roster-width:380px;--bc-roster-width:380px;--bc-roster-photo:300px}}
 @media(min-width:1440px){main#app > .bc-roster-grid{--roster-width:400px;--bc-roster-width:400px;--bc-roster-photo:340px}}
 @media(max-width:350px){main#app > .bc-roster-grid > .card:not(.add){padding:9px}main#app > .bc-roster-grid > .card:not(.add) .st{gap:2px}main#app > .bc-roster-grid > .card:not(.add) .mfwb{width:21px;height:24px}main#app > .bc-roster-grid > .card:not(.add) .mfwv b{font-size:14px}}
+
+/* Approved illustrated navigation artwork. The text is part of each image;
+   retain the existing DOM labels for assistive technology and tutorial hooks. */
+#bcAppHeader #nav>button[data-tab="sum"]{--bc-nav-art:url("../assets/images/navigation/panoramica-generale.webp")}
+#bcAppHeader #nav>button#gcbtn{--bc-nav-art:url("../assets/images/navigation/gestione-bc.webp")}
+#bcAppHeader #nav>button[data-tab="bat"]{--bc-nav-art:url("../assets/images/navigation/battaglia.webp")}
+#bcAppHeader #nav>button[data-tab="hist"]{--bc-nav-art:url("../assets/images/navigation/storico.webp")}
+#bcAppHeader #nav>button:is([data-tab="sum"],#gcbtn,[data-tab="bat"],[data-tab="hist"]){
+ display:block;position:relative;isolation:isolate;box-sizing:border-box;
+ width:100%;height:auto;min-width:0;min-height:0;aspect-ratio:1.425;
+ padding:0;border:0;border-radius:clamp(5px,1vw,12px);overflow:hidden;
+ background:transparent;box-shadow:0 3px 6px #0006;transform:none;
+}
+#bcAppHeader #nav>button:is([data-tab="sum"],#gcbtn,[data-tab="bat"],[data-tab="hist"])::before{
+ content:"";position:absolute;inset:0;z-index:0;pointer-events:none;
+ background-image:var(--bc-nav-art);background-position:center;
+ background-repeat:no-repeat;background-size:100% 100%;
+}
+#bcAppHeader #nav>button[data-tab="sum"]:not(.on)::before{filter:saturate(.32) brightness(.98)}
+#bcAppHeader #nav>button:is([data-tab="sum"],#gcbtn,[data-tab="bat"],[data-tab="hist"])>i{display:none!important}
+#bcAppHeader #nav>button:is([data-tab="sum"],#gcbtn,[data-tab="bat"],[data-tab="hist"])>span:not(.bat-lupo){
+ position:absolute!important;inset:auto!important;width:1px!important;height:1px!important;min-height:0!important;
+ margin:-1px!important;padding:0!important;overflow:hidden!important;clip-path:inset(50%);white-space:nowrap!important;
+ border:0!important;background:none!important;
+}
+#bcAppHeader #nav>button:is([data-tab="sum"],#gcbtn,[data-tab="bat"],[data-tab="hist"])::after{
+ content:none;border:0;
+}
+#bcAppHeader #nav>button:is([data-tab="sum"],#gcbtn,[data-tab="bat"],[data-tab="hist"]).on{
+ background:transparent;border:0;transform:none;
+ outline:2px solid color-mix(in srgb,var(--bc-header-ac) 65%,#f2d383);outline-offset:1px;
+ box-shadow:0 0 0 3px #d6b66a55,0 0 13px 3px color-mix(in srgb,var(--bc-header-ac) 70%,transparent);
+}
+#bcAppHeader #nav>button:is([data-tab="sum"],#gcbtn,[data-tab="bat"],[data-tab="hist"]):focus-visible{
+ outline:2px solid #fff1bc;outline-offset:3px;
+}
+#bcAppHeader #nav>button[data-tab="sum"][data-nav-warning="1"]::after{
+ content:"!";position:absolute;inset:5px 5px auto auto;z-index:4;
+ display:grid;place-items:center;width:22px;height:22px;border-radius:50%;
+ border:1px solid #ffe4a0;background:#9f2525;color:#fff;font:bold 15px/1 system-ui,sans-serif;
+ box-shadow:0 2px 5px #0008;pointer-events:none;
+}
+#bcAppHeader #nav>button:is([data-tab="sum"],#gcbtn,[data-tab="bat"],[data-tab="hist"]):active{transform:scale(.97)}
+#bcAppHeader #nav>button:is([data-tab="sum"],#gcbtn,[data-tab="bat"],[data-tab="hist"])[style*="display: none"],
+#bcAppHeader #nav>button:is([data-tab="sum"],#gcbtn,[data-tab="bat"],[data-tab="hist"])[style*="display:none"]{display:none}
+@media(min-width:768px){#bcAppHeader #nav{flex:0 1 min(58%,760px)}}
+@media(max-width:360px) and (orientation:portrait){#bcAppHeader #nav{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}}
+@media(max-height:500px) and (orientation:landscape){
+ #bcAppHeader #nav{flex:0 1 min(52%,480px);grid-template-columns:repeat(4,minmax(0,1fr))}
+}

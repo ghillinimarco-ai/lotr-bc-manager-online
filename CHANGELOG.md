@@ -17,6 +17,8 @@ il numero di esecuzione del workflow Build APK.
 
 ## [Unreleased]
 
+- Use the four approved illustrated WebP navigation buttons instead of recreating their engraved plaques with CSS. Preserve the artwork aspect ratio, existing action selectors and accessible labels; indicate active state with faction-coloured glow, tone down the baked red overview when inactive, retain legality warning and cache all four assets offline. Two columns only on very narrow portrait screens.
+
 - Refine the navigation tiles with integrated full-width engraved nameplates, gold detailing and a readable dark gradient. Original emblems may extend behind captions; explicit stacking keeps the lettering in front. Preserve faction accents, responsive layouts, navigation IDs and tutorial interactions.
 
 - Extend the faction-adaptive fantasy design to hero and troop management cards, including extras and draft add cards. Hero sheets have double gold borders and ornamental headers; troop sheets use restrained steel trim. Coordinate photographs, stat cells, Might/Will/Fate, XP, equipment chips, protected fields and responsive sizing. Preserve all character interactions, injury/level indicators and tutorial anchors. Battle, overview and dialogue styling remain separate.

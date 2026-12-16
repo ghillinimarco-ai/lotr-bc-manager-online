@@ -41,6 +41,10 @@ const SHELL=[
     'assets/images/Storico.png',
     'assets/images/tutorial-icon.png',
     'assets/images/tutorial-mascot.png',
+    'assets/images/navigation/panoramica-generale.webp',
+    'assets/images/navigation/gestione-bc.webp',
+    'assets/images/navigation/battaglia.webp',
+    'assets/images/navigation/storico.webp',
 
     // Core scripts
 
