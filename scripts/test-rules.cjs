@@ -473,7 +473,7 @@ test('Full tutorial preserves revised variants and uses all 11 paths without Com
  const l=ctx.BCTutorialFullLesson('advancement');assert.equal(l.find(s=>s.task==='advHeroOpen').dialogueId,'05.07-C');assert.ok(!l.find(s=>s.task==='advHeroOpen').body.includes('Combat'));
  const src=fs.readFileSync('www/js/advancement.js','utf8');assert.ok(!src.includes("paths.some(p=>p!=='Combat')"));
  for(const path of Object.keys(ctx.BCAdvancementData.paths)){
-  const u={model:'Warrior of Minas Tirith with Shield',path,mod:Array(9).fill(0),mfw:[1,1,1],g:{bw:['Shield'],mn:[],sp:[],cu:[],ha:[],spl:[]}};
+  const u={model:'Warrior of Minas Tirith',path,mod:Array(9).fill(0),mfw:[1,1,1],g:{bw:['Shield'],mn:[],sp:[],cu:[],ha:[],spl:[]}};
   for(const roll of [6,9])assert.ok(A.heroOptions(u,roll).length,path+' '+roll);
  }
 });
