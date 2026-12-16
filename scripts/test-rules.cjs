@@ -693,5 +693,18 @@ test('Tutorial navigation artwork activates after loading and is required in the
  const bytes=fs.readFileSync('www/assets/images/navigation/tutorial.webp');
  assert.equal(bytes.toString('ascii',0,4),'RIFF');assert.equal(bytes.toString('ascii',8,12),'WEBP');
 });
+test('PWA update notice reuses the fantasy dialog skin and preserves update safeguards',()=>{
+ const js=fs.readFileSync('www/js/pwa-update.js','utf8'),css=fs.readFileSync('www/css/tablet.css','utf8');
+ assert.ok(js.includes("box.className='bc-pwa-dialog'"));
+ assert.ok(js.includes('<div class="mb">'));
+ assert.ok(js.includes('id="bc-pwa-title"'));
+ assert.ok(js.includes('id="bc-pwa-message" role="status" aria-live="polite"'));
+ assert.ok(css.includes('.bc-pwa-dialog) > .mb{'));
+ assert.ok(css.includes('#bc-pwa-update .bc-pwa-actions'));
+ assert.ok(js.includes('dismissed=registration.waiting'));
+ assert.ok(js.includes('await verifyStorage()'));
+ assert.ok(js.includes('await requestActivation(waiting)'));
+ assert.ok(js.includes('if(updating&&!reloading)'));
+});
 console.log('RULE TESTS: '+passed+' passed, '+failed+' failed');
 if(failed)process.exitCode=1;
