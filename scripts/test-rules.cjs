@@ -719,5 +719,29 @@ test('Fantasy tutorial chapter picker remains isolated from lesson balloons',()=
  assert.ok(css.includes('@media(max-width:540px){.bc-tutorial-chapters{grid-template-columns:1fr}}'));
  assert.ok(js.includes('onStart(id)'));assert.ok(js.includes('BCTutorialProgress.summary()'));
 });
+test('Dialog spotlight uses the visible dice control and holds its placement across layout changes',()=>{
+ const src=fs.readFileSync('www/js/tutorial.js','utf8');
+ const start=src.indexOf('    function popPos('),end=src.indexOf('    function positionSpot(',start);
+ const window={innerWidth:1000,innerHeight:800};
+ const f=new Function('window','tutorialGeometry','measurePop','avoidRects',src.slice(start,end)+'return popPos;')(window,()=>({mw:160,pw:440}),()=>200,()=>[]);
+ const scene={},st={dialogStep:true},rect=(left,top)=>({left,top,right:left+300,bottom:top+100});
+ const first=f([rect(350,200)],st,true,scene);
+ const moved=f([rect(350,610)],st,true,scene);
+ assert.equal(first.index,moved.index);
+ window.innerHeight=500;f([rect(350,220)],st,true,scene);assert.equal(scene._tutPlacement.key,'1000x500');
+ assert.ok(src.includes('st.dialogStep?spotEls.tgts.filter'));
+ assert.ok(src.includes("spotEls.tgts=[target]"));
+ assert.ok(src.includes("!st.dialogStep&&spotEls&&(st.scroll||st.half)"));
+});
+test('Mascot tail stacks over the artwork and compact D6 keys keep their six outcomes',()=>{
+ const css=fs.readFileSync('www/css/tutorial.css','utf8'),tablet=fs.readFileSync('www/css/tablet.css','utf8'),src=fs.readFileSync('www/js/tutorial.js','utf8');
+ assert.ok(css.includes('.tut-scene>.tut-balloon{position:relative;z-index:2'));
+ assert.ok(css.includes('.tut-scene>.tut-mascot-wrap{position:relative;z-index:1}'));
+ assert.ok(src.includes('var seam=x>balloon.clientWidth/2'));
+ assert.ok(tablet.includes('repeat(6,minmax(0,64px))'));
+ assert.ok(tablet.includes('repeat(3,minmax(0,64px))'));
+ assert.ok(tablet.includes('aspect-ratio:1;min-height:0'));
+ assert.ok(fs.readFileSync('www/js/graphics-effects.js','utf8').includes('input.value=String(n);sync();input.dispatchEvent'));
+});
 console.log('RULE TESTS: '+passed+' passed, '+failed+' failed');
 if(failed)process.exitCode=1;
