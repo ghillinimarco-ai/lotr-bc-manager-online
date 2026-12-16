@@ -17,6 +17,8 @@ il numero di esecuzione del workflow Build APK.
 
 ## [Unreleased]
 
+- Keep tutorial spotlights and mascot placement steady while advancement shields and injury crosses pulse. Use the maximum unanimated layout size scaled to 114% around the current center, preserving true scrolling, resize and layout changes. Add a regression check.
+
 - Simplify the visible campaign diary export label and remove the source spreadsheet filename from the overview footer, retaining data version/date and JSON export behavior.
 
 - Stabilize tutorial dialog spotlights on visible dice controls, retain the chosen scene placement through layout changes and prevent overlapping outgoing dialog mascots. Correct mouth anchor and SVG stacking in both orientations. Compact manual D6 tiles to square buttons (six across on larger screens, three on narrow screens) without changing dice rules or tutorial guards. Two regression checks.
