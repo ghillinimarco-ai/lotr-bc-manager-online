@@ -611,5 +611,17 @@ test('Navigation emblems occupy a separate bounded row above labels',()=>{
  assert.ok(js.includes('slot.appendChild(sp)'));
  assert.ok(!js.includes('z-index:2147483647'));assert.ok(!js.includes('var S=58'));
 });
+test('Fantasy battle board is scoped to the battle screen and preserves gameplay controls',()=>{
+ const css=fs.readFileSync('www/css/tablet.css','utf8'),battle=fs.readFileSync('www/js/battle.js','utf8'),ext=fs.readFileSync('www/js/battle-extensions.js','utf8');
+ const block=css.slice(css.indexOf('/* Battle command board'));
+ assert.ok(block.includes('--bc-bat-ac:var(--ac'));assert.ok(block.includes('--bc-bat-secondary:var(--s'));
+ assert.ok(block.includes('main#app:has(.tm2) #endb.bigstart.running'));
+ assert.ok(block.includes('.tm2 .rg.ov{stroke:#f34a56}'));
+ assert.ok(block.includes('.card :is(.ctr,.cc)>b'));assert.ok(block.includes('.card .bc-scenario-guide'));
+ assert.ok(!block.includes('.tut-balloon'));assert.ok(!block.includes('.tut-scene'));
+ for(const id of ['tgo','trs','tv','rg','endb','bres'])assert.ok(battle.includes('id="'+id+'"'));
+ for(const attr of ['data-bt','data-tm','data-vw','data-bx','data-kl'])assert.ok(battle.includes(attr));
+ assert.ok(ext.includes('data-sc="0.-1"'));assert.ok(ext.includes('data-p="sc.1"'));
+});
 console.log('RULE TESTS: '+passed+' passed, '+failed+' failed');
 if(failed)process.exitCode=1;

@@ -17,6 +17,8 @@ il numero di esecuzione del workflow Build APK.
 
 ## [Unreleased]
 
+- Extend the fantasy visual theme to the battle board: faction-coloured dark timer, gold trim, start/end controls, complete/compact combat cards, counters, scenario and score panels. Scope CSS to the battle screen and retain gameplay logic, status indicators and tutorial selectors.
+
 - Fix navigation emblem/label overlap after the fantasy header redesign. Allocate separate responsive rows for icons and labels, and place the special battle emblem inside the same bounded icon slot instead of positioning a fixed-size overlay. Preserve all navigation actions and tutorial anchors.
 
 - Refresh the main navigation and army menu with the shared fantasy palette, gold trim, readable responsive controls and a decorated serif masthead. Rename the visible application to Battle Company Manager (browser, PWA, Android launcher and future release title). Preserve the application ID, package/storage keys, PWA scope, artifact names, navigation IDs and tutorial dialogues. Two regression checks.

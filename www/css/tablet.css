@@ -1181,3 +1181,132 @@
  #bcAppHeader #nav button{min-height:58px}
  #bcAppHeader #ar .mn>.pop{max-height:46dvh}
 }
+
+/* Battle command board — the same fantasy treatment as operational dialogs.
+   Keep the existing battle DOM, responsive grids and tutorial targets intact. */
+main#app:has(.tm2){
+ --bc-bat-ac:var(--ac,#385c98);
+ --bc-bat-secondary:var(--s,var(--ac,#385c98));
+ --bc-bat-gold:#d6b66a;
+ --bc-bat-ivory:#fff6dd;
+ --bc-bat-panel:color-mix(in srgb,var(--bc-bat-ac) 16%,#202832);
+ --bc-bat-ink:#111923;
+ --bc-bat-border:color-mix(in srgb,var(--bc-bat-ac) 28%,#a5a9a9);
+}
+main#app:has(.tm2) :is(.card,.brow,.vtog,.expw){
+ --tx:#f7f1e4;--mu:#c7cbd0;--bd:#85919c;
+ --card:var(--bc-bat-panel);--bg:var(--bc-bat-ink);
+ --on:#fff9ed;
+ color:var(--tx);color-scheme:dark;
+}
+main#app:has(.tm2) .card{
+ --ac:color-mix(in srgb,var(--bc-bat-ac) 42%,#ead8aa);
+ box-sizing:border-box;min-width:0;
+ background:radial-gradient(ellipse at 50% 0%,color-mix(in srgb,var(--bc-bat-ac) 20%,#303b47),transparent 80%),linear-gradient(155deg,var(--bc-bat-panel),#11161e);
+ border:1px solid var(--bc-bat-gold);border-radius:14px;
+ box-shadow:inset 0 0 0 2px #151b22,0 5px 16px #0005;
+}
+main#app:has(.tm2) .card h3{
+ color:var(--bc-bat-ivory);font-family:Georgia,"Times New Roman",serif;
+ font-weight:800;line-height:1.3;gap:6px;flex-wrap:wrap;
+ overflow-wrap:anywhere;
+}
+main#app:has(.tm2) .tm2{
+ position:relative;max-width:980px;margin:10px auto 14px;
+ padding:clamp(14px,3vw,30px);border:3px solid var(--bc-bat-gold);
+ border-radius:20px;gap:clamp(12px,3vw,32px);
+ box-shadow:inset 0 0 0 3px #151b22,inset 0 0 0 4px #a4afb9,0 8px 26px #0006;
+}
+main#app:has(.tm2) .tm2::before{
+ content:"✦  Cronometro di battaglia  ✦";display:block;flex:0 0 100%;
+ text-align:center;color:#f1d48d;font:700 clamp(16px,2.4vw,23px)/1.2 Georgia,"Times New Roman",serif;
+ letter-spacing:.03em;padding-bottom:8px;border-bottom:1px solid #d6b66a66;
+}
+main#app:has(.tm2) .tm2{flex-wrap:wrap}
+main#app:has(.tm2) .tm2.on{animation:none;box-shadow:inset 0 0 0 3px #151b22,inset 0 0 0 4px #a4afb9,0 0 18px color-mix(in srgb,var(--bc-bat-ac) 65%,transparent)}
+main#app:has(.tm2) .tm2 .ringw{
+ border-radius:50%;
+ background:radial-gradient(circle,#111923 45%,color-mix(in srgb,var(--bc-bat-ac) 30%,#27323b) 73%);
+ box-shadow:inset 0 0 0 1px #d6b66a77,0 4px 12px #0008;
+}
+main#app:has(.tm2) .tm2 .trk{stroke:color-mix(in srgb,var(--bc-bat-ac) 30%,#536171)}
+main#app:has(.tm2) .tm2 .rg{stroke:var(--bc-bat-gold)}
+main#app:has(.tm2) .tm2 .rg.ov{stroke:#f34a56}
+main#app:has(.tm2) .tm2 .tv{color:var(--bc-bat-ivory);text-shadow:0 2px 3px #000;font-variant-numeric:tabular-nums}
+main#app:has(.tm2) .tm2 .tv.ov{color:#ff737b}
+main#app:has(.tm2) .tm2 .tc small{color:#d8cba9}
+main#app:has(.tm2) .tm2 .tr{flex:1 1 125px;min-width:0;max-width:260px}
+main#app:has(.tm2) :is(.card,.brow,.vtog,.expw) .btn,
+main#app:has(.tm2) .tm2 :is(.pl,.rb,.stp button){
+ color:#fff9ed;border:1px solid var(--bc-bat-border);
+ background:linear-gradient(180deg,color-mix(in srgb,var(--bc-bat-ac) 22%,#354353),#202936);
+ box-shadow:0 3px 0 #090e15;
+}
+main#app:has(.tm2) .tm2 .pl{border-radius:9px;min-height:40px;white-space:normal;overflow-wrap:anywhere}
+main#app:has(.tm2) .tm2 .pl.s{min-height:32px}
+main#app:has(.tm2) .tm2 .stp{border:1px solid var(--bc-bat-border);background:var(--bc-bat-ink)}
+main#app:has(.tm2) :is(.card,.brow) .btn.pri,
+main#app:has(.tm2) .tm2 :is(.pl.on,.rb.go),
+main#app:has(.tm2) .vtog .btn.on{
+ color:#271d0b;border-color:#fff1bc;
+ background:linear-gradient(180deg,#fff1bc,#e4c16d 55%,#b58a37);
+ box-shadow:0 4px 0 #79591f;
+}
+main#app:has(.tm2) .tm2 .rb.go.run{animation:none;background:linear-gradient(180deg,color-mix(in srgb,var(--bc-bat-ac) 55%,#566677),color-mix(in srgb,var(--bc-bat-secondary) 42%,#17202b));color:#fff9ed;border-color:var(--bc-bat-gold)}
+main#app:has(.tm2) #endb.bigstart{
+ box-sizing:border-box;max-width:980px;margin:12px auto;
+ min-height:52px;padding:12px 14px;border:1px solid #fff1bc;border-radius:12px;
+ color:#271d0b;background:linear-gradient(180deg,#fff1bc,#e4c16d 55%,#b58a37);
+ font:800 clamp(16px,2.5vw,22px)/1.25 Georgia,"Times New Roman",serif;
+ box-shadow:0 4px 0 #79591f,0 7px 16px #0005;white-space:normal;
+}
+main#app:has(.tm2) #endb.bigstart.running{
+ color:#fff9ed;border-color:var(--bc-bat-gold);
+ background:linear-gradient(180deg,color-mix(in srgb,var(--bc-bat-ac) 65%,#4c4542),color-mix(in srgb,var(--bc-bat-secondary) 48%,#171c26));
+ box-shadow:0 4px 0 #101720,0 7px 16px #0005;
+}
+main#app:has(.tm2) #bres{min-height:36px;border-radius:8px;white-space:normal}
+main#app:has(.tm2) .vtog{max-width:620px;margin:10px auto 14px;gap:10px}
+main#app:has(.tm2) .vtog .btn{min-width:0;min-height:40px;white-space:normal;border-radius:9px;font-weight:700}
+main#app:has(.tm2) .sec{
+ display:table;color:var(--bc-bat-ivory);font-family:Georgia,"Times New Roman",serif;
+ font-weight:800;letter-spacing:.04em;border:1px solid var(--bc-bat-gold);border-radius:8px;
+ padding:7px 14px;background:linear-gradient(135deg,var(--bc-bat-panel),#11161e);
+ box-shadow:0 3px 8px #0005;
+}
+main#app:has(.tm2) .grid .card{border-radius:14px}
+main#app:has(.tm2) .card :is(.ctr,.cc,.xi,.bxi,.kl,.bc-battle-reward){
+ background:var(--bc-bat-ink);border-color:var(--bc-bat-border);color:var(--tx);
+}
+main#app:has(.tm2) .card :is(.ctr,.cc){border:1px solid #85919c88}
+main#app:has(.tm2) .card :is(.ctr,.cc)>b,
+main#app:has(.tm2) .card .st.bst .tt{
+ color:#fff9ed;background:linear-gradient(180deg,color-mix(in srgb,var(--bc-bat-ac) 60%,#445161),color-mix(in srgb,var(--bc-bat-secondary) 36%,#151b22));
+}
+main#app:has(.tm2) .card :is(.cv,.cc) em{color:#f1d48d}
+main#app:has(.tm2) .card .st.bst>b{color:#c7cbd0}
+main#app:has(.tm2) .card .bph{border-color:var(--bc-bat-gold)}
+main#app:has(.tm2) .card .bxi.on{border-color:var(--bc-bat-gold);background:color-mix(in srgb,var(--bc-bat-ac) 32%,#202936)}
+main#app:has(.tm2) .card details.bxd>summary{color:#f1d48d}
+main#app:has(.tm2) .card :is(input:not([type=checkbox]):not([type=radio]):not([type=hidden]),select){
+ background:var(--bc-bat-ink);color:var(--bc-bat-ivory);
+ border:1px solid var(--bc-bat-border);border-radius:8px;box-sizing:border-box;
+}
+main#app:has(.tm2) .card .bc-scenario-guide{padding:9px;border:1px solid #d6b66a66;border-radius:9px}
+main#app:has(.tm2) .card .bc-scenario-guide>summary{color:#f1d48d;font-weight:700}
+main#app:has(.tm2) .card .bc-scenario-score-row select{min-height:36px}
+main#app:has(.tm2) .card .bc-scenario-totals{color:#f1d48d}
+main#app:has(.tm2) .card .scbox .stp2 input{color:var(--bc-bat-ivory)}
+main#app:has(.tm2) :is(button,input,select,summary):focus-visible{outline:2px solid #ffdc80;outline-offset:2px}
+main#app:has(.tm2) :is(.card,.brow,.vtog,.expw) .btn:disabled{opacity:.5;box-shadow:none}
+main#app:has(.tm2) > p.mu{display:table;padding:5px 9px;border-radius:6px;background:#17202b;color:#f7f1e4}
+@media(max-width:420px){
+ main#app:has(.tm2) .tm2{padding:12px;gap:10px}
+ main#app:has(.tm2) .tm2 .tr{flex:1 1 112px}
+ main#app:has(.tm2) .tm2 .ringw{width:clamp(110px,36vw,150px)}
+ main#app:has(.tm2) .tm2 .pl{font-size:12px;padding:7px 4px}
+ main#app:has(.tm2) #endb.bigstart{min-height:48px}
+}
+@media(max-width:340px){
+ main#app:has(.tm2) .tm2 .tr{flex:1 1 100%;max-width:100%}
+}
