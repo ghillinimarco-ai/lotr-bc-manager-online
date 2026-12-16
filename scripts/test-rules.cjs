@@ -601,5 +601,15 @@ test('Fantasy masthead is scoped to the app and preserves navigation and tutoria
  assert.ok(block.includes('--bc-header-ac:var(--ac'));assert.ok(block.includes('#bcAppHeader #nav button.on'));assert.ok(block.includes('#bcAppHeader #ar .mn>.pop'));assert.ok(block.includes('@media(max-width:420px)'));assert.ok(block.includes('overflow:visible'));
  assert.ok(!block.includes('.tut-balloon'));assert.ok(!block.includes('.tut-scene'));
 });
+test('Navigation emblems occupy a separate bounded row above labels',()=>{
+ const css=fs.readFileSync('www/css/tablet.css','utf8'),js=fs.readFileSync('www/js/faction-icons.js','utf8');
+ assert.ok(css.includes('grid-template-rows:var(--bc-nav-icon-height) minmax(2.35em,auto)'));
+ assert.ok(css.includes('#bcAppHeader #nav>button>i>.bat-lupo'));
+ assert.ok(css.includes('background-size:contain'));
+ assert.ok(css.includes('#bcAppHeader #nav>button>span:not(.bat-lupo)'));
+ assert.ok(js.includes("var slot=btn.querySelector('i')"));
+ assert.ok(js.includes('slot.appendChild(sp)'));
+ assert.ok(!js.includes('z-index:2147483647'));assert.ok(!js.includes('var S=58'));
+});
 console.log('RULE TESTS: '+passed+' passed, '+failed+' failed');
 if(failed)process.exitCode=1;

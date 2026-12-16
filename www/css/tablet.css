@@ -1110,11 +1110,38 @@
  background:linear-gradient(180deg,#f5edda,#c8bea9);
  box-shadow:inset 0 0 0 2px #fff3,0 3px 0 #76674b;
 }
-#bcAppHeader #nav button i img.tic{padding:5px 4px 23px}
+/* Real layout rows keep every emblem clear of its label, including Battaglia. */
+#bcAppHeader #nav>button{
+ --bc-nav-icon-height:clamp(34px,8vw,60px);
+ display:grid;grid-template-rows:var(--bc-nav-icon-height) minmax(2.35em,auto);
+ align-content:stretch;align-items:stretch;justify-items:stretch;gap:0;
+ padding:3px 0 0;overflow:hidden;
+}
+#bcAppHeader #nav>button[style*="display: none"],#bcAppHeader #nav>button[style*="display:none"]{display:none}
+#bcAppHeader #nav>button>i{
+ position:relative;inset:auto;display:block;width:100%;height:100%;
+ min-height:0;min-width:0;padding:2px 4px 3px;overflow:hidden;
+}
+#bcAppHeader #nav>button>i>img.tic{
+ display:block;width:100%;height:100%;max-width:100%;max-height:100%;
+ padding:0;margin:0 auto;object-fit:contain;object-position:center;
+}
+#bcAppHeader #nav>button>i>.bat-lupo{
+ position:static;inset:auto;display:block;width:100%;height:100%;margin:0;padding:0;
+ background-repeat:no-repeat;background-position:center;background-size:contain;
+ transform:none;z-index:auto;pointer-events:none;
+}
+#bcAppHeader #nav>button>span:not(.bat-lupo){
+ position:relative;inset:auto;display:flex;align-items:center;justify-content:center;
+ min-width:0;min-height:2.35em;padding:3px 4px 5px;
+ overflow-wrap:anywhere;white-space:normal;
+}
+@media(min-width:768px){#bcAppHeader #nav>button{--bc-nav-icon-height:clamp(38px,5vw,63px)}}
+@media(max-height:500px) and (orientation:landscape){#bcAppHeader #nav>button{--bc-nav-icon-height:32px}}
 #bcAppHeader #nav button span:not(.bat-lupo){
  color:#241d16;background:linear-gradient(180deg,transparent,#e9e0cc 42%,#d1c5ad);
  font-family:Georgia,"Times New Roman",serif;font-weight:800;
- font-size:clamp(10px,2.7vw,14px);line-height:1.12;padding:9px 3px 5px;
+ font-size:clamp(10px,2.7vw,14px);line-height:1.12;
 }
 #bcAppHeader #nav button.on{
  background:linear-gradient(180deg,color-mix(in srgb,var(--bc-header-ac) 30%,#f4e7c7),color-mix(in srgb,var(--bc-header-ac) 48%,#b2a17d));
