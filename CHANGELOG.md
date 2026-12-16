@@ -17,6 +17,8 @@ il numero di esecuzione del workflow Build APK.
 
 ## [Unreleased]
 
+- Fix tutorial chapter picker clipping on short mobile viewports: use visual viewport bounds, safe-area padding, a scrollable panel and initial focus without scrolling. Replace fixed speech-bubble pointers with a responsive SVG tail anchored to the actual mascot mouth, including mirroring and animation. Preserve readable scrolling and navigation for long dialogues. No lesson text or guided actions changed.
+
 - Restore permanent Armoury Wanderer purchases (9 influence or 70 gold, 70 rating, one per company) with transactional payment, company limits and persistence. Separate Against the Odds temporary hire, preserve permanent profile/photo/injury state, route casualties through the hero injury workflow, exclude from XP and upgrades. Update tutorial and regression checks.
 
 - Draft Channeling heroes: choose the casting threshold separately, preserving spell identity/range and the existing 2+ minimum through the original casting value. No direct editing after confirmation. Remove the unsupported generic scenario free-advancement option and ignore legacy pending scenario bonus flags at battle completion. The 2nd Community Edition Beta 1.0 scenario section (printed pp. 74–93) supports specific rewards, including Rescue's +1 XP, not free advancement rolls. Keep existing scenario rewards and backward-compatible backup validation. Three regression tests.

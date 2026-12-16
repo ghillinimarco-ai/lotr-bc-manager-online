@@ -18,11 +18,10 @@
 
     var MASCOT='assets/images/tutorial-mascot.png';
     var TUT_ICON='assets/images/tutorial-icon.png';
-    var TAIL_LEFT='data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2266%22%20height%3D%2255%22%20viewBox%3D%220%200%2066%2055%22%3E%3Cpath%20d%3D%22M66%2C6%20Q38%2C6%2027%2C28%20Q19%2C44%205%2C50%20Q24%2C46%2035%2C31%20Q42%2C20%2066%2C17%20Z%22%20fill%3D%22%23fffdf7%22%20stroke%3D%22%23141414%22%20stroke-width%3D%222.5%22%20stroke-linejoin%3D%22round%22%2F%3E%3C%2Fsvg%3E';
-    var TAIL_RIGHT='data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2266%22%20height%3D%2255%22%20viewBox%3D%220%200%2066%2055%22%3E%3Cpath%20d%3D%22M0%2C6%20Q28%2C6%2039%2C28%20Q47%2C44%2061%2C50%20Q42%2C46%2031%2C31%20Q24%2C20%200%2C17%20Z%22%20fill%3D%22%23fffdf7%22%20stroke%3D%22%23141414%22%20stroke-width%3D%222.5%22%20stroke-linejoin%3D%22round%22%2F%3E%3C%2Fsvg%3E';
     var ICON_SCALE=1.25;
     var MASCOT_W=140, MASCOT_H=180, MASCOT_MT=20;
-    var TAIL_W=66, TAIL_H=55, HEAD_RATIO=0.33;
+    // Mouth anchor measured on the original transparent mascot artwork.
+    var MOUTH_X=0.58, MOUTH_Y=0.425;
     var MENU_Z=99990;
     var typeTok=0;
     var Z_SPOT=2147483000, Z_MENU=2147483646, Z_DIALOG=2147483647, Z_MODAL=2147483647;
@@ -240,40 +239,66 @@
     }
 
     function clearTailTimers(balloon){
-
-    if(!balloon||!balloon._tailTimers)return;
-
-    balloon._tailTimers.forEach(function(id){
-        clearTimeout(id);
-    });
-
-    balloon._tailTimers=[];
-}
-
-function alignTail(balloon, mascot){
-
-    if(!balloon||!mascot)return;
-
-    clearTailTimers(balloon);
-
-    balloon._tailTimers=[];
-
+      if(!balloon)return;
+      if(balloon._tailFrame)cancelAnimationFrame(balloon._tailFrame);
+      balloon._tailFrame=0;
+      if(balloon._tailObserver)balloon._tailObserver.disconnect();
+      balloon._tailObserver=null;
+    }
+    // object-fit:contain places the landscape artwork inside a portrait box.
+    // Use the visible artwork (including transparent pixels), not the img box.
+    function mouthAnchor(rect,naturalW,naturalH,flipped){
+      var scale=Math.min(rect.width/naturalW,rect.height/naturalH);
+      var w=naturalW*scale,h=naturalH*scale;
+      return {x:rect.left+(rect.width-w)/2+w*(flipped?1-MOUTH_X:MOUTH_X),
+              y:rect.top+(rect.height-h)/2+h*MOUTH_Y};
+    }
+    function tailPath(seam,tipX,tipY,height,flipped){
+      var y=Math.max(9,Math.min(tipY-17,height-22)),bottom=Math.min(height-8,y+13);
+      var bend=seam+(tipX-seam)*0.58;
+      return 'M '+seam+' '+y+' Q '+bend+' '+y+' '+tipX+' '+tipY+
+             ' Q '+bend+' '+bottom+' '+seam+' '+bottom;
+    }
+    function alignTail(balloon,mascot){
+      if(!balloon||!mascot)return;
+      clearTailTimers(balloon);
+      var svg=balloon.querySelector('.tut-mouth-tail');
+      if(!svg){
+        var ns='http://www.w3.org/2000/svg';
+        svg=document.createElementNS(ns,'svg');svg.setAttribute('class','tut-mouth-tail');
+        svg.setAttribute('aria-hidden','true');svg.setAttribute('focusable','false');
+        var fill=document.createElementNS(ns,'path'),stroke=document.createElementNS(ns,'path');
+        fill.setAttribute('class','tut-tail-fill');stroke.setAttribute('class','tut-tail-stroke');
+        svg.append(fill,stroke);balloon.prepend(svg);
+      }
+      var fill=svg.querySelector('.tut-tail-fill'),stroke=svg.querySelector('.tut-tail-stroke');
       function apply(){
-        if(!document.contains(balloon)||!document.contains(mascot))return;
-        var br=balloon.getBoundingClientRect();
-        var mr=mascot.getBoundingClientRect();
-        if(br.height<=0||mr.height<=0)return;
-        var headY=mr.top+mr.height*HEAD_RATIO;
-        var y=headY-br.top-TAIL_H/2;
-        var maxY=Math.max(6, br.height-26);
-        if(y<6)y=6;
-        if(y>maxY)y=maxY;
-        balloon.style.setProperty('--tail-top', Math.round(y)+'px');
+        if(!document.contains(balloon)||!document.contains(mascot)||balloon.closest('.tut-out'))return false;
+        var br=balloon.getBoundingClientRect(),mr=mascot.getBoundingClientRect();
+        if(!br.width||!br.height||!mr.width||!mr.height)return true;
+        var flip=balloon.closest('.tut-scene').classList.contains('tut-flip');
+        var mouth=mouthAnchor(mr,mascot.naturalWidth||1080,mascot.naturalHeight||847,flip);
+        // Compensate for the independent entrance animations of bubble and mascot.
+        var sx=br.width/balloon.offsetWidth,sy=br.height/balloon.offsetHeight;
+        if(!sx||!sy)return true;
+        var x=(mouth.x-br.left)/sx-balloon.clientLeft;
+        var y=(mouth.y-br.top)/sy-balloon.clientTop;
+        var seam=flip?balloon.clientWidth-1:1;
+        var d=tailPath(seam,x,y,balloon.clientHeight,flip);
+        fill.setAttribute('d',d+' Z');stroke.setAttribute('d',d);
+        return true;
       }
       apply();
-      var tks=[80, STAG_BALLOON+140, STAG_BALLOON+Math.round(IN_MS*0.65), STAG_BALLOON+IN_MS+160];
-      for(var i=0;i<tks.length;i++){
-        balloon._tailTimers.push(setTimeout(apply,tks[i]));
+      // Keep the tip on the mouth while both entrance animations are running.
+      var started=performance.now();
+      function animate(now){
+        if(!apply()||now-started>STAG_BALLOON+IN_MS+180){balloon._tailFrame=0;return;}
+        balloon._tailFrame=requestAnimationFrame(animate);
+      }
+      balloon._tailFrame=requestAnimationFrame(animate);
+      if(typeof ResizeObserver==='function'){
+        balloon._tailObserver=new ResizeObserver(apply);
+        balloon._tailObserver.observe(balloon);balloon._tailObserver.observe(mascot);
       }
     }
     function appendBackButton(foot){
@@ -303,6 +328,7 @@ function alignTail(balloon, mascot){
       var img=document.createElement('img'); img.className='tut-mascot'; img.src=MASCOT; img.alt=''; img.draggable=false;
       wrap.appendChild(img);
       var balloon=document.createElement('div'); balloon.className='tut-balloon';
+      img.addEventListener('load',function(){if(balloon.isConnected&&!balloon.closest('.tut-out'))alignTail(balloon,img);});
       if(title){
         var h=document.createElement('div'); h.className='tut-h';
         h.innerHTML='<span class="tut-ic">i</span><span></span>';

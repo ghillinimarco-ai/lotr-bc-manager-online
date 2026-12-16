@@ -447,5 +447,21 @@ test('Permanent Wanderer counts toward company capacity and temporary one does n
 test('Wanderer injury state is not discarded by battle completion',()=>{
  const src=fs.readFileSync('www/js/post-battle.js','utf8');assert.ok(src.includes('if(S.ex)delete S.ex.aw;'));assert.ok(src.includes('if(wandererOut)'));assert.ok(src.includes('data-injx="w.0"'));
 });
+test('Tutorial mascot mouth anchor accounts for contain letterboxing and mirroring',()=>{
+ const src=fs.readFileSync('www/js/tutorial.js','utf8'),start=src.indexOf('    function mouthAnchor('),end=src.indexOf('    function alignTail(',start);
+ const f=new Function('MOUTH_X','MOUTH_Y',src.slice(start,end)+'return {mouthAnchor,tailPath};')(0.58,0.425);
+ for(const width of [80,100,140,200]){
+  const r={left:10,top:25,width,height:width*1.286},a=f.mouthAnchor(r,1080,847,false),b=f.mouthAnchor(r,1080,847,true);
+  assert.ok(Math.abs((a.x+b.x)/2-(r.left+width/2))<1e-8);assert.equal(a.y,b.y);assert.ok(a.y>r.top+r.height*.33);assert.ok(a.x>b.x);
+  const p=f.tailPath(1,a.x,a.y,200,false);assert.ok(p.includes(' '+a.x+' '+a.y+' Q '));
+ }
+});
+test('Tutorial chapter picker is bounded by the visual viewport with accessible initial focus',()=>{
+ const src=fs.readFileSync('www/js/tutorial-menu.js','utf8'),css=fs.readFileSync('www/css/tutorial.css','utf8');
+ assert.ok(src.includes('window.visualViewport'));assert.ok(src.includes("root.querySelector('[data-tutorial-close]').focus({preventScroll:true})"));assert.ok(src.includes("root.querySelector('.bc-tutorial-panel').scrollTop=0"));
+ assert.ok(!src.includes('<header class="bc-tutorial-heading">'));
+ assert.ok(css.includes('#bcTutorialMenu .bc-tutorial-panel{box-sizing:border-box;min-height:0;min-width:0;max-height:100%'));
+ assert.ok(css.includes('height:100dvh'));assert.ok(!css.includes('.tut-balloon::before'));assert.ok(css.includes('.tut-mouth-tail'));
+});
 console.log('RULE TESTS: '+passed+' passed, '+failed+' failed');
 if(failed)process.exitCode=1;
