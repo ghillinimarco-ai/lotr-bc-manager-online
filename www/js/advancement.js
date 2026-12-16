@@ -522,7 +522,8 @@
         return true;
     }
 
-    function applyTroopPromotion(unit, option) {
+    // Build the exact replacement once for both the eligibility preview and the commit.
+    function troopPromotionPreview(unit, option) {
             const base = option.base.slice();
 
             // Retain gear only when the destination profile or one of its
@@ -555,8 +556,30 @@
                 additional.push('');
             }
 
-            const preview=Object.assign({},unit,{model:option.model,g:{...unit.g,bw:base,aw:additional}});
+            return Object.assign({},unit,{model:option.model,g:{...unit.g,bw:base,aw:additional}});
+    }
+
+    // Warrior Progression (p.9) and Wargear Limits (p.23, Community Edition Beta 1.0).
+    // No reroll: a promotion that would worsen a composition limit is not an available choice.
+    function troopPromotionAvailability(unit) {
+        const {options,unresolved}=getTroopPromotions(unit);
+        const allowed=[],blocked=[];
+        for(const option of options){
+            const violations=window.BCLegality?window.BCLegality.replacement(S,unit,troopPromotionPreview(unit,option)):[];
+            if(violations.length)blocked.push({option,violations});
+            else allowed.push(option);
+        }
+        return {options:allowed,blocked,unresolved};
+    }
+
+    function troopImprovementAvailable(unit,result=troopPromotionAvailability(unit)){
+        return [4,5].includes(unit.advTroopRoll)&&!result.options.length&&!result.unresolved.length;
+    }
+
+    function applyTroopPromotion(unit, option) {
+            const preview=troopPromotionPreview(unit,option);
             if(window.BCLegality){const violations=window.BCLegality.replacement(S,unit,preview);if(violations.length){infoBox(['Promozione non consentita',...violations.map(v=>v.label+' '+v.n+'/'+v.max)]);return false}}
+            const {bw:base,aw:additional}=preview.g;
             const oldModel=unit.model;
             const ok=finishTroop(unit, function () {
             unit.model = option.model;
@@ -574,6 +597,7 @@
     }
 
     function improveTroop(unit) {
+        if(!troopImprovementAvailable(unit))return false;
         return finishTroop(unit, function () {
             const mod = Array.from({length: 9}, function (_, i) {
                 return Number(
@@ -624,7 +648,7 @@
         const validRoll = Number.isInteger(roll) &&
             roll >= 1 && roll <= 6;
 
-        const result = getTroopPromotions(unit);
+        const result = troopPromotionAvailability(unit);
         const options = result.options;
 
         let html =
@@ -681,19 +705,21 @@
                         '</p></section>';
                 });
 
+                if(result.blocked.length){
+                    html+='<section class="bc-troop-option"><p><b>Promozioni non disponibili per i limiti della compagnia</b></p>'+
+                        result.blocked.map(({option,violations})=>'<p>'+esc(option.model)+': '+esc(violations.map(v=>v.label+' '+v.n+'/'+v.max).join(' · '))+'</p>').join('')+
+                        '</section>';
+                }
+
                 if (result.unresolved.length) {
                     html += '<p>Profili da verificare: ' +
                         esc(result.unresolved.join(', ')) +
                         '</p>';
                 }
 
-                if (
-                    roll <= 5 &&
-                    !options.length &&
-                    !result.unresolved.length
-                ) {
+                if (troopImprovementAvailable(unit,result)) {
                     html +=
-                        '<p>Nessuna promozione disponibile.</p>' +
+                        '<p>Nessuna promozione consentita. Il tiro resta '+roll+': applica il miglioramento di Courage e Intelligence (+1 ciascuna, entro i limiti delle caratteristiche).</p>' +
                         button(
                             'improve',
                             'Migliora Courage e Intelligence',
@@ -770,13 +796,8 @@
                 return;
             }
 
-            if (
-                action === 'improve' &&
-                roll >= 4 &&
-                roll <= 5 &&
-                !options.length &&
-                !result.unresolved.length
-            ) {
+            if (action === 'improve' && [4,5].includes(roll)) {
+                if(!troopImprovementAvailable(unit)){openTroopAdvancement(unit);return;}
                 if (improveTroop(unit)) {
                     overlay.remove();
                     celebrateAdvancement('Avanzamento!', unit, 'Courage e Intelligence aggiornati');
@@ -791,8 +812,11 @@
                 const option = options[index];
 
                 if (!option) return;
+                // Recheck the live roster before committing; reopen if a limit changed.
+                const live=troopPromotionAvailability(unit).options.find(o=>o.key===option.key);
+                if(!live){openTroopAdvancement(unit);return;}
 
-                if (applyTroopPromotion(unit, option)) {
+                if (applyTroopPromotion(unit, live)) {
                     overlay.remove();
                     celebrateAdvancement('Promozione!', unit, option.model);
                     toast('Promozione completata!');

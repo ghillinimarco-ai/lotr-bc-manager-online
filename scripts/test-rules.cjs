@@ -501,5 +501,42 @@ test('Manual roll tiles use the existing result fields and tutorial permissions'
  assert.equal(guard.allowed({...state,step:{task:'advHeroRoll',dialogAllow:'#bcHeroRoll1'}},tile),false);
  assert.equal(guard.allowed({...state,step:{mode:'modal'}},tile),false);
 });
+// Exercise production troop progression code against the real composition validator.
+function troopLimitHarness({gear=['Shield'],companions=[],roll=4,failSave=false,extraRule=false,bowGrant=false}={}){
+ const src=fs.readFileSync('www/js/advancement.js','utf8');
+ const code=src.slice(src.indexOf('    function troopGear('),src.indexOf('    /* HERO CHARACTERISTIC LIMITS'));
+ const u=equipped('Warrior of Minas Tirith',gear);u.xp=10;u.mod=Array(9).fill(0);A.setPending(u,2);u.advTroopRoll=roll;
+ const S=army('Minas_Tirith',[u,...companions]);
+ const D={bcs:[{id:S.bc,models:['Warrior of Minas Tirith','Knight of Minas Tirith','Citadel Guard with Longbow','Guard of the Fountain Court']}],profiles:{'Warrior of Minas Tirith':[6,4,4,3,4,1,1,7,7],'Knight of Minas Tirith':[6,4,4,3,5,1,1,7,7],'Citadel Guard with Longbow':[6,4,4,3,4,1,1,7,7],'Guard of the Fountain Court':[6,4,4,3,5,1,1,7,7]},bwbase:{'Warrior of Minas Tirith':['Shield'],'Knight of Minas Tirith':['Horse','Shield'],'Citadel Guard with Longbow':['Longbow'],'Guard of the Fountain Court':['Shield','Spear']}};
+ const rules=[['Warrior of Minas Tirith',['Shield'],'Knight of Minas Tirith'],['Warrior of Minas Tirith',bowGrant?[]:['Bow'],'Citadel Guard with Longbow']];
+ if(extraRule)rules.push(['Warrior of Minas Tirith',[],'Guard of the Fountain Court']);
+ const dom={last:null,body:{appendChild(o){dom.last=o}},getElementById(){return dom.last},createElement(){return {innerHTML:'',addEventListener(_,fn){this.click=fn},remove(){if(dom.last===this)dom.last=null}}}};
+ const api=new Function('S','D','TS','BCPromotionData','window','pending','completeOne','save','render','toast','infoBox','document','esc','celebrateAdvancement','openHeroPromotion',code+'return {troopPromotionAvailability,troopImprovementAvailable,improveTroop,openTroopAdvancement};')(S,D,{bw:[null,6],aw:[null,6]},{[S.bc]:rules},{BCLegality:L},A.pending,A.completeOne,()=>!failSave,noop,noop,noop,dom,String,noop,noop);
+ return {u,S,api,dom};
+}
+test('Cavalry-limited roll 4 offers stat improvement and consumes exactly one saved advancement',()=>{
+ const h=troopLimitHarness({companions:[equipped('Knight of Minas Tirith',['Horse']),equipped('Warrior of Minas Tirith')]});
+ const r=h.api.troopPromotionAvailability(h.u);assert.equal(r.options.length,0);assert.equal(r.blocked[0].violations[0].key,'cavalry');
+ h.api.openTroopAdvancement(h.u);assert.ok(h.dom.last.innerHTML.includes('data-troop-advance="improve"'));assert.ok(!h.dom.last.innerHTML.includes('data-troop-advance="promotion:'));assert.ok(!h.dom.last.innerHTML.includes('id="bcTroopRoll"'));
+ h.dom.last.click({stopPropagation:noop,target:{closest:()=>({dataset:{troopAdvance:'improve'}})}});
+ assert.equal(h.u.model,'Warrior of Minas Tirith');assert.equal(h.u.mod[7],1);assert.equal(h.u.mod[8],1);assert.equal(h.u.xp,10);assert.equal(A.pending(h.u),1);assert.equal(h.u.advTroopRoll,undefined);
+});
+test('Bow-limited roll 5 uses the same fallback with no new roll',()=>{
+ const h=troopLimitHarness({gear:[],bowGrant:true,roll:5,companions:[equipped('Warrior of Minas Tirith',['Bow']),equipped('Warrior of Minas Tirith')]});
+ const r=h.api.troopPromotionAvailability(h.u);assert.equal(r.options.length,0);assert.equal(r.blocked[0].violations[0].key,'bow');assert.equal(h.api.improveTroop(h.u),true);assert.equal(A.pending(h.u),1);
+});
+test('Alternative legal promotion prevents stat fallback and blocked option is omitted',()=>{
+ const h=troopLimitHarness({extraRule:true,companions:[equipped('Knight of Minas Tirith',['Horse']),equipped('Warrior of Minas Tirith')]});
+ const r=h.api.troopPromotionAvailability(h.u);assert.equal(r.options.length,1);assert.equal(r.blocked.length,1);assert.equal(h.api.improveTroop(h.u),false);h.api.openTroopAdvancement(h.u);assert.ok(h.dom.last.innerHTML.includes('data-troop-advance="promotion:0"'));assert.ok(!h.dom.last.innerHTML.includes('data-troop-advance="improve"'));
+});
+test('Roll 6 retains hero promotion when all profile promotions exceed limits',()=>{
+ const h=troopLimitHarness({roll:6,companions:[equipped('Knight of Minas Tirith',['Horse']),equipped('Warrior of Minas Tirith')]});
+ h.api.openTroopAdvancement(h.u);assert.ok(h.dom.last.innerHTML.includes('data-troop-advance="hero"'));assert.ok(!h.dom.last.innerHTML.includes('data-troop-advance="improve"'));assert.equal(h.api.improveTroop(h.u),false);
+});
+test('Failed fallback save restores pending roll and characteristics; capped stats still consume advance',()=>{
+ const companions=[equipped('Knight of Minas Tirith',['Horse']),equipped('Warrior of Minas Tirith')];
+ const fail=troopLimitHarness({companions,failSave:true});assert.equal(fail.api.improveTroop(fail.u),false);assert.equal(fail.u.advTroopRoll,4);assert.equal(A.pending(fail.u),2);assert.equal(fail.u.mod[7],0);
+ const cap=troopLimitHarness({companions});cap.u.mod[7]=4;cap.u.mod[8]=4;assert.equal(cap.api.improveTroop(cap.u),true);assert.equal(cap.u.mod[7],4);assert.equal(cap.u.mod[8],4);assert.equal(A.pending(cap.u),1);
+});
 console.log('RULE TESTS: '+passed+' passed, '+failed+' failed');
 if(failed)process.exitCode=1;
