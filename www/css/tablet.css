@@ -1496,33 +1496,33 @@ main#app > .bc-roster-grid > .card.add:focus-visible{outline:2px solid #ffdc80;o
 #bcAppHeader #nav>button#gcbtn{--bc-nav-art:url("../assets/images/navigation/gestione-bc.webp")}
 #bcAppHeader #nav>button[data-tab="bat"]{--bc-nav-art:url("../assets/images/navigation/battaglia.webp")}
 #bcAppHeader #nav>button[data-tab="hist"]{--bc-nav-art:url("../assets/images/navigation/storico.webp")}
-#bcAppHeader #nav>button:is([data-tab="sum"],#gcbtn,[data-tab="bat"],[data-tab="hist"]){
+#bcAppHeader #nav>button:is([data-tab="sum"],#gcbtn,[data-tab="bat"],[data-tab="hist"],#tutPanoramaBtn.bc-tutorial-art-ready){
  display:block;position:relative;isolation:isolate;box-sizing:border-box;
  width:100%;height:auto;min-width:0;min-height:0;aspect-ratio:1.425;
  padding:0;border:0;border-radius:clamp(5px,1vw,12px);overflow:hidden;
  background:transparent;box-shadow:0 3px 6px #0006;transform:none;
 }
-#bcAppHeader #nav>button:is([data-tab="sum"],#gcbtn,[data-tab="bat"],[data-tab="hist"])::before{
+#bcAppHeader #nav>button:is([data-tab="sum"],#gcbtn,[data-tab="bat"],[data-tab="hist"],#tutPanoramaBtn.bc-tutorial-art-ready)::before{
  content:"";position:absolute;inset:0;z-index:0;pointer-events:none;
  background-image:var(--bc-nav-art);background-position:center;
  background-repeat:no-repeat;background-size:100% 100%;
 }
 #bcAppHeader #nav>button[data-tab="sum"]:not(.on)::before{filter:saturate(.32) brightness(.98)}
-#bcAppHeader #nav>button:is([data-tab="sum"],#gcbtn,[data-tab="bat"],[data-tab="hist"])>i{display:none!important}
-#bcAppHeader #nav>button:is([data-tab="sum"],#gcbtn,[data-tab="bat"],[data-tab="hist"])>span:not(.bat-lupo){
+#bcAppHeader #nav>button:is([data-tab="sum"],#gcbtn,[data-tab="bat"],[data-tab="hist"],#tutPanoramaBtn.bc-tutorial-art-ready)>i{display:none!important}
+#bcAppHeader #nav>button:is([data-tab="sum"],#gcbtn,[data-tab="bat"],[data-tab="hist"],#tutPanoramaBtn.bc-tutorial-art-ready)>span:not(.bat-lupo){
  position:absolute!important;inset:auto!important;width:1px!important;height:1px!important;min-height:0!important;
  margin:-1px!important;padding:0!important;overflow:hidden!important;clip-path:inset(50%);white-space:nowrap!important;
  border:0!important;background:none!important;
 }
-#bcAppHeader #nav>button:is([data-tab="sum"],#gcbtn,[data-tab="bat"],[data-tab="hist"])::after{
+#bcAppHeader #nav>button:is([data-tab="sum"],#gcbtn,[data-tab="bat"],[data-tab="hist"],#tutPanoramaBtn.bc-tutorial-art-ready)::after{
  content:none;border:0;
 }
-#bcAppHeader #nav>button:is([data-tab="sum"],#gcbtn,[data-tab="bat"],[data-tab="hist"]).on{
+#bcAppHeader #nav>button:is([data-tab="sum"],#gcbtn,[data-tab="bat"],[data-tab="hist"],#tutPanoramaBtn.bc-tutorial-art-ready).on{
  background:transparent;border:0;transform:none;
  outline:2px solid color-mix(in srgb,var(--bc-header-ac) 65%,#f2d383);outline-offset:1px;
  box-shadow:0 0 0 3px #d6b66a55,0 0 13px 3px color-mix(in srgb,var(--bc-header-ac) 70%,transparent);
 }
-#bcAppHeader #nav>button:is([data-tab="sum"],#gcbtn,[data-tab="bat"],[data-tab="hist"]):focus-visible{
+#bcAppHeader #nav>button:is([data-tab="sum"],#gcbtn,[data-tab="bat"],[data-tab="hist"],#tutPanoramaBtn.bc-tutorial-art-ready):focus-visible{
  outline:2px solid #fff1bc;outline-offset:3px;
 }
 #bcAppHeader #nav>button[data-tab="sum"][data-nav-warning="1"]::after{
@@ -1531,9 +1531,9 @@ main#app > .bc-roster-grid > .card.add:focus-visible{outline:2px solid #ffdc80;o
  border:1px solid #ffe4a0;background:#9f2525;color:#fff;font:bold 15px/1 system-ui,sans-serif;
  box-shadow:0 2px 5px #0008;pointer-events:none;
 }
-#bcAppHeader #nav>button:is([data-tab="sum"],#gcbtn,[data-tab="bat"],[data-tab="hist"]):active{transform:scale(.97)}
-#bcAppHeader #nav>button:is([data-tab="sum"],#gcbtn,[data-tab="bat"],[data-tab="hist"])[style*="display: none"],
-#bcAppHeader #nav>button:is([data-tab="sum"],#gcbtn,[data-tab="bat"],[data-tab="hist"])[style*="display:none"]{display:none}
+#bcAppHeader #nav>button:is([data-tab="sum"],#gcbtn,[data-tab="bat"],[data-tab="hist"],#tutPanoramaBtn.bc-tutorial-art-ready):active{transform:scale(.97)}
+#bcAppHeader #nav>button:is([data-tab="sum"],#gcbtn,[data-tab="bat"],[data-tab="hist"],#tutPanoramaBtn.bc-tutorial-art-ready)[style*="display: none"],
+#bcAppHeader #nav>button:is([data-tab="sum"],#gcbtn,[data-tab="bat"],[data-tab="hist"],#tutPanoramaBtn.bc-tutorial-art-ready)[style*="display:none"]{display:none}
 @media(min-width:768px){#bcAppHeader #nav{flex:0 1 min(58%,760px)}}
 @media(max-width:360px) and (orientation:portrait){#bcAppHeader #nav{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}}
 @media(max-height:500px) and (orientation:landscape){

@@ -199,6 +199,7 @@
       var b=document.createElement('button');
       b.type='button'; b.id='tutPanoramaBtn';
       b.title='Avvia il tutorial guidato';
+      b.setAttribute('aria-label','Tutorial');
       if(ref){
         var keep=[];
         var parts=String(ref.className||'').split(/\s+/);
@@ -231,6 +232,14 @@
       var first=nav.children[0];
       if(first&&first.nextSibling)nav.insertBefore(b,first.nextSibling);
       else nav.appendChild(b);
+      // The approved artwork is optional until the WebP has been uploaded.
+      // Keep the original icon and accessible label if the image cannot load.
+      var art=new Image();
+      art.onload=function(){
+        b.style.setProperty('--bc-nav-art','url("'+art.src+'")');
+        b.classList.add('bc-tutorial-art-ready');
+      };
+      art.src='assets/images/navigation/tutorial.webp';
     }
     function keepButtons(){
       if(window.__tutOpen)return;
