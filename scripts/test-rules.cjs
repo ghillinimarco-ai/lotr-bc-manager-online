@@ -111,7 +111,7 @@ test('Tutorial repeated session starts fresh',()=>{let h=demoHarness();h.sandbox
 load('www/js/tutorial-chapters.js');
 const chapters=ctx.BCTutorialChapters;
 test('Tutorial catalogue contains seven distinct chapters',()=>{assert.equal(chapters.length,7);assert.equal(new Set(chapters.map(c=>c.id)).size,7)});
-test('Tutorial chapter numbering and version',()=>{chapters.forEach((c,i)=>{assert.equal(c.number,i+1);assert.equal(c.version,({"company":7,"characters":5,"battle":3,"aftermath":5,"advancement":2,"recruitment":4,"campaign":2})[c.id]||1);assert.ok(c.title&&c.description)})});
+test('Tutorial chapter numbering and version',()=>{chapters.forEach((c,i)=>{assert.equal(c.number,i+1);assert.equal(c.version,({"company":7,"characters":5,"battle":3,"aftermath":5,"advancement":3,"recruitment":4,"campaign":2})[c.id]||1);assert.ok(c.title&&c.description)})});
 test('Only migrated chapters can be started',()=>eq(chapters.filter(c=>c.ready).map(c=>c.id),['company','characters','battle','aftermath','advancement','recruitment','campaign']));
 load('www/js/tutorial-fixtures.js');
 const fixtureUnit=()=>({model:'',name:'',g:{bw:Array(6).fill(''),aw:[]},xp:0});
@@ -566,6 +566,25 @@ test('Native roll schedules confirmation after 3000 ms, including reduced motion
  assert.ok(src.includes('use.hidden=true;use.disabled=true'));assert.ok(src.includes('timer=scheduleDiceFinish(window,finish)'));assert.ok(src.includes('busy=false;use.hidden=false;use.disabled=false'));
  assert.ok(src.includes('window.clearTimeout(timer)'));assert.ok(src.includes('window.cancelAnimationFrame(frame)'));assert.ok(!src.includes('cell.innerHTML=face(randomD6())'));
  assert.ok(css.includes('transform-style:preserve-3d'));assert.ok(css.includes('bcDiceSpin3d var(--bc-dice-duration,3000ms)'));assert.ok(css.includes('.is-rolling.is-reduced .bc-dice-flight'));
+});
+function heroChoiceHarness(){
+ const src=fs.readFileSync('www/js/advancement.js','utf8'),start=src.indexOf('    function heroChoiceCategory('),end=src.indexOf('    function bindHeroChoiceMenus(',start);
+ return new Function('esc',src.slice(start,end)+'return {heroChoiceMarkup,heroChoiceCategory};')(String);
+}
+test('Hero choices remain inline up to four and open a separate searchable menu above four',()=>{
+ const f=heroChoiceHarness(),options=Array.from({length:5},(_,i)=>({type:'slot',field:'spl',label:'Incantesimo '+i}));
+ for(let n=1;n<=4;n++){const h=f.heroChoiceMarkup(options.slice(0,n),0,true);assert.equal(h.menu,'');assert.equal((h.main.match(/type="radio"/g)||[]).length,n);}
+ const h=f.heroChoiceMarkup(options,1,true);assert.ok(h.main.includes('5 opzioni'));assert.ok(h.main.includes('id="bcHeroChoice1"'));assert.ok(!h.main.includes('type="radio"'));assert.ok(h.menu.includes('id="bcHeroMenu1"'));assert.ok(h.menu.includes('data-hero-menu-search="1"'));assert.equal((h.menu.match(/type="radio"/g)||[]).length,5);
+});
+test('Mixed submenu keeps original indices and other-roll labels',()=>{
+ const f=heroChoiceHarness(),opts=[{type:'stat',label:'Might',keep:true},{type:'slot',field:'mn',label:'Minor 1'},{type:'slot',field:'spl',label:'Spell'},{type:'slot',field:'mn',label:'Minor 2'},{type:'spellImprove',label:'Spell 5+ → 4+'}];
+ const h=f.heroChoiceMarkup(opts,0,true);assert.ok(h.menu.includes('Regole minori'));assert.ok(h.menu.includes('Miglioramento incantesimi'));assert.ok(h.menu.includes('value="3"><span>Minor 2'));assert.ok(h.menu.includes('value="0"><span>Might (+ altro tiro)'));assert.ok(h.menu.includes('value="4"><span>Spell 5+ → 4+'));assert.ok(!f.heroChoiceMarkup(opts,0,false).menu.includes('altro tiro'));
+});
+test('Hero submenu selection is confirmed separately and allowed only during hero choice tutorial step',()=>{
+ const src=fs.readFileSync('www/js/advancement.js','utf8');assert.ok(src.includes("if(!e.target.closest('.bc-hero-choice-view'))"));assert.ok(src.includes('choice.value=selected.value;'));assert.ok(src.includes('heroOptions(unit,state.values[i])[Number(raw)]'));
+ const st=ctx.BCTutorialLessons.advancement.find(s=>s.task==='advHeroApply');
+ assert.ok(st.dialogAllow.includes('[data-hero-menu]'));assert.ok(st.dialogAllow.includes('[data-hero-menu-search]'));
+ const tutorial=fs.readFileSync('www/js/tutorial.js','utf8');assert.ok(tutorial.includes('.bc-hero-choice-view:not([hidden]) .bc-hero-options'));
 });
 console.log('RULE TESTS: '+passed+' passed, '+failed+' failed');
 if(failed)process.exitCode=1;

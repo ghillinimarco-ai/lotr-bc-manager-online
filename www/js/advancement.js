@@ -1088,6 +1088,92 @@
         return true;
     }
 
+    // Long choice lists live in a dedicated view of the same modal. The
+    // original option index is retained regardless of grouping or filtering.
+    function heroChoiceCategory(o){
+        if(o.type==='spellImprove')return 'Miglioramento incantesimi';
+        if(o.type==='slot')return ({spl:'Incantesimi',mn:'Regole minori',sp:'Regole speciali',cu:'Upgrade di compagnia',ha:'Azioni eroiche'})[o.field]||'Altri miglioramenti';
+        return 'Caratteristiche';
+    }
+    function heroChoiceLabel(o,keepOther){
+        return o.label+(o.keep&&keepOther?' (+ altro tiro)':'');
+    }
+    function heroChoiceMarkup(options,i,keepOther){
+        const radio=(o,j)=>'<label class="bc-hero-option"><input type="radio" name="bcHeroOption'+i+'" data-hero-choice="'+i+'" value="'+j+'"><span>'+esc(heroChoiceLabel(o,keepOther))+'</span></label>';
+        const input='<input type="hidden" id="bcHeroChoice'+i+'" value="">';
+        const start='<section class="bc-hero-options" role="group" aria-label="Scegli avanzamento">';
+        if(options.length<=4)return {main:start+input+options.map(radio).join('')+'</section>',menu:''};
+        const groups=new Map();
+        options.forEach((o,j)=>{const category=heroChoiceCategory(o);if(!groups.has(category))groups.set(category,[]);groups.get(category).push(radio(o,j));});
+        const title=groups.size===1?[...groups.keys()][0]:'Scegli miglioramento';
+        const main=start+input+'<button type="button" class="btn bc-hero-menu-open" data-hero-menu="open" data-hero-menu-index="'+i+'" aria-expanded="false" aria-controls="bcHeroMenu'+i+'"><span>'+esc(title)+'</span><span class="bc-hero-menu-count">'+options.length+' opzioni ›</span></button><p class="bc-hero-menu-summary" id="bcHeroSummary'+i+'" aria-live="polite">Nessuna opzione selezionata</p></section>';
+        const menu='<section class="bc-hero-choice-view" id="bcHeroMenu'+i+'" data-hero-menu-view="'+i+'" hidden aria-label="'+esc(title)+'">'+
+            '<section class="bc-hero-menu-header"><button type="button" class="btn" data-hero-menu="back" data-hero-menu-index="'+i+'">‹ Indietro</button><h3>'+esc(title)+'</h3></section>'+
+            '<label class="bc-hero-menu-search-label">Cerca per nome<input type="search" data-hero-menu-search="'+i+'" placeholder="Cerca…" autocomplete="off"></label>'+
+            '<p class="bc-hero-menu-status" aria-live="polite">'+options.length+' opzioni disponibili</p>'+
+            '<section class="bc-hero-options bc-hero-menu-list" role="radiogroup" aria-label="Scegli avanzamento">'+
+            Array.from(groups,([name,items])=>'<section class="bc-hero-menu-category"><h4>'+esc(name)+'</h4>'+items.join('')+'</section>').join('')+
+            '</section><section class="bc-hero-menu-footer"><button type="button" class="btn pri" data-hero-menu="use" data-hero-menu-index="'+i+'" disabled>Usa selezione</button></section></section>';
+        return {main,menu};
+    }
+    function bindHeroChoiceMenus(overlay,available,state){
+        const panel=overlay.querySelector('.mb');
+        let active=null,previousScroll=0,opener=null;
+        function filter(view){
+            const q=view.querySelector('[data-hero-menu-search]').value.trim().toLocaleLowerCase();
+            let count=0;
+            view.querySelectorAll('.bc-hero-menu-category').forEach(group=>{
+                let visible=0;
+                group.querySelectorAll('.bc-hero-option').forEach(row=>{
+                    row.hidden=!row.textContent.toLocaleLowerCase().includes(q);
+                    if(!row.hidden){visible++;count++;}
+                });
+                group.hidden=!visible;
+            });
+            view.querySelector('.bc-hero-menu-status').textContent=count?count+' opzioni disponibili':'Nessun risultato';
+        }
+        function close(){
+            if(!active)return;
+            active.hidden=true;active=null;delete panel.dataset.heroMenuActive;
+            opener.setAttribute('aria-expanded','false');
+            opener.focus({preventScroll:true});panel.scrollTop=previousScroll;opener=null;
+        }
+        overlay.addEventListener('input',e=>{
+            if(active&&e.target.matches('[data-hero-menu-search]')){e.stopPropagation();filter(active);}
+        });
+        overlay.addEventListener('change',e=>{
+            if(active&&e.target.matches('[data-hero-choice]')&&active.contains(e.target)){
+                // Do not change the main choice until the submenu is confirmed.
+                active.querySelector('[data-hero-menu="use"]').disabled=false;
+            }
+        });
+        overlay.addEventListener('click',e=>{
+            const b=e.target.closest('[data-hero-menu]');if(!b)return;
+            e.stopPropagation();
+            const i=Number(b.dataset.heroMenuIndex),action=b.dataset.heroMenu;
+            const view=overlay.querySelector('#bcHeroMenu'+i),choice=overlay.querySelector('#bcHeroChoice'+i);
+            if(!view||!choice||!available[i])return;
+            if(action==='open'&&!active){
+                opener=b;previousScroll=panel.scrollTop;active=view;
+                view.querySelector('[data-hero-menu-search]').value='';
+                view.querySelectorAll('[data-hero-choice]').forEach(r=>r.checked=choice.value!==''&&r.value===choice.value);
+                view.querySelector('[data-hero-menu="use"]').disabled=choice.value==='';
+                filter(view);view.hidden=false;panel.dataset.heroMenuActive=String(i);
+                b.setAttribute('aria-expanded','true');panel.scrollTop=0;
+                view.querySelector('[data-hero-menu="back"]').focus({preventScroll:true});return;
+            }
+            if(view!==active)return;
+            if(action==='back'){close();return;}
+            if(action==='use'){
+                const selected=view.querySelector('[data-hero-choice]:checked');
+                const option=selected&&available[i][Number(selected.value)];if(!option)return;
+                choice.value=selected.value;
+                overlay.querySelector('#bcHeroSummary'+i).textContent=heroChoiceLabel(option,state.values.length===2);
+                close();
+            }
+        });
+    }
+
     function openHeroAdvancement(unit) {
         if (!unit || !unit.model || pending(unit)===0) return;
         if (unit.inj) {toast('Risolvi prima le ferite del personaggio.');return;}
@@ -1105,7 +1191,7 @@
         let html='<div class="mb" role="dialog" aria-modal="true" style="max-height:85vh;overflow:auto">'+
             '<section class="bc-advance-header"><h3>✦ Avanzamento eroe ✦</h3><strong class="bc-advance-name">'+esc(unit.name||unit.model)+'</strong><button type="button" class="btn bc-modal-close" data-hero-advance="cancel" aria-label="Chiudi">×</button></section>'+
             '<div class="bc-advance-ribbon">'+(validPath?'Path of '+esc(unit.path)+' · ':'')+pending(unit)+' in attesa</div>';
-        const available=[];
+        const available=[],choiceMenus=[];
         const exhausted=validPath && !Array.from({length:11},(_,i)=>i+2)
             .some(roll=>heroOptions(unit,roll).length);
         if(!validPath){
@@ -1130,9 +1216,9 @@
                     html+='<p>Risultato '+roll+'</p>';
                     if(state.values.every(v=>v!==null) &&
                        state.values.every(v=>heroOptions(unit,v).length)){
-                        html+='<section class="bc-hero-options" role="radiogroup" aria-label="Scegli avanzamento"><input type="hidden" id="bcHeroChoice'+i+'" value="">'+
-                            options.map((o,j)=>'<label class="bc-hero-option"><input type="radio" name="bcHeroOption'+i+'" data-hero-choice="'+i+'" value="'+j+'"><span>'+esc(o.label)+(o.keep&&state.values.length===2?' (+ altro tiro)':'')+'</span></label>').join('')+
-                            '</section><p>'+button('apply:'+i,'Applica risultato',true)+'</p>';
+                        const choice=heroChoiceMarkup(options,i,state.values.length===2);
+                        html+=choice.main+'<p>'+button('apply:'+i,'Applica risultato',true)+'</p>';
+                        if(choice.menu)choiceMenus.push(choice.menu);
                     }
                 }
                 html+='</section>';
@@ -1141,12 +1227,13 @@
                 html+='<p>'+button('confirm-rolls',state.values.length===1?'Conferma risultato':'Conferma risultati',true)+'</p>';
             }
         }
-        html+='<section class="bc-advance-footer"></section></div>';
+        html+='<section class="bc-advance-footer"></section>'+choiceMenus.join('')+'</div>';
         overlay.innerHTML=html;
+        bindHeroChoiceMenus(overlay,available,state);
         overlay.addEventListener('change',e=>{
             if(e.target.matches('[data-hero-choice]')){
                 e.stopPropagation();
-                overlay.querySelector('#bcHeroChoice'+e.target.dataset.heroChoice).value=e.target.value;
+                if(!e.target.closest('.bc-hero-choice-view'))overlay.querySelector('#bcHeroChoice'+e.target.dataset.heroChoice).value=e.target.value;
             }
         });
         overlay.addEventListener('click',function(e){

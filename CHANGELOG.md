@@ -17,6 +17,8 @@ il numero di esecuzione del workflow Build APK.
 
 ## [Unreleased]
 
+- Hero advancement: keep one to four choices inline; move longer lists to a dedicated searchable submenu grouped by improvement category, retaining original option indices and independent choices per roll. Confirm a selection before returning to the main advancement popup; applying the result still uses the original rule validation. Update the tutorial target, permissions and chapter version. Three regression checks.
+
 - Replace the shared virtual dice animation with native CSS 3D six-faced ivory dice, faction-coloured trays, independent tumbling, simulated bounces/recoil and animated shadows. Keep the actual random D6 outcome on the top face, reveal totals and enable confirmation only after 3000 ms (also with reduced motion). Reopening a cancelled launcher retains its uncommitted outcome. No new dependencies, no changes to manual input or tutorial permissions. Three regression checks.
 
 - Fix blocked troop progression: preview the exact promoted profile and retained equipment against all company limits before offering choices. On a confirmed 4–5 with no available promotion, apply the existing Courage/Intelligence improvement (within caps), consume one advancement and preserve XP; no reroll. On 6 preserve the hero option. Recheck live eligibility before commit and retain rollback on failed saves. Based on Warrior Progression p.9 and Wargear Limits p.23 of Community Edition Beta 1.0; the blocked-promotion fallback is the combined interpretation of these rules.

@@ -40,7 +40,7 @@
     "title": "Esperienza e avanzamenti",
     "description": "Dadi virtuali, promozioni e Path",
     "number": 5,
-    "version": 2,
+    "version": 3,
     "ready": true
   },
   {
@@ -143,7 +143,7 @@
   {"mode":"modal","title":"Un nuovo eroe","body":"Eccolo tra gli eroi, con il suo profilo e il Path che hai scelto!\nRicorda che un avanzamento di livello si consuma solo quando lo risolvi.","dialogueId":"05.06"},
   {"mode":"spot","advance":"action","title":"Avanzamento di un eroe","body":"Ora facciamo crescere un veterano. Tocca lo scudo lampeggiante di Aldor, il tuo primo eroe, che segue il Path of Combat.","sel":"[data-lv=\"h.0\"]","autoTab":"eroi","scroll":"center","gap":12,"task":"advHeroOpen","dialogAllow":null,"dialogueId":"05.07"},
   {"mode":"spot","advance":"action","title":"Due risultati da 2D6","body":"Per gli eroi la scelta è più ricca: a ogni avanzamento si inseriscono due risultati di 2D6.\nPer questa prova scegli 6 e 9, poi premi Conferma risultati.","sel":"#bcHeroRoll0","scroll":"center","gap":12,"task":"advHeroRoll","dialogAllow":"#bcHeroRoll0,#bcHeroRoll1,#bcHeroAdvanceModal [data-hero-advance=\"confirm-rolls\"]","dialogStep":true,"dialogueId":"05.08"},
-  {"mode":"spot","advance":"action","title":"Scegli un miglioramento","body":"Le opzioni dipendono dal Path dell'eroe e dai limiti delle sue caratteristiche. Scegli un miglioramento da uno dei due risultati e premi Applica risultato.","sel":"#bcHeroAdvanceModal .bc-hero-options","scroll":"center","gap":12,"task":"advHeroApply","dialogAllow":"#bcHeroAdvanceModal .bc-hero-option,#bcHeroAdvanceModal [data-hero-advance^=\"apply:\"]","dialogStep":true,"dialogueId":"05.09"},
+  {"mode":"spot","advance":"action","title":"Scegli un miglioramento","body":"Le opzioni dipendono dal Path dell'eroe e dai limiti delle sue caratteristiche. Scegli un miglioramento da uno dei due risultati. Se le opzioni sono molte, apri il sottomenù, scegli una voce e premi Usa selezione. Poi premi Applica risultato.","sel":"#bcHeroAdvanceModal .bc-hero-options","scroll":"center","gap":12,"task":"advHeroApply","dialogAllow":"#bcHeroAdvanceModal .bc-hero-option,#bcHeroAdvanceModal [data-hero-menu],#bcHeroAdvanceModal [data-hero-menu-search],#bcHeroAdvanceModal [data-hero-advance^=\"apply:\"]","dialogStep":true,"dialogueId":"05.09"},
   {"mode":"spot","advance":"next","title":"Caratteristiche aggiornate","body":"Fatto! Il miglioramento è già registrato nella scheda, e anche il rating si aggiorna di conseguenza e lo scudo del personaggio smette di lampeggiare.","sel":"[data-lv=\"h.0\"]","autoTab":"eroi","scroll":"center","gap":12,"dialogueId":"05.10"},
   {"mode":"modal","title":"Dadi virtuali e limiti","body":"Nelle partite normali, se non hai i dadi a portata di mano, puoi usare quelli virtuali.","dialogueId":"05.11.1"},
   {"mode":"modal","title":"Risultati esauriti","body":"Se un risultato non è più disponibile (valore massimo raggiunto), l'app ti chiede di tirare di nuovo. Alcuni esiti, inoltre, permettono di utilizzare entrambi i risultati.","dialogueId":"05.11.2"},

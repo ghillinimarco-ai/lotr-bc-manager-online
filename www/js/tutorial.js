@@ -1711,7 +1711,7 @@ document.addEventListener('visibilitychange',function(){
           // Keep the real picker open but place the read-only mascot overlay above it.
           if(!document.getElementById('tutOverlay'))renderModal();
         }else if(st?.dialogStep&&top.id!=='bcDiceModal'){
-          var box=top.querySelector('.mb'),target=box?.querySelector(st.sel);if(!target&&st.sel){target=Array.from(document.querySelectorAll(st.sel)).find(el=>top.contains(el));}
+          var box=top.querySelector('.mb'),target=box?.querySelector(st.sel);if(st.task==='advHeroApply'&&top.id==='bcHeroAdvanceModal'&&box?.dataset.heroMenuActive!==undefined){target=box.querySelector('.bc-hero-choice-view:not([hidden]) .bc-hero-options')||target;}if(!target&&st.sel){target=Array.from(document.querySelectorAll(st.sel)).find(el=>top.contains(el));}
           if(target){
             target=target.closest?.('.bc-roll-picker')||target;
             if(popHidden){addTutorialNavigation(top,true);return true;}
