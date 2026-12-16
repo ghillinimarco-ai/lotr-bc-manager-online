@@ -17,6 +17,8 @@ il numero di esecuzione del workflow Build APK.
 
 ## [Unreleased]
 
+- Stabilize tutorial dialog spotlights on visible dice controls, retain the chosen scene placement through layout changes and prevent overlapping outgoing dialog mascots. Correct mouth anchor and SVG stacking in both orientations. Compact manual D6 tiles to square buttons (six across on larger screens, three on narrow screens) without changing dice rules or tutorial guards. Two regression checks.
+
 - Restyle the tutorial chapter picker with the fantasy dialog palette, gold primary action, faction-aware chapter tiles, readable completion states and themed progress bar. Preserve the existing responsive viewport, keyboard navigation, sandbox and lesson balloons. Add a regression check and align the shared dialog selector assertion with the PWA notice.
 
 - Apply the shared faction-aware fantasy dialog theme to the PWA update notice, with gold primary action, responsive scrolling and accessible progress messages. Preserve its non-blocking position, deferral, storage verification and service-worker activation.
