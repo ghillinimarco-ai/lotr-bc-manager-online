@@ -485,7 +485,7 @@ test('Active tutorial step guards no longer index the standalone lesson by runti
 });
 test('Themed operational dialogs preserve tutorial dialogue isolation',()=>{
  const css=fs.readFileSync('www/css/tablet.css','utf8');
- assert.ok(css.includes('.mdl:not(:where(#bcTutorialMenu,#tutOverlay,.tut-ov,.tut-scene,.tut-pop-scene)) > .mb'));
+ assert.ok(css.includes(':is(.mdl:not(:where(#bcTutorialMenu,#tutOverlay,.tut-ov,.tut-scene,.tut-pop-scene)),.bc-pwa-dialog) > .mb'));
  assert.ok(css.includes('--bc-modal-ac:var(--ac'));assert.ok(css.includes('100dvh'));assert.ok(css.includes('.bc-roll-key[aria-pressed="true"]'));
  const adv=fs.readFileSync('www/js/advancement.js','utf8');for(const selector of ['bcTroopRoll','bcHeroRoll','data-hero-advance="cancel"','data-troop-advance="cancel"'])assert.ok(adv.includes(selector));
 });
@@ -705,6 +705,19 @@ test('PWA update notice reuses the fantasy dialog skin and preserves update safe
  assert.ok(js.includes('await verifyStorage()'));
  assert.ok(js.includes('await requestActivation(waiting)'));
  assert.ok(js.includes('if(updating&&!reloading)'));
+});
+test('Fantasy tutorial chapter picker remains isolated from lesson balloons',()=>{
+ const css=fs.readFileSync('www/css/tutorial.css','utf8'),js=fs.readFileSync('www/js/tutorial-menu.js','utf8');
+ const block=css.slice(css.indexOf('/* Fantasy chapter picker only'));
+ assert.ok(block.includes('#bcTutorialMenu .bc-tutorial-panel{'));
+ assert.ok(block.includes('--bc-tutorial-gold:#d6b66a'));
+ assert.ok(block.includes('#bcTutorialMenu .bc-tutorial-full{'));
+ assert.ok(block.includes('#bcTutorialMenu .bc-tutorial-chapter{'));
+ assert.ok(block.includes('#bcTutorialMenu .bc-tutorial-status.completed'));
+ assert.ok(block.includes('#bcTutorialMenu button:focus-visible'));
+ assert.ok(!block.includes('.tut-balloon'));
+ assert.ok(css.includes('@media(max-width:540px){.bc-tutorial-chapters{grid-template-columns:1fr}}'));
+ assert.ok(js.includes('onStart(id)'));assert.ok(js.includes('BCTutorialProgress.summary()'));
 });
 console.log('RULE TESTS: '+passed+' passed, '+failed+' failed');
 if(failed)process.exitCode=1;
