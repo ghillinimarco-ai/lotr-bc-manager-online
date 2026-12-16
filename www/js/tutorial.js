@@ -21,7 +21,7 @@
     var ICON_SCALE=1.25;
     var MASCOT_W=140, MASCOT_H=180, MASCOT_MT=20;
     // Mouth anchor measured on the original transparent mascot artwork.
-    var MOUTH_X=0.58, MOUTH_Y=0.425;
+    var MOUTH_X=0.55, MOUTH_Y=0.43;
     var MENU_Z=99990;
     var typeTok=0;
     var Z_SPOT=2147483000, Z_MENU=2147483646, Z_DIALOG=2147483647, Z_MODAL=2147483647;
@@ -294,7 +294,8 @@
         if(!sx||!sy)return true;
         var x=(mouth.x-br.left)/sx-balloon.clientLeft;
         var y=(mouth.y-br.top)/sy-balloon.clientTop;
-        var seam=flip?balloon.clientWidth-1:1;
+        // Attach to the side facing the actual mouth, independent of DOM order.
+         var seam=x>balloon.clientWidth/2?balloon.clientWidth-1:1;
         var d=tailPath(seam,x,y,balloon.clientHeight,flip);
         fill.setAttribute('d',d+' Z');stroke.setAttribute('d',d);
         return true;
@@ -358,7 +359,7 @@
       }
       if(flip){ scene.appendChild(balloon); scene.appendChild(wrap); }
       else { scene.appendChild(wrap); scene.appendChild(balloon); }
-      if(typewrite){ setTimeout(function(){ typeText(b, bodyText||''); }, TYPE_START); }
+      if(typewrite){ setTimeout(function(){ if(b.isConnected&&!b.closest('.tut-out'))typeText(b, bodyText||''); }, TYPE_START); }
       else { b.textContent=bodyText||''; }
       return {scene:scene, balloon:balloon, mascot:img, wrap:wrap, body:b, skip:skip, ok:ok};
     }
@@ -1177,7 +1178,11 @@
         if(s.cv)fadeOutRemove(s.cv, VEIL_OUT);
         if(s.holes){ for(var i=0;i<s.holes.length;i++)fadeOutRemove(s.holes[i], VEIL_OUT); }
         if(s.menuHole)fadeOutRemove(s.menuHole, VEIL_OUT);
-        if(s.scene){ s.scene.style.pointerEvents='none'; fadeOutRemove(s.scene, OUT_MS); }
+        if(s.scene){
+           s.scene.style.pointerEvents='none';
+           if(s.scene.classList.contains('tut-dialog-scene')){clearTailTimers(s.balloon);s.scene.remove();}
+           else fadeOutRemove(s.scene, OUT_MS);
+         }
       }
       window.removeEventListener('resize',onResizeSpot);
       window.removeEventListener('scroll',onResizeSpot,true);
@@ -1291,19 +1296,25 @@
                       [maxR+gap,(minT+maxB-popH)/2],
                       [minL-total-gap,(minT+maxB-popH)/2]];
       var avoid=avoidRects(st)||[], best=null, bestScore=Infinity;
+       // Retain the selected side for this dialog scene until the viewport changes.
+       var placementKey=W+'x'+H;
+       var locked=st.dialogStep&&scene?scene._tutPlacement:null;
+       var lockedIndex=locked&&locked.key===placementKey?locked.index:-1;
       function overlap(x,y,r){
         return Math.max(0,Math.min(x+total,r.right)-Math.max(x,r.left))*
                Math.max(0,Math.min(y+popH,r.bottom)-Math.max(y,r.top));
       }
       for(var c=0;c<candidates.length;c++){
+         if(lockedIndex>=0&&c!==lockedIndex)continue;
         var x=Math.max(8,Math.min(candidates[c][0],W-total-8));
         var y=Math.max(8,Math.min(candidates[c][1],H-popH-8));
         var score=0;
         for(var j=0;j<rects.length;j++)score+=overlap(x,y,rects[j]);
         for(var j=0;j<avoid.length;j++)score+=10*overlap(x,y,avoid[j]);
-        if(score<bestScore){bestScore=score;best={left:x,top:y,pw:pw};}
-      }
-      return best;
+        if(score<bestScore){bestScore=score;best={left:x,top:y,pw:pw,index:c};}
+       }
+       if(st.dialogStep&&scene&&best)scene._tutPlacement={key:placementKey,index:best.index};
+       return best;
     }
 
     function positionSpot(tgts,st,typewrite){
@@ -1327,7 +1338,7 @@
         var sc=buildScene(st.title||'', st.body||'', interactive, typewrite, true);
         scene=sc.scene; balloon=sc.balloon; mascot=sc.mascot;
         scene.className='tut-pop-scene tut-scene tut-flip';
-        if(st.dialogStep)scene.style.zIndex=String(Z_MODAL);
+        if(st.dialogStep){scene.classList.add('tut-dialog-scene');scene.style.zIndex=String(Z_MODAL);}
         var pp=popPos(rects,st,interactive,scene);
         scene.style.left=pp.left+'px';
         scene.style.top=pp.top+'px';
@@ -1335,7 +1346,7 @@
         document.body.appendChild(scene);
         alignTail(balloon, mascot);
         if(sc.skip)sc.skip.addEventListener('click',closeTut);
-        if(sc.ok){if(activeChapter&&st.task){sc.ok.textContent='Nascondi';sc.ok.addEventListener('click',function(){popHidden=true;if(spotEls?.scene){spotEls.scene.style.pointerEvents='none';fadeOutRemove(spotEls.scene,OUT_MS);spotEls.scene=null;spotEls.balloon=null;spotEls.mascot=null;}var dialogs=Array.from(document.querySelectorAll('.mdl')).filter(visible);addTutorialNavigation(dialogs.at(-1)||null,true);});}else sc.ok.addEventListener('click',nextStep);}
+        if(sc.ok){if(activeChapter&&st.task){sc.ok.textContent='Nascondi';sc.ok.addEventListener('click',function(){popHidden=true;if(spotEls?.scene){spotEls.scene.style.pointerEvents='none';if(spotEls.scene.classList.contains('tut-dialog-scene')){clearTailTimers(spotEls.balloon);spotEls.scene.remove();}else fadeOutRemove(spotEls.scene,OUT_MS);spotEls.scene=null;spotEls.balloon=null;spotEls.mascot=null;}var dialogs=Array.from(document.querySelectorAll('.mdl')).filter(visible);addTutorialNavigation(dialogs.at(-1)||null,true);});}else sc.ok.addEventListener('click',nextStep);}
       }
       spotEls={cv:cv,holes:holes,scene:scene,balloon:balloon,mascot:mascot,tgts:tgts,rects:rects,menuHole:null,menuBtn:null,viewportW:window.innerWidth,viewportH:window.innerHeight};
       window.addEventListener('resize',onResizeSpot);
@@ -1349,9 +1360,10 @@
       var st=STEPS[window.__tutStep];
       if(activeChapter&&!st?.dialogStep&&syncChapterDialog())return;
       if(!st||st.mode!=='spot')return;
-      var tg=resolveTgts(st);
-      if(!tg.length)return;
-      var rects=computeRects(tg,st);
+      // The guided dialog supplies the visible wrapper, not its clipped native select.
+       var tg=st.dialogStep?spotEls.tgts.filter(el=>el.isConnected&&visible(el)):resolveTgts(st);
+       if(!tg.length)return;
+       var rects=computeRects(tg,st);
       if(!rects.length)return;
       if(rects.length!==spotEls.holes.length){ positionSpot(tg,st,false); return; }
       var viewportChanged=spotEls.viewportW!==window.innerWidth||spotEls.viewportH!==window.innerHeight;
@@ -1486,7 +1498,7 @@
           setTimeout(function(){
             if(!window.__tutOpen||tok!==stepToken)return;
             var st=STEPS[window.__tutStep];
-            if(st&&st.mode==='spot'&&spotEls&&(st.scroll||st.half)&&Date.now()<visUntil){
+            if(st&&st.mode==='spot'&&!st.dialogStep&&spotEls&&(st.scroll||st.half)&&Date.now()<visUntil){
               var tg=resolveTgts(st);
               if(tg.length)ensureVisible(tg,st,false);
             }
@@ -1698,7 +1710,7 @@ document.addEventListener('visibilitychange',function(){
           var st=STEPS[window.__tutStep];
           if(activeChapter&&st?.task&&['pointerdown','mousedown','touchstart','focusin','click','keydown'].includes(type)&&(e.target.closest?.(st.sel)||e.target.closest?.('.bc-roll-picker')?.querySelector('select.bc-roll-native')?.matches(st.sel))&&!e.target.closest('.tut-scene,.tut-ov')&&(!e.target.closest('.mdl')||st.dialogStep)){
             popHidden=true;
-            if(spotEls?.scene){spotEls.scene.style.pointerEvents='none';fadeOutRemove(spotEls.scene,OUT_MS);spotEls.scene=null;spotEls.balloon=null;spotEls.mascot=null;}
+            if(spotEls?.scene){spotEls.scene.style.pointerEvents='none';if(spotEls.scene.classList.contains('tut-dialog-scene')){clearTailTimers(spotEls.balloon);spotEls.scene.remove();}else fadeOutRemove(spotEls.scene,OUT_MS);spotEls.scene=null;spotEls.balloon=null;spotEls.mascot=null;}
           }
           return;
         }
@@ -1723,14 +1735,19 @@ document.addEventListener('visibilitychange',function(){
           var box=top.querySelector('.mb'),target=box?.querySelector(st.sel);if(st.task==='advHeroApply'&&top.id==='bcHeroAdvanceModal'&&box?.dataset.heroMenuActive!==undefined){target=box.querySelector('.bc-hero-choice-view:not([hidden]) .bc-hero-options')||target;}if(!target&&st.sel){target=Array.from(document.querySelectorAll(st.sel)).find(el=>top.contains(el));}
           if(target){
             target=target.closest?.('.bc-roll-picker')||target;
-            if(popHidden){addTutorialNavigation(top,true);return true;}
-            target.classList.add('bc-tut-dialog-target');
+            if(spotEls?.dialogHost===top&&spotEls.tgts?.length===1&&!spotEls.tgts.includes(target)){
+               spotEls.tgts[0]?.classList.remove('bc-tut-dialog-target');
+               spotEls.tgts=[target];
+             }
+             target.classList.add('bc-tut-dialog-target');
+             if(popHidden){addTutorialNavigation(top,true);return true;}
             // A hidden scene leaves its spotlight and targets intact. Rebuild if the scene itself is gone.
             if(!spotEls?.scene?.isConnected||!spotEls.tgts?.includes(target)){
               target.scrollIntoView({block:'nearest',behavior:'instant'});
               // Standard external mascot scene; keep the real modal above the dimming canvas.
               positionSpot([target],st,true);
-              if(spotEls?.cv)spotEls.cv.style.zIndex=String(Z_SPOT);
+               if(spotEls?.scene?.isConnected)spotEls.dialogHost=top;
+               if(spotEls?.cv)spotEls.cv.style.zIndex=String(Z_SPOT);
               if(spotEls?.scene)spotEls.scene.style.zIndex=String(Z_MODAL);
             }
             // Remove fallback navigation only after a real scene exists. Otherwise leave it stable.
@@ -1747,7 +1764,7 @@ document.addEventListener('visibilitychange',function(){
       if(!window.__tutOpen)return;
       var i=window.__tutStep, st=STEPS[i];
       if(activeChapter&&syncChapterDialog()&&!st?.dialogStep&&!['battleStart','troopInjury','troopCare','heroInjury','advTroopOpen','advHeroOpen','recOpen'].includes(st?.task))return;
-      if(st&&st.mode==='spot'&&spotEls&&(st.scroll||st.half)&&visUntil&&Date.now()<visUntil){
+      if(st&&st.mode==='spot'&&!st.dialogStep&&spotEls&&(st.scroll||st.half)&&visUntil&&Date.now()<visUntil){
         var tv=resolveTgts(st);
         if(tv.length&&ensureVisible(tv,st,false))layoutSpot();
       }
