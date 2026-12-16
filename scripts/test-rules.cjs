@@ -493,7 +493,7 @@ test('Manual roll tiles use the existing result fields and tutorial permissions'
  const fx=fs.readFileSync('www/js/graphics-effects.js','utf8'),src=fs.readFileSync('www/js/tutorial.js','utf8');
  assert.ok(fx.includes('inputs.forEach(f=>manualRollPicker(f.input,f.count))'));assert.ok(fx.includes("?'⚄ Lancia i dadi':'⚄ Dadi virtuali'"));
  assert.ok(fx.includes("input.value=String(n);sync();input.dispatchEvent"));
- assert.ok(src.includes("target=target.closest('.bc-roll-picker')||target"));
+ assert.ok(src.includes("target=target.closest?.('.bc-roll-picker')||target"));
  const original={matches:s=>s==='#bcHeroRoll0'},picker={querySelector:()=>original};
  const tile={closest:s=>s==='.bc-roll-picker'?picker:null};
  const state={open:true,step:{task:'advHeroRoll',dialogAllow:'#bcHeroRoll0'},dialog:{contains:x=>x===tile||x===original},eventType:'click'};
