@@ -471,7 +471,7 @@ if(a==='no'){if(window.__tutOpen)return;closeM();return}
 var inp=document.getElementById('injIn'),v=parseInt(inp.value,10);
 if(isNaN(v)||v<min||v>max){inp.focus();inp.style.outline='2px solid #e03131';return}
 
-if(window.__tutChapter==='aftermath'&&title.indexOf('Ferite')===0){const st=window.BCTutorialLessons.aftermath[window.__tutStep];var expected=st?.task==='troopInjuryRoll'?5:4;if(v!==expected){toast('Per questa prova inserisci '+expected);return}}
+if(window.__tutChapter==='aftermath'&&title.indexOf('Ferite')===0){const st=window.BCTutorialCurrentStep?.();var expected=st?.task==='troopInjuryRoll'?5:4;if(v!==expected){toast('Per questa prova inserisci '+expected);return}}
 closeM();cb(v)});
 if(window.BCDice)window.BCDice.attach(document.getElementById('injMdl'),[{selector:'#injIn',count:max===12?2:1}]);
 if(!window.__tutOpen)setTimeout(function(){var i=document.getElementById('injIn');if(i)i.focus()},50)}
@@ -598,7 +598,7 @@ var u=k==='w'?(S.wand&&S.ex?.w):(k==='h'?S.h:S.t)[i];if(!u||!u.inj)return;
 askNum('Ferite · '+nm(u),'Inserisci il risultato del tiro sulla tabella delle ferite '+(k!=='t'?'degli eroi':'dei guerrieri')+' (2–12).',2,12,function(r){k!=='t'?heroRes(u,r,false):warRes(u,r)})}
 window.addEventListener('click',function(e){
 var b=e.target&&e.target.closest?e.target.closest('[data-injx],[data-injcare]'):null;if(!b)return;
-if(window.__tutChapter==='aftermath'&&window.BCTutorialGuard){const st=window.BCTutorialLessons.aftermath[window.__tutStep];if(!st?.task||!b.matches(st.sel)){e.stopImmediatePropagation();e.preventDefault();return}}
+if(window.__tutChapter==='aftermath'&&window.BCTutorialGuard){const st=window.BCTutorialCurrentStep?.();if(!st?.task||!b.matches(st.sel)){e.stopImmediatePropagation();e.preventDefault();return}}
 e.stopImmediatePropagation();e.preventDefault();
 if(b.dataset.injcare){var c=b.dataset.injcare.split('.');openTreatment(c[0],+c[1]);return}
 var q=b.dataset.injx.split('.');openInj(q[0],+q[1])},true);
@@ -694,7 +694,7 @@ return r};
  document.addEventListener('click',e=>{
   const b=e.target.closest&&e.target.closest('[data-history-export],[data-history-page]');if(!b)return;
   e.stopImmediatePropagation();e.preventDefault();
-  if(window.__tutOpen){const st=window.__tutChapter==='campaign'&&window.BCTutorialLessons.campaign[window.__tutStep];if(st?.task!=='histNext'||!b.matches(st.sel))return;}
+  if(window.__tutOpen){const st=window.__tutChapter==='campaign'&&window.BCTutorialCurrentStep?.();if(st?.task!=='histNext'||!b.matches(st.sel))return;}
   if(b.hasAttribute('data-history-export')){exportDiary(S);return}
   const [kind,delta]=b.dataset.historyPage.split(':');if(!['battle','event'].includes(kind)||!['-1','1'].includes(delta)||b.disabled)return;
   const state=view(S);state[kind]=Math.max(0,state[kind]+Number(delta));refreshSection(kind==='battle'?'bcHistoryBattles':'bcHistoryEvents');
@@ -706,7 +706,7 @@ return r};
  },true);
  document.addEventListener('change',e=>{
   if(e.target.id!=='bcHistoryFilter')return;
-  if(window.__tutOpen&&(window.__tutChapter!=='campaign'||window.BCTutorialLessons.campaign[window.__tutStep]?.task!=='histFilter'))return;
+  if(window.__tutOpen&&(window.__tutChapter!=='campaign'||window.BCTutorialCurrentStep?.()?.task!=='histFilter'))return;
   e.stopImmediatePropagation();const state=view(S);state.filter=['all','w','d','l'].includes(e.target.value)?e.target.value:'all';state.battle=0;refreshSection('bcHistoryBattles');
  },true);
  const label=u=>String(u.name||u.model||'Senza nome');

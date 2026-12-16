@@ -44,6 +44,8 @@
 
     try{ window.__bcUnliftMenu=(typeof unliftMenu==="function")?unliftMenu:null; }catch(e){}
     var STEPS=[];
+    // External guards must read the active sequence, not standalone chapter indices.
+    window.BCTutorialCurrentStep=()=>window.__tutOpen?STEPS[window.__tutStep]:null;
     var fullCourse=false, chapterCheckpoints=null, initialDialogs=null;
     var activeChapter=null, taskBase=null, taskArmed=false, guardBypass=false;
 
@@ -1549,6 +1551,11 @@
       var pb=document.getElementById('tutPanoramaBtn'); if(pb)pb.remove();
       var mb=document.getElementById('tutBtn'); if(mb)mb.remove();
       var st=STEPS[i];
+      if(st.prepareFixture&&fullCourse&&BCTutorialSandbox.active){
+        // Replace only the isolated demonstration data; the real DB stays in the sandbox capture.
+        BCTutorialSandbox.rewind({data:BCTutorialFixtures.create(st.prepareFixture),tab:'sum',op:{},bx:[]});
+        render();scrollTo(0,0);
+      }
       if(activeChapter&&BCTutorialIsCheckpoint(st)&&chapterCheckpoints){var snap=BCTutorialSandbox.checkpoint();if(snap)chapterCheckpoints.remember(i,snap);}
       if(activeChapter&&st.task==='rename')taskBase=S.t[0]?.name;
       if(activeChapter&&st.task==='battleEnd')taskBase=!!S.tm?.run;
@@ -1626,7 +1633,7 @@ document.addEventListener('visibilitychange',function(){
       if(chapter==='advancement'){
         [S.h[0],S.t[0]].forEach(u=>{if(BCAdvancement.pending(u)===0)BCAdvancement.addXP(u,5-(Number(u.xp)||0)%5)});
       }
-      if(chapter==='recruitment'&&S.infl<5)S.infl=5;
+      if(chapter==='recruitment')S.infl=15;
       tab='sum';render();scrollTo(0,0);enterStep(0);
     }
     function startTut(chapter){

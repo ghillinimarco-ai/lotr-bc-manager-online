@@ -1348,7 +1348,6 @@
             const indexes=[0,1,2].map(i=>o.querySelector('#bcFounder'+i).value);
             const paths=[0,1,2].map(i=>o.querySelector('#bcFounderPath'+i).value);
             if(indexes.some(v=>v==='')||paths.some(v=>!v)||new Set(indexes).size!==3){toast('Scegli tre personaggi diversi e tutti i Path.');return}
-            if(window.__tutFull&&paths.some(p=>p!=='Combat')){toast('Per questa prova scegli Path of Combat per tutti.');return}
             if(!foundCommand(armyData,indexes.map(v=>candidates[Number(v)]),paths)){toast('Fondazione non salvata.');return}
             o.remove();tab='h';render();scrollTo(0,0);if(window.__tutChapter!=='company')infoBox(['Compagnia fondata!','Leader e due Sergenti pronti per la battaglia.']);
         });
@@ -1659,6 +1658,6 @@ function direct(){
  })
 }
 function html(a,tile=false){if(a.customCompanyDraft===true)return '';if((window.__tutOpen&&window.__tutChapter!=='recruitment')||!config(a))return '';let d=window.BCRecruitmentData.special[a.bc];return (tile?'<section class="tile ts bc-summary-tile"><small>Reclutamento</small><div class="n">'+count(a)+'/'+maxSlots(a)+'</div><em>'+config(a)[0]+' influenza · Posti occupati</em>':'<section class="card bc-command-card"><h3>Reclutamento</h3><p>Costo: '+config(a)[0]+' influenza · Posti: '+count(a)+'/'+maxSlots(a)+'</p>')+'<button class="btn pri" data-bc-recruit="1">'+(state(a)?'Completa reclutamento':a.recruitLocked?'Reclutamento sospeso':'Recluta rinforzi')+'</button>'+(d&&!state(a)?'<button class="btn" data-bc-recruit="direct">'+esc(d[0])+' · '+d[1]+' influenza</button>':'')+'</section>'}
-document.addEventListener('click',e=>{let b=e.target.closest&&e.target.closest('[data-bc-recruit]');if(!b)return;e.stopImmediatePropagation();e.preventDefault();if(window.__tutChapter==='recruitment'&&(window.BCTutorialLessons.recruitment[window.__tutStep]?.task!=='recOpen'||b.dataset.bcRecruit!=='1'))return;if(b.dataset.bcRecruit==='direct')direct();else open()},true);
+document.addEventListener('click',e=>{let b=e.target.closest&&e.target.closest('[data-bc-recruit]');if(!b)return;e.stopImmediatePropagation();e.preventDefault();if(window.__tutChapter==='recruitment'&&(window.BCTutorialCurrentStep?.()?.task!=='recOpen'||b.dataset.bcRecruit!=='1'))return;if(b.dataset.bcRecruit==='direct')direct();else open()},true);
 window.BCRecruitment=Object.freeze({html,open,pending:a=>!!state(a),legal,resolve,chart,count,outcome,resultTable,costFor,resultOptions,resultSummary});
 })();

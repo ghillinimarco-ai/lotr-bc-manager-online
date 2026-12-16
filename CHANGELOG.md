@@ -17,6 +17,8 @@ il numero di esecuzione del workflow Build APK.
 
 ## [Unreleased]
 
+- Rewrite all seven tutorial chapters using the user's revised dialogue file; split lengthy explanations into separate balloons, retaining guided selectors and one action per task. Keep user-supplied full-course variants and casualty tasks. Remove Combat-only foundation restriction, set the full-course recruitment balance to exactly 15 influence, and switch to the rich history fixture inside the existing sandbox for chapter 7. Use the actual active step for injury/recruitment/history guards after dialogue insertion. Update tutorial menu and regression checks.
+
 - Fix tutorial chapter picker clipping on short mobile viewports: use visual viewport bounds, safe-area padding, a scrollable panel and initial focus without scrolling. Replace fixed speech-bubble pointers with a responsive SVG tail anchored to the actual mascot mouth, including mirroring and animation. Preserve readable scrolling and navigation for long dialogues. No lesson text or guided actions changed.
 
 - Restore permanent Armoury Wanderer purchases (9 influence or 70 gold, 70 rating, one per company) with transactional payment, company limits and persistence. Separate Against the Odds temporary hire, preserve permanent profile/photo/injury state, route casualties through the hero injury workflow, exclude from XP and upgrades. Update tutorial and regression checks.

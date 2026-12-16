@@ -111,7 +111,7 @@ test('Tutorial repeated session starts fresh',()=>{let h=demoHarness();h.sandbox
 load('www/js/tutorial-chapters.js');
 const chapters=ctx.BCTutorialChapters;
 test('Tutorial catalogue contains seven distinct chapters',()=>{assert.equal(chapters.length,7);assert.equal(new Set(chapters.map(c=>c.id)).size,7)});
-test('Tutorial chapter numbering and version',()=>{chapters.forEach((c,i)=>{assert.equal(c.number,i+1);assert.equal(c.version,({company:6,characters:4,battle:2,aftermath:4,recruitment:3})[c.id]||1);assert.ok(c.title&&c.description)})});
+test('Tutorial chapter numbering and version',()=>{chapters.forEach((c,i)=>{assert.equal(c.number,i+1);assert.equal(c.version,({"company":7,"characters":5,"battle":3,"aftermath":5,"advancement":2,"recruitment":4,"campaign":2})[c.id]||1);assert.ok(c.title&&c.description)})});
 test('Only migrated chapters can be started',()=>eq(chapters.filter(c=>c.ready).map(c=>c.id),['company','characters','battle','aftermath','advancement','recruitment','campaign']));
 load('www/js/tutorial-fixtures.js');
 const fixtureUnit=()=>({model:'',name:'',g:{bw:Array(6).fill(''),aw:[]},xp:0});
@@ -262,10 +262,10 @@ test('Custom selector hides full dice controls and restores them',()=>{const src
 test('Battle preview and award use the same influence resolver',()=>{const src=fs.readFileSync('www/js/battle-extensions.js','utf8');assert.ok(src.includes('gain=outcome.influence'));assert.ok(src.includes('BCCustomScenarios.resolveInfluence'));assert.ok(src.includes('window.BCBattleInfluence(m,a,S.adv)'))});
 test('Scenario dice launcher respects hidden state despite display override',()=>{const css=fs.readFileSync('www/css/effects.css','utf8'),src=fs.readFileSync('www/js/post-battle.js','utf8');assert.ok(css.includes('.bc-dice-launcher[hidden]{display:none!important}'));assert.ok(src.includes('node.hidden=custom'))});
 test('Troop and hero advancement no longer offer manual completion',()=>{const src=fs.readFileSync('www/js/advancement.js','utf8');assert.ok(!/button\(\s*'manual',\s*'Gestione manuale'/.test(src));assert.ok(!src.includes('Concludere un avanzamento senza modifiche automatiche?'));assert.ok(!src.includes('Concludere questo avanzamento senza applicare modifiche automatiche?'))});
-test('Battle chapter includes custom scenario archive, editor and influence explanations',()=>{const l=ctx.BCTutorialLessons.battle;for(const title of ['I tuoi scenari personalizzati','Configura uno scenario','Influenza e storico'])assert.ok(l.some(s=>s.title===title&&s.mode==='modal'));assert.equal(ctx.BCTutorialChapters.find(c=>c.id==='battle').version,2)});
+test('Battle chapter includes custom scenario archive, editor and influence explanations',()=>{const l=ctx.BCTutorialLessons.battle;for(const title of ['I tuoi scenari personalizzati','Configura uno scenario','Influenza e storico'])assert.ok(l.some(s=>s.title===title&&s.mode==='modal'));assert.equal(ctx.BCTutorialChapters.find(c=>c.id==='battle').version,3)});
 test('Tutorial cannot import even identical scenarios',()=>{const h=libraryHarness();h.L.save(customSample());ctx.__tutOpen=true;try{assert.throws(()=>h.L.importText(CS.serialize(customSample())))}finally{ctx.__tutOpen=false}assert.equal(h.L.list().length,1)});
 test('Custom scenario is disabled in guided official scenario picker',()=>{const src=fs.readFileSync('www/js/post-battle.js','utf8');assert.ok(src.includes("if(custom)custom.disabled=true"));assert.ok(src.includes("if(draft&&!window.__tutOpen)"))});
-test('Custom scenario explanations precede virtual dice and block picker interaction',()=>{const l=ctx.BCTutorialLessons.battle,i=l.findIndex(s=>s.task==='battleDice'),steps=l.slice(i-3,i);eq(Array.from(steps,s=>s.title),['I tuoi scenari personalizzati','Configura uno scenario','Influenza e storico']);for(const st of steps){assert.equal(st.dialogExplanation,true);assert.equal(guard.allowed({open:true,step:st,dialog:{contains:()=>true},eventType:'click'},target('#bcScenarioSelect')),false)}});
+test('Custom scenario explanations precede virtual dice and block picker interaction',()=>{const l=ctx.BCTutorialLessons.battle,i=l.findIndex(s=>s.task==='battleDice'),steps=l.slice(i-6,i);eq(Array.from(steps,s=>s.title),['I tuoi scenari personalizzati','I miei scenari','Configura uno scenario','Punti vittoria','Influenza e storico','Gioca il tuo scenario']);for(const st of steps){assert.equal(st.dialogExplanation,true);assert.equal(guard.allowed({open:true,step:st,dialog:{contains:()=>true},eventType:'click'},target('#bcScenarioSelect')),false)}});
 test('Direct manual troop promotion removed; automatic promotion remains',()=>{const cards=fs.readFileSync('www/js/cards.js','utf8'),app=fs.readFileSync('www/js/app.js','utf8'),adv=fs.readFileSync('www/js/advancement.js','utf8');assert.ok(!cards.includes('data-pro='));assert.ok(!app.includes("closest('[data-pro]')"));assert.ok(adv.includes('openHeroPromotion(unit, true)'))});
 test('Aftermath tutorial orders injury, treatment and hero injury tasks',()=>{const l=ctx.BCTutorialLessons.aftermath;eq(Array.from(l.filter(s=>s.task),s=>s.task),['troopInjury','troopInjuryRoll','troopInjuryNotice','troopCare','troopCareApply','troopCareNotice','heroInjury','heroInjuryRoll','heroInjuryNotice']);assert.equal(l.find(s=>s.task==='troopCareApply').dialogAllow,'#injMdl [data-a="heal"]')});
 test('Aftermath tutorial permits only guided injury roll fields',()=>{const st=ctx.BCTutorialLessons.aftermath.find(s=>s.task==='troopInjuryRoll');const dialog={contains:()=>true};assert.equal(guard.allowed({open:true,step:st,dialog},target(st.dialogAllow)),true);assert.equal(guard.allowed({open:true,step:st,dialog},target('[data-a="no"]')),false)});
@@ -276,7 +276,7 @@ test('Recruitment tutorial locks unrelated result rows',()=>{const st=ctx.BCTuto
 test('Campaign tutorial guides history navigation, details, pagination and filtering',()=>{const l=ctx.BCTutorialLessons.campaign;eq(Array.from(l.filter(s=>s.task),s=>s.task),['histOpen','histDetails','histNext','histFilter']);assert.ok(l.some(s=>s.sel==='[data-history-export]'&&!s.task))});
 test('Campaign tutorial does not permit actual diary export',()=>{const st=ctx.BCTutorialLessons.campaign.find(s=>s.sel==='[data-history-export]');assert.equal(guard.allowed({open:true,step:st,armed:true},target('[data-history-export]')),false)});
 test('Full tutorial retains seven chapter lessons and inserts real casualty tasks',()=>{for(const c of chapters){const l=ctx.BCTutorialFullLesson(c.id);assert.ok(l.length);assert.notEqual(l,ctx.BCTutorialLessons[c.id])}const b=ctx.BCTutorialFullLesson('battle');assert.ok(b.some(s=>s.task==='fullTroopOut'));assert.ok(b.some(s=>s.task==='fullHeroOut'));assert.ok(!ctx.BCTutorialLessons.battle.some(s=>s.task==='fullTroopOut'))});
-test('Full campaign does not require fabricated pagination',()=>{assert.ok(!ctx.BCTutorialFullLesson('campaign').some(s=>s.task==='histNext'));assert.ok(ctx.BCTutorialLessons.campaign.some(s=>s.task==='histNext'))});
+test('Full campaign uses a fresh rich sandbox fixture and retains real pagination',()=>{const l=ctx.BCTutorialFullLesson('campaign');assert.equal(l[0].dialogueId,'07.INTRO-C');assert.equal(l[1].prepareFixture,'campaign');assert.ok(l.some(s=>s.task==='histNext'));assert.equal(fixtures.create('campaign').campaignHistory.length,14);assert.equal(fixtures.create('campaign').campaignEvents.length,2)});
 test('Tutorial recruitment completion uses relative company size, not standalone fixture troop count',()=>{const src=fs.readFileSync('www/js/tutorial.js','utf8');const expr=src.match(/st\.task==='recApply'\?([^\r\n]+):/)[1];const done=new Function('taskBase','BCRecruitment','S','document','return '+expr);const document={querySelector:()=>null};for(const [h,t] of [[3,3],[4,2],[5,4]]){const a={h:Array.from({length:h},()=>({model:'Warrior'})),t:Array.from({length:t},()=>({model:'Warrior'}))};const base=R.count(a);assert.equal(done(base,R,a,document),false);a.t.push({model:'Knight of Minas Tirith'});assert.equal(done(base,R,a,document),true);a.recruitment={phase:'main'};assert.equal(done(base,R,a,document),false)}});
 test('Tutorial rewind checkpoints group live dialogs and dependent tasks',()=>{const ok=ctx.BCTutorialIsCheckpoint;for(const c of chapters){const l=ctx.BCTutorialLessons[c.id];assert.equal(ok(l[0]),true);for(const s of l.filter(s=>s.dialogStep||s.dialogExplanation))assert.equal(ok(s),false)}for(const task of ['mvp','scoreSelect','scoreApply','histNext','histFilter'])assert.equal(ok({task}),false);for(const task of ['battleStart','troopInjury','advTroopOpen','recOpen','histDetails'])assert.equal(ok({task}),true)});
 test('Chapter rewind isolates nested snapshots and discards future checkpoints',()=>{const c=ctx.BCTutorialCheckpointFactory(),data={t:[{xp:5}],infl:12};c.remember(0,data);data.t[0].xp=8;c.remember(2,data);data.infl=7;c.remember(5,data);let p=c.previous(5);assert.equal(p.index,2);assert.equal(p.value.infl,12);p.value.t[0].xp=99;assert.equal(c.previous(5).value.t[0].xp,8);c.truncate(2);assert.equal(c.previous(99).index,2);c.reset();assert.equal(c.previous(99),null)});
@@ -345,7 +345,7 @@ test('Permanent Might Will Fate controls are available only in the reconstructio
  S.customCompanyDraft=true;assert.ok(mfw(0,0,2).includes('data-mfw="0.0.1"'));
  S.customCompanyDraft=false;assert.ok(!mfw(0,0,2).includes('data-mfw'));
 });
-test('Character tutorial explains read-only progression and locates the new modifiers legend',()=>{assert.ok(ctx.BCTutorialLessons.characters.some(s=>s.title==='Eroi e modificatori'&&s.body.includes('sola lettura')));assert.ok(fs.readFileSync('www/js/tutorial.js','utf8').includes('Riga superiore: modificatori automatici'));});
+test('Character tutorial explains read-only progression and locates the new modifiers legend',()=>{assert.ok(ctx.BCTutorialLessons.characters.some(s=>s.title==='Eroi e modificatori'&&s.body.includes('Si aggiornano da soli')));assert.ok(fs.readFileSync('www/js/tutorial.js','utf8').includes('Riga superiore: modificatori automatici'));});
 test('Company protection locks profile rank base gear balances wanderer and skip flag',()=>{
  const src=fs.readFileSync('www/js/cards.js','utf8'),end=src.indexOf('const delb='),locked=new Function(src.slice(0,end)+'return rosterFieldLocked;')();
  const a={h:[{model:'Warrior',path:'Combat'}],t:[{model:'Warrior'}]};
@@ -381,7 +381,7 @@ test('Base wargear slot count is visible only during reconstruction',()=>{
   S.customCompanyDraft=true;assert.ok(f(id,g,defs,opt,[]).includes('Wargear base (1/3)'));delete S.customCompanyDraft;
  }
 });
-test('Character tutorial explains conditional absence without targeting missing controls',()=>{const lesson=ctx.BCTutorialLessons.characters.find(s=>s.title==='Salta la prossima partita');assert.equal(lesson.mode,'modal');assert.ok(lesson.body.includes('a tutta larghezza'));assert.ok(!lesson.find);});
+test('Character tutorial explains conditional absence without targeting missing controls',()=>{const lesson=ctx.BCTutorialLessons.characters.find(s=>s.title==='Salta la prossima partita');assert.equal(lesson.mode,'modal');assert.ok(lesson.body.includes('grande avviso rosso'));assert.ok(!lesson.find);});
 test('Vault Warden Team label is directly below the troop name and appears only for team members',()=>{
  const src=fs.readFileSync('www/js/cards.js','utf8'),card=src.slice(src.indexOf('function troopCard(')),name=card.indexOf('placeholder="Nome"'),label=card.indexOf('bc-vault-team-label'),profile=card.indexOf('Profilo base');
  assert.ok(name>=0&&name<label&&label<profile);
@@ -462,6 +462,26 @@ test('Tutorial chapter picker is bounded by the visual viewport with accessible 
  assert.ok(!src.includes('<header class="bc-tutorial-heading">'));
  assert.ok(css.includes('#bcTutorialMenu .bc-tutorial-panel{box-sizing:border-box;min-height:0;min-width:0;max-height:100%'));
  assert.ok(css.includes('height:100dvh'));assert.ok(!css.includes('.tut-balloon::before'));assert.ok(css.includes('.tut-mouth-tail'));
+});
+test('Revised tutorial splits preserve each guided action exactly once',()=>{
+ const l=ctx.BCTutorialLessons.company,first=l.find(s=>s.dialogueId==='01.04.1'),second=l.find(s=>s.dialogueId==='01.04.2');
+ assert.equal(first.task,undefined);assert.equal(first.advance,'next');assert.equal(second.task,'command');assert.equal(second.advance,'action');assert.equal(first.sel,second.sel);
+ assert.equal(l.filter(s=>s.dialogueId.startsWith('01.10.')).length,3);
+ for(const c of chapters){for(const list of [ctx.BCTutorialLessons[c.id],ctx.BCTutorialFullLesson(c.id)]){assert.equal(new Set(list.map(s=>s.dialogueId)).size,list.length);assert.equal(new Set(list.filter(s=>s.task).map(s=>s.task)).size,list.filter(s=>s.task).length);assert.ok(list.every(s=>s.title&&s.body&&!s.body.includes('[NUOVO FUMETTO]')&&!s.body.includes('N.B.')));}}
+});
+test('Full tutorial preserves revised variants and uses all 11 paths without Combat lock',()=>{
+ const l=ctx.BCTutorialFullLesson('advancement');assert.equal(l.find(s=>s.task==='advHeroOpen').dialogueId,'05.07-C');assert.ok(!l.find(s=>s.task==='advHeroOpen').body.includes('Combat'));
+ const src=fs.readFileSync('www/js/advancement.js','utf8');assert.ok(!src.includes("paths.some(p=>p!=='Combat')"));
+ for(const path of Object.keys(ctx.BCAdvancementData.paths)){
+  const u={model:'Warrior of Minas Tirith with Shield',path,mod:Array(9).fill(0),mfw:[1,1,1],g:{bw:['Shield'],mn:[],sp:[],cu:[],ha:[],spl:[]}};
+  for(const roll of [6,9])assert.ok(A.heroOptions(u,roll).length,path+' '+roll);
+ }
+});
+test('Active tutorial step guards no longer index the standalone lesson by runtime index',()=>{
+ const src=fs.readFileSync('www/js/tutorial.js','utf8');assert.ok(src.includes('window.BCTutorialCurrentStep='));
+ for(const p of ['www/js/advancement.js','www/js/post-battle.js']){const s=fs.readFileSync(p,'utf8');assert.ok(s.includes('window.BCTutorialCurrentStep?.()'));assert.ok(!/BCTutorialLessons\.\w+\[window\.__tutStep\]/.test(s));}
+ assert.ok(src.includes("if(chapter==='recruitment')S.infl=15;"));
+ assert.ok(src.includes('BCTutorialSandbox.rewind({data:BCTutorialFixtures.create(st.prepareFixture)'));
 });
 console.log('RULE TESTS: '+passed+' passed, '+failed+' failed');
 if(failed)process.exitCode=1;
