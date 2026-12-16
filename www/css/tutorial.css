@@ -33,6 +33,12 @@ body.tut4-open .tut-pop-scene{z-index:2147483647}
 .tut-scene>.tut-balloon>.tut-b{min-height:0;overflow-y:auto;overscroll-behavior:contain;overflow-wrap:anywhere;white-space:pre-line}
 .tut-scene>.tut-balloon>.tut-h,.tut-scene>.tut-balloon>.tut-foot{flex:none}
 
+/* Keep the mouth pointer above the transparent mascot in both orientations. */
+.tut-scene>.tut-mascot-wrap{position:relative;z-index:1}
+.tut-scene>.tut-balloon{position:relative;z-index:2;min-width:0}
+.tut-dialog-scene>.tut-mascot-wrap,.tut-dialog-scene>.tut-balloon{animation:none}
+.tut-dialog-scene>.tut-balloon>.tut-mouth-tail{overflow:visible}
+
 /* Fantasy chapter picker only; Tom's illustrated lesson balloons stay unchanged. */
 #bcTutorialMenu{
  --bc-tutorial-ac:var(--ac,#385c98);
