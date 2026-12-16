@@ -952,7 +952,7 @@
 #bcRecruitModal > .mb{max-width:760px}
 #bcScenarioEditor > .mb{max-width:920px}
 #bcScenarioLibrary > .mb{max-width:850px}
-#bcDiceModal > .bc-dice-modal{max-width:460px}
+#bcDiceModal > .bc-dice-modal{width:min(94vw,560px);max-width:560px;max-height:calc(100dvh - 24px);border:3px solid var(--bc-modal-gold);box-shadow:inset 0 0 0 3px #151b22,inset 0 0 0 4px #b6bfc7,0 16px 48px #000b}
 #bcDiceModal .bc-dice-group{background:var(--bg);border-color:#aab4bf}
 #bcHeroAdvanceModal > .mb,#bcTroopModal > .mb{max-width:580px}
 #bcHeroAdvanceModal .bc-advance-header,#bcTroopModal .bc-advance-header{position:relative;text-align:center;margin-bottom:12px;padding:0 42px 2px}

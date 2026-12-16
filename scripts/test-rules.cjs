@@ -538,5 +538,34 @@ test('Failed fallback save restores pending roll and characteristics; capped sta
  const fail=troopLimitHarness({companions,failSave:true});assert.equal(fail.api.improveTroop(fail.u),false);assert.equal(fail.u.advTroopRoll,4);assert.equal(A.pending(fail.u),2);assert.equal(fail.u.mod[7],0);
  const cap=troopLimitHarness({companions});cap.u.mod[7]=4;cap.u.mod[8]=4;assert.equal(cap.api.improveTroop(cap.u),true);assert.equal(cap.u.mod[7],4);assert.equal(cap.u.mod[8],4);assert.equal(A.pending(cap.u),1);
 });
+// Native dice visuals must not alter results or shorten the confirmation delay.
+function nativeDiceHarness(){
+ const src=fs.readFileSync('www/js/graphics-effects.js','utf8');
+ const block=src.slice(src.indexOf('    const DICE_ROLL_MS=3000;'),src.indexOf('    // Retain original selects'));
+ return new Function('pips','randomD6',block+'return {DICE_ROLL_MS,diceFaceValues,cubeMarkup,rollValues,scheduleDiceFinish};')([[],[4],[0,8],[0,4,8],[0,2,6,8],[0,2,4,6,8],[0,2,3,5,6,8]],()=>1);
+}
+test('Native D6 has six distinct faces, correct opposites and the actual result on top',()=>{
+ const f=nativeDiceHarness();
+ for(let n=1;n<=6;n++){
+  const v=f.diceFaceValues(n);assert.equal(v.top,n);assert.equal(new Set(Object.values(v)).size,6);
+  assert.equal(v.top+v.bottom,7);assert.equal(v.front+v.back,7);assert.equal(v.right+v.left,7);
+  const html=f.cubeMarkup(n);assert.equal((html.match(/data-face=/g)||[]).length,6);
+  assert.ok(html.includes('bc-dice-top" data-face="'+n+'"'));assert.equal((html.match(/<circle /g)||[]).length,21);
+ }
+});
+test('Native roll uses one outcome per input and preserves it when reopening',()=>{
+ const f=nativeDiceHarness();let calls=0;const rand=()=>++calls,inputs=[{count:2},{count:1},{count:2}];
+ const first=f.rollValues(inputs,null,rand);eq(first,[[1,2],[3],[4,5]]);assert.equal(calls,5);
+ assert.equal(f.rollValues(inputs,first,rand),first);assert.equal(calls,5);
+});
+test('Native roll schedules confirmation after 3000 ms, including reduced motion',()=>{
+ const f=nativeDiceHarness();let finish=null,delay=0,ready=false;
+ const token=f.scheduleDiceFinish({setTimeout(fn,ms){finish=fn;delay=ms;return 7}},()=>{ready=true});
+ assert.equal(token,7);assert.equal(delay,3000);assert.equal(ready,false);finish();assert.equal(ready,true);
+ const src=fs.readFileSync('www/js/graphics-effects.js','utf8'),css=fs.readFileSync('www/css/effects.css','utf8');
+ assert.ok(src.includes('use.hidden=true;use.disabled=true'));assert.ok(src.includes('timer=scheduleDiceFinish(window,finish)'));assert.ok(src.includes('busy=false;use.hidden=false;use.disabled=false'));
+ assert.ok(src.includes('window.clearTimeout(timer)'));assert.ok(src.includes('window.cancelAnimationFrame(frame)'));assert.ok(!src.includes('cell.innerHTML=face(randomD6())'));
+ assert.ok(css.includes('transform-style:preserve-3d'));assert.ok(css.includes('bcDiceSpin3d var(--bc-dice-duration,3000ms)'));assert.ok(css.includes('.is-rolling.is-reduced .bc-dice-flight'));
+});
 console.log('RULE TESTS: '+passed+' passed, '+failed+' failed');
 if(failed)process.exitCode=1;
