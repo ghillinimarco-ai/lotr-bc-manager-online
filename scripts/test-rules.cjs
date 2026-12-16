@@ -655,5 +655,17 @@ test('Approved illustrated navigation assets are cached and keep labels, state a
  assert.ok(render.includes('aria-label="${esc(l)}"'));assert.ok(nav.includes("gc.setAttribute('aria-label','Gestione BC')"));
  assert.ok(block.includes('grid-template-columns:repeat(2,minmax(0,1fr))'));
 });
+test('Fantasy overview and chronicle styling preserve existing data and tutorial targets',()=>{
+ const css=fs.readFileSync('www/css/tablet.css','utf8'),render=fs.readFileSync('www/js/render.js','utf8'),history=fs.readFileSync('www/js/post-battle.js','utf8');
+ const block=css.slice(css.indexOf('/* Campaign overview and chronicle:'));
+ assert.ok(render.includes('class="bc-overview-layout"'));assert.ok(render.includes('class="bc-history-layout"'));
+ assert.ok(block.includes('--bc-page-ac:var(--ac'));assert.ok(block.includes('--bc-page-secondary:var(--s'));
+ assert.ok(block.includes('.bc-overview-balances>.tile.big'));assert.ok(block.includes('.bc-balance-value[readonly]'));
+ assert.ok(block.includes('.bc-history-chart polyline'));assert.ok(block.includes('.bc-history-result.win'));assert.ok(block.includes('.bc-history-result.draw'));assert.ok(block.includes('.bc-history-result.loss'));
+ assert.ok(block.includes('.bc-history-events-heading'));assert.ok(block.includes('.bc-history-pager .btn'));
+ for(const marker of ['bc-overview-balances','bc-overview-actions','bc-overview-wanderers','data-balance','data-p="notes"'])assert.ok(render.includes(marker));
+ for(const marker of ['bc-history-stats','bc-history-chart','bcHistoryEvents','bcHistoryFilter','data-history-page','data-history-export'])assert.ok(history.includes(marker));
+ assert.ok(!block.includes('.tut-balloon'));assert.ok(!block.includes('.tut-scene'));assert.ok(!block.includes('.mdl'));
+});
 console.log('RULE TESTS: '+passed+' passed, '+failed+' failed');
 if(failed)process.exitCode=1;

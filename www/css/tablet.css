@@ -1539,3 +1539,174 @@ main#app > .bc-roster-grid > .card.add:focus-visible{outline:2px solid #ffdc80;o
 @media(max-height:500px) and (orientation:landscape){
  #bcAppHeader #nav{flex:0 1 min(52%,480px);grid-template-columns:repeat(4,minmax(0,1fr))}
 }
+
+/* Campaign overview and chronicle: complete the faction-aware fantasy theme.
+   Local palettes are resolved on the parent before overriding surface tokens.
+   Existing chart data, controls, responsive layouts and tutorial anchors remain. */
+main#app:has(> :is(.bc-overview-layout,.bc-history-layout)){
+ --bc-page-ac:var(--ac,#385c98);
+ --bc-page-secondary:var(--s,var(--ac,#385c98));
+ --bc-page-gold:#d6b66a;
+ --bc-page-ivory:#fff6dd;
+ --bc-page-ink:#111923;
+ --bc-page-panel:color-mix(in srgb,var(--bc-page-ac) 16%,#202832);
+ --bc-page-steel:color-mix(in srgb,var(--bc-page-ac) 25%,#a5aeb7);
+}
+main#app > :is(.bc-overview-layout,.bc-history-layout){
+ --tx:#f7f1e4;--mu:#c7cbd0;--bd:#85919c;
+ --bg:var(--bc-page-ink);--card:var(--bc-page-panel);
+ --ac:color-mix(in srgb,var(--bc-page-ac) 37%,#f0d7a0);
+ --s:color-mix(in srgb,var(--bc-page-secondary) 42%,#c2d5e5);
+ --on:#fff9ed;
+ color:var(--tx);color-scheme:dark;min-width:0;overflow-wrap:anywhere;
+}
+main#app > :is(.bc-overview-layout,.bc-history-layout) :is(.card,.tile,.hlc){
+ box-sizing:border-box;min-width:0;
+ background:radial-gradient(ellipse at 50% 0%,color-mix(in srgb,var(--bc-page-ac) 20%,#303b47),transparent 80%),linear-gradient(155deg,var(--bc-page-panel),#11161e);
+ border:1px solid var(--bc-page-gold);border-radius:14px;
+ box-shadow:inset 0 0 0 2px #151b22,0 5px 16px #0005;
+ padding:clamp(12px,1.5vw,20px);
+}
+main#app > :is(.bc-overview-layout,.bc-history-layout) .card{
+ margin-bottom:12px;
+}
+main#app > :is(.bc-overview-layout,.bc-history-layout) :is(.card h3,.hlc h4){
+ color:var(--bc-page-ivory);font:800 clamp(17px,2vw,24px)/1.25 Georgia,"Times New Roman",serif;
+ letter-spacing:.02em;overflow-wrap:anywhere;gap:8px;
+ margin:0 0 12px;padding:0 0 9px;border-bottom:1px solid #d6b66a66;
+}
+main#app > :is(.bc-overview-layout,.bc-history-layout) :is(.btn,button.btn){
+ box-sizing:border-box;max-width:100%;min-height:38px;padding:9px 13px;
+ border:1px solid var(--bc-page-steel);border-radius:8px;color:#fff9ed;
+ background:linear-gradient(180deg,color-mix(in srgb,var(--bc-page-ac) 22%,#354353),#202936);
+ box-shadow:0 3px 0 #090e15;font-weight:700;line-height:1.3;white-space:normal;
+}
+main#app > :is(.bc-overview-layout,.bc-history-layout) .btn.pri{
+ color:#271d0b;border-color:#fff1bc;
+ background:linear-gradient(180deg,#fff1bc,#e4c16d 55%,#b58a37);
+ box-shadow:0 4px 0 #79591f;font-family:Georgia,"Times New Roman",serif;font-weight:800;
+}
+main#app > :is(.bc-overview-layout,.bc-history-layout) .btn:disabled{opacity:.5;box-shadow:none}
+main#app > :is(.bc-overview-layout,.bc-history-layout) :is(select,textarea,input:not([type=file]):not([type=hidden]):not([type=checkbox]):not([type=radio])){
+ min-width:0;max-width:100%;border:1px solid var(--bc-page-steel);border-radius:8px;
+ color:var(--tx);background:var(--bc-page-ink);padding:8px;
+}
+main#app > :is(.bc-overview-layout,.bc-history-layout) :is(button,input,select,textarea,summary):focus-visible{outline:2px solid #ffdc80;outline-offset:3px}
+main#app > :is(.bc-overview-layout,.bc-history-layout) .ro{border-color:#85919c66;min-width:0}
+main#app > :is(.bc-overview-layout,.bc-history-layout) details:not(.bc-history-events){border-color:#85919c66}
+main#app > :is(.bc-overview-layout,.bc-history-layout) details>summary{color:#f1d48d;font-weight:700;font-size:clamp(13px,1.4vw,16px)}
+main#app > :is(.bc-overview-layout,.bc-history-layout) .mu{color:var(--mu)}
+main#app > :is(.bc-overview-layout,.bc-history-layout) .warn{background:linear-gradient(155deg,#45351e,#201b18);border-color:#e4b55c;color:#fff4d8}
+main#app > :is(.bc-overview-layout,.bc-history-layout) .warn :is(p,summary){color:#fff4d8}
+/* Overview — preserve the existing faction heraldry and its decorative trim. */
+main#app > .bc-overview-layout .ban{
+ border:2px solid var(--bc-page-gold);border-radius:17px;
+ box-shadow:inset 0 0 0 2px #101720,0 7px 20px #0006;
+}
+main#app > .bc-overview-layout .ban:not(.t-on){
+ background:radial-gradient(ellipse at 30% 0%,color-mix(in srgb,var(--bc-page-ac) 45%,#344451),transparent 80%),linear-gradient(150deg,var(--bc-page-panel),#11161e);
+}
+main#app > .bc-overview-layout .ban .ttl{font-family:Georgia,"Times New Roman",serif;color:#fff6dd;text-shadow:0 2px 3px #000}
+main#app > .bc-overview-layout .ban .kick{color:#f6dfa7;opacity:1;text-shadow:0 1px 3px #000}
+main#app > .bc-overview-layout .ban .bt select{color:#fff9ed;background:#111923;border-color:#d6b66a99}
+main#app > .bc-overview-layout .ban option{color:#fff9ed;background:#111923}
+main#app > .bc-overview-layout .ban .cbt .btn{min-height:30px;padding:5px 8px;font-size:12px}
+main#app > .bc-overview-layout .bc-overview-balances{margin-bottom:12px}
+main#app > .bc-overview-layout .bc-overview-balances>.tile{
+ justify-content:center;padding:clamp(7px,1.4vw,16px);min-height:clamp(92px,12vw,160px);
+ border:1px solid var(--bc-page-steel);border-radius:13px;
+}
+main#app > .bc-overview-layout .bc-overview-balances>.tile.big{
+ border:3px double var(--bc-page-gold);
+ background:radial-gradient(ellipse at 50% 5%,color-mix(in srgb,var(--bc-page-ac) 45%,#46515b),transparent 90%),linear-gradient(155deg,var(--bc-page-panel),#11161e);
+}
+main#app > .bc-overview-layout .bc-overview-balances>.tile small{
+ color:#e7d8b6;font:700 clamp(10px,1.5vw,15px)/1.2 Georgia,"Times New Roman",serif;
+ text-transform:uppercase;letter-spacing:.025em;min-height:2em;
+}
+main#app > .bc-overview-layout .bc-overview-balances>.tile .n,
+main#app > .bc-overview-layout .bc-overview-balances>.tile .bc-balance-value{
+ color:var(--bc-page-ivory);font:800 clamp(25px,5vw,49px)/1.15 Georgia,"Times New Roman",serif;
+ font-variant-numeric:tabular-nums;text-shadow:0 2px 3px #000;
+}
+main#app > .bc-overview-layout .bc-overview-balances>.tile em{color:var(--mu)}
+main#app > .bc-overview-layout .bc-overview-balances>.bc-balance-infl{border-color:var(--ac)}
+main#app > .bc-overview-layout .bc-overview-balances>.bc-balance-oro{border-color:var(--bc-page-gold)}
+main#app > .bc-overview-layout .bc-balance-oro .bc-balance-value{color:#f1d48d}
+main#app > .bc-overview-layout .bc-overview-balances .bc-balance-value[readonly]{border:0;background:transparent;padding:2px 0}
+main#app > .bc-overview-layout .bc-overview-balances .bc-balance-value:not([readonly]){border:1px solid var(--bc-page-steel);background:var(--bc-page-ink);padding:2px 0}
+main#app > .bc-overview-layout .bc-balance-controls .btn{min-height:32px;padding:3px;font-size:16px}
+main#app > .bc-overview-layout .bc-overview-actions .bc-summary-tile{border-color:var(--bc-page-gold)}
+main#app > .bc-overview-layout .bc-overview-actions .bc-summary-tile small{
+ color:#f1d48d;font-family:Georgia,"Times New Roman",serif;
+ border-bottom:1px solid #d6b66a66;padding-bottom:8px;
+}
+main#app > .bc-overview-layout .bc-rank-names{color:var(--bc-page-ivory)}
+main#app > .bc-overview-layout .bc-rank-names span{color:var(--mu)}
+main#app > .bc-overview-layout .bc-summary-tile .n{color:#f1d48d;font-family:Georgia,"Times New Roman",serif}
+main#app > .bc-overview-layout .bc-overview-wanderers{margin-bottom:12px}
+main#app > .bc-overview-layout .hlc .ic{background:var(--bc-page-ink);border:1px solid var(--bc-page-gold);color:#fff9ed}
+main#app > .bc-overview-layout .wb{color:#d8cba9}
+main#app > .bc-overview-layout .chips span{background:var(--bc-page-ink);color:var(--tx);border-color:#85919c88}
+main#app > .bc-overview-layout .bc-wanderer-buy{width:100%;margin-top:10px}
+main#app > .bc-overview-layout .dn{--overview-ring-size:var(--overview-donut,130px);position:relative;gap:clamp(12px,2vw,24px)}
+main#app > .bc-overview-layout .dn .donut{width:var(--overview-ring-size);height:var(--overview-ring-size);background:radial-gradient(circle,#111923 45%,#34404d 70%,transparent 71%);border-radius:50%}
+main#app > .bc-overview-layout .dn .dc{left:clamp(12px,1.5vw,20px);top:clamp(12px,1.5vw,20px);width:var(--overview-ring-size);height:var(--overview-ring-size)}
+main#app > .bc-overview-layout .dc b{color:var(--bc-page-ivory);font-family:Georgia,"Times New Roman",serif}
+main#app > .bc-overview-layout .dl{min-width:min(100%,170px)}
+main#app > .bc-overview-layout .lgr em,main#app > .bc-overview-layout .pts{color:#f1d48d}
+main#app > .bc-overview-layout .av{color:var(--bc-page-ivory);border-color:var(--bc-page-gold)}
+main#app > .bc-overview-layout .scroll{color:var(--tx);background:repeating-linear-gradient(transparent 0 23px,#85919c44 23px 24px),var(--bc-page-ink);background-attachment:local}
+main#app > .bc-overview-layout .scroll::placeholder{color:#aab4bf}
+/* Chronicle — readable statistics, chart, event accordion and battle records. */
+main#app > .bc-history-layout .bc-history-stats{gap:clamp(6px,1.3vw,16px)}
+main#app > .bc-history-layout .bc-history-stats>div{
+ min-width:0;padding:clamp(9px,1.6vw,18px) 4px;
+ border:1px solid var(--bc-page-steel);border-radius:10px;
+ background:linear-gradient(155deg,color-mix(in srgb,var(--bc-page-ac) 15%,#27323b),#111923);
+ box-shadow:inset 0 0 0 1px #ffffff10;
+}
+main#app > .bc-history-layout .bc-history-stats small{color:#e7d8b6;font:700 clamp(11px,1.4vw,15px)/1.25 Georgia,"Times New Roman",serif}
+main#app > .bc-history-layout .bc-history-stats b{color:var(--bc-page-ivory);font:800 clamp(25px,4vw,42px)/1.35 Georgia,"Times New Roman",serif}
+main#app > .bc-history-layout .bc-history-stats>div:nth-child(2) b{color:#9edcb4}
+main#app > .bc-history-layout .bc-history-stats>div:nth-child(3) b{color:#f1d48d}
+main#app > .bc-history-layout .bc-history-stats>div:nth-child(4) b{color:#ffaaa2}
+main#app > .bc-history-layout .bc-history-chart{
+ color:var(--ac);box-sizing:border-box;padding:8px;
+ background:repeating-linear-gradient(0deg,#85919c20 0 1px,transparent 1px 25%),radial-gradient(ellipse at 50% 0%,color-mix(in srgb,var(--bc-page-ac) 20%,#26323f),#111923);
+ border:1px solid var(--bc-page-steel);border-radius:10px;
+}
+main#app > .bc-history-layout .bc-history-chart polyline{stroke-linecap:round;stroke-linejoin:round}
+main#app > .bc-history-layout .bc-history-chart circle{stroke:#f1d48d;stroke-width:.7}
+main#app > .bc-history-layout .bc-history-range{color:#d8cba9;flex-wrap:wrap}
+main#app > .bc-history-layout .bc-history-events-heading{
+ color:var(--bc-page-ivory);font:800 clamp(17px,2vw,23px)/1.25 Georgia,"Times New Roman",serif;
+}
+main#app > .bc-history-layout .bc-history-event-count{color:#f1d48d;font-family:system-ui,sans-serif}
+main#app > .bc-history-layout .bc-history-events-arrow{color:#f1d48d}
+main#app > .bc-history-layout .bc-history-event{padding:10px 12px;margin:8px 0;border:1px solid #85919c66;border-left:3px solid var(--bc-page-gold);border-radius:8px;background:var(--bc-page-ink)}
+main#app > .bc-history-layout .bc-history-event b{color:#f1d48d}
+main#app > .bc-history-layout .bc-history-toolbar h3{margin:0;padding:0;border:0}
+main#app > .bc-history-layout .bc-history-toolbar select{min-height:40px}
+main#app > .bc-history-layout .bc-history-battle-grid .card{margin:0}
+main#app > .bc-history-layout .bc-history-head{flex-wrap:wrap;border-bottom:1px solid #d6b66a66;padding-bottom:8px}
+main#app > .bc-history-layout .bc-history-head h3{margin:4px 0 0;padding:0;border:0;font-size:clamp(17px,1.8vw,22px)}
+main#app > .bc-history-layout .bc-history-head>div{flex:1 1 130px}
+main#app > .bc-history-layout .bc-history-result{display:inline-block;max-width:100%;padding:5px 9px;border:1px solid currentColor;border-radius:6px;line-height:1.2;text-align:center;overflow-wrap:anywhere}
+main#app > .bc-history-layout .bc-history-result.win{color:#9edcb4;background:#15372c}
+main#app > .bc-history-layout .bc-history-result.draw{color:#f1d48d;background:#40351d}
+main#app > .bc-history-layout .bc-history-result.loss{color:#ffaaa2;background:#482528}
+main#app > .bc-history-layout .bc-history-score{
+ color:var(--bc-page-ivory);font:800 clamp(27px,4vw,40px)/1.2 Georgia,"Times New Roman",serif;
+ text-align:center;background:var(--bc-page-ink);border:1px solid #d6b66a66;border-radius:8px;padding:8px;
+}
+main#app > .bc-history-layout .bc-history-pager{flex-wrap:wrap}
+main#app > .bc-history-layout .bc-history-pager .btn{min-height:44px}
+main#app > .bc-history-layout .bc-history-pager span{color:#d8cba9}
+@media(max-width:420px){
+ main#app > .bc-history-layout .bc-history-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+ main#app > .bc-history-layout .bc-history-toolbar{grid-template-columns:auto minmax(0,1fr)}
+ main#app > .bc-history-layout .bc-history-toolbar h3{grid-column:1/-1}
+ main#app > .bc-overview-layout .bc-overview-balances>.tile{padding:7px 4px}
+ main#app > .bc-overview-layout .bc-overview-balances>.tile .bc-balance-value{font-size:clamp(23px,7vw,32px)}
+}
