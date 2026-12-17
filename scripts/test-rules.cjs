@@ -798,5 +798,13 @@ test('Operational modal field pairs are centered and labels retain their associa
  assert.ok(post.includes('class="two bc-dialog-dice-pair"'));
  assert.ok(post.includes('for="bcScenarioTable"')&&post.includes('for="bcScenarioRoll"'));
 });
+test('Standalone advancement and dialog actions remain horizontally centered',()=>{
+ const css=fs.readFileSync('www/css/tablet.css','utf8'),adv=fs.readFileSync('www/js/advancement.js','utf8');
+ assert.ok(css.includes('.mdl > .mb > .btn:is(.pri,:only-of-type):not(.advo):not([hidden])'));
+ assert.ok(css.includes('#bcTroopModal > .mb > .bc-troop-option > .btn:not([hidden])'));
+ assert.ok(css.includes('display:block;margin-inline:auto;max-width:100%'));
+ assert.ok(css.includes('width:fit-content;min-height:44px;text-align:center;white-space:normal'));
+ assert.ok(adv.includes('Migliora Courage e Intelligence'));
+});
 console.log('RULE TESTS: '+passed+' passed, '+failed+' failed');
 if(failed)process.exitCode=1;
