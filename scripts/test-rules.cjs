@@ -111,7 +111,7 @@ test('Tutorial repeated session starts fresh',()=>{let h=demoHarness();h.sandbox
 load('www/js/tutorial-chapters.js');
 const chapters=ctx.BCTutorialChapters;
 test('Tutorial catalogue contains seven distinct chapters',()=>{assert.equal(chapters.length,7);assert.equal(new Set(chapters.map(c=>c.id)).size,7)});
-test('Tutorial chapter numbering and version',()=>{chapters.forEach((c,i)=>{assert.equal(c.number,i+1);assert.equal(c.version,({"company":7,"characters":5,"battle":3,"aftermath":5,"advancement":3,"recruitment":4,"campaign":2})[c.id]||1);assert.ok(c.title&&c.description)})});
+test('Tutorial chapter numbering and version',()=>{chapters.forEach((c,i)=>{assert.equal(c.number,i+1);assert.equal(c.version,({"company":8,"characters":5,"battle":3,"aftermath":5,"advancement":3,"recruitment":4,"campaign":2})[c.id]||1);assert.ok(c.title&&c.description)})});
 test('Only migrated chapters can be started',()=>eq(chapters.filter(c=>c.ready).map(c=>c.id),['company','characters','battle','aftermath','advancement','recruitment','campaign']));
 load('www/js/tutorial-fixtures.js');
 const fixtureUnit=()=>({model:'',name:'',g:{bw:Array(6).fill(''),aw:[]},xp:0});
@@ -863,6 +863,35 @@ test('Illustrated navigation uses the same inactive filter and full-color select
  assert.ok(!css.includes("#bcAppHeader #nav>button[data-tab=\"sum\"]:not(.on)::before{filter:saturate(.32) brightness(.98)}"));
  assert.ok(nav.includes("gc.classList.toggle('on',!!on)"));
  assert.ok(menu.includes("root.id='bcTutorialMenu'")&&menu.includes('overlay.remove()'));
+});
+test('Chapter one guides the real army name field immediately after faction selection in both modes',()=>{
+ for(const steps of [ctx.BCTutorialLessons.company,ctx.BCTutorialFullLesson('company')]){
+  const i=steps.findIndex(s=>s.task==='renameArmy'),s=steps[i];
+  assert.ok(i>0);assert.equal(steps[i-1].task,'faction');assert.equal(steps[i+1].title,'Rating totale');
+  assert.equal(s.sel,'#aname');assert.equal(s.advance,'action');assert.equal(ctx.BCTutorialIsCheckpoint(s),true);
+  const state={open:true,step:s,armed:true};
+  for(const eventType of ['focusin','input','change','keydown'])assert.equal(guard.allowed({...state,eventType},target('#aname')),true);
+  assert.equal(guard.allowed(state,target('#asel')),false);assert.equal(guard.allowed(state,target('[data-act="new"]')),false);
+  assert.equal(guard.allowed({...state,armed:false},target('#aname')),false);
+ }
+ const src=fs.readFileSync('www/js/tutorial.js','utf8');
+ assert.ok(src.includes("if(activeChapter&&st.task==='renameArmy')taskBase=army().name;"));
+ assert.ok(src.includes("st.task==='renameArmy'?!!army().name.trim()&&army().name!==taskBase:"));
+ assert.ok(src.includes("e.target.value=army().name;"));
+ assert.ok(src.includes("e.preventDefault();e.stopImmediatePropagation();e.target.blur();return;"));
+});
+test('Production tutorial sandbox restores the demonstration army name on rewind and protects the real name',()=>{
+ const source=fs.readFileSync('www/js/tutorial-sandbox.js','utf8');
+ const real={cur:'real',list:[{id:'real',name:'Armata reale',data:{bc:'Minas_Tirith'}}]};
+ const x=vm.createContext({DB:real,S:real.list[0].data,tab:'sum',pend:'',mo:false,mc:false,mb:false,OP:{},BX:new Set(),save:()=>true,uid:()=>'demo',fresh:()=>({bc:''})});
+ x.window=x;vm.runInContext('function army(){return DB.list[0]}',x);vm.runInContext(source,x);
+ const box=x.BCTutorialSandbox;assert.equal(box.enter(),true);
+ const snap=box.checkpoint();assert.equal(snap.armyName,'Armata dimostrativa');
+ x.DB.list[0].name='Guardia di Ithilien';assert.equal(box.checkpoint().armyName,'Guardia di Ithilien');
+ assert.equal(box.rewind(snap),true);assert.equal(x.DB.list[0].name,'Armata dimostrativa');
+ x.DB.list[0].name='Nuovo nome';box.rewind({data:{bc:'Fiefdoms'},tab:'sum',op:{},bx:[]});
+ assert.equal(x.DB.list[0].name,'Nuovo nome');
+ assert.equal(box.exit(),true);assert.equal(x.DB,real);assert.equal(real.list[0].name,'Armata reale');
 });
 console.log('RULE TESTS: '+passed+' passed, '+failed+' failed');
 if(failed)process.exitCode=1;
