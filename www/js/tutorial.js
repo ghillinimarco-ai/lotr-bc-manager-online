@@ -1589,6 +1589,7 @@
       }
       if(activeChapter&&BCTutorialIsCheckpoint(st)&&chapterCheckpoints){var snap=BCTutorialSandbox.checkpoint();if(snap)chapterCheckpoints.remember(i,snap);}
       if(activeChapter&&st.task==='rename')taskBase=S.t[0]?.name;
+      if(activeChapter&&st.task==='renameArmy')taskBase=army().name;
       if(activeChapter&&st.task==='battleEnd')taskBase=!!S.tm?.run;
       if(activeChapter&&st.task==='recApply')taskBase=BCRecruitment.count(S);
       if(activeChapter&&st.task==='advPath')taskBase={heroes:S.h.filter(u=>u.model).length,troops:S.t.filter(u=>u.model).length};
@@ -1718,6 +1719,16 @@ document.addEventListener('visibilitychange',function(){
       window.addEventListener(type,function(e){
         if(tutorialEventAllowed(e)){
           var st=STEPS[window.__tutStep];
+          // Commit the real name field on Enter; reject empty names before the app's change handler.
+          if(activeChapter&&st?.task==='renameArmy'&&taskArmed&&e.target.id==='aname'){
+            if(type==='change'&&!e.target.value.trim()){
+              e.target.value=army().name;
+              e.stopImmediatePropagation();return;
+            }
+            if(type==='keydown'&&e.key==='Enter'&&!e.isComposing&&e.keyCode!==229){
+              e.preventDefault();e.stopImmediatePropagation();e.target.blur();return;
+            }
+          }
           if(activeChapter&&st?.task&&['pointerdown','mousedown','touchstart','focusin','click','keydown'].includes(type)&&(e.target.closest?.(st.sel)||e.target.closest?.('.bc-roll-picker')?.querySelector('select.bc-roll-native')?.matches(st.sel))&&!e.target.closest('.tut-scene,.tut-ov')&&(!e.target.closest('.mdl')||st.dialogStep)){
             popHidden=true;
             if(spotEls?.scene){spotEls.scene.style.pointerEvents='none';if(spotEls.scene.classList.contains('tut-dialog-scene')){clearTailTimers(spotEls.balloon);spotEls.scene.remove();}else fadeOutRemove(spotEls.scene,OUT_MS);spotEls.scene=null;spotEls.balloon=null;spotEls.mascot=null;}
@@ -1784,6 +1795,7 @@ document.addEventListener('visibilitychange',function(){
           var done=st.task==='faction'?!!S.bc&&S.t.some(u=>u.model)&&!document.querySelector('.mdl'):
             st.task==='command'?S.h.some(u=>u.rank==='Leader')&&S.h.filter(u=>u.rank==='Sargente'||u.rank==='Sergeant').length>=2&&!document.querySelector('.mdl'):
             st.task==='rename'?!!S.t[0]?.name&&S.t[0].name!==taskBase:
+            st.task==='renameArmy'?!!army().name.trim()&&army().name!==taskBase:
             st.task==='battleStart'?!!document.querySelector('#advOpp'):
             st.task==='battleRating'?!!document.querySelector('#advMdl [data-a="o:rr"]'):
             st.task==='battleAdvantage'?!!document.querySelector('#bcScenarioSelect'):
