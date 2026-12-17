@@ -180,10 +180,11 @@ function buildPdf(assets={photos:new Map(),emblem:''}){
  const EX=extras();if(hs.length||EX.h.length){np('Eroi');hs.forEach(h=>card(h,true));EX.h.forEach(xcard)}
  if(ts.length||EX.t.length){np('Truppe');ts.forEach(t=>card(t,false));EX.t.forEach(xcard)}
  // ---- assemblaggio
+ const assemble=(packed=[])=>{
  const imgs=[...JC.values()].filter(Boolean),objs=[],A=s=>s;
  objs[1]=['<< /Type /Catalog /Pages 2 0 R >>'];
  const nImg=imgs.length,base=8+nImg;imgs.forEach((im,i)=>{objs[8+i]=[`<< /Type /XObject /Subtype /Image /Width ${im.w} /Height ${im.h} /ColorSpace /${im.c===1?'DeviceGray':'DeviceRGB'} /BitsPerComponent 8 /Filter /DCTDecode /Length ${im.b.length} >>\nstream\n`,im.b,'\nendstream']});
- const kids=[];pages.forEach((p,i)=>{const cn=base+i*2,pn=cn+1,cs=p.c.join('\n');objs[cn]=[`<< /Length ${cs.length} >>\nstream\n${cs}\nendstream`];
+ const kids=[];pages.forEach((p,i)=>{const cn=base+i*2,pn=cn+1,cs=p.c.join('\n'),z=packed[i];objs[cn]=z&&z.length<cs.length?[`<< /Filter /FlateDecode /Length ${z.length} >>\nstream\n`,z,'\nendstream']:[`<< /Length ${cs.length} >>\nstream\n${cs}\nendstream`];
   objs[pn]=[`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${PW} ${PH}] /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R /F4 6 0 R /F5 7 0 R >> /XObject << ${[...p.im].map(n=>`/${n} ${8+imgs.findIndex(m=>m.n===n)} 0 R`).join(' ')} >> >> /Contents ${cn} 0 R >>`];kids.push(pn+' 0 R')});
  objs[2]=[`<< /Type /Pages /Kids [${kids.join(' ')}] /Count ${pages.length} >>`];
  objs[3]=['<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>'];objs[4]=['<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>'];objs[5]=['<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Oblique /Encoding /WinAnsiEncoding >>'];
@@ -191,12 +192,24 @@ function buildPdf(assets={photos:new Map(),emblem:''}){
  const out=[],offs=[];let len=0;const push=b=>{if(typeof b==='string'){const u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i)&255;b=u}out.push(b);len+=b.length};
  push('%PDF-1.4\n%\xE2\xE3\xCF\xD3\n');for(let i=1;i<objs.length;i++){offs[i]=len;push(`${i} 0 obj\n`);objs[i].forEach(push);push('\nendobj\n')}
  const xo=len;push(`xref\n0 ${objs.length}\n0000000000 65535 f \n`+offs.slice(1).map(o=>String(o).padStart(10,'0')+' 00000 n \n').join('')+`trailer\n<< /Size ${objs.length} /Root 1 0 R >>\nstartxref\n${xo}\n%%EOF`);
- const res=new Uint8Array(len);let p=0;out.forEach(b=>{res.set(b,p);p+=b.length});return res}
+ const res=new Uint8Array(len);let p=0;out.forEach(b=>{res.set(b,p);p+=b.length});return res};
+ // The standard PDF Flate filter keeps vector artwork compact. Older WebViews
+ // still export the same valid, uncompressed document.
+ if(assets.compress&&typeof CompressionStream==='function'){
+  const streams=pages.map(async p=>{
+   const s=p.c.join('\n'),raw=Uint8Array.from(s,c=>c.charCodeAt(0)&255);
+   const stream=new Blob([raw]).stream().pipeThrough(new CompressionStream('deflate'));
+   return new Uint8Array(await new Response(stream).arrayBuffer());
+  });
+  return Promise.all(streams).then(assemble,()=>assemble());
+ }
+ return assemble();
+}
 let pdfBusy=false;
 async function doPdf(){
  if(pdfBusy)return;pdfBusy=true;
 
-    let bytes;
+    let bytes,fn;
 
     try{
 
@@ -204,7 +217,8 @@ async function doPdf(){
         checkPortableImages(data);
         const assets=await preparePdfAssets(data);
         if(S!==data||army()!==selected)throw Error('Compagnia cambiata durante l’esportazione');
-        bytes=buildPdf(assets);
+        fn=`armata-${slug(selected.name)}.pdf`;
+        bytes=await buildPdf({...assets,compress:true});
 
     }catch(e){
 
@@ -220,7 +234,6 @@ async function doPdf(){
         JC.clear();pdfBusy=false;
     }
 
- const fn=`armata-${slug(army().name)}.pdf`;
 
 /* ANDROID NATIVE PDF EXPORT */
 
