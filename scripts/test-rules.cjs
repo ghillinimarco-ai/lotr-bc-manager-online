@@ -806,5 +806,53 @@ test('Standalone advancement and dialog actions remain horizontally centered',()
  assert.ok(css.includes('width:fit-content;min-height:44px;text-align:center;white-space:normal'));
  assert.ok(adv.includes('Migliora Courage e Intelligence'));
 });
+// Load the real promotion mapping and equipment validator in an isolated context.
+test('Mounted promotion loadouts are derived from faction rules without duplicating profiles',()=>{
+ const source=fs.readFileSync('www/js/company-init.js','utf8');
+ const start=source.indexOf('/* Step 15A — profile-based Wargear options'),end=source.indexOf('/* Step 15B — company composition.',start);
+ assert.ok(start>=0&&end>start);
+ const sourceBW=JSON.parse(source.match(/var BW=(\{[^\r\n]*\});?/)[1]);
+ const x=vm.createContext({});x.window=x;
+ vm.runInContext(fs.readFileSync('www/js/database.js','utf8')+';window.D=D;',x);
+ x.D.bwbase=Object.fromEntries(Object.entries(sourceBW).map(([m,g])=>[m,g.split('|').filter(Boolean)]));
+ vm.runInContext(fs.readFileSync('www/js/advancement-promotions.js','utf8'),x);
+ vm.runInContext(source.slice(start,end),x);
+ const legal=x.BCLegality,advSrc=fs.readFileSync('www/js/advancement.js','utf8');
+ const advCode=advSrc.slice(advSrc.indexOf('    function troopGear('),advSrc.indexOf('    function finishTroop('))+advSrc.slice(advSrc.indexOf('    function troopPromotionPreview('),advSrc.indexOf('    // No reroll:'));
+ const profiles=Object.keys(x.D.profiles).length;
+ for(const [bc,model,mount] of [['Fiefdoms','Knight of Dol Amroth','Armoured Horse'],['Rohan','Rohan Royal Guard','Horse'],['Rohan','Rohan Outrider','Horse'],['Paths_of_the_Druadan','Rohan Outrider','Horse']]){
+  const base=x.D.bwbase[model].slice(),foot={model,g:{bw:base.slice(),aw:[]}},state={bc,h:[],t:[foot]};
+  const api=new Function('S','D','TS','BCPromotionData',advCode+'return {getTroopPromotions,troopPromotionPreview};')(state,x.D,{bw:[null,6],aw:[null,6]},x.BCPromotionData);
+  const promotion=api.getTroopPromotions(foot).options.find(p=>p.granted.includes(mount));
+  assert.ok(promotion,bc+' '+model);const mounted=api.troopPromotionPreview(foot,promotion);
+  assert.equal(mounted.model,model);assert.ok(mounted.g.bw.includes(mount));assert.equal(mounted.g.aw.includes(mount),false);
+  assert.equal(legal.warnings(state,mounted,false).length,0);assert.equal(legal.warnings(state,foot,false).length,0);
+  assert.equal(legal.warnings(state,mounted,true).length,0);
+  assert.equal(legal.profileLabel(state,foot),model);assert.equal(legal.profileLabel(state,mounted),model+' on '+mount);
+  assert.equal(api.getTroopPromotions(mounted).options.some(p=>p.granted.includes(mount)),false);
+  const restored=JSON.parse(JSON.stringify(mounted));assert.equal(legal.profileLabel(state,restored),model+' on '+mount);
+  const rebuilt={model,g:{bw:base,aw:[mount]}};assert.equal(legal.warnings(state,rebuilt,false).length,0);
+  assert.equal(legal.isPromotionMount(state,rebuilt,mount),true);assert.equal(legal.profileLabel(state,rebuilt),model+' on '+mount);
+  assert.ok(legal.options(state,foot,false,'aw',0).includes(mount));
+  assert.ok(legal.warnings(state,{model,g:{bw:base,aw:[mount,mount]}},false).length>0);
+  assert.ok(legal.warnings(state,{model,g:{bw:base,aw:[mount,'War Camel']}},false).length>0);
+  assert.equal(legal.isPromotionMount({bc:'Minas_Tirith'},foot,mount),false);
+  assert.equal(L.isCavalry(foot),false);assert.equal(L.isCavalry(mounted),true);
+  assert.ok(L.replacement({bc,h:[],t:[foot]},foot,mounted).some(v=>v.key==='cavalry'));
+  const r=new Function('D','S','window',fs.readFileSync('www/js/rating.js','utf8')+';return troop;')(x.D,state,x);
+  foot.g.eq=[];mounted.g.eq=[];rebuilt.g.eq=[];
+  assert.equal(r(mounted).c.rating-r(foot).c.rating,x.D.wg.base[mount]);
+  assert.equal(r(rebuilt).c.rating,r(mounted).c.rating);
+ }
+ assert.equal(Object.keys(x.D.profiles).length,profiles);
+ assert.equal(legal.profileLabel({bc:'Minas_Tirith'},{model:'Knight of Minas Tirith',g:{bw:['Horse'],aw:[]}}),'Knight of Minas Tirith');
+ assert.equal(legal.isPromotionMount({bc:'Fiefdoms'},{model:'Clansman of Lamedon'},'Armoured Horse'),false);
+});
+test('Mounted display names never replace canonical saved profile IDs',()=>{
+ const cards=fs.readFileSync('www/js/cards.js','utf8'),battle=fs.readFileSync('www/js/battle.js','utf8'),pdf=fs.readFileSync('www/js/pdf.js','utf8'),adv=fs.readFileSync('www/js/advancement.js','utf8');
+ assert.ok(cards.includes('bcProfileSelect('));assert.ok(cards.includes('esc(bcProfileLabel(t)'));assert.ok(cards.includes('esc(bcProfileLabel(h)'));
+ assert.ok(battle.includes('type:bcProfileLabel(u)'));assert.ok(pdf.includes('chip(bcProfileLabel(u)'));
+ assert.ok(adv.includes('hero.g[key] = values;'));assert.ok(adv.includes('unit.model = option.model;'));
+});
 console.log('RULE TESTS: '+passed+' passed, '+failed+' failed');
 if(failed)process.exitCode=1;
