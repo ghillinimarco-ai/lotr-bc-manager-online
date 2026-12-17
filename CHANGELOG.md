@@ -17,6 +17,8 @@ il numero di esecuzione del workflow Build APK.
 
 ## [Unreleased]
 
+- Apply the overview navigation artwork's existing muted saturation and brightness to every inactive illustrated navigation button. Restore original colors for the selected page and while the tutorial chapter picker is open. Retain the selected outline and warning indicator.
+
 - Derive legal mounted loadouts from faction promotion rules for Knight of Dol Amroth, Rohan Royal Guard and Rohan Outrider (including Paths of the Druadan). Keep canonical profile identifiers and granted base gear unchanged; show mounted names in roster, battle, PDF and promotion messages. Recognize authorized personal mount options at the existing base price even if reconstructed in an additional slot. Retain the cavalry-limit check and reject unrelated or duplicated mounts. Existing mounted saves require no migration. Add regression tests.
 
 - Center standalone dialog actions and troop advancement confirmation buttons, including stat-improvement and promotion choices. Preserve full-width actions, close controls and long-label readability.
