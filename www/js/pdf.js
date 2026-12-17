@@ -43,7 +43,7 @@ async function preparePdfAssets(data){
  return {photos,emblem};
 }
 function buildPdf(assets={photos:new Map(),emblem:''}){
- const c1=pdfColor(S.c1,'#1d5a8f'),th=(D.themes||{})[S.bc],accent=dk(c1,.73),INK='#101923',PANEL='#1b2835',PAPER='#f3f0e7',GOLD='#d6b66a',EDGE='#8b6c36',IVORY='#fff6df',MUTED='#bfcbd4',TX='#192633',pages=[],title=String(army().name||'Battle Company');let pg,cy,section;JC.clear();
+ const c1=pdfColor(S.c1,'#1d5a8f'),th=(D.themes||{})[S.bc],accent=dk(c1,Math.min(.73,.31/Math.max(.001,hx(c1).reduce((n,v,i)=>n+v*[.299,.587,.114][i],0)))),INK='#101923',PANEL='#1b2835',PAPER='#f3f0e7',GOLD='#d6b66a',EDGE='#8b6c36',IVORY='#fff6df',MUTED='#bfcbd4',TX='#192633',pages=[],title=String(army().name||'Battle Company');let pg,cy,section;JC.clear();
  const E=s=>pg.c.push(s),rg=h=>hx(h).map(v=>v.toFixed(3)).join(' '),Y=t=>(PH-t).toFixed(2),P=(x,t)=>x.toFixed(2)+' '+Y(t);
  const paint=(path,f,s,lw=.6)=>E((f?rg(f)+' rg ':'')+(s?rg(s)+' RG '+lw+' w ':'')+path+' '+(f&&s?'B':f?'f':'S'));
  const rect=(x,t,w,h,f,s,lw)=>paint(P(x,t+h)+' '+w.toFixed(2)+' '+h.toFixed(2)+' re',f,s,lw);
@@ -144,7 +144,7 @@ function buildPdf(assets={photos:new Map(),emblem:''}){
  };
  const xcard=e=>{const w=e.kind==='Wanderer',st=S.ex?.[e.key]||{},miss=!!(e.miss||e.hmiss),items=(e.info||[]).filter(a=>a[1]).slice();
   if(st.g?.inj?.some(Boolean))items.push(['Infortuni',st.g.inj.filter(Boolean).join(', ')]);
-  drawCard({name:e.name,meta:(w?'Wanderer':'Creatura di '+e.owner)+(miss?' · SALTA PROSSIMA PARTITA':''),points:e.temp?'temporaneo':w?'+70 pt':'Inclusa',img:st.img,stats:e.stats,mfw:w?e.mfw:null,note:(e.star?'Coraggio uguale a quello dell’eroe · ':'')+'Non guadagna XP',items:statusRows({...st,miss},items),miss});
+  drawCard({name:e.name,meta:(w?'Wanderer':'Creatura di '+e.owner)+(miss?' · SALTA PROSSIMA PARTITA':''),points:e.temp?'temporaneo':w?(miss?'0 pt':'+70 pt'):'Inclusa',img:st.img,stats:e.stats,mfw:w?e.mfw:null,note:(e.star?'Coraggio uguale a quello dell’eroe · ':'')+'Non guadagna XP',items:statusRows({...st,miss},items),miss});
  };
  // Overview: only the current balances, not the obsolete rating breakdown.
  const hs=S.h.filter(u=>u.model||u.name),ts=S.t.filter(u=>u.model||u.name),tot=rH()+rT()+rW();
