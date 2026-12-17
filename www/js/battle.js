@@ -58,7 +58,7 @@ function battle(){const hs=S.h.filter(h=>(h.model||h.name)&&!h.miss),ts=S.t.filt
  const E=extras(),xh=E.h.filter(e=>!e.miss),xt=E.t.filter(e=>!e.hmiss);
  const xc=e=>{const st=(S.ex&&S.ex[e.key])||{},u={model:e.model,bt:st.bt,mfw:e.mfw},dd=cur(u,'x',3)===0&&mx(u,'x',3)>0;
   return`<div class="card${dd?' dead':''}">${bPhoto(st.img,e.kind==='Wanderer'?'⚔':'🐾')}<h3><span>${esc(e.name)}</span><span style="font-size:12px;color:var(--mu)">${e.kind==='Wanderer'?'Wanderer':'Creatura di '+esc(e.owner)}</span></h3>${stats(e.stats)}${e.mfw?`<div class="mw">${['Might','Will','Fate'].map((n,j)=>ctr(u,'x',e.key,j,n)).join('')}</div>`:''}<div class="mw" style="grid-template-columns:1fr;margin-top:6px">${ctr(u,'x',e.key,3,'Ferite')}</div>${exInfo(e)}${dd?xoFor():''}</div>`};
- const hd=(u,ic)=>`${bPhoto(u.img,ic)}<h3><span>${esc(u.name||u.model)}</span><span style="font-size:12px;color:var(--mu)">${esc(u.model)}</span></h3>`;
+ const hd=(u,ic)=>`${bPhoto(u.img,ic)}<h3><span>${esc(u.name||bcProfileLabel(u))}</span><span style="font-size:12px;color:var(--mu)">${esc(bcProfileLabel(u))}</span></h3>`;
  const rewardBadge=u=>window.BCScenarios?BCScenarios.battleBadge(u):'';
  const hc=h=>{const i=S.h.indexOf(h),dd=cur(h,'h',3)===0&&mx(h,'h',3)>0;return`<div class="card${dd?' dead':''}">${hd(h,'⚔')}${rewardBadge(h)}${stats(hero(h).tot)}<div class="mw">${['Might','Will','Fate'].map((n,j)=>ctr(h,'h',i,j,n)).join('')}</div>${injs(h)}<div class="mw" style="grid-template-columns:1fr;margin-top:6px">${ctr(h,'h',i,3,'Ferite')}</div>${gear(h,HS,['bw','aw','eq','mn','sp','cu',...(h.path==='Channeling'?['spl']:[]),'ha','tk'])}${bxs('h',i,h)}${dd?xoFor():''}</div>`};
  const tc=t=>{const i=S.t.indexOf(t),r=troop(t),dd=cur(t,'t',3)===0&&mx(t,'t',3)>0;return`<div class="card${dd?' dead':''}">${hd(t,'🛡')}${rewardBadge(t)}${stats(r.p.slice(0,9).map((x,j)=>j===4?r.d:x))}${injs(t)}<div class="mw" style="grid-template-columns:1fr">${ctr(t,'t',i,3,'Ferite')}</div>${gear(t,TS,['bw','aw','eq','tk'])}${bxs('t',i,t)}${dd?xoFor():''}</div>`};
@@ -68,7 +68,7 @@ function battle(){const hs=S.h.filter(h=>(h.model||h.name)&&!h.miss),ts=S.t.filt
  const unit0=(k,i,u)=>{const full=k==='h'?hc:k==='t'?tc:xc;if(!S.bvc)return full(u);const key=k+'.'+i;
   if(BX.has(key))return`<div class="expw" data-exw="${key}"><button class="btn sm collapse" data-ex="${key}">▲ Riduci scheda</button>${full(u)}</div>`;
   if(k==='x'){const st=(S.ex&&S.ex[u.key])||{},w=u.kind==='Wanderer';return cmp('x',u.key,{model:u.model,bt:st.bt,mfw:u.mfw},{name:u.name,type:w?'Wanderer':'Creatura di '+u.owner,img:st.img,ic:w?'⚔':'🐾',mfw:!!u.mfw})}
-  return cmp(k,i,u,{name:u.name||u.model,type:u.model||'—',img:u.img,ic:k==='h'?'⚔':'🛡',mfw:k==='h'})};
+  return cmp(k,i,u,{name:u.name||bcProfileLabel(u),type:bcProfileLabel(u)||'—',img:u.img,ic:k==='h'?'⚔':'🛡',mfw:k==='h'})};
  return`<div class="brow"><button class="btn pri" id="endb">🏁 Concludi battaglia</button><button class="btn sm" id="bres">↺ Ripristina contatori</button></div>
  <div class="vtog"><button class="btn${S.bvc?'':' on'}" data-vw="0">▤ Vista completa</button><button class="btn${S.bvc?' on':''}" data-vw="1">▦ Vista compatta</button></div>
  ${tmCard()}
