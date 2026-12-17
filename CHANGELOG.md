@@ -17,6 +17,8 @@ il numero di esecuzione del workflow Build APK.
 
 ## [Unreleased]
 
+- Derive legal mounted loadouts from faction promotion rules for Knight of Dol Amroth, Rohan Royal Guard and Rohan Outrider (including Paths of the Druadan). Keep canonical profile identifiers and granted base gear unchanged; show mounted names in roster, battle, PDF and promotion messages. Recognize authorized personal mount options at the existing base price even if reconstructed in an additional slot. Retain the cavalry-limit check and reject unrelated or duplicated mounts. Existing mounted saves require no migration. Add regression tests.
+
 - Center standalone dialog actions and troop advancement confirmation buttons, including stat-improvement and promotion choices. Preserve full-width actions, close controls and long-label readability.
 
 - Center operational modal field pairs and action rows, including the scenario D6 inputs, while preserving readable labels, existing lists and tutorial controls. Enforce a single battle-wide MVP across heroes and troops, with named confirmation before reassignment, unchanged state on cancellation, and a closing guard for legacy duplicate flags. Two regression checks.
