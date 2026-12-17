@@ -1200,7 +1200,7 @@ Commit applicativo collaudato: `8ddd312d13ad5798e59df08555743b8ace11b977`.
 
 I 16 controlli Step 20 coprono compagnia standard, ricostruzione libera, conferma, salvataggi, import/export, ferite e tutorial. I 24 controlli Android coprono installazione sopra la versione precedente, dati e fotografie, automazione, battaglia e dopobattaglia, esportazioni native, offline, audio e tutorial. I risultati manuali sono dichiarati dall'utente; non sono disponibili evidenze individuali per tutti i casi.
 
-La decisione GO resta da registrare. Confermare disponibilità del backup armate e delle fotografie, disponibilità del backup sicuro della chiave di firma e autorizzazione alla distribuzione dei contenuti multimediali. Non registrare la pubblicazione stabile come completata prima dei workflow su main e del successivo smoke test.
+Per la candidata storica, la decisione GO era ancora da registrare. Il GO esplicito per la candidata finale è stato ricevuto il 17 dicembre 2026. Per i futuri rilasci verificare disponibilità dei backup delle armate e della chiave di firma e autorizzazioni alla distribuzione dei contenuti multimediali. Non dichiarare conclusa la pubblicazione prima dei workflow su main e del successivo smoke test.
 
 - [Build PWA #202](https://github.com/ghillinimarco-ai/lotr-bc-manager2/actions/runs/49645297259)
 - [Deploy PWA Test #69](https://github.com/ghillinimarco-ai/lotr-bc-manager2-pwa-test/actions/runs/49645698272)
@@ -1224,3 +1224,36 @@ Evidenza CI: [Build APK #107](https://github.com/ghillinimarco-ai/lotr-bc-manage
 I controlli manuali sono dichiarati superati dal collaudatore; la suite automatica è verificata dai log GitHub Actions. I conteggi non rappresentano test necessariamente indipendenti né garantiscono copertura esaustiva.
 
 La documentazione dello Step 24 non modifica l'applicazione. Prima della release verificare che la differenza dal commit candidato sia limitata alla documentazione; dopo il merge verificare nuovamente entrambi i workflow di produzione, il numero di versione effettivo, la firma e il checksum dell'APK, l'aggiornamento della PWA e un collaudo essenziale sul prodotto distribuito. Non dichiarare pubblicata la release fino al successo dei controlli.
+
+## Step 25 — Release stabile v108 e accettazione in produzione (17 dicembre 2026)
+
+- [Pull Request #11](https://github.com/ghillinimarco-ai/lotr-bc-manager2/pull/11) integrata su main dopo il GO esplicito dell'utente.
+- Commit di produzione: `13744d9e3722861dbf977ef11be00b19d22cf40e`. Il confronto con il commit pre-release `25033ff03859498de4486ccbc6fb7ecae492d24a` non mostra differenze di contenuto; dalla candidata applicativa cambiano soltanto tre file documentali.
+- [Release v108](https://github.com/ghillinimarco-ai/lotr-bc-manager2/releases/tag/v108), Android 1.0.108, Version Code 108.
+
+| Verifica | Esito |
+| --- | --- |
+| [Build APK #108](https://github.com/ghillinimarco-ai/lotr-bc-manager2/actions/runs/50046525941) | PASS, Build and Sign APK e Publish Stable Release |
+| [Deploy PWA #264](https://github.com/ghillinimarco-ai/lotr-bc-manager2/actions/runs/50046525972) | PASS, Build PWA e Deploy GitHub Pages |
+| Suite automatica nei workflow di produzione | 318/318 APK e 318/318 PWA, stessa suite |
+| Audit npm completo e produzione | 0 vulnerabilità rilevate |
+| Firma permanente, Application ID e versione | PASS nei log CI, com.tuonome.lotrroster |
+| Checksum SHA-256 | PASS in build e prima della pubblicazione |
+| Commit PWA | `13744d9e3722861dbf977ef11be00b19d22cf40e` |
+| Step 25.5: APK ufficiale | 8/8 confermati dall'utente |
+| Step 25.5: PWA ufficiale | 8/8 confermati dall'utente |
+| Step 25.6 | Chiusura documentale, nessuna modifica applicativa |
+
+APK: download dalla release v108, installazione sopra 1.0.107, verifica versione, conservazione dati, avvio/interfaccia, battaglia e storico, esportazioni JSON/PDF, offline.
+
+PWA: indirizzo di produzione, rilevamento e installazione aggiornamento, conservazione dati, nuova interfaccia, pulsante Tutorial a colori, avvio del tutorial, modifica e salvataggio della compagnia, riapertura offline.
+
+Tutti e 16 i controlli sono stati confermati dall'utente il 17 dicembre 2026. I log dei workflow attestano le verifiche automatiche; non è stata eseguita una seconda verifica indipendente del file scaricato o del dispositivo dell'utente.
+
+### Bilancio finale
+
+- 327 controlli manuali PWA + 8 aggiornamento Android + 40 funzionali Android + 16 in produzione = 391 controlli manuali dichiarati superati.
+- 318 test della suite automatica, superata anche nei due workflow di produzione.
+- 709 verifiche nel riepilogo cumulativo, senza sommare le ripetizioni della stessa suite. I casi possono sovrapporsi e non costituiscono copertura esaustiva.
+
+Stato: release v108 pubblicata e approvata; ciclo di rilascio concluso. Il tag di release e il commit di produzione restano immutati. Le modifiche documentali successive non richiedono una nuova build applicativa.

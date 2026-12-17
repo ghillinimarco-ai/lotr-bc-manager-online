@@ -25,13 +25,17 @@ Web App (PWA).
 - [GitHub Actions](https://github.com/ghillinimarco-ai/lotr-bc-manager2/actions)
 - [Changelog](CHANGELOG.md)
 
-### Prima Stable Release del refactoring
+### Release stabile corrente — v108
 
-- Versione Android: 1.0.97.
-- Release GitHub: v97.
-- Data di pubblicazione: 4 dicembre 2026.
+- Versione Android: **1.0.108** (Version Code 108).
+- [Release GitHub v108](https://github.com/ghillinimarco-ai/lotr-bc-manager2/releases/tag/v108).
+- Data di pubblicazione e approvazione in produzione: 17 dicembre 2026.
 - Branch di produzione: main.
-- Stato: pubblicata e collaudata.
+- Commit di produzione: `13744d9e3722861dbf977ef11be00b19d22cf40e`.
+- [Download APK](https://github.com/ghillinimarco-ai/lotr-bc-manager2/releases/download/v108/LOTR-Roster.apk) · [Checksum SHA-256](https://github.com/ghillinimarco-ai/lotr-bc-manager2/releases/download/v108/LOTR-Roster.apk.sha256).
+- Stato: pubblicata, collaudata e approvata dall'utente.
+
+Versioni precedenti: v97 (prima stable del refactoring, 4 dicembre 2026) e v99 (aggiornamento correttivo, 5 dicembre 2026).
 
 Per scaricare la versione più recente utilizzare sempre
 il collegamento all'ultima release.
@@ -270,7 +274,7 @@ Procedura raccomandata:
 7. Integrare nel branch main.
 8. Verificare la pubblicazione in produzione.
 
-Il branch `refactor/js-modularization-step1` ospita anche il ciclo di sviluppo successivo alla Stable Release v97. Il branch `patch-testing` è riservato alle correzioni di prova. Il repository PWA Test pubblica una candidata identificata da uno specifico commit sorgente, separatamente dalla produzione.
+Il branch `refactor/js-modularization-step1` ha ospitato il ciclo di sviluppo dalla Stable Release v97 alla v108. Il branch `patch-testing` è riservato alle correzioni di prova. Il repository PWA Test pubblica una candidata identificata da uno specifico commit sorgente, separatamente dalla produzione.
 
 Non utilizzare main come ambiente sperimentale.
 
@@ -313,8 +317,12 @@ Non utilizzare main come ambiente sperimentale.
 - [x] Security & Integration Review.
 - [x] Protezione del branch di produzione.
 - [x] Merge to Main.
-- [x] Stable Release v97.
-- [x] Collaudo in produzione.
+- [x] Stable Release v97 e aggiornamento v99.
+- [x] Collaudo in produzione della prima stable.
+- [x] Step 22 — Accettazione generale PWA (327/327).
+- [x] Step 23 — Build e collaudo Android (8/8 aggiornamento, 40/40 funzionali).
+- [x] Step 24 — Versionamento e preparazione Changelog.
+- [x] Step 25 — Release v108, deploy PWA, collaudo in produzione e chiusura documentale.
 
 Il progetto di riorganizzazione è stato completato
 il 4 dicembre 2026.
@@ -325,7 +333,7 @@ il 4 dicembre 2026.
 - Android 1.0.104: [Build APK #104](https://github.com/ghillinimarco-ai/lotr-bc-manager2/actions/runs/49646430874), 24/24 controlli manuali confermati dall'utente.
 - PWA: [Build #202](https://github.com/ghillinimarco-ai/lotr-bc-manager2/actions/runs/49645297259) e [Deploy PWA Test #69](https://github.com/ghillinimarco-ai/lotr-bc-manager2-pwa-test/actions/runs/49645698272); 16/16 controlli Step 20 confermati dall'utente.
 - 270/270 test automatici, audit npm senza vulnerabilità rilevate, firma e integrità APK verificate.
-- La candidata non è ancora una release stabile. La pubblicazione richiede autorizzazione esplicita e verifica dei workflow di produzione.
+- Candidata storica, superata dalla candidata definitiva del 17 dicembre e dalla release stabile v108.
 
 La PWA esclude MP3 e MP4 dalla cache offline; l'APK include i file musicali distribuiti con l'applicazione.
 
@@ -336,9 +344,19 @@ La PWA esclude MP3 e MP4 dalla cache offline; l'APK include i file musicali dist
 - PWA: 327/327 controlli di accettazione confermati dall'utente (12 sezioni); ultima correzione grafica Tutorial verificata.
 - Suite automatica: 318/318; audit npm senza vulnerabilità rilevate.
 - Android: 8/8 controlli di aggiornamento senza perdita di dati e 40/40 controlli funzionali confermati dall'utente.
-- Stato: candidata approvata per la preparazione della release. La pubblicazione su main rimane subordinata allo Step 25.
+- Stato: candidata approvata, successivamente pubblicata come v108 dopo lo Step 25.
 - Versionamento invariato: Version Code = numero del workflow Build APK, Version Name = 1.0.N, tag GitHub = vN. Il numero stabile effettivo viene registrato soltanto dopo la pubblicazione.
 - Compatibilità: Application ID `com.tuonome.lotrroster`, firma permanente e identificatori della persistenza invariati.
+
+### Esito finale della release v108 — 17 dicembre 2026
+
+- [Build APK #108](https://github.com/ghillinimarco-ai/lotr-bc-manager2/actions/runs/50046525941): PASS, firma permanente, Application ID, versione e checksum verificati.
+- [Deploy PWA #264](https://github.com/ghillinimarco-ai/lotr-bc-manager2/actions/runs/50046525972): PASS, commit di produzione verificato nei log.
+- 318/318 test automatici superati in entrambi i workflow; audit npm senza vulnerabilità rilevate.
+- 16/16 controlli essenziali sulla versione effettivamente distribuita confermati dall'utente.
+- Riepilogo: 391 verifiche manuali confermate dall'utente e 318 test automatici (709 complessivi, senza contare due volte la suite ripetuta).
+- Step 25.6: Changelog e documentazione finale consolidati. La release v108 è conclusa; i futuri sviluppi devono partire da una base allineata a main.
+- I risultati non garantiscono copertura esaustiva di tutte le combinazioni di gioco e dispositivi.
 
 ## Sviluppi futuri
 
