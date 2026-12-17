@@ -1033,6 +1033,18 @@
  #advMdl > .mb .bc-dialog-dice-pair label{font-size:11px}
 }
 
+/* Standalone modal actions are centered as well as action rows.
+   Keep option lists, close icons and intentionally full-width actions intact. */
+.mdl > .mb > .btn:is(.pri,:only-of-type):not(.advo):not([hidden]),
+#bcTroopModal > .mb > .bc-troop-option > .btn:not([hidden]){
+ display:block;margin-inline:auto;max-width:100%;
+}
+#bcTroopModal > .mb > .btn.pri:not([hidden]),
+#bcTroopModal > .mb > .bc-troop-option > .btn.pri:not([hidden]){
+ width:fit-content;min-height:44px;text-align:center;white-space:normal;
+}
+#bcTroopModal > .mb > .bc-troop-option > p{margin-top:8px}
+
 /* Long advancement choices: dedicated searchable view, not a second roll. */
 #bcHeroAdvanceModal .bc-hero-choice-view[hidden],
 #bcHeroAdvanceModal .bc-hero-menu-category[hidden],
