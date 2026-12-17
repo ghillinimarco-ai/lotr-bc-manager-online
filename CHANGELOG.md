@@ -17,7 +17,7 @@ il numero di esecuzione del workflow Build APK.
 
 ## [Unreleased]
 
-Nessuna modifica in attesa di pubblicazione.
+- Replace the invented base-theme rune outlines with the attributed One Ring inscription in Tengwar (Ssolbergj, CC BY-SA 4.0), joined into a gold strip and curved into the original crest/background rings. Preserve rendering guards, theme switching, custom logos, SVG animation hooks, offline operation and layout. Two regression checks. Pending visual acceptance in PWA Test.
 
 ---
 
