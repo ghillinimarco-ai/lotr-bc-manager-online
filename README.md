@@ -25,17 +25,18 @@ Web App (PWA).
 - [GitHub Actions](https://github.com/ghillinimarco-ai/lotr-bc-manager2/actions)
 - [Changelog](CHANGELOG.md)
 
-### Release stabile corrente — v108
+### Release stabile corrente — v111
 
-- Versione Android: **1.0.108** (Version Code 108).
-- [Release GitHub v108](https://github.com/ghillinimarco-ai/lotr-bc-manager2/releases/tag/v108).
-- Data di pubblicazione e approvazione in produzione: 17 dicembre 2026.
+- Versione Android: **1.0.111** (Version Code 111).
+- [Release GitHub v111](https://github.com/ghillinimarco-ai/lotr-bc-manager2/releases/tag/v111).
+- Data di pubblicazione: 17 dicembre 2026.
 - Branch di produzione: main.
-- Commit di produzione: `13744d9e3722861dbf977ef11be00b19d22cf40e`.
-- [Download APK](https://github.com/ghillinimarco-ai/lotr-bc-manager2/releases/download/v108/LOTR-Roster.apk) · [Checksum SHA-256](https://github.com/ghillinimarco-ai/lotr-bc-manager2/releases/download/v108/LOTR-Roster.apk.sha256).
-- Stato: pubblicata, collaudata e approvata dall'utente.
+- Commit di produzione: `d504c9088c7ffbc2a1e7c0d9d0cd91f844de3d1c`.
+- [Download APK](https://github.com/ghillinimarco-ai/lotr-bc-manager2/releases/download/v111/LOTR-Roster.apk) · [Checksum SHA-256](https://github.com/ghillinimarco-ai/lotr-bc-manager2/releases/download/v111/LOTR-Roster.apk.sha256).
+- Stato: pubblicata e verificata tecnicamente; breve verifica manuale in produzione da confermare.
+- Novità: iscrizione Tengwar, PDF fantasy con fotografie e menu compatto per smartphone.
 
-Versioni precedenti: v97 (prima stable del refactoring, 4 dicembre 2026) e v99 (aggiornamento correttivo, 5 dicembre 2026).
+Versioni precedenti: v108 (collaudata e approvata in produzione il 17 dicembre 2026), v99 (5 dicembre 2026), v97 (4 dicembre 2026).
 
 Per scaricare la versione più recente utilizzare sempre
 il collegamento all'ultima release.
@@ -55,7 +56,7 @@ il collegamento all'ultima release.
 - Gestione delle ferite e della progressione.
 - Duplicazione delle armate.
 - Importazione ed esportazione JSON.
-- Esportazione di documenti PDF.
+- Esportazione PDF in stile fantasy con fotografie compresse, stemma, rating totale, influenza, oro e gerarchia.
 - Gestione delle fotografie.
 - Persistenza locale dei dati.
 - Archiviazione delle fotografie tramite IndexedDB.
@@ -357,6 +358,15 @@ La PWA esclude MP3 e MP4 dalla cache offline; l'APK include i file musicali dist
 - Riepilogo: 391 verifiche manuali confermate dall'utente e 318 test automatici (709 complessivi, senza contare due volte la suite ripetuta).
 - Step 25.6: Changelog e documentazione finale consolidati. La release v108 è conclusa; i futuri sviluppi devono partire da una base allineata a main.
 - I risultati non garantiscono copertura esaustiva di tutte le combinazioni di gioco e dispositivi.
+
+### Aggiornamento v111 — 17 dicembre 2026
+
+- [Pull Request #13](https://github.com/ghillinimarco-ai/lotr-bc-manager2/pull/13) integrated into main; commit di produzione: `d504c9088c7ffbc2a1e7c0d9d0cd91f844de3d1c`.
+- Candidata: `dfdaab284bd3c1547cc73647b34bad4f7ae5675a`; [Build APK #110](https://github.com/ghillinimarco-ai/lotr-bc-manager2/actions/runs/50088648990) riuscita; conferma generale del funzionamento Android e autorizzazione alla pubblicazione ricevute dall'utente.
+- PWA Test #98, #99 e #100 riusciti; 25/25 controlli manuali confermati dall'utente (6 iscrizione, 14 PDF, 5 menu).
+- [Build APK #111](https://github.com/ghillinimarco-ai/lotr-bc-manager2/actions/runs/50090151976) e [Deploy PWA #265](https://github.com/ghillinimarco-ai/lotr-bc-manager2/actions/runs/50090151861): PASS; 325/325 test automatici in entrambi i workflow, stessa suite; 0 vulnerabilità rilevate dai due audit npm.
+- Version Code 111, Version Name 1.0.111, certificato permanente, Application ID e checksum SHA-256 verificati nei log; tag v111 corrispondente al commit di produzione.
+- Stato: release pubblicata e verificata tecnicamente. Il controllo manuale della versione effettivamente distribuita rimane da confermare; non viene confuso con il collaudo della candidata.
 
 ## Sviluppi futuri
 

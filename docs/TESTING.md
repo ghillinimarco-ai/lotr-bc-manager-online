@@ -1257,3 +1257,19 @@ Tutti e 16 i controlli sono stati confermati dall'utente il 17 dicembre 2026. I 
 - 709 verifiche nel riepilogo cumulativo, senza sommare le ripetizioni della stessa suite. I casi possono sovrapporsi e non costituiscono copertura esaustiva.
 
 Stato: release v108 pubblicata e approvata; ciclo di rilascio concluso. Il tag di release e il commit di produzione restano immutati. Le modifiche documentali successive non richiedono una nuova build applicativa.
+
+## Release v111 — aggiornamento del 17 dicembre 2026
+
+- [Pull Request #13](https://github.com/ghillinimarco-ai/lotr-bc-manager2/pull/13) integrated into main; commit di produzione: `d504c9088c7ffbc2a1e7c0d9d0cd91f844de3d1c`.
+- Candidata: `dfdaab284bd3c1547cc73647b34bad4f7ae5675a`; [Build APK #110](https://github.com/ghillinimarco-ai/lotr-bc-manager2/actions/runs/50088648990) riuscita; conferma generale del funzionamento Android e autorizzazione alla pubblicazione ricevute dall'utente.
+- PWA Test #98, #99 e #100 riusciti; 25/25 controlli manuali confermati dall'utente (6 iscrizione, 14 PDF, 5 menu).
+- [Build APK #111](https://github.com/ghillinimarco-ai/lotr-bc-manager2/actions/runs/50090151976) e [Deploy PWA #265](https://github.com/ghillinimarco-ai/lotr-bc-manager2/actions/runs/50090151861): PASS; 325/325 test automatici in entrambi i workflow, stessa suite; 0 vulnerabilità rilevate dai due audit npm.
+- Version Code 111, Version Name 1.0.111, certificato permanente, Application ID e checksum SHA-256 verificati nei log; tag v111 corrispondente al commit di produzione.
+- Stato: release pubblicata e verificata tecnicamente. Il controllo manuale della versione effettivamente distribuita rimane da confermare; non viene confuso con il collaudo della candidata.
+
+### Controlli mirati ancora da confermare sul prodotto distribuito
+
+- APK v111: installazione come aggiornamento, conservazione delle compagnie, iscrizione Tengwar, menu compatto, PDF con fotografie e salvataggio nativo offline.
+- PWA ufficiale: aggiornamento, conservazione dei dati, tre migliorie e PDF offline.
+
+I 25 controlli PWA della candidata e la conferma generale Android sono dichiarazioni dell'utente; la suite automatica e la pubblicazione risultano dai log GitHub Actions. Non è stato svolto un secondo controllo indipendente del dispositivo o del file scaricato. La chiusura del Changelog registra la pubblicazione effettiva e non attribuisce risultati manuali non ancora confermati.

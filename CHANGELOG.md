@@ -17,11 +17,32 @@ il numero di esecuzione del workflow Build APK.
 
 ## [Unreleased]
 
-- Fit the army action menu to its longest label instead of a fixed 330 px width. Preserve readable text, 40 px touch targets, viewport limits and vertical scrolling; prevent background previews from expanding the menu. Isolated Chromium layout checks at five viewport sizes and four menu states passed. Pending integrated PWA acceptance.
+Nessuna modifica in attesa di pubblicazione.
 
-- Redesign the offline PDF export in the approved fantasy style (faction accents, gold double borders, serif headings, portrait cards). Replace obsolete rating breakdown with total rating, influence and gold; include hierarchy, Wanderers, injuries, pending advancements and canonical mounted display labels. Embed saved portraits and logos as deduplicated, export-only JPEGs (max 480 px); use a vector silhouette when no photo is present and the actual faction emblem when available. Preserve Android and browser export, paginate long details, use standard Flate compression where supported. Add regression coverage for sample/empty/large companies, images and compression. Pending PWA and Android acceptance.
+---
 
-- Replace the invented base-theme rune outlines with the attributed One Ring inscription in Tengwar (Ssolbergj, CC BY-SA 4.0), joined into a gold strip and curved into the original crest/background rings. Preserve rendering guards, theme switching, custom logos, SVG animation hooks, offline operation and layout. Two regression checks. Pending visual acceptance in PWA Test.
+## [v111 - 1.0.111] - 2026-12-17
+
+Aggiornamento stabile: iscrizione dell'Unico Anello in Tengwar, esportazione PDF fantasy con fotografie e menu compatto adattivo.
+
+- [Release v111](https://github.com/ghillinimarco-ai/lotr-bc-manager2/releases/tag/v111)
+
+### Modifiche
+
+- Fit the army action menu to its longest label instead of a fixed 330 px width. Preserve readable text, 40 px touch targets, viewport limits and vertical scrolling; prevent background previews from expanding the menu. Isolated Chromium layout checks at five viewport sizes and four menu states passed. PWA acceptance: 5/5 confirmed.
+
+- Redesign the offline PDF export in the approved fantasy style (faction accents, gold double borders, serif headings, portrait cards). Replace obsolete rating breakdown with total rating, influence and gold; include hierarchy, Wanderers, injuries, pending advancements and canonical mounted display labels. Embed saved portraits and logos as deduplicated, export-only JPEGs (max 480 px); use a vector silhouette when no photo is present and the actual faction emblem when available. Preserve Android and browser export, paginate long details, use standard Flate compression where supported. Add regression coverage for sample/empty/large companies, images and compression. PWA acceptance: 14/14 confirmed; Android candidate approved by the user.
+
+- Replace the invented base-theme rune outlines with the attributed One Ring inscription in Tengwar (Ssolbergj, CC BY-SA 4.0), joined into a gold strip and curved into the original crest/background rings. Preserve rendering guards, theme switching, custom logos, SVG animation hooks, offline operation and layout. Two regression checks. PWA acceptance: 6/6 confirmed.
+
+### Verifiche e pubblicazione
+
+- [Pull Request #13](https://github.com/ghillinimarco-ai/lotr-bc-manager2/pull/13) integrated into main; commit di produzione: `d504c9088c7ffbc2a1e7c0d9d0cd91f844de3d1c`.
+- Candidata: `dfdaab284bd3c1547cc73647b34bad4f7ae5675a`; [Build APK #110](https://github.com/ghillinimarco-ai/lotr-bc-manager2/actions/runs/50088648990) riuscita; conferma generale del funzionamento Android e autorizzazione alla pubblicazione ricevute dall'utente.
+- PWA Test #98, #99 e #100 riusciti; 25/25 controlli manuali confermati dall'utente (6 iscrizione, 14 PDF, 5 menu).
+- [Build APK #111](https://github.com/ghillinimarco-ai/lotr-bc-manager2/actions/runs/50090151976) e [Deploy PWA #265](https://github.com/ghillinimarco-ai/lotr-bc-manager2/actions/runs/50090151861): PASS; 325/325 test automatici in entrambi i workflow, stessa suite; 0 vulnerabilità rilevate dai due audit npm.
+- Version Code 111, Version Name 1.0.111, certificato permanente, Application ID e checksum SHA-256 verificati nei log; tag v111 corrispondente al commit di produzione.
+- Stato: release pubblicata e verificata tecnicamente. Il controllo manuale della versione effettivamente distribuita rimane da confermare; non viene confuso con il collaudo della candidata.
 
 ---
 
