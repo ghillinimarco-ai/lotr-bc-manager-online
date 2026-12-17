@@ -316,13 +316,13 @@ relative alla gestione delle compagnie.
 | D06 | Annullamento eliminazione | Nessuna armata rimossa |
 | D07 | Selezione compagnia | Dati coerenti |
 | D08 | Configurazione predefinita | Unità previste |
-| D09 | Aggiunta eroe | Scheda disponibile |
-| D10 | Aggiunta guerriero | Scheda disponibile |
-| D11 | Modifica unità | Dati aggiornati |
-| D12 | Rimozione unità | Solo unità selezionata rimossa |
-| D13 | Promozione guerriero | Conversione coerente |
+| D09 | Aggiunta eroe nella ricostruzione | Disponibile solo prima della conferma |
+| D10 | Aggiunta guerriero nella ricostruzione | Disponibile solo prima della conferma; reclutamento nelle compagnie normali |
+| D11 | Modifica unità | Dati personali modificabili; parametri permanenti protetti dopo la conferma |
+| D12 | Rimozione unità | Manuale solo in ricostruzione; morte e ritiro gestiti dalle regole |
+| D13 | Promozione guerriero | Libera in ricostruzione; tramite avanzamento o successione altrimenti |
 | D14 | Gestione equipaggiamento | Valori coerenti |
-| D15 | Gestione risorse | Valori coerenti |
+| D15 | Gestione risorse | Saldi modificabili in ricostruzione, automatici dopo conferma |
 | D16 | Riavvio applicazione | Modifiche conservate |
 
 Durante D04 verificare che
@@ -341,14 +341,14 @@ delle caratteristiche delle unità.
 | E01 | Rating eroe | Valore coerente con le regole |
 | E02 | Rating guerriero | Valore coerente con le regole |
 | E03 | Rating complessivo | Somma corretta |
-| E04 | Modifica caratteristica | Valore aggiornato |
+| E04 | Modifica caratteristica | Libera in ricostruzione; esiti automatici in campagna |
 | E05 | Equipaggiamento aggiuntivo | Rating aggiornato |
 | E06 | Rimozione equipaggiamento | Rating aggiornato |
-| E07 | Might | Valore e interfaccia coerenti |
-| E08 | Will | Valore e interfaccia coerenti |
-| E09 | Fate | Valore e interfaccia coerenti |
-| E10 | Incremento esperienza | Valore aggiornato |
-| E11 | Decremento esperienza | Valore aggiornato |
+| E07 | Might | Permanente protetto in campagna, temporaneo utilizzabile in battaglia |
+| E08 | Will | Permanente protetto in campagna, temporaneo utilizzabile in battaglia |
+| E09 | Fate | Permanente protetto in campagna, temporaneo utilizzabile in battaglia |
+| E10 | Incremento esperienza | Automatico a fine battaglia; storico inseribile in ricostruzione |
+| E11 | Correzione esperienza iniziale | Consentita solo in ricostruzione; nessun avanzamento retroattivo |
 | E12 | Passaggio di livello | Indicazione coerente |
 | E13 | Unità assente | Applicazione delle esclusioni previste |
 | E14 | Modifiche rapide successive | Nessun disallineamento |
@@ -1174,3 +1174,53 @@ nuove funzionalità o nuovi rischi.
 ---
 
 [Indice del progetto](../README.md)
+
+## Step 18.2 — Automated game-rule regression
+
+Run `node scripts/test-rules.cjs` from the repository root. Tests execute the production advancement, recruitment and scenario APIs in an isolated Node VM with minimal browser stubs. Both APK and PWA workflows require this suite. It covers XP, bonus advancements, scenario dice and totals, reinforcement costs and selected company limits; it does not simulate browser UI, full persistence or native Android behavior.
+
+## Step 18.3 — Campaign backup validation
+
+Legacy backups without optional campaign fields remain supported. Portable imports validate battle IDs, scores, outcome, unit snapshots, events, rewards and active scenario data before committing the staged import. Malformed campaign data is rejected instead of silently discarded. Test with a valid round trip and a malformed copy, never the sole backup.
+
+## Step 20–22 — Evidenze della candidata del 15 dicembre 2026
+
+Commit applicativo collaudato: `8ddd312d13ad5798e59df08555743b8ace11b977`.
+
+| Verifica | Esito |
+|---|---|
+| Build PWA #202 | PASS, validazione e 270/270 test automatici |
+| Deploy PWA Test #69 | PASS, commit sorgente verificato |
+| Collaudo Step 20 | 16/16, conferma dell'utente |
+| Build APK #104, versione 1.0.104 | PASS, 270/270 test automatici |
+| Audit npm completo e produzione | 0 vulnerabilità rilevate |
+| Firma permanente, Application ID, versionamento, checksum | PASS nei log APK |
+| Publish Stable Release della candidata | SKIPPED, come previsto |
+| Collaudo Android Step 21 | 24/24, conferma dell'utente |
+
+I 16 controlli Step 20 coprono compagnia standard, ricostruzione libera, conferma, salvataggi, import/export, ferite e tutorial. I 24 controlli Android coprono installazione sopra la versione precedente, dati e fotografie, automazione, battaglia e dopobattaglia, esportazioni native, offline, audio e tutorial. I risultati manuali sono dichiarati dall'utente; non sono disponibili evidenze individuali per tutti i casi.
+
+La decisione GO resta da registrare. Confermare disponibilità del backup armate e delle fotografie, disponibilità del backup sicuro della chiave di firma e autorizzazione alla distribuzione dei contenuti multimediali. Non registrare la pubblicazione stabile come completata prima dei workflow su main e del successivo smoke test.
+
+- [Build PWA #202](https://github.com/ghillinimarco-ai/lotr-bc-manager2/actions/runs/49645297259)
+- [Deploy PWA Test #69](https://github.com/ghillinimarco-ai/lotr-bc-manager2-pwa-test/actions/runs/49645698272)
+- [Build APK #104](https://github.com/ghillinimarco-ai/lotr-bc-manager2/actions/runs/49646430874)
+
+## Step 22–24 — Accettazione finale del 17 dicembre 2026
+
+| Verifica | Esito |
+| --- | --- |
+| Step 22: 12 sezioni PWA | 327/327 confermati dall'utente |
+| Build APK #107 — 1.0.107 | PASS |
+| Suite automatica | 318/318, nessun fallimento |
+| Audit npm completo e produzione | 0 vulnerabilità rilevate |
+| Firma, identità, versione, integrità | PASS nei log CI |
+| Step 23.4: aggiornamento Android | 8/8 confermati, nessuna perdita di dati |
+| Step 23.5: collaudo funzionale Android | 40/40 confermati dall'utente |
+| Publish Stable Release | SKIPPED, candidata su branch di sviluppo |
+
+Commit applicativo verificato: `19f606d05f9817cefcbcdacf4a4da2a633c65281`.
+Evidenza CI: [Build APK #107](https://github.com/ghillinimarco-ai/lotr-bc-manager2/actions/runs/50039114157).
+I controlli manuali sono dichiarati superati dal collaudatore; la suite automatica è verificata dai log GitHub Actions. I conteggi non rappresentano test necessariamente indipendenti né garantiscono copertura esaustiva.
+
+La documentazione dello Step 24 non modifica l'applicazione. Prima della release verificare che la differenza dal commit candidato sia limitata alla documentazione; dopo il merge verificare nuovamente entrambi i workflow di produzione, il numero di versione effettivo, la firma e il checksum dell'APK, l'aggiornamento della PWA e un collaudo essenziale sul prodotto distribuito. Non dichiarare pubblicata la release fino al successo dei controlli.

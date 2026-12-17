@@ -1,5 +1,5 @@
 
-# LOTR Battle Company Roster — Changelog
+# LOTR Battle Company Manager — Changelog
 
 Tutte le modifiche significative al progetto
 LOTR Battle Company Roster saranno documentate
@@ -17,7 +17,186 @@ il numero di esecuzione del workflow Build APK.
 
 ## [Unreleased]
 
+- Keep the illustrated Tutorial launch button in its original full color even when inactive. Preserve the existing muted treatment and selected-state styling on all four page tabs.
+
+- Add a guided army rename step to chapter one in both standalone and full tutorials, immediately after faction selection. Use the actual army name field and normal change event, support Enter to commit, reject blank values during the task and advance only after a changed name. Include the demonstration army name in rewind checkpoints; leave real companies untouched. Bump chapter one to revision 8 only.
+
+- Apply the overview navigation artwork's existing muted saturation and brightness to every inactive illustrated navigation button. Restore original colors for the selected page and while the tutorial chapter picker is open. Retain the selected outline and warning indicator.
+
+- Derive legal mounted loadouts from faction promotion rules for Knight of Dol Amroth, Rohan Royal Guard and Rohan Outrider (including Paths of the Druadan). Keep canonical profile identifiers and granted base gear unchanged; show mounted names in roster, battle, PDF and promotion messages. Recognize authorized personal mount options at the existing base price even if reconstructed in an additional slot. Retain the cavalry-limit check and reject unrelated or duplicated mounts. Existing mounted saves require no migration. Add regression tests.
+
+- Center standalone dialog actions and troop advancement confirmation buttons, including stat-improvement and promotion choices. Preserve full-width actions, close controls and long-label readability.
+
+- Center operational modal field pairs and action rows, including the scenario D6 inputs, while preserving readable labels, existing lists and tutorial controls. Enforce a single battle-wide MVP across heroes and troops, with named confirmation before reassignment, unchanged state on cancellation, and a closing guard for legacy duplicate flags. Two regression checks.
+
+- Keep tutorial spotlights and mascot placement steady while advancement shields and injury crosses pulse. Use the maximum unanimated layout size scaled to 114% around the current center, preserving true scrolling, resize and layout changes. Add a regression check.
+
+- Simplify the visible campaign diary export label and remove the source spreadsheet filename from the overview footer, retaining data version/date and JSON export behavior.
+
+- Stabilize tutorial dialog spotlights on visible dice controls, retain the chosen scene placement through layout changes and prevent overlapping outgoing dialog mascots. Correct mouth anchor and SVG stacking in both orientations. Compact manual D6 tiles to square buttons (six across on larger screens, three on narrow screens) without changing dice rules or tutorial guards. Two regression checks.
+
+- Restyle the tutorial chapter picker with the fantasy dialog palette, gold primary action, faction-aware chapter tiles, readable completion states and themed progress bar. Preserve the existing responsive viewport, keyboard navigation, sandbox and lesson balloons. Add a regression check and align the shared dialog selector assertion with the PWA notice.
+
+- Apply the shared faction-aware fantasy dialog theme to the PWA update notice, with gold primary action, responsive scrolling and accessible progress messages. Preserve its non-blocking position, deferral, storage verification and service-worker activation.
+
+- Complete the illustrated Tutorial navigation tile using the approved tutorial.webp artwork, with the same responsive image treatment as the other navigation buttons, original accessible action and mandatory versioned offline caching. Retain the old icon if the artwork cannot load.
+
+- Rename the battle countdown mode button from Rovescia to Timer and align the tutorial heading and mode detection. Countdown behavior remains unchanged.
+
+- Complete the fantasy restyling of the overview and campaign chronicle: faction-aware dark surfaces, gold and steel trim, coordinated rating/influence/gold cards, command and recruitment panels, Wanderers, composition limits, rating chart, company list and notes. Style history statistics, rating chart, event accordion, results, filters and pagination while retaining their data and tutorial anchors. Preserve the existing faction banner artwork and locked/editable balance fields. One regression check.
+
+- Use the four approved illustrated WebP navigation buttons instead of recreating their engraved plaques with CSS. Preserve the artwork aspect ratio, existing action selectors and accessible labels; indicate active state with faction-coloured glow, tone down the baked red overview when inactive, retain legality warning and cache all four assets offline. Two columns only on very narrow portrait screens.
+
+- Refine the navigation tiles with integrated full-width engraved nameplates, gold detailing and a readable dark gradient. Original emblems may extend behind captions; explicit stacking keeps the lettering in front. Preserve faction accents, responsive layouts, navigation IDs and tutorial interactions.
+
+- Extend the faction-adaptive fantasy design to hero and troop management cards, including extras and draft add cards. Hero sheets have double gold borders and ornamental headers; troop sheets use restrained steel trim. Coordinate photographs, stat cells, Might/Will/Fate, XP, equipment chips, protected fields and responsive sizing. Preserve all character interactions, injury/level indicators and tutorial anchors. Battle, overview and dialogue styling remain separate.
+
+- Extend the fantasy visual theme to the battle board: faction-coloured dark timer, gold trim, start/end controls, complete/compact combat cards, counters, scenario and score panels. Scope CSS to the battle screen and retain gameplay logic, status indicators and tutorial selectors.
+
+- Fix navigation emblem/label overlap after the fantasy header redesign. Allocate separate responsive rows for icons and labels, and place the special battle emblem inside the same bounded icon slot instead of positioning a fixed-size overlay. Preserve all navigation actions and tutorial anchors.
+
+- Refresh the main navigation and army menu with the shared fantasy palette, gold trim, readable responsive controls and a decorated serif masthead. Rename the visible application to Battle Company Manager (browser, PWA, Android launcher and future release title). Preserve the application ID, package/storage keys, PWA scope, artifact names, navigation IDs and tutorial dialogues. Two regression checks.
+
+- Hero advancement: keep one to four choices inline; move longer lists to a dedicated searchable submenu grouped by improvement category, retaining original option indices and independent choices per roll. Confirm a selection before returning to the main advancement popup; applying the result still uses the original rule validation. Update the tutorial target, permissions and chapter version. Three regression checks.
+
+- Replace the shared virtual dice animation with native CSS 3D six-faced ivory dice, faction-coloured trays, independent tumbling, simulated bounces/recoil and animated shadows. Keep the actual random D6 outcome on the top face, reveal totals and enable confirmation only after 3000 ms (also with reduced motion). Reopening a cancelled launcher retains its uncommitted outcome. No new dependencies, no changes to manual input or tutorial permissions. Three regression checks.
+
+- Fix blocked troop progression: preview the exact promoted profile and retained equipment against all company limits before offering choices. On a confirmed 4–5 with no available promotion, apply the existing Courage/Intelligence improvement (within caps), consume one advancement and preserve XP; no reroll. On 6 preserve the hero option. Recheck live eligibility before commit and retain rollback on failed saves. Based on Warrior Progression p.9 and Wargear Limits p.23 of Community Edition Beta 1.0; the blocked-promotion fallback is the combined interpretation of these rules.
+
+- Unified fantasy-inspired styling for operational dialogs and nested windows: faction-responsive dark panels, gold frames and primary actions, responsive scrolling and accessible controls. Hero/troop advancement has dedicated title/ribbon, close button and manual dice grids retaining the original result selects. Tutorial interaction guards and spotlight targets follow the enhanced fields; dialogue bubbles and chapter picker styles are unchanged. Existing guided dice restrictions remain intact.
+
+- Rewrite all seven tutorial chapters using the user's revised dialogue file; split lengthy explanations into separate balloons, retaining guided selectors and one action per task. Keep user-supplied full-course variants and casualty tasks. Remove Combat-only foundation restriction, set the full-course recruitment balance to exactly 15 influence, and switch to the rich history fixture inside the existing sandbox for chapter 7. Use the actual active step for injury/recruitment/history guards after dialogue insertion. Update tutorial menu and regression checks.
+
+- Fix tutorial chapter picker clipping on short mobile viewports: use visual viewport bounds, safe-area padding, a scrollable panel and initial focus without scrolling. Replace fixed speech-bubble pointers with a responsive SVG tail anchored to the actual mascot mouth, including mirroring and animation. Preserve readable scrolling and navigation for long dialogues. No lesson text or guided actions changed.
+
+- Restore permanent Armoury Wanderer purchases (9 influence or 70 gold, 70 rating, one per company) with transactional payment, company limits and persistence. Separate Against the Odds temporary hire, preserve permanent profile/photo/injury state, route casualties through the hero injury workflow, exclude from XP and upgrades. Update tutorial and regression checks.
+
+- Draft Channeling heroes: choose the casting threshold separately, preserving spell identity/range and the existing 2+ minimum through the original casting value. No direct editing after confirmation. Remove the unsupported generic scenario free-advancement option and ignore legacy pending scenario bonus flags at battle completion. The 2nd Community Edition Beta 1.0 scenario section (printed pp. 74–93) supports specific rewards, including Rescue's +1 XP, not free advancement rolls. Keep existing scenario rewards and backward-compatible backup validation. Three regression tests.
+
+- Overview on all device sizes: compact rating, influence and gold tiles; full-width command and recruitment sections with wide buttons; preserve draft balance controls. Replace legacy gold DOM injection with direct rendering and update the company, aftermath and recruitment tutorial targets. New candidate requires targeted UI retest.
+
+- Extend background music rotation to five bundled tracks, including Brano (4) and Brano (5), preserving random initial playback and existing audio controls. Add a playlist and asset regression check.
+
+- Move the Vault Warden Team label directly beneath the troop name and emphasize it on both members' cards.
+
+- Remove the base wargear slot counter in confirmed companies. Replace the disabled skip-next-match checkbox with a full-width conditional absence notice on hero and troop cards, preserving manual reconstruction controls. Update character and aftermath tutorials and regression tests.
+
+- Protect base profile, command rank, starting wargear, influence, gold, wanderer selection, skip flag, manual character removal and roster reset outside the reconstruction draft. Preserve paid equipment, automatic succession, injury and rating advantage workflows. Existing/reconstructed wanderers and skip status expire after the next completed battle; no additional own wanderer advantage while one is already assigned. Remove legacy gold rollback that could overwrite legitimate changes. Update tutorial and regression checks.
+
+- Protect permanent character advancement outside an unconfirmed existing-company reconstruction: read-only stat modifiers, Might/Will/Fate, XP, special/minor rules, company upgrades, spells, heroic actions and manual injury/kit slots. Preserve first Path selection for heroes that have none, normal advancement and injury workflows, and paid equipment. Update character tutorial and its spotlight target. Four regression tests.
+
+- Rename the personal reconstruction option to “Battle company già avviata” throughout the UI and tutorial. Restrict manual add hero/troop cards and their action handlers to the unconfirmed reconstruction draft. Two regression tests.
+
+- Personal company selector: move the reconstruction option below all faction groups in both alignments, spanning the responsive grid without shifting other groups. One regression test.
+
+- Personal battle company reconstruction: choose a Good or Evil reference faction, prepare an empty roster with free models, equipment and existing progress, assign historical XP without triggering advancements, promote troops without dice, block battles until irreversible confirmation and check composition limits. Per-army persisted draft state and company tutorial explanation. Six regression tests.
+
 ### Added
+
+- Campaign history: collapsible company events, closed by default, visible event count, remembered open state per army during the session, pagination preserved and automatic expansion during the campaign tutorial. Two regression tests.
+
+- Pre-release: defer normal end-of-battle writes until XP, influence, scenario rewards, injuries and history are complete; restore the pre-close army on a failed final save or calculation. Queue success messages and level-up notices until commit. Keep validated tutorial in-memory path. Four regression tests.
+
+- Step 19.7 accepted: remove retired tutorial lesson array, old action dispatch and permissive guard branches, obsolete direct manual troop promotion UI and handler, and old fixed rating/injury tutorial restrictions. Preserve shared mascot, positioning, checkpoint and chapter runtime. Regression assertions updated.
+
+- Fix tutorial Show/Mostra restoring a hidden mascot scene for the same dialog target. Make fallback navigation stable when no scene can be placed, preventing a MutationObserver remove/add loop. Two regression tests exercise the real synchronization function.
+
+- Tutorial navigation: Avanti, Esci on the left, and chapter-local Indietro with in-memory sandbox checkpoints, rollback of roster, battle timer, influence, XP, history and UI state. Live dialog chains rewind to the opening task; future checkpoints discarded. Navigation remains available in dialog and hidden-mascot states. Four regression tests.
+
+- Fix full-course recruitment confirmation deadlock by detecting the actual increase in occupied company slots instead of a fixed troop-array length. Promotion completion likewise uses relative model counts. Add regression coverage for both standalone and progressive recruitment rosters.
+
+- Step 19.7: continuous seven-chapter course using one isolated company, guided Minas Tirith and Combat founding, actual casualty steps, demo XP/influence preparation, real sandbox history and events, independent chapters retained. Two regression tests. Legacy engine code retained pending end-to-end verification.
+
+- Step 19.6: enable chapter 7 with isolated campaign history, interactive detail expansion, pagination and victory filtering, statistics and rating explanations, and read-only diary/backup guidance. Two regression tests.
+
+- Step 19.5: enable chapter 6, guided recruitment with D6 4 boosted to 6, Special Chart result 3, real reinforcement selection, influence accounting and roster limits in isolated demo company. Two regression tests.
+
+- Step 19.4B: enable chapter 5 with guided troop D6 promotion, Path selection and hero 2D6 advancement using real procedures and isolated demo data. Fixed practice rolls only; two regression tests.
+
+- Step 19.4A: enable chapter 4 with guided troop injury, one-influence treatment, hero leg injury and post-battle explanations using isolated demo data and real injury procedures. Two regression tests.
+
+- Remove direct Promote to Hero button from normal troop cards; block direct promotion handler outside the isolated legacy tutorial. D6 advancement promotion remains available. Legacy tutorial compatibility retained until migration.
+
+- Move the three custom scenario tutorial explanations before the virtual dice exercise, keeping the scenario picker open and guarded; update stale chapter-version and sequence assertions.
+
+- Step 19.3G: chapter 3 version 2 includes read-only explanations of custom scenario archive, editor, JSON exchange, role selection and configurable influence. Official dice exercise retained; custom choice disabled in guided picker and archive import blocked during tutorial. Three regression checks.
+
+- Fix custom scenario dice launcher visibility against CSS display override; remove manual completion buttons and handlers from troop and hero advancement. Recruitment unchanged.
+
+- Custom scenarios: hide dice controls on custom selection; configurable 3/5-outcome base influence rewards, strict greater-than-double threshold, backward-compatible defaults, live editor simulation, battle preview and history. Rating bonuses unchanged. Eight tests.
+
+- Step 19.3F: play saved custom scenarios with attacker/defender role, validated guided scoring, independent scenario snapshots in active battle and history, backup validation; official rewards remain separate. Four regression tests.
+
+- Step 19.3E: single scenario and whole archive JSON import/export, reuse Android native save/share, validate entire file before writing, skip identical entries and preserve conflicting entries as new copies. Eight regression checks.
+
+- Step 19.3D: independent local scenario archive, create/edit/duplicate/delete, explicit overwrite and deletion protection, corruption and storage error handling. Eight regression tests. Battle use and file exchange follow in later steps.
+
+- Step 19.3C: labeled scoring options, role-aware live score simulator and reset in custom scenario editor; fix obsolete picker regression assertion from 19.3B. Four new tests.
+
+- Step 19.3B: responsive draft editor with scenario details, ending types, four scoring criterion types, role-specific maxima, validation and return to scenario picker. Drafts are not yet persisted or playable; official scenarios unchanged.
+
+- Step 19.3A: versioned custom scenario data model, strict validation, role-specific fixed/progressive/cumulative/per-turn criteria, ending conditions, maximum PV and scoring helpers, JSON round-trip. No editor or archive activated yet.
+
+- Remove duplicate scenario name below dice controls; the dropdown remains the single display of the selected scenario.
+
+- Simplify scenario selection for normal play and tutorial: display only the chosen scenario name, and place the virtual dice button after manual dice confirmation. Keep scenario objectives and scoring in the battle view.
+
+- Restore external animated mascot balloons for battle dialog lessons; fix short-target visibility calculation and retry PV scroll after layout settles.
+
+- Step 19.3: separate battle start into rating, advantage, virtual dice and scenario confirmation exercises with mascot guidance in the actual dialogs; scroll to PV section; highlight entire Might counter while restricting edits to minus button.
+
+- Step 19.3: highlight Inizio battaglia rather than the timer; separate selecting victory points and confirming them; immediately enable guided task controls without requiring Prova, retaining selective locks and optional dismissal of the instruction balloon. Two regression checks.
+
+- Fix chapter 3 Might exercise: avoid local variable shadowing of battle counter helper and detect the temporary Might value directly, including zero. Add regression check.
+
+- Step 19.3: standalone battle and scenarios tutorial, guided rating advantage, official scenario selection, virtual dice, battle counters, MVP and score transfer. Scenario dice now apply results before confirming scenario.
+
+- Fix premature company lock during automatic preset initialization; capture baseline after roster setup, keep manual rename protected, and revise overwrite warning. Two regression tests.
+
+- Hide history tab before company selection. Protect existing and modified companies against faction overwrite, retaining pristine faction exploration; persistent lock and five regression checks.
+
+- Tutorial faction selection: allow the picker’s internal change event only during the faction task, and scope the preset selection cache to the current army so repeated sessions load troops correctly. Two regression checks.
+
+- Guided tutorial: default-deny interaction guard, retain spotlight after Prova, permit only task targets and explicitly configured dialog controls, and block unrelated pointer, keyboard and form input. Six regression checks.
+
+- Foundation dialog: dynamically remove already assigned characters from the other rank selectors and restore them when released; keep final duplicate validation. Applies to normal play and tutorial. Five regression checks.
+
+- Step 19.2 fix: suspend tutorial spotlight during real dialogs, restore focus after dismissal, and integrate foundation success into the lesson instead of showing a duplicate popup.
+
+- Step 19.2: activate standalone company and character lessons with real foundation, rename exercises, sandbox fixtures and completion tracking. Legacy full tutorial remains available during migration.
+
+- Step 19.1D: separate tutorial completion storage, per-chapter version status and progress indicator; seven regression checks. Fix cross-realm fixture catalogue assertion.
+
+- Step 19.1C: seven deterministic, isolated tutorial fixtures using production unit constructors, with injuries, pending advancements, recruitment funds and sample campaign history; nine regression checks.
+
+- Step 19.1B: responsive tutorial chapter picker and modular chapter catalogue; full legacy tutorial accessible, individual chapters marked in preparation until their fixtures and lessons are migrated.
+
+- Step 19.1A: isolated in-memory tutorial sandbox, original database restored on exit, demo saves bypass durable storage; four regression checks. Existing guided tutorial retained.
+
+- Icona pergamena per la scheda Storico, inclusa nella cache offline PWA.
+
+- Step 18.5: paginated campaign history (12 entries per page), result filter, responsive two-column tablet layout and bounded rating chart preserving extrema; five automated regression tests.
+
+- Step 18.4: regression checks for company composition exceptions and fix for inherited scenario names in scoring.
+
+- Step 18.3: strict validation of optional campaign backup fields before import, defensive history rendering, and nine automated regression cases. Legacy backups remain supported.
+
+- Step 18.2: automated rule regression suite in Node.js, required by APK and PWA workflows.
+
+- Step 17.2: grafico rating per battaglia, cronologia reclutamenti automatici, promozioni e perdite definitive da ferite, esportazione separata del diario JSON via browser e Android.
+
+- Step 17.1: storico per armata con registrazione automatica delle battaglie concluse, esito, scenario, durata, rating, XP e influenza effettivi, MVP, modelli fuori combattimento e avanzamenti; nuova scheda Storico e statistiche aggregate.
+
+- Step 16: riscatto guidato dell'equipaggiamento gratuito con prezzi influenza e capacità verificati, promemoria Fortify Spirit nella scheda battaglia e recupero Might di The Last Stand su conferma dell'eliminazione.
+
+- Scenario personalizzato selezionabile solo dal menu manuale, senza obiettivi, regole o avanzamenti bonus; punteggi ed esperienza ordinaria invariati.
+
+- Step 16.3: ricompense scenario persistenti, Rendezvous e Vantage Point con modificatori gratuiti, XP Rescue e influenza Baggage Train, Fortify Spirit come promemoria temporaneo e riscatto manuale dell’equipaggiamento Scavenge.
+
+- Step 16: schede riassuntive dei 18 scenari, criteri PV selezionabili per entrambe le compagnie, somma automatica e trasferimento esplicito al punteggio partita; promemoria ricompense specifiche.
+- Panoramica: nomi del Leader e dei due Sergenti al posto dei contatori.
+
+- Step 16 (prima fase): selezione manuale o con due D6 dei 18 scenari, riepilogo durante la battaglia e registrazione manuale degli avanzamenti bonus separati dagli XP. Punteggi e ricompense specifiche restano manuali.
 
 - Avanzamenti di truppe ed eroi ogni 5 XP, con avanzamenti pendenti persistenti.
 - Tabelle di promozione e Heroic Paths della 2nd Community Edition (Beta 1.0).
@@ -28,6 +207,10 @@ il numero di esecuzione del workflow Build APK.
 - Restrizioni On Their Own Path sulle schede e nel motore degli XP.
 
 ### Changed / Fixed
+
+- Special Chart: passaggio diretto dopo un 6 naturale, scelta dei rinforzi speciali nella schermata del risultato e rimozione della riconferma Vault Warden; titolo Limiti della compagnia.
+
+- Reclutamento: scelta diretta della configurazione nel risultato, conferma unica e Special Chart separata; gerarchia e reclutamento integrati nelle tessere della panoramica.
 
 - Rating degli avanzamenti e upgrade di compagnia allineato alle soglie implementate.
 - Conservazione degli equipaggiamenti compatibili durante le promozioni.
@@ -41,18 +224,27 @@ il numero di esecuzione del workflow Build APK.
 - Build APK #101 e Deploy PWA #80: superati sulla candidata precedente alle ultime rifiniture.
 - Collaudi funzionali di truppe, eroi, eccezioni e Android confermati dall'utente.
 - Ultime modifiche ai dadi virtuali collaudate nella PWA dall'utente.
-- Nuova compilazione Android e collaudo finale richiesti prima della pubblicazione stabile.
+- Candidata applicativa `8ddd312d13ad5798e59df08555743b8ace11b977`, 15 dicembre 2026.
+- Build PWA #202 e PWA Test #69: superate, stesso commit sorgente.
+- Step 20: 16/16 controlli funzionali confermati dall'utente.
+- Build APK #104 (1.0.104): superata; 270/270 test automatici, audit npm completo e produzione con 0 vulnerabilità rilevate, firma permanente, identità, versione e checksum verificati.
+- Step 21: 24/24 controlli Android confermati dall'utente.
+- Step 22: consolidamento documentale e preparazione del merge. GO e pubblicazione su main non ancora autorizzati.
 
-### Known limitations / Next development cycle
+- Candidata definitiva del 17 dicembre 2026: commit applicativo `19f606d05f9817cefcbcdacf4a4da2a633c65281`.
+- [Build APK #107](https://github.com/ghillinimarco-ai/lotr-bc-manager2/actions/runs/50039114157): PASS; Version Code 107, Version Name 1.0.107; 318/318 test automatici, audit npm completo e produzione senza vulnerabilità rilevate, firma permanente, Application ID e checksum verificati. Pubblicazione stabile SKIPPED, come previsto sul branch di sviluppo.
+- Step 22: 327/327 controlli di accettazione PWA in 12 sezioni confermati dall'utente, con successiva correzione grafica circoscritta del pulsante Tutorial verificata prima dell'APK.
+- Step 23.4: 8/8 controlli di installazione e aggiornamento Android confermati dall'utente, senza perdita di dati.
+- Step 23.5: 40/40 controlli funzionali Android confermati dall'utente.
+- Step 24: candidata approvata; documentazione pre-release consolidata. Nessun cambiamento a codice applicativo, dipendenze, firma o workflow di compilazione.
+- Pubblicazione stabile (Step 25) ancora da autorizzare ed eseguire. Il tag vN e la versione Android 1.0.N saranno registrati con il numero effettivo del workflow Build APK di produzione. La PWA di produzione sarà identificata dal commit effettivamente distribuito.
 
-- Step 12: cure tramite influenza e limite Fate dipendente dal Path.
-- Step 13: successione Leader/Sergenti e Path degli eroi iniziali.
-- Step 14: reclutamento guidato, Special Chart, modificatori e unità Rare.
-- Step 15: verifica completa dei limiti delle compagnie, equipaggiamenti e profili mancanti.
-- Step 16: scenari e avanzamenti bonus indipendenti dagli XP.
-- Step 17: storico della campagna.
+### Known limitations
 
-Le eccezioni delle singole compagnie e la legalità degli equipaggiamenti non sono ancora verificate esaustivamente.
+- Gli Step 12–20 sono implementati; la copertura automatica e i collaudi eseguiti non garantiscono tutte le combinazioni di fazioni, equipaggiamenti e dispositivi.
+- MP3 e MP4 non sono inclusi nella cache offline della PWA.
+- Nessuna nuova regola di congedo volontario; rimozione in campagna tramite gli esiti implementati.
+- Le modifiche manuali dei parametri permanenti sono disponibili esclusivamente prima della conferma della compagnia già avviata.
 
 ---
 
@@ -1018,10 +1210,11 @@ Version Name:
 
 ---
 
-Ultimo aggiornamento: 5 dicembre 2026.
+Ultimo aggiornamento: 17 dicembre 2026.
 
-La versione consolidata del refactoring è stata
-pubblicata come Stable Release v97 (1.0.97).
+La prima versione consolidata del refactoring è stata
+pubblicata come Stable Release v97 (1.0.97), seguita dalla correzione v99 (1.0.99).
+La candidata 1.0.107 è collaudata; non è ancora una release stabile.
 
 Il branch main rappresenta la configurazione
 ufficiale di produzione.

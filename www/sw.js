@@ -38,8 +38,14 @@ const SHELL=[
     'assets/images/bene.svg',
     'assets/images/male.svg',
     'assets/images/lupo.svg',
+    'assets/images/Storico.png',
     'assets/images/tutorial-icon.png',
     'assets/images/tutorial-mascot.png',
+    'assets/images/navigation/panoramica-generale.webp',
+    'assets/images/navigation/gestione-bc.webp',
+    'assets/images/navigation/battaglia.webp',
+    'assets/images/navigation/storico.webp',
+    'assets/images/navigation/tutorial.webp',
 
     // Core scripts
 
@@ -72,8 +78,18 @@ const SHELL=[
     'js/graphics-effects.js',
     'js/mfw-ui.js',
     'js/faction-icons.js',
+    'js/tutorial-sandbox.js',
+    'js/tutorial-fixtures.js',
+    'js/tutorial-chapters.js',
+    'js/tutorial-progress.js',
+    'js/tutorial-menu.js',
+    'js/tutorial-guard.js',
     'js/tutorial.js',
     'js/interface-guards.js',
+    'js/custom-scenarios.js',
+    'js/custom-scenario-library.js',
+    'js/custom-scenario-editor.js',
+    'js/custom-scenario-library-ui.js',
     'js/post-battle.js',
     'js/storage-ui.js',
 'js/pwa-update.js'

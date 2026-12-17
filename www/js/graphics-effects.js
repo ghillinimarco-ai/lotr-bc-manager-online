@@ -426,14 +426,58 @@ try{
         }
         return Math.floor(Math.random()*6)+1;
     }
-    function face(value){
-        // SVG circles have explicit geometry and fill; no global i/grid styles can hide them.
-        const dots=pips[value].map(i=>'<circle cx="'+(16+(i%3)*24)+'" cy="'+(16+Math.floor(i/3)*24)+'" r="5.8" fill="#252019"/>').join('');
-        return '<svg viewBox="0 0 80 80" width="72" height="72" aria-hidden="true"><rect x="1" y="1" width="78" height="78" rx="13" fill="#f3e5c7" stroke="#ad9360" stroke-width="2"/>'+dots+'</svg>';
+    const DICE_ROLL_MS=3000;
+    // Orient a conventional D6 (opposite faces total seven) with the actual
+    // result on top. The final camera tilt makes that top face dominant.
+    function diceFaceValues(value){
+        const sides=[[0,0],[2,3],[6,3],[2,6],[2,1],[1,3],[5,3]];
+        const [front,right]=sides[value];
+        return {top:value,bottom:7-value,front,back:7-front,right,left:7-right};
+    }
+    function cubeMarkup(value){
+        return Object.entries(diceFaceValues(value)).map(([side,n])=>{
+            const dots=pips[n].map(i=>'<circle cx="'+(16+(i%3)*24)+'" cy="'+(16+Math.floor(i/3)*24)+'" r="6" fill="currentColor"/>').join('');
+            return '<span class="bc-dice-face bc-dice-'+side+'" data-face="'+n+'"><svg viewBox="0 0 80 80" aria-hidden="true">'+dots+'</svg></span>';
+        }).join('');
+    }
+    function rollValues(inputs,previous,random=randomD6){
+        return previous||inputs.map(f=>Array.from({length:f.count},random));
+    }
+    function scheduleDiceFinish(clock,finish){
+        return clock.setTimeout(finish,DICE_ROLL_MS);
+    }
+    // Retain original selects as the single source of truth for rules and tutorial.
+    function manualRollPicker(input,count){
+        if(!input||!/^bc(?:TroopRoll|HeroRoll\d+)$/.test(input.id)||input.tagName!=='SELECT'||input.closest('.bc-roll-picker'))return;
+        const wrap=document.createElement('section');wrap.className='bc-roll-picker';
+        const title=document.createElement('section');title.className='bc-roll-heading';
+        const label=document.createElement('span');label.textContent='Risultato '+(count===1?'D6':'2D6');
+        const output=document.createElement('output');output.setAttribute('aria-live','polite');title.append(label,output);
+        const grid=document.createElement('section');grid.className='bc-roll-grid';grid.dataset.diceCount=String(count);
+        grid.setAttribute('role','group');grid.setAttribute('aria-label',label.textContent);
+        const buttons=[];
+        for(const option of input.options){
+            const n=Number(option.value);
+            if(!option.value||option.disabled||!Number.isInteger(n)||n<count||n>count*6)continue;
+            const key=document.createElement('button');key.type='button';key.className='bc-roll-key';key.dataset.rollValue=String(n);
+            key.setAttribute('aria-label','Risultato '+n);
+            if(count===1){
+                const dots=pips[n].map(i=>'<circle cx="'+(16+(i%3)*24)+'" cy="'+(16+Math.floor(i/3)*24)+'" r="6" fill="currentColor"/>').join('');
+                key.innerHTML='<svg viewBox="0 0 80 80" aria-hidden="true">'+dots+'</svg>'+(n===6?'<small>★ EROE</small>':'');
+            }else key.textContent=String(n);
+            key.addEventListener('click',()=>{if(input.disabled)return;input.value=String(n);sync();input.dispatchEvent(new Event('change',{bubbles:true}));});
+            buttons.push(key);grid.appendChild(key);
+        }
+        if(!buttons.length)return;
+        function sync(){output.textContent=input.value||'—';buttons.forEach(b=>{b.setAttribute('aria-pressed',String(b.dataset.rollValue===input.value));b.disabled=input.disabled;});}
+        input.before(wrap);wrap.append(title,grid,input);input.classList.add('bc-roll-native');input.tabIndex=-1;input.setAttribute('aria-hidden','true');
+        input.addEventListener('change',sync);input._bcSyncRoll=sync;sync();
     }
     function attach(parent,fields){
-        if(!parent||window.__tutOpen||parent.querySelector('.bc-dice-trigger'))return;
+        if(!parent)return;
         const inputs=fields.map((f,i)=>({input:parent.querySelector(f.selector),count:f.count,index:i})).filter(f=>f.input);
+        inputs.forEach(f=>manualRollPicker(f.input,f.count));
+        if((window.__tutOpen&&window.__tutChapter!=='battle')||parent.querySelector('.bc-dice-trigger'))return;
         if(!inputs.length)return;
         const box=parent.querySelector('.mb');
         if(!box)return;
@@ -442,15 +486,17 @@ try{
         const launch=document.createElement('button');
         launch.type='button';
         launch.className='btn bc-dice-trigger';
-        launch.textContent='⚄ Dadi virtuali';
+        launch.textContent=parent.id==='bcHeroAdvanceModal'||parent.id==='bcTroopModal'?'⚄ Lancia i dadi':'⚄ Dadi virtuali';
         wrap.appendChild(launch);
         // Insert as a direct full-width child of the dialog, not inside a flex paragraph.
-        const confirm=box.querySelector('[data-hero-advance="confirm-rolls"],[data-troop-advance="roll"],[data-a="ok"]');
+        const confirm=box.querySelector('[data-a="dice"]')||box.querySelector('[data-hero-advance="confirm-rolls"],[data-troop-advance="roll"],[data-a="ok"]');
         if(!confirm)return;
         let anchor=confirm;
         while(anchor&&anchor.parentElement!==box)anchor=anchor.parentElement;
         const footer=box.querySelector('.bc-advance-footer');
-        if(footer){footer.appendChild(launch);}else{box.insertBefore(wrap,anchor||null);}
+        if(footer){footer.appendChild(launch);}else if(parent.id==='advMdl'&&confirm.dataset.a==='dice'&&anchor){box.insertBefore(wrap,anchor.nextSibling);}else{box.insertBefore(wrap,anchor||null);}
+        // Cancelling/reopening this launcher cannot generate another outcome for the same roll.
+        let savedRoll=null;
         launch.addEventListener('click',e=>{
             e.stopPropagation();
             if(document.getElementById('bcDiceModal')||!parent.isConnected)return;
@@ -459,7 +505,7 @@ try{
             overlay.className='mdl';
             overlay.innerHTML='<section class="mb bc-dice-modal" role="dialog" aria-modal="true" aria-labelledby="bcDiceTitle">'+
                 '<h3 id="bcDiceTitle">Dadi virtuali</h3>'+
-                '<p class="bc-dice-intro">'+(inputs.length>1?'Due tiri da 2D6':inputs[0].count===2?'Tiro da 2D6':'Tiro da D6')+'</p>'+
+                '<p class="bc-dice-intro">'+(inputs.length>1?(inputs.every(f=>f.count===1)?'Due tiri da D6':'Due tiri da 2D6'):inputs[0].count===2?'Tiro da 2D6':'Tiro da D6')+'</p>'+
                 '<section class="bc-dice-stage"></section>'+
                 '<p class="bc-dice-result" role="status" aria-live="polite"></p>'+
                 '<section class="bc-dice-actions"><button type="button" class="btn" data-dice="close">Annulla</button><button type="button" class="btn pri" data-dice="use" hidden>Usa risultati</button></section></section>';
@@ -468,10 +514,14 @@ try{
             const result=overlay.querySelector('.bc-dice-result');
             const use=overlay.querySelector('[data-dice="use"]');
             const close=overlay.querySelector('[data-dice="close"]');
-            let values=null,busy=false,timer=null;
+            let values=null,busy=false,timer=null,frame=null;
             const reduced=!!(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches);
-            function draw(data,rolling){
+            const totals=[];
+            function draw(data){
                 stage.replaceChildren();
+                stage.style.setProperty('--bc-dice-duration',DICE_ROLL_MS+'ms');
+                stage.classList.add('is-preparing');
+                if(reduced)stage.classList.add('is-reduced');
                 data.forEach((v,i)=>{
                     const group=document.createElement('section');
                     group.className='bc-dice-group';
@@ -480,56 +530,73 @@ try{
                     group.appendChild(title);
                     const row=document.createElement('section');
                     row.className='bc-dice-row';
-                    v.forEach(n=>{
+                    v.forEach((n,j)=>{
                         const cell=document.createElement('span');
-                        cell.className='bc-dice-cell'+(rolling?' rolling':'');
-                        cell.innerHTML=face(n);
+                        cell.className='bc-dice-cell';
+                        cell.setAttribute('aria-hidden','true');
+                        // Opposing throws and different spins suggest independent
+                        // bounces and recoil; these are purely visual trajectories.
+                        const dir=(j+i)%2===0?-1:1;
+                        cell.style.setProperty('--throw-x',(dir*(38+((i+j)%3)*8))+'px');
+                        cell.style.setProperty('--recoil-x',(-dir*9)+'px');
+                        cell.style.setProperty('--yaw',(dir*(23+(i%2)*8))+'deg');
+                        cell.style.setProperty('--spin-x',(dir*(1080+j*360))+'deg');
+                        cell.style.setProperty('--spin-y',(-dir*(720+i*360))+'deg');
+                        cell.style.setProperty('--spin-z',(dir*360)+'deg');
+                        cell.innerHTML='<span class="bc-dice-shadow"></span><span class="bc-dice-flight"><span class="bc-dice-cube">'+cubeMarkup(n)+'</span></span>';
                         row.appendChild(cell);
                     });
                     group.appendChild(row);
                     const total=document.createElement('strong');
                     total.className='bc-dice-total';
-                    total.textContent=rolling?'…':(v.length>1?v.join(' + ')+' = ':'')+v.reduce((a,b)=>a+b,0);
+                    total.textContent='…';
+                    totals.push(total);
                     group.appendChild(total);
                     stage.appendChild(group);
                 });
             }
             function dismiss(){
-                if(timer!==null)window.clearInterval(timer);
+                if(frame!==null){window.cancelAnimationFrame(frame);frame=null;}
+                if(timer!==null){window.clearTimeout(timer);timer=null;}
                 overlay.remove();
                 if(launch.isConnected)launch.focus();
             }
             function roll(){
                 if(busy)return;
-                busy=true;values=null;use.hidden=true;
+                busy=true;values=null;use.hidden=true;use.disabled=true;
                 result.textContent='Lancio in corso…';
-                const final=inputs.map(f=>Array.from({length:f.count},randomD6));
+                const final=savedRoll=rollValues(inputs,savedRoll);
                 const finish=()=>{
-                    if(timer!==null){window.clearInterval(timer);timer=null;}
+                    timer=null;
                     if(!overlay.isConnected)return;
-                    values=final;draw(values,false);
+                    values=final;
+                    stage.classList.remove('is-preparing','is-rolling');
+                    stage.classList.add('is-settled');
+                    values.forEach((v,i)=>{totals[i].textContent=(v.length>1?v.join(' + ')+' = ':'')+v.reduce((a,b)=>a+b,0);});
                     result.textContent='Risultati pronti. Premi Usa risultati per confermare il tiro.';
-                    busy=false;use.hidden=false;
+                    busy=false;use.hidden=false;use.disabled=false;
                 };
-                if(reduced){finish();return;}
-                let ticks=0;
-                draw(inputs.map(f=>Array.from({length:f.count},randomD6)),true);
-                timer=window.setInterval(()=>{
-                    if(!overlay.isConnected){window.clearInterval(timer);return;}
-                    if(++ticks>=10){finish();return;}
-                    // Change visible faces without reconstructing the animated tray.
-                    stage.querySelectorAll('.bc-dice-cell').forEach(cell=>cell.innerHTML=face(randomD6()));
-                },100);
+                draw(final);
+                // Begin the CSS animation and the 3 s clock in the same frame.
+                // Reduced motion still waits for the full duration, without tumbling.
+                frame=window.requestAnimationFrame(()=>{
+                    frame=null;
+                    if(!overlay.isConnected)return;
+                    stage.classList.remove('is-preparing');
+                    stage.classList.add('is-rolling');
+                    timer=scheduleDiceFinish(window,finish);
+                });
             }
             overlay.addEventListener('click',e=>e.stopPropagation());
             close.addEventListener('click',dismiss);
             use.addEventListener('click',()=>{
                 if(!values||busy||!parent.isConnected||!confirm.isConnected||confirm.disabled)return;
-                inputs.forEach((f,i)=>f.input.value=String(values[i].reduce((a,b)=>a+b,0)));
-                values=null;
+                inputs.forEach((f,i)=>{f.input.value=String(values[i].reduce((a,b)=>a+b,0));f.input._bcSyncRoll?.();});
+                values=null;savedRoll=null;
                 use.disabled=true;
                 dismiss();
                 // Reuse the original confirmation handler, including all validation and mandatory rerolls.
+                if(window.__tutChapter==='battle'&&parent.id==='advMdl'&&confirm.dataset.a==='dice')parent.dataset.tutorialDiceReady='1';
                 confirm.click();
             });
             close.focus();

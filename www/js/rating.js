@@ -1,3 +1,4 @@
+const bcWargearPoints=(u,item,table)=>window.BCLegality?.isPromotionMount(S,u,item)?D.wg.base[item]:table[item];
 const P=(m)=>D.profiles[m]||[0,0,0,0,0,0,0,0,0,0];
 const sum=(a,f)=>a.reduce((s,x)=>s+(x?+f(x)||0:0),0);
 const HV=['Heavy Armour','Heavy Dwarf Armour'];const dm=(g,iron)=>sum(g.aw.some(n=>HV.includes(n))?g.bw.filter(n=>/Shield/.test(n)).concat(g.aw):g.bw.concat(g.aw),n=>armor(n,iron));
@@ -17,7 +18,7 @@ function hero(h){const p=P(h.model),base=p.slice(0,9);
     return total+Math.max(0,amount-free)*CST[i];
  },0);
  c.mfw=sum(h.mfw,x=>x*5);c.sp=g.sp.filter(Boolean).length*5;const mn=g.mn.filter(Boolean).length;c.mn=mn<=2?mn*5:10;
- c.cu=g.cu[0]?5:0;c.wg=sum(g.aw,n=>wt[n])+sum(g.bw,n=>D.wg.base[n]);c.eq=sum(g.eq,n=>et[n]);
+ c.cu=g.cu[0]?5:0;c.wg=sum(g.aw,n=>bcWargearPoints(h,n,wt))+sum(g.bw,n=>D.wg.base[n]);c.eq=sum(g.eq,n=>et[n]);
  c.rating=h.miss||!h.model?0:Object.values(c).reduce((a,b)=>a+b,0);return{tot,base,c,hi}}
 
 function troop(t){
@@ -35,7 +36,7 @@ function troop(t){
 
     const c={
         pr:t.model?p[9]:0,
-        wg:sum(g.aw,n=>D.wg.heroLo[n])+sum(g.bw,n=>D.wg.base[n]),
+        wg:sum(g.aw,n=>bcWargearPoints(t,n,D.wg.heroLo))+sum(g.bw,n=>D.wg.base[n]),
         eq:sum(g.eq,n=>D.eq.troop[n])
     };
 
@@ -43,4 +44,4 @@ function troop(t){
 
     return {p,d,c};
 }
-const rH=()=>sum(S.h,h=>hero(h).c.rating),rT=()=>sum(S.t,t=>troop(t).c.rating),rW=()=>S.wand?70:0;
+const rH=()=>sum(S.h,h=>hero(h).c.rating),rT=()=>sum(S.t,t=>troop(t).c.rating),rW=()=>S.wand&&!S.ex?.w?.miss?70:0;

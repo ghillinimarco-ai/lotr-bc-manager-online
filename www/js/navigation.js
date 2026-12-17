@@ -146,7 +146,7 @@ function fix(){
 var L=locate();if(!L)return;
 var gc=document.getElementById('gcbtn');
 if(!gc){
-gc=document.createElement('button');gc.type='button';gc.id='gcbtn';
+gc=document.createElement('button');gc.type='button';gc.id='gcbtn';gc.setAttribute('aria-label','Gestione BC');
 gc.innerHTML='<i>'+ICON+'</i><span>Gestione BC</span>';
 gc.addEventListener('click',function(e){e.stopPropagation();var o=document.getElementById('gcmenu');if(o)closeMenu();else openMenu(gc)});
 if(L.eroi)L.nav.insertBefore(gc,L.eroi);else L.nav.appendChild(gc);
@@ -154,7 +154,7 @@ if(L.eroi)L.nav.insertBefore(gc,L.eroi);else L.nav.appendChild(gc);
 if(L.eroi&&L.eroi.style.display!=='none')L.eroi.style.display='none';
 if(L.trup&&L.trup.style.display!=='none')L.trup.style.display='none';
 var on=(refs.h&&refs.h.classList.contains('on'))||(refs.t&&refs.t.classList.contains('on'));
-gc.classList.toggle('on',!!on);
+gc.classList.toggle('on',!!on);gc.setAttribute('aria-current',on?'page':'false');
 }
 var _r=window.render;window.render=function(){var x=_r.apply(this,arguments);closeMenu();fix();return x};
 fix();

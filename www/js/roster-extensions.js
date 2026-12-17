@@ -17,6 +17,7 @@ function choice(nv,ci,cg,cb){var o=document.createElement('div');o.className='md
 o.addEventListener('click',function(e){e.stopPropagation();var c=e.target&&e.target.dataset?e.target.dataset.c:null;if(c){o.remove();if(c==='oro')cb('oro');else if(c==='infl')cb('infl')}});document.body.appendChild(o)}
 document.addEventListener('change',function(e){
 var el=e.target,p=el&&el.dataset?el.dataset.p:null;if(!p)return;if(window.__dupVeto&&window.__dupVeto(e)){return}
+if(S.customCompanyDraft===true)return; // Free reconstruction, never charge gold or influence.
 var mT=p.match(/^t\.(\d+)\.model$/);
 if(mT){var t=S.t[+mT[1]];var old=t?t.model:'';var c=IC_T[S.bc]||0;
 if(!old&&el.value&&c){if(c>(+S.infl||0)){e.stopImmediatePropagation();e.preventDefault();el.value=old||'';msg('Attenzione, punti influenza insufficienti');return}
@@ -65,7 +66,7 @@ S.h=(S.h||[]).filter(function(h){return h&&!emp(h)&&!h.pre});
 }
 try{save()}catch(e){}
 }
-document.addEventListener('change',function(e){var p=e.target&&e.target.dataset?e.target.dataset.p:null;if(p==='bc'){ensureBCWargear();applyWanderers();render()}},false);
+document.addEventListener('change',function(e){var p=e.target&&e.target.dataset?e.target.dataset.p:null;if(p==='bc'&&companyInitializing.has(S)){ensureBCWargear();applyWanderers();render();finishCompanyInitialization(S);render()}},false);
 document.addEventListener('click',function(e){var q=e.target&&e.target.closest?e.target.closest('[data-q="ok"]'):null;if(q){ensureBCWargear();applyWanderers();render()}},false);
 ensureBCWargear();render();
 })();

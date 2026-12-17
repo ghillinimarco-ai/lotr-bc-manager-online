@@ -1,6 +1,6 @@
 {
-  "name": "LOTR Battle Company Roster",
-  "short_name": "LOTR Roster",
+  "name": "LOTR Battle Company Manager",
+  "short_name": "BC Manager",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

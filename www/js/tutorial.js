@@ -1,4 +1,4 @@
-    /* ----- [CUSTOM-04] TUTORIAL v43 (39 step, testi aggiornati) ----- */
+    /* Tutorial runtime: chapter lessons, sandbox, guarded navigation and mascot scenes. */
     try{
     (function(){
     if(window.__tut4v43){return;} window.__tut4v43=1;
@@ -18,11 +18,10 @@
 
     var MASCOT='assets/images/tutorial-mascot.png';
     var TUT_ICON='assets/images/tutorial-icon.png';
-    var TAIL_LEFT='data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2266%22%20height%3D%2255%22%20viewBox%3D%220%200%2066%2055%22%3E%3Cpath%20d%3D%22M66%2C6%20Q38%2C6%2027%2C28%20Q19%2C44%205%2C50%20Q24%2C46%2035%2C31%20Q42%2C20%2066%2C17%20Z%22%20fill%3D%22%23fffdf7%22%20stroke%3D%22%23141414%22%20stroke-width%3D%222.5%22%20stroke-linejoin%3D%22round%22%2F%3E%3C%2Fsvg%3E';
-    var TAIL_RIGHT='data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2266%22%20height%3D%2255%22%20viewBox%3D%220%200%2066%2055%22%3E%3Cpath%20d%3D%22M0%2C6%20Q28%2C6%2039%2C28%20Q47%2C44%2061%2C50%20Q42%2C46%2031%2C31%20Q24%2C20%200%2C17%20Z%22%20fill%3D%22%23fffdf7%22%20stroke%3D%22%23141414%22%20stroke-width%3D%222.5%22%20stroke-linejoin%3D%22round%22%2F%3E%3C%2Fsvg%3E';
     var ICON_SCALE=1.25;
     var MASCOT_W=140, MASCOT_H=180, MASCOT_MT=20;
-    var TAIL_W=66, TAIL_H=55, HEAD_RATIO=0.33;
+    // Mouth anchor measured on the original transparent mascot artwork.
+    var MOUTH_X=0.55, MOUTH_Y=0.43;
     var MENU_Z=99990;
     var typeTok=0;
     var Z_SPOT=2147483000, Z_MENU=2147483646, Z_DIALOG=2147483647, Z_MODAL=2147483647;
@@ -39,111 +38,17 @@
     var PLAY_GLYPH=/[\u25B6\u25BA\u23F5\u25B8\u27A4\u25B7\u25BB]/;
     var RESET_GLYPH=/[\u21BA\u21BB\u27F2\u27F3]/;
     var PAUSE_RE=/[\u23F8\u2759\u275A]|pausa|pause|stop|termina|in corso/;
-    var MODE_RE=/cronometro|rovescia|countdown|countup|reset|ripristina|azzera/;
+    var MODE_RE=/cronometro|rovescia|countdown|countup|reset|ripristina|azzera|^timer\s/;
     var SECTION_KEYS=['wargear base','wargear aggiuntivo','wargear','equipaggiamento','infortuni','regole minori','regole speciali','upgrade di compagnia','azioni eroiche','esperienza aggiuntiva'];
     var BELOW_RE=/wargear|equipaggiamento|infortuni|regole minori|regole speciali|upgrade di compagnia|azioni eroiche|esperienza aggiuntiva|xp|salta prossima|promuovi|rimuovi/;
 
     try{ window.__bcUnliftMenu=(typeof unliftMenu==="function")?unliftMenu:null; }catch(e){}
-    var STEPS=[
-      /* 0 */ { mode:'modal', title:'Tutorial',
-        body:'Benvenuto all\'interno del tutorial, ti guider\u00f2 alla creazione e alla gestione della tua prima armata!' },
-      /* 1 */ { mode:'spot', advance:'action', sel:'.bcui-btn', title:'Passo 1',
-        body:'Inizia selezionando la tua armata preferita.', gap:14 },
-      /* 2 */ { mode:'modal', title:'Passo 2',
-        body:'Ottima scelta! Ora passiamo al funzionamento dell\'applicazione.' },
-      /* 3 */ { mode:'spot', advance:'next', titles:['RATING TOTALE','EROI','TRUPPE'], title:'Rating',
-        body:'In queste schede \u00e8 indicato il rating totale della tua armata, suddiviso in rating eroi e rating truppe.', gap:14 },
-      /* 4 */ { mode:'spot', advance:'next', titles:['PUNTI INFLUENZA'], title:'Punti influenza',
-        body:'In questa sezione verranno accumulati i punti influenza disponibili per la tua armata.', gap:14 },
-      /* 5 */ { mode:'spot', advance:'next', titles:['ORO'], title:'Oro',
-        body:'In questa scheda, se disponibile, \u00e8 presente l\'oro a disposizione per la tua armata.', gap:14 },
-      /* 6 */ { mode:'spot', advance:'next', titles:['WANDERERS'], title:'Wanderers 1/2',
-        body:'Da questo men\u00f9, pagando i punti influenza necessari, potrai selezionare il mercenario per la tua compagnia.', gap:14 },
-      /* 7 */ { mode:'spot', advance:'next', titles:['WANDERERS'], title:'Wanderers 2/2',
-        body:'Quando viene selezionato un mercenario la sua scheda viene automaticamente aggiunta alla sezione Eroi che vedremo dopo.', gap:14 },
-      /* 8 */ { mode:'spot', advance:'next', sel:'#gcbtn', title:'Gestione BC 1/2',
-        body:'Da questa scheda sar\u00e0 possibile gestire il tuo esercito, troverai due sezioni distinte per truppe ed eroi.', gap:14 },
-      /* 9 */ { mode:'spot', advance:'action', lock:'truppe', sel:'#gcbtn', title:'Gestione BC 2/2',
-        body:'Ora scegli la sezione truppe e ti spiego come \u00e8 composta.', gap:14 },
-      /* 10 */ { mode:'spot', advance:'next', delay:1000, sel:'.card', titles:['PROFILO BASE'], match:'contains', first:true, scroll:'center', title:'Truppa 1/3',
-        body:'In questa sezione trovi una scheda per ogni truppa del tuo esercito.', gap:14 },
-      /* 11 */ { mode:'spot', advance:'next', sel:'.card', titles:['PROFILO BASE'], match:'contains', first:true, half:'top', scroll:'center', title:'Truppa 2/3',
-        body:'Nella parte alta della scheda puoi modificare il nome, il profilo base e aggiungere una foto personalizzata della tua unit\u00e0.', gap:14 },
-      /* 12 */ { mode:'spot', advance:'next', sel:'.card', titles:['PROFILO BASE'], match:'contains', first:true, half:'top', scroll:'center', title:'Truppa 3/3',
-        body:'Inoltre qui \u00e8 riportato il suo rating attuale e le sue statistiche complete.', gap:14 },
-      /* 13 */ { mode:'spot', advance:'next', sel:'.card', titles:['PROFILO BASE'], match:'contains', first:true, half:'bottom', scroll:'center', title:'Equipaggiamento e livello 1/2',
-        body:'In questa sezione potrai assegnare equipaggiamenti e wargear aggiuntivi (acquistabili tramite oro o punti influenza).', gap:14 },
-      /* 14 */ { mode:'spot', advance:'next', sel:'.card', titles:['PROFILO BASE'], match:'contains', first:true, half:'bottom', scroll:'center', title:'Equipaggiamento e livello 2/2',
-        body:'Ogni 5 XP lo scudo lampeggia: toccalo per inserire il risultato del D6 e risolvere l\'avanzamento. Puoi anche segnare se la truppa salter\u00e0 la prossima partita.', gap:14 },
-      /* 15 */ { mode:'spot', advance:'next', find:'promuovi', scroll:'center', title:'Promuovi a eroe 1/2',
-        body:'Tramite questo pulsante \u00e8 possibile promuovere l\'unit\u00e0 e rendere la tua truppa un eroe.', gap:14 },
-      /* 16 */ { mode:'spot', advance:'action', lock:'promuovi', find:'promuovi', scroll:'center', title:'Promuovi a eroe 2/2',
-        body:'Clicca su \'promuovi a eroe\', conferma, scegli il Path nella finestra e conferma la promozione.', gap:14 },
-      /* 17 */ { mode:'spot', advance:'action', lock:'eroi', sel:'#gcbtn', title:'Gestione BC',
-        body:'Hai promosso la tua prima truppa ad eroe! Ora vediamo le parti aggiuntive delle schede rispetto alle truppe.', gap:14 },
-      /* 18 */ { mode:'spot', advance:'next', find:'modifiers', scroll:'center', title:'Modificatori',
-        body:'Nella scheda eroi, sopra alle statistiche del personaggio, ci sono i modificatori che serviranno ad aumentare le caratteristiche durante la progressione dell\'eroe.', gap:14 },
-      /* 19 */ { mode:'spot', advance:'next', find:'mwf', scroll:'center', title:'Might / Will / Fate 1/2',
-        body:'In queste schede vengono visualizzati i valori di Might, Will e Fate dell\'eroe.', gap:14 },
-      /* 20 */ { mode:'spot', advance:'next', find:'mwf', scroll:'center', title:'Might / Will / Fate 2/2',
-        body:'Quando una truppa viene promossa gli vengono assegnati automaticamente 1 punto per ogni valore.', gap:14 },
-      /* 21 */ { mode:'spot', advance:'next', sel:'.card', titles:['AZIONI EROICHE'], match:'contains', first:true, half:'bottom', scroll:'center', title:'Opzioni eroe',
-        body:'Qui puoi aggiungere wargear ed equipaggiamenti. Ogni 5 XP tocca lo scudo lampeggiante, inserisci due risultati da 2D6 e scegli l\'avanzamento previsto dal Path.', gap:14 },
-      /* 22 */ { mode:'spot', advance:'next', find:'skipbox', scroll:'center', title:'Salta la prossima partita',
-        body:'La casella \'Salta la prossima partita\' permette di rimuovere la scheda eroe (o truppa) dalla sezione \'battaglia\' che ora andremo esplorare.', gap:14 },
-      /* 23 */ { mode:'spot', advance:'action', sel:'button[data-tab="bat"]', scroll:'center', title:'Battaglia',
-        body:'Passiamo ora ad analizzare la modalit\u00e0 battaglia.', gap:14 },
-      /* 24 */ { mode:'modal', title:'Battaglia',
-        body:'In questa sezione \u00e8 possibile gestire la propria armata durante la partita.' },
-      /* 25 */ { mode:'spot', advance:'next', find:'timeronly', scroll:'center', title:'Cronometro',
-        body:'Da qui \u00e8 possibile impostare il timer in base alla durata prevista della partita.', gap:14 },
-      /* 26 */ { id:'start', mode:'spot', advance:'action', lock:'start', find:'startonly', scroll:'center', popAlign:'left', title:'Inizio battaglia',
-        body:'Da qui si fa partire il cronometro e si inizia la battaglia. Premi \'Inizia battaglia\'.', gap:22 },
-      /* adv1 */ { id:'adv1', mode:'spot', advance:'next', lock:'advview', find:'advpop', title:'Calcolo vantaggi 1/2',
-        body:'Qua va inserito il rating dell\'avversario. In caso di una differenza in punti superiore a 15 verranno mostrate le opzioni disponibili', gap:14 },
-      /* adv2 */ { id:'adv2', mode:'spot', advance:'action', lock:'advedit', find:'advpop', title:'Calcolo vantaggi 2/2',
-        body:'Inserisci adesso un rating pari a 200 per mostrare tutte le opzioni disponibili', gap:14 },
-      /* adv3 */ { id:'adv3', mode:'spot', advance:'action', lock:'advreroll', find:'advopt', title:'Vantaggi disponibili',
-        body:'Qui sono mostrate tutte le opzioni disponibili in base alla differenza saranno mostrate solo quelle accessibili. Ora seleziona Reroll', gap:14 },
-      /* 27 */ { id:'views1', mode:'spot', advance:'next', find:'views', scroll:'center', title:'Visualizzazione 1/2',
-        body:'Sono disponibili due modalit\u00e0 di visualizzazione delle schede personaggio durante una battaglia.', gap:14 },
-      /* 28 */ { id:'views2', mode:'spot', advance:'action', lock:'classica', find:'views', scroll:'center', title:'Visualizzazione 2/2',
-        body:'Da qui \u00e8 possibile modificare la visualizzazione delle schede eroi e truppe passando da una all\'altra. Seleziona la visualizzazione completa.', gap:14 },
-      /* 29 */ { id:'bcard1', mode:'spot', advance:'next', find:'battlecard', scroll:'center', title:'Scheda in battaglia 1/2',
-        body:'In questa scheda si visualizza il profilo dell\'eroe (o truppa) completo di eventuali wargear e equipaggiamenti.', gap:14 },
-      /* 30 */ { mode:'spot', advance:'next', find:'battlecard', scroll:'center', title:'Scheda in battaglia 2/2',
-        body:'Da qui \u00e8 possibile durante la partita modificare le ferite e i valori di might will e fate senza cambiarli nel profilo.', gap:14 },
-      /* 31 */ { id:'exp1', mode:'spot', advance:'action', lock:'exp', find:'battlecard', half:'bottom', scroll:'center', title:'Esperienza aggiuntiva',
-        body:'Nella parte bassa della scheda apri la sezione esperienza aggiuntiva', gap:14 },
-      /* 32 */ { id:'mvp', mode:'spot', advance:'action', lock:'mvp', find:'expmvp', scroll:'center', title:'Esperienza aggiuntiva',
-        body:'In questa sezione puoi segnare l\'esperienza che verr\u00e0 assegnata a fine partita. Ora prova a selezionare la casella MVP', gap:14 },
-      /* wound1 */ { id:'wound1', mode:'spot', advance:'action', lock:'wound', find:'troopcard', scroll:'center', title:'Ferite 1/2',
-        body:'Prova ora a togliere una ferita all\'unit\u00e0', gap:14 },
-      /* wound2 */ { id:'wound2', mode:'spot', advance:'next', find:'troopcard', scroll:'center', title:'Ferite 2/2',
-        body:'La tua unit\u00e0 \u00e8 caduta in battaglia, ma non preoccuparti, a fine partita sar\u00e0 possibile salvarla', gap:14 },
-      /* 33 */ { mode:'spot', advance:'next', find:'score', scroll:'center', title:'Risultato partita',
-        body:'In fondo alla schermata \'battaglia\' \u00e8 possibile segnare il risultato della partita prima di concludere la partita.', gap:14 },
-      /* 34 */ { id:'endbtn', mode:'spot', advance:'action', lock:'end', find:'endbtn', scroll:'center', title:'Concludi battaglia',
-        body:'Adesso clicca su concludi battaglia per proseguire nel tutorial.', gap:14 },
-      /* 35 */ { id:'endconf', mode:'spot', advance:'action', lock:'endconfirm', find:'endconfirm', noPop:true, scroll:'center', title:'',
-        body:'', gap:14 },
-      /* 36 */ { id:'expassign', mode:'spot', advance:'next', autoTab:'trupp', delay:900, find:'expbars', scroll:'center', title:'Esperienza assegnata',
-        body:'A ogni truppa presente nella battaglia \u00e8 stato assegnato un punto esperienza, pi\u00f9 un punto aggiuntivo per ogni valore fleggato nell\'apposita sezione.', gap:14 },
-      /* cross */ { id:'cross', mode:'spot', advance:'action', lock:'injcross', find:'troopcross', scroll:'center', title:'Unit\u00e0 caduta',
-        body:'La tua truppa era caduta in battaglia. Nella parte alta della scheda vedi una croce lampeggiante, cliccaci sopra.', gap:14 },
-      /* inj1 */ { id:'inj1', mode:'spot', advance:'next', lock:'injview', find:'injpop', title:'Tiro salvezza 1/3',
-        body:'Qui \u00e8 possibile inserire il risultato del tiro salvezza per le tue truppe.', gap:14 },
-      /* inj2 */ { id:'inj2', mode:'spot', advance:'next', lock:'injview', find:'injpop', title:'Tiro salvezza 2/3',
-        body:'In base al risultato del tiro dei dadi la tua truppa pu\u00f2 guarire completamente, saltare la prossima partita o essere rimossa come perdita', gap:14 },
-      /* inj3 */ { id:'inj3', mode:'spot', advance:'action', lock:'injedit', find:'injpop', title:'Tiro salvezza 3/3',
-        body:'Inserisci ora per provare il risultato 7.', gap:14 },
-      /* injend */ { id:'injend', mode:'spot', advance:'action', lock:'injfinal', find:'injpop', noPop:true, title:'', body:'', gap:14 },
-      /* 37 */ { mode:'spot', advance:'next', autoTab:'panoramica', delay:900, titles:['PUNTI INFLUENZA'], scroll:'center', title:'Punti influenza',
-        body:'Quando si conclude una battaglia i punti influenza vengono aggiunti automaticamente al totale', gap:14 },
-      /* 38 */ { mode:'modal', title:'Tutorial completato',
-        body:'Grazie per aver terminato il tutorial! Ora sai gestire correttamente la tua armata e sei pronto per una grande avventura!' }
-    ];
-    var IX={}; STEPS.forEach(function(s,k){ if(s.id)IX[s.id]=k; }); window.__tutIX=IX;
+    var STEPS=[];
+    // External guards must read the active sequence, not standalone chapter indices.
+    window.BCTutorialCurrentStep=()=>window.__tutOpen?STEPS[window.__tutStep]:null;
+    var fullCourse=false, chapterCheckpoints=null, initialDialogs=null;
+    var activeChapter=null, taskBase=null, taskArmed=false, guardBypass=false;
+
 
 
     function fadeOutRemove(el, ms){
@@ -294,6 +199,7 @@
       var b=document.createElement('button');
       b.type='button'; b.id='tutPanoramaBtn';
       b.title='Avvia il tutorial guidato';
+      b.setAttribute('aria-label','Tutorial');
       if(ref){
         var keep=[];
         var parts=String(ref.className||'').split(/\s+/);
@@ -326,6 +232,14 @@
       var first=nav.children[0];
       if(first&&first.nextSibling)nav.insertBefore(b,first.nextSibling);
       else nav.appendChild(b);
+      // Use the approved artwork; preserve the original icon and accessible
+      // label if the image cannot load.
+      var art=new Image();
+      art.onload=function(){
+        b.style.setProperty('--bc-nav-art','url("'+art.src+'")');
+        b.classList.add('bc-tutorial-art-ready');
+      };
+      art.src='assets/images/navigation/tutorial.webp';
     }
     function keepButtons(){
       if(window.__tutOpen)return;
@@ -336,41 +250,88 @@
     }
 
     function clearTailTimers(balloon){
-
-    if(!balloon||!balloon._tailTimers)return;
-
-    balloon._tailTimers.forEach(function(id){
-        clearTimeout(id);
-    });
-
-    balloon._tailTimers=[];
-}
-
-function alignTail(balloon, mascot){
-
-    if(!balloon||!mascot)return;
-
-    clearTailTimers(balloon);
-
-    balloon._tailTimers=[];
-
+      if(!balloon)return;
+      if(balloon._tailFrame)cancelAnimationFrame(balloon._tailFrame);
+      balloon._tailFrame=0;
+      if(balloon._tailObserver)balloon._tailObserver.disconnect();
+      balloon._tailObserver=null;
+    }
+    // object-fit:contain places the landscape artwork inside a portrait box.
+    // Use the visible artwork (including transparent pixels), not the img box.
+    function mouthAnchor(rect,naturalW,naturalH,flipped){
+      var scale=Math.min(rect.width/naturalW,rect.height/naturalH);
+      var w=naturalW*scale,h=naturalH*scale;
+      return {x:rect.left+(rect.width-w)/2+w*(flipped?1-MOUTH_X:MOUTH_X),
+              y:rect.top+(rect.height-h)/2+h*MOUTH_Y};
+    }
+    function tailPath(seam,tipX,tipY,height,flipped){
+      var y=Math.max(9,Math.min(tipY-17,height-22)),bottom=Math.min(height-8,y+13);
+      var bend=seam+(tipX-seam)*0.58;
+      return 'M '+seam+' '+y+' Q '+bend+' '+y+' '+tipX+' '+tipY+
+             ' Q '+bend+' '+bottom+' '+seam+' '+bottom;
+    }
+    function alignTail(balloon,mascot){
+      if(!balloon||!mascot)return;
+      clearTailTimers(balloon);
+      var svg=balloon.querySelector('.tut-mouth-tail');
+      if(!svg){
+        var ns='http://www.w3.org/2000/svg';
+        svg=document.createElementNS(ns,'svg');svg.setAttribute('class','tut-mouth-tail');
+        svg.setAttribute('aria-hidden','true');svg.setAttribute('focusable','false');
+        var fill=document.createElementNS(ns,'path'),stroke=document.createElementNS(ns,'path');
+        fill.setAttribute('class','tut-tail-fill');stroke.setAttribute('class','tut-tail-stroke');
+        svg.append(fill,stroke);balloon.prepend(svg);
+      }
+      var fill=svg.querySelector('.tut-tail-fill'),stroke=svg.querySelector('.tut-tail-stroke');
       function apply(){
-        if(!document.contains(balloon)||!document.contains(mascot))return;
-        var br=balloon.getBoundingClientRect();
-        var mr=mascot.getBoundingClientRect();
-        if(br.height<=0||mr.height<=0)return;
-        var headY=mr.top+mr.height*HEAD_RATIO;
-        var y=headY-br.top-TAIL_H/2;
-        var maxY=Math.max(6, br.height-26);
-        if(y<6)y=6;
-        if(y>maxY)y=maxY;
-        balloon.style.setProperty('--tail-top', Math.round(y)+'px');
+        if(!document.contains(balloon)||!document.contains(mascot)||balloon.closest('.tut-out'))return false;
+        var br=balloon.getBoundingClientRect(),mr=mascot.getBoundingClientRect();
+        if(!br.width||!br.height||!mr.width||!mr.height)return true;
+        var flip=balloon.closest('.tut-scene').classList.contains('tut-flip');
+        var mouth=mouthAnchor(mr,mascot.naturalWidth||1080,mascot.naturalHeight||847,flip);
+        // Compensate for the independent entrance animations of bubble and mascot.
+        var sx=br.width/balloon.offsetWidth,sy=br.height/balloon.offsetHeight;
+        if(!sx||!sy)return true;
+        var x=(mouth.x-br.left)/sx-balloon.clientLeft;
+        var y=(mouth.y-br.top)/sy-balloon.clientTop;
+        // Attach to the side facing the actual mouth, independent of DOM order.
+         var seam=x>balloon.clientWidth/2?balloon.clientWidth-1:1;
+        var d=tailPath(seam,x,y,balloon.clientHeight,flip);
+        fill.setAttribute('d',d+' Z');stroke.setAttribute('d',d);
+        return true;
       }
       apply();
-      var tks=[80, STAG_BALLOON+140, STAG_BALLOON+Math.round(IN_MS*0.65), STAG_BALLOON+IN_MS+160];
-      for(var i=0;i<tks.length;i++){
-        balloon._tailTimers.push(setTimeout(apply,tks[i]));
+      // Keep the tip on the mouth while both entrance animations are running.
+      var started=performance.now();
+      function animate(now){
+        if(!apply()||now-started>STAG_BALLOON+IN_MS+180){balloon._tailFrame=0;return;}
+        balloon._tailFrame=requestAnimationFrame(animate);
       }
+      balloon._tailFrame=requestAnimationFrame(animate);
+      if(typeof ResizeObserver==='function'){
+        balloon._tailObserver=new ResizeObserver(apply);
+        balloon._tailObserver.observe(balloon);balloon._tailObserver.observe(mascot);
+      }
+    }
+    function appendBackButton(foot){
+      if(!activeChapter||window.__tutStep<=0)return;
+      var b=document.createElement('button');b.type='button';b.className='tut-btn tut-back';b.textContent='Indietro';
+      b.title='Torna al punto precedente e annulla le modifiche successive';
+      b.addEventListener('click',function(e){e.stopPropagation();previousStep()});foot.appendChild(b);
+    }
+    function clearTutorialNavigation(){
+      document.querySelectorAll('.tut-dialog-nav,.tut-mini-nav').forEach(el=>el.remove());
+    }
+    function addTutorialNavigation(top,show){
+      var cls=top?'tut-dialog-nav':'tut-mini-nav',host=top?.querySelector('.mb')||document.body;
+      var existing=host.querySelector('.'+cls);
+      if(existing&&existing.dataset.tutShow===String(!!show))return;
+      if(existing)existing.remove();
+      var foot=document.createElement('div');foot.className=cls+' tut-scene tut-foot';foot.dataset.tutShow=String(!!show);
+      var exit=document.createElement('button');exit.type='button';exit.className='tut-btn tut-skip';exit.textContent='Esci';exit.addEventListener('click',function(e){e.stopPropagation();closeTut()});foot.appendChild(exit);
+      appendBackButton(foot);
+      if(show){var b=document.createElement('button');b.type='button';b.className='tut-btn tut-ok';b.textContent='Mostra';b.addEventListener('click',function(e){e.stopPropagation();popHidden=false;foot.remove();if(top)syncChapterDialog();else showSpot(window.__tutStep)});foot.appendChild(b)}
+      foot.addEventListener('click',e=>e.stopPropagation());host.appendChild(foot);
     }
     function buildScene(title, bodyText, interactive, typewrite, flip){
       var scene=document.createElement('div');
@@ -379,6 +340,7 @@ function alignTail(balloon, mascot){
       var img=document.createElement('img'); img.className='tut-mascot'; img.src=MASCOT; img.alt=''; img.draggable=false;
       wrap.appendChild(img);
       var balloon=document.createElement('div'); balloon.className='tut-balloon';
+      img.addEventListener('load',function(){if(balloon.isConnected&&!balloon.closest('.tut-out'))alignTail(balloon,img);});
       if(title){
         var h=document.createElement('div'); h.className='tut-h';
         h.innerHTML='<span class="tut-ic">i</span><span></span>';
@@ -390,14 +352,14 @@ function alignTail(balloon, mascot){
       var skip=null, ok=null;
       if(interactive){
         var foot=document.createElement('div'); foot.className='tut-foot';
-        skip=document.createElement('button'); skip.type='button'; skip.className='tut-btn tut-skip'; skip.textContent='Salta';
-        ok=document.createElement('button'); ok.type='button'; ok.className='tut-btn tut-ok'; ok.textContent='NEXT';
-        foot.appendChild(skip); foot.appendChild(ok);
+        skip=document.createElement('button'); skip.type='button'; skip.className='tut-btn tut-skip'; skip.textContent='Esci';
+        ok=document.createElement('button'); ok.type='button'; ok.className='tut-btn tut-ok'; ok.textContent='Avanti';
+        foot.appendChild(skip); appendBackButton(foot); foot.appendChild(ok);
         balloon.appendChild(foot);
       }
       if(flip){ scene.appendChild(balloon); scene.appendChild(wrap); }
       else { scene.appendChild(wrap); scene.appendChild(balloon); }
-      if(typewrite){ setTimeout(function(){ typeText(b, bodyText||''); }, TYPE_START); }
+      if(typewrite){ setTimeout(function(){ if(b.isConnected&&!b.closest('.tut-out'))typeText(b, bodyText||''); }, TYPE_START); }
       else { b.textContent=bodyText||''; }
       return {scene:scene, balloon:balloon, mascot:img, wrap:wrap, body:b, skip:skip, ok:ok};
     }
@@ -973,7 +935,7 @@ function alignTail(balloon, mascot){
         var r=el.getBoundingClientRect();
         if(r.width<=0||r.height<=0)continue;
         var a=r.width*r.height;
-        if(t.indexOf('Riga editabile')>=0&&a<la){la=a;legend=el;}
+        if((t.indexOf('Riga editabile')>=0||t.indexOf('Riga superiore: modificatori automatici')>=0)&&a<la){la=a;legend=el;}
         var nt=normTitle(t);
         if(nt.indexOf('MV')===0&&nt.indexOf('FV')>=0&&a<ha){ha=a;header=el;}
       }
@@ -1046,7 +1008,9 @@ function alignTail(balloon, mascot){
       else if(st.find==='troopcard'){ var tc2=troopCardEl(false); out=tc2?[tc2]:[]; }
       else if(st.find==='troopcross'){ var tc3=troopCardEl(true); out=tc3?[tc3]:[]; }
       else if(st.titles){ out=findByTitles(st.titles, st.sel, st.match); }
-      else if(st.sel){ var el=document.querySelector(st.sel); out=el?[el]:[]; }
+      else if(st.sel){ if(activeChapter&&st.task==='scoreSelect'){var score=document.querySelector('.bc-scenario-score');out=score?[score]:[];}else if(activeChapter&&st.task)out=Array.from(document.querySelectorAll(st.sel)).filter(visible);else{var el=document.querySelector(st.sel);out=el?[el]:[];} }
+      if(st.highlightParent)out=out.map(el=>el.closest(st.highlightParent)||el);
+      if(st.dialogStep)out=out.filter(el=>el.closest('.mdl'));
       if(st.first && out.length>1){ out=[out[0]]; }
       return out;
     }
@@ -1214,7 +1178,11 @@ function alignTail(balloon, mascot){
         if(s.cv)fadeOutRemove(s.cv, VEIL_OUT);
         if(s.holes){ for(var i=0;i<s.holes.length;i++)fadeOutRemove(s.holes[i], VEIL_OUT); }
         if(s.menuHole)fadeOutRemove(s.menuHole, VEIL_OUT);
-        if(s.scene){ s.scene.style.pointerEvents='none'; fadeOutRemove(s.scene, OUT_MS); }
+        if(s.scene){
+           s.scene.style.pointerEvents='none';
+           if(s.scene.classList.contains('tut-dialog-scene')){clearTailTimers(s.balloon);s.scene.remove();}
+           else fadeOutRemove(s.scene, OUT_MS);
+         }
       }
       window.removeEventListener('resize',onResizeSpot);
       window.removeEventListener('scroll',onResizeSpot,true);
@@ -1230,14 +1198,24 @@ function alignTail(balloon, mascot){
       window.addEventListener('resize',onResizeModal);
       alignTail(sc.balloon, sc.mascot);
       if(sc.skip)sc.skip.addEventListener('click',closeTut);
-      if(sc.ok)sc.ok.addEventListener('click',nextStep);
+      if(sc.ok){if(activeChapter&&s.task){sc.ok.textContent='Prova';sc.ok.addEventListener('click',function(){taskArmed=true;removeModal();spotOff=false;showSpot(window.__tutStep);});}else sc.ok.addEventListener('click',nextStep);}
     }
 
+    // Both lvb (level shield) and injPulse (injury cross) scale around
+    // their center from 1 to 1.14. Measure the layout box, not the animated
+    // visual size; reserve the maximum pulse so the whole icon stays lit.
+    function spotlightRect(el){
+      var r=el.getBoundingClientRect();
+      if(!el.matches?.('.lvl.blink,.injx')||!el.offsetWidth||!el.offsetHeight)return r;
+      var width=el.offsetWidth*1.14,height=el.offsetHeight*1.14;
+      var cx=(r.left+r.right)/2,cy=(r.top+r.bottom)/2;
+      return {left:cx-width/2,top:cy-height/2,right:cx+width/2,bottom:cy+height/2,width:width,height:height};
+    }
     function computeRects(tgts,st){
       var rects=[];
       for(var i=0;i<tgts.length;i++){
         var el=tgts[i];
-        var r=el.getBoundingClientRect();
+        var r=spotlightRect(el);
         var o={left:r.left,top:r.top,right:r.right,bottom:r.bottom,width:r.width,height:r.height};
         if(st.half==='top'||st.half==='bottom'){
           var y=splitYFor(el,o.top,o.height);
@@ -1328,19 +1306,25 @@ function alignTail(balloon, mascot){
                       [maxR+gap,(minT+maxB-popH)/2],
                       [minL-total-gap,(minT+maxB-popH)/2]];
       var avoid=avoidRects(st)||[], best=null, bestScore=Infinity;
+       // Retain the selected side for this dialog scene until the viewport changes.
+       var placementKey=W+'x'+H;
+       var locked=st.dialogStep&&scene?scene._tutPlacement:null;
+       var lockedIndex=locked&&locked.key===placementKey?locked.index:-1;
       function overlap(x,y,r){
         return Math.max(0,Math.min(x+total,r.right)-Math.max(x,r.left))*
                Math.max(0,Math.min(y+popH,r.bottom)-Math.max(y,r.top));
       }
       for(var c=0;c<candidates.length;c++){
+         if(lockedIndex>=0&&c!==lockedIndex)continue;
         var x=Math.max(8,Math.min(candidates[c][0],W-total-8));
         var y=Math.max(8,Math.min(candidates[c][1],H-popH-8));
         var score=0;
         for(var j=0;j<rects.length;j++)score+=overlap(x,y,rects[j]);
         for(var j=0;j<avoid.length;j++)score+=10*overlap(x,y,avoid[j]);
-        if(score<bestScore){bestScore=score;best={left:x,top:y,pw:pw};}
-      }
-      return best;
+        if(score<bestScore){bestScore=score;best={left:x,top:y,pw:pw,index:c};}
+       }
+       if(st.dialogStep&&scene&&best)scene._tutPlacement={key:placementKey,index:best.index};
+       return best;
     }
 
     function positionSpot(tgts,st,typewrite){
@@ -1358,12 +1342,13 @@ function alignTail(balloon, mascot){
         placeHole(hole,rects[j]);
         document.body.appendChild(hole); holes.push(hole);
       }
-      var interactive=(st.advance==='next');
+      var interactive=(st.advance==='next'||(activeChapter&&!!st.task));
       var scene=null, balloon=null, mascot=null;
-      if(!st.noPop && !(st.lock&&popHidden&&(st.lock==='truppe'||st.lock==='eroi'))){
+      if(!st.noPop && !(activeChapter&&st.task&&popHidden) && !(st.lock&&popHidden&&(st.lock==='truppe'||st.lock==='eroi'))){
         var sc=buildScene(st.title||'', st.body||'', interactive, typewrite, true);
         scene=sc.scene; balloon=sc.balloon; mascot=sc.mascot;
         scene.className='tut-pop-scene tut-scene tut-flip';
+        if(st.dialogStep){scene.classList.add('tut-dialog-scene');scene.style.zIndex=String(Z_MODAL);}
         var pp=popPos(rects,st,interactive,scene);
         scene.style.left=pp.left+'px';
         scene.style.top=pp.top+'px';
@@ -1371,7 +1356,7 @@ function alignTail(balloon, mascot){
         document.body.appendChild(scene);
         alignTail(balloon, mascot);
         if(sc.skip)sc.skip.addEventListener('click',closeTut);
-        if(sc.ok)sc.ok.addEventListener('click',nextStep);
+        if(sc.ok){if(activeChapter&&st.task){sc.ok.textContent='Nascondi';sc.ok.addEventListener('click',function(){popHidden=true;if(spotEls?.scene){spotEls.scene.style.pointerEvents='none';if(spotEls.scene.classList.contains('tut-dialog-scene')){clearTailTimers(spotEls.balloon);spotEls.scene.remove();}else fadeOutRemove(spotEls.scene,OUT_MS);spotEls.scene=null;spotEls.balloon=null;spotEls.mascot=null;}var dialogs=Array.from(document.querySelectorAll('.mdl')).filter(visible);addTutorialNavigation(dialogs.at(-1)||null,true);});}else sc.ok.addEventListener('click',nextStep);}
       }
       spotEls={cv:cv,holes:holes,scene:scene,balloon:balloon,mascot:mascot,tgts:tgts,rects:rects,menuHole:null,menuBtn:null,viewportW:window.innerWidth,viewportH:window.innerHeight};
       window.addEventListener('resize',onResizeSpot);
@@ -1383,10 +1368,12 @@ function alignTail(balloon, mascot){
     function layoutSpot(){
       if(!window.__tutOpen||!spotEls)return;
       var st=STEPS[window.__tutStep];
+      if(activeChapter&&!st?.dialogStep&&syncChapterDialog())return;
       if(!st||st.mode!=='spot')return;
-      var tg=resolveTgts(st);
-      if(!tg.length)return;
-      var rects=computeRects(tg,st);
+      // The guided dialog supplies the visible wrapper, not its clipped native select.
+       var tg=st.dialogStep?spotEls.tgts.filter(el=>el.isConnected&&visible(el)):resolveTgts(st);
+       if(!tg.length)return;
+       var rects=computeRects(tg,st);
       if(!rects.length)return;
       if(rects.length!==spotEls.holes.length){ positionSpot(tg,st,false); return; }
       var viewportChanged=spotEls.viewportW!==window.innerWidth||spotEls.viewportH!==window.innerHeight;
@@ -1483,13 +1470,13 @@ function alignTail(balloon, mascot){
       var vis=Math.max(0,visBot-visTop);
       var delta;
       if(h<=avail){
-        if(!force&&vis>=h-26)return false;
+        if(!force&&vis>=Math.max(1,h-8)&&minT>=band.top-4&&maxB<=band.bottom+4)return false;
         delta=((minT+maxB)/2)-((band.top+band.bottom)/2);
       } else {
         if(!force&&vis>=avail*0.6&&minT<=band.top+40)return false;
         delta=minT-band.top-8;
       }
-      var minMove=force?8:32;
+      var minMove=force?8:12;
       if(Math.abs(delta)<minMove)return false;
       return scrollByAny(use[0],delta);
     }
@@ -1521,7 +1508,7 @@ function alignTail(balloon, mascot){
           setTimeout(function(){
             if(!window.__tutOpen||tok!==stepToken)return;
             var st=STEPS[window.__tutStep];
-            if(st&&st.mode==='spot'&&spotEls&&(st.scroll||st.half)&&Date.now()<visUntil){
+            if(st&&st.mode==='spot'&&!st.dialogStep&&spotEls&&(st.scroll||st.half)&&Date.now()<visUntil){
               var tg=resolveTgts(st);
               if(tg.length)ensureVisible(tg,st,false);
             }
@@ -1540,6 +1527,15 @@ function alignTail(balloon, mascot){
       spotTgts=tgts.length?tgts:null;
       if(!tgts.length){ if(!st.noPop)renderModal(); return; }
       if(st.scroll||st.half)visUntil=Date.now()+2400;
+      if(activeChapter&&st.task==='scoreOpen'&&tgts[0]){
+        tgts[0].scrollIntoView({block:'center',behavior:'instant'});
+        var token=stepToken;
+        [60,180,400,800,1400].forEach(ms=>setTimeout(function(){
+          if(!window.__tutOpen||stepToken!==token||popHidden)return;
+          var el=document.querySelector('details.bc-scenario-guide summary');if(!el)return;
+          ensureVisible([el],st,true);layoutSpot();
+        },ms));
+      }
       if(st.half)scrollHalfIntoView(tgts[0],st);
       else if(st.scroll)ensureVisible(tgts,st,true);
       var placed=positionSpot(tgts,st,true);
@@ -1548,10 +1544,35 @@ function alignTail(balloon, mascot){
       settleLayout();
     }
 
+    function dismissDemoDialogs(){
+      var bypass=guardBypass;guardBypass=true;
+      try{
+        clearTutorialNavigation();clearRaised();chapterDialogOpen=false;
+        document.querySelectorAll('.mdl').forEach(el=>{
+          if(initialDialogs?.has(el))return;
+          if(el.matches('.bcui-dialog'))el.querySelector('.bcui-head > .bcui-head-button')?.click();
+          el.remove();
+        });
+      }finally{guardBypass=bypass;}
+    }
+    function previousStep(){
+      if(!activeChapter||!BCTutorialSandbox.active||window.__tutStep<=0)return;
+      var point=chapterCheckpoints?.previous(window.__tutStep);if(!point)return;
+      stepToken++;typeTok++;
+      dismissDemoDialogs();removeModal();removeSpot();clearMenuDecor();
+      document.querySelectorAll('.tut-out').forEach(el=>el.remove());
+      if(!BCTutorialSandbox.rewind(point.value))return;
+      chapterCheckpoints.truncate(point.index);taskBase=null;
+      render();enterStep(point.index);
+    }
     function enterStep(i){
+      clearTutorialNavigation();
       stepToken++;
       var tok=stepToken;
       window.__tutStep=i;
+      document.querySelectorAll('.bc-tut-dialog-target').forEach(el=>el.classList.remove('bc-tut-dialog-target'));
+      document.querySelectorAll('.bc-tut-dialog-help').forEach(el=>el.remove());
+      taskArmed=!!(activeChapter&&STEPS[i]?.task);
       popHidden=false; viewClicked=false; spotTgts=null; spotOff=false; delayPending=false;
       promKey=null; promIdx=-1; expTries=0; expSince=0; mvpSince=0;
       startClicked=false; endClicked=false; endConfirmed=false; endSince=0; confirmSince=0;
@@ -1561,21 +1582,23 @@ function alignTail(balloon, mascot){
       var pb=document.getElementById('tutPanoramaBtn'); if(pb)pb.remove();
       var mb=document.getElementById('tutBtn'); if(mb)mb.remove();
       var st=STEPS[i];
-      if(i===16){
-        promClicked=false;
-        promBase=(typeof S!=='undefined'&&S)?{h:(S.h||[]).length,t:(S.t||[]).length}:null;
-        capturePromAnchor();
+      if(st.prepareFixture&&fullCourse&&BCTutorialSandbox.active){
+        // Replace only the isolated demonstration data; the real DB stays in the sandbox capture.
+        BCTutorialSandbox.rewind({data:BCTutorialFixtures.create(st.prepareFixture),tab:'sum',op:{},bx:[]});
+        render();scrollTo(0,0);
       }
+      if(activeChapter&&BCTutorialIsCheckpoint(st)&&chapterCheckpoints){var snap=BCTutorialSandbox.checkpoint();if(snap)chapterCheckpoints.remember(i,snap);}
+      if(activeChapter&&st.task==='rename')taskBase=S.t[0]?.name;
+      if(activeChapter&&st.task==='renameArmy')taskBase=army().name;
+      if(activeChapter&&st.task==='battleEnd')taskBase=!!S.tm?.run;
+      if(activeChapter&&st.task==='recApply')taskBase=BCRecruitment.count(S);
+      if(activeChapter&&st.task==='advPath')taskBase={heroes:S.h.filter(u=>u.model).length,troops:S.t.filter(u=>u.model).length};
       if(st.autoTab){
-        var tb=tabBtn(st.autoTab);
-        if(tb&&!tb.classList.contains('on')){ try{ tb.click(); }catch(e){} }
+        var target={panoramica:'sum',truppe:'t',eroi:'h',battaglia:'bat',storico:'hist'}[st.autoTab];if(target&&tab!==target){tab=target;render();}
       }
+      if(activeChapter&&st.dialogStep){syncChapterDialog();return;}
       if(st.mode==='modal'){ renderModal(); }
       else if(st.mode==='spot'){
-        if(st.advance==='action' && i===1){ bcStart=(typeof S!=='undefined'&&S)?S.bc:null; }
-        if(i===IX.start){ timerPrev=timerText(); timerChanges=0; }
-        if(i===IX.endconf){ confirmSince=Date.now(); }
-        if(i===IX.mvp){ mvpSince=Date.now(); }
         if(st.delay){
           delayPending=true;
           setTimeout(function(){
@@ -1589,7 +1612,14 @@ function alignTail(balloon, mascot){
     }
     function nextStep(){
       var i=window.__tutStep;
-      if(i<STEPS.length-1){ enterStep(i+1); } else { closeTut(); }
+      if(i<STEPS.length-1){ enterStep(i+1); } else {
+        if(activeChapter&&!BCTutorialProgress.complete(activeChapter))toast('Progressi didattici non salvati.');
+        if(fullCourse){
+          var index=BCTutorialChapters.findIndex(c=>c.id===activeChapter);
+          if(index>=0&&index<BCTutorialChapters.length-1){continueCourse(BCTutorialChapters[index+1].id);return;}
+        }
+        closeTut();
+      }
     }
   function startTick(){
 
@@ -1627,18 +1657,43 @@ document.addEventListener('visibilitychange',function(){
     function stopTick(){ if(tickTimer){clearInterval(tickTimer);tickTimer=null;} }
     function openTut(){
       if(window.__tutOpen)return;
-      window.__tutOpen=true; window.__tutDone1=false; window.__tutDone9=false; window.__tutDone16=false; window.__tutDone17=false;
+      if(window.BCTutorialMenu){BCTutorialMenu.open(startTut);return;}
+      startTut('full');
+    }
+    function continueCourse(chapter){
+      activeChapter=chapter;window.__tutChapter=chapter;STEPS=BCTutorialFullLesson(chapter);chapterCheckpoints.reset();
+      if(chapter==='advancement'){
+        [S.h[0],S.t[0]].forEach(u=>{if(BCAdvancement.pending(u)===0)BCAdvancement.addXP(u,5-(Number(u.xp)||0)%5)});
+      }
+      if(chapter==='recruitment')S.infl=15;
+      tab='sum';render();scrollTo(0,0);enterStep(0);
+    }
+    function startTut(chapter){
+      if(window.__tutOpen)return;
+      var isFull=chapter==='full';if(isFull)chapter='company';
+      var lesson=window.BCTutorialLessons?.[chapter];
+      if(chapter!=='full'&&(!Array.isArray(lesson)||!BCTutorialChapters.some(c=>c.id===chapter&&c.ready)))return;
+      if(!window.BCTutorialSandbox||!BCTutorialSandbox.enter(lesson?BCTutorialFixtures.create(chapter):null)){toast('Impossibile avviare il tutorial: verifica il salvataggio.');return;}
+      chapterCheckpoints=BCTutorialCheckpointFactory();initialDialogs=new Set(document.querySelectorAll('.mdl'));
+      fullCourse=isFull;window.__tutFull=isFull;activeChapter=chapter;STEPS=isFull?BCTutorialFullLesson(chapter):lesson;window.__tutChapter=activeChapter;
+      window.__tutOpen=true; 
       delayPending=false;
       unliftMenu(); clearRaised();
       document.body.classList.add('tut4-open');
-      ensureFreshOverview();
+      render();
+      scrollTo(0,0);
       enterStep(0);
       startTick();
     }
     function closeTut(){
       window.__tutStep=-1;
+      guardBypass=true;
+      if(activeChapter)dismissDemoDialogs();
+      chapterCheckpoints?.reset();chapterCheckpoints=null;initialDialogs=null;
+      chapterDialogOpen=false;fullCourse=false;window.__tutFull=false;activeChapter=null;window.__tutChapter=null;STEPS=[];taskBase=null;
       stepToken++;
-      window.__tutOpen=false; window.__tutDone1=false; window.__tutDone9=false; window.__tutDone16=false; window.__tutDone17=false;
+      guardBypass=false;taskArmed=false;
+      window.__tutOpen=false; 
       promClicked=false; viewClicked=false; spotTgts=null; promKey=null; promIdx=-1; expTries=0; expSince=0; spotOff=false;
       startClicked=false; endClicked=false; endConfirmed=false; mvpSince=0; timerPrev=null; timerChanges=0; visUntil=0; delayPending=false;
       stopTick();
@@ -1646,85 +1701,145 @@ document.addEventListener('visibilitychange',function(){
       document.body.classList.remove('tut4-open');
       removeSpot(); removeModal(); clearMenuDecor();
       clearRaised(); unliftMenu();
+      if(window.BCTutorialSandbox?.active){BCTutorialSandbox.exit();render();scrollTo(0,0);}
       keepButtons();
     }
 
+    // Window capture runs before application document listeners, including capture listeners.
+    function tutorialEventAllowed(e){
+      if(!window.__tutOpen||guardBypass)return true;
+      if(e.type==='keydown'&&e.key==='Escape')return true;
+      var st=STEPS[window.__tutStep];
+      var dialogs=Array.from(document.querySelectorAll('.mdl')).filter(el=>visible(el)&&!el.closest('.tut-out'));
+      var dialog=dialogs.at(-1)||null;
+      // Preserve the legacy read-only dialog explanation steps; their Next button stays usable.
+      return BCTutorialGuard.allowed({open:true,step:st,armed:taskArmed,dialog:dialog,eventType:e.type,factionPick:e.bcTutorialFactionPick===true},e.target);
+    }
+    ['pointerdown','mousedown','touchstart','click','dblclick','beforeinput','input','change','keydown','paste','drop','submit','contextmenu','focusin'].forEach(function(type){
+      window.addEventListener(type,function(e){
+        if(tutorialEventAllowed(e)){
+          var st=STEPS[window.__tutStep];
+          // Commit the real name field on Enter; reject empty names before the app's change handler.
+          if(activeChapter&&st?.task==='renameArmy'&&taskArmed&&e.target.id==='aname'){
+            if(type==='change'&&!e.target.value.trim()){
+              e.target.value=army().name;
+              e.stopImmediatePropagation();return;
+            }
+            if(type==='keydown'&&e.key==='Enter'&&!e.isComposing&&e.keyCode!==229){
+              e.preventDefault();e.stopImmediatePropagation();e.target.blur();return;
+            }
+          }
+          if(activeChapter&&st?.task&&['pointerdown','mousedown','touchstart','focusin','click','keydown'].includes(type)&&(e.target.closest?.(st.sel)||e.target.closest?.('.bc-roll-picker')?.querySelector('select.bc-roll-native')?.matches(st.sel))&&!e.target.closest('.tut-scene,.tut-ov')&&(!e.target.closest('.mdl')||st.dialogStep)){
+            popHidden=true;
+            if(spotEls?.scene){spotEls.scene.style.pointerEvents='none';if(spotEls.scene.classList.contains('tut-dialog-scene')){clearTailTimers(spotEls.balloon);spotEls.scene.remove();}else fadeOutRemove(spotEls.scene,OUT_MS);spotEls.scene=null;spotEls.balloon=null;spotEls.mascot=null;}
+          }
+          return;
+        }
+        if(e.cancelable)e.preventDefault();
+        e.stopImmediatePropagation();
+        if(type==='focusin'&&e.target.blur)e.target.blur();
+      },{capture:true,passive:false});
+    });
+    var chapterDialogOpen=false;
+    function syncChapterDialog(){
+      if(!activeChapter)return false;
+      var dialogs=Array.from(document.querySelectorAll('.mdl')).filter(el=>visible(el)&&!el.closest('.tut-out'));
+      if(dialogs.length){
+        if(!chapterDialogOpen){chapterDialogOpen=true;removeSpot();removeModal();}
+        dialogs.forEach(raiseOverlay);
+        var st=STEPS[window.__tutStep],top=dialogs.at(-1);
+        if(st?.dialogExplanation){
+          top.querySelector('.tut-dialog-nav')?.remove();
+          // Keep the real picker open but place the read-only mascot overlay above it.
+          if(!document.getElementById('tutOverlay'))renderModal();
+        }else if(st?.dialogStep&&top.id!=='bcDiceModal'){
+          var box=top.querySelector('.mb'),target=box?.querySelector(st.sel);if(st.task==='advHeroApply'&&top.id==='bcHeroAdvanceModal'&&box?.dataset.heroMenuActive!==undefined){target=box.querySelector('.bc-hero-choice-view:not([hidden]) .bc-hero-options')||target;}if(!target&&st.sel){target=Array.from(document.querySelectorAll(st.sel)).find(el=>top.contains(el));}
+          if(target){
+            target=target.closest?.('.bc-roll-picker')||target;
+            if(spotEls?.dialogHost===top&&spotEls.tgts?.length===1&&!spotEls.tgts.includes(target)){
+               spotEls.tgts[0]?.classList.remove('bc-tut-dialog-target');
+               spotEls.tgts=[target];
+             }
+             target.classList.add('bc-tut-dialog-target');
+             if(popHidden){addTutorialNavigation(top,true);return true;}
+            // A hidden scene leaves its spotlight and targets intact. Rebuild if the scene itself is gone.
+            if(!spotEls?.scene?.isConnected||!spotEls.tgts?.includes(target)){
+              target.scrollIntoView({block:'nearest',behavior:'instant'});
+              // Standard external mascot scene; keep the real modal above the dimming canvas.
+              positionSpot([target],st,true);
+               if(spotEls?.scene?.isConnected)spotEls.dialogHost=top;
+               if(spotEls?.cv)spotEls.cv.style.zIndex=String(Z_SPOT);
+              if(spotEls?.scene)spotEls.scene.style.zIndex=String(Z_MODAL);
+            }
+            // Remove fallback navigation only after a real scene exists. Otherwise leave it stable.
+            if(spotEls?.scene?.isConnected)top.querySelector('.tut-dialog-nav')?.remove();
+          }
+        }else if(st?.dialogStep&&top.id==='bcDiceModal'&&spotEls){removeSpot();}
+        if(!st?.dialogExplanation&&(!st?.dialogStep||top.id==='bcDiceModal'||!spotEls?.scene?.isConnected))addTutorialNavigation(top,!!st?.dialogStep&&top.id!=='bcDiceModal');
+        return true;
+      }
+      if(chapterDialogOpen){chapterDialogOpen=false;clearRaised();spotTgts=null;spotOff=false;document.querySelectorAll('.tut-dialog-nav').forEach(el=>el.remove());}
+      return false;
+    }
     function tutTick(){
       if(!window.__tutOpen)return;
       var i=window.__tutStep, st=STEPS[i];
-      if(st&&st.mode==='spot'&&spotEls&&(st.scroll||st.half)&&visUntil&&Date.now()<visUntil){
+      if(activeChapter&&syncChapterDialog()&&!st?.dialogStep&&!['battleStart','troopInjury','troopCare','heroInjury','advTroopOpen','advHeroOpen','recOpen'].includes(st?.task))return;
+      if(st&&st.mode==='spot'&&!st.dialogStep&&spotEls&&(st.scroll||st.half)&&visUntil&&Date.now()<visUntil){
         var tv=resolveTgts(st);
         if(tv.length&&ensureVisible(tv,st,false))layoutSpot();
       }
-      if(i===1 && !window.__tutDone1 && st.advance==='action'){
-        var cur=(typeof S!=='undefined'&&S)?S.bc:null;
-        if(cur && cur!==bcStart){ window.__tutDone1=true; enterStep(2); return; }
-      }
-      if(i===9 && !window.__tutDone9){
-        if(truppaAperta()){ window.__tutDone9=true; enterStep(10); return; }
-      }
-      if(i===16 && !window.__tutDone16){
-        var done=false;
-        if(typeof S!=='undefined'&&S&&promBase){
-          var h=(S.h||[]).length, tt=(S.t||[]).length;
-          if(h>promBase.h || tt<promBase.t) done=true;
+      if(activeChapter){
+        if(!st)return;
+        if(st.task){
+          var done=st.task==='faction'?!!S.bc&&S.t.some(u=>u.model)&&!document.querySelector('.mdl'):
+            st.task==='command'?S.h.some(u=>u.rank==='Leader')&&S.h.filter(u=>u.rank==='Sargente'||u.rank==='Sergeant').length>=2&&!document.querySelector('.mdl'):
+            st.task==='rename'?!!S.t[0]?.name&&S.t[0].name!==taskBase:
+            st.task==='renameArmy'?!!army().name.trim()&&army().name!==taskBase:
+            st.task==='battleStart'?!!document.querySelector('#advOpp'):
+            st.task==='battleRating'?!!document.querySelector('#advMdl [data-a="o:rr"]'):
+            st.task==='battleAdvantage'?!!document.querySelector('#bcScenarioSelect'):
+            st.task==='battleDice'?!!document.querySelector('#advMdl[data-tutorial-dice-ready="1"]')&&!document.querySelector('#bcDiceModal'):
+            st.task==='battleConfirm'?!!S.tm?.run&&!!S.adv?.scenarioChosen&&!!S.adv.scenario:
+            st.task==='compact'?!!S.bvc:st.task==='expanded'?!S.bvc:
+            st.task==='might'?Number.isFinite(S.h[0]?.bt?.[0])&&S.h[0].bt[0]<S.h[0].mfw[0]:
+            st.task==='xpOpen'?!!document.querySelector('details[data-k="bx.h.0"][open]'):
+            st.task==='mvp'?!!S.h[0]?.bx?.[3]:
+            st.task==='scoreOpen'?!!document.querySelector('details.bc-scenario-guide[open]'):
+            st.task==='scoreSelect'?Object.values(S.adv?.scenarioPoints||{}).some(row=>row.some(v=>Number(v)>0)):
+            st.task==='scoreApply'?!!S.sc?.some(v=>v>0):
+            st.task==='troopInjury'||st.task==='heroInjury'?!!document.querySelector('#injIn'):
+            st.task==='troopInjuryRoll'?!!S.t[0]?.injSkip&&!S.t[0]?.inj:
+            st.task==='heroInjuryRoll'?!!S.h[1]?.hi?.leg&&!S.h[1]?.inj:
+            ['troopInjuryNotice','troopCareNotice','heroInjuryNotice'].includes(st.task)?!document.querySelector('#injMdl'):
+            st.task==='troopCare'?!!document.querySelector('#injMdl [data-a="heal"]'):
+            st.task==='troopCareApply'?!!S.t[0]&&!S.t[0].injSkip&&!S.t[0].miss:
+            st.task==='advTroopOpen'?!!document.querySelector('#bcTroopRoll'):
+            st.task==='advTroopRoll'?!!document.querySelector('#bcTroopModal [data-troop-advance="hero"]'):
+            st.task==='advPromote'?!!document.querySelector('#bcHeroPath'):
+            st.task==='advPath'?!!taskBase&&S.h.filter(u=>u.model).length===taskBase.heroes+1&&S.t.filter(u=>u.model).length===taskBase.troops-1&&!document.querySelector('#bcPathModal'):
+            st.task==='advHeroOpen'?!!document.querySelector('#bcHeroRoll0'):
+            st.task==='advHeroRoll'?!!document.querySelector('#bcHeroAdvanceModal .bc-hero-options'):
+            st.task==='advHeroApply'?BCAdvancement.pending(S.h[0])===0&&!document.querySelector('#bcHeroAdvanceModal'):
+            st.task==='recOpen'?!!document.querySelector('#bcRecruitRoll'):
+            st.task==='recRoll'?S.recruitment?.phase==='main'&&!!document.querySelector('#bcRecruitPreview'):
+            st.task==='recBoost'?document.querySelector('#bcRecruitModal [data-a="result-6"]')?.getAttribute('aria-pressed')==='true':
+            st.task==='recSpecial'?S.recruitment?.phase==='special-wait'&&!!document.querySelector('#bcRecruitRoll'):
+            st.task==='recSpecialRoll'?S.recruitment?.phase==='special'&&!!document.querySelector('#bcRecruitPreview'):
+            st.task==='recPick'?document.querySelector('#bcRecruitModal [data-a="pick-0-0"]')?.getAttribute('aria-pressed')==='true':
+            st.task==='recApply'?Number.isInteger(taskBase)&&BCRecruitment.count(S)>taskBase&&!S.recruitment&&!document.querySelector('#bcRecruitModal'):
+            st.task==='recNotice'?!document.querySelector('.mdl'):
+            st.task==='histOpen'?tab==='hist'&&!!document.querySelector('.bc-history-stats'):
+            st.task==='histDetails'?!!document.querySelector('.bc-history-entry:first-child details[open]'):
+            st.task==='histNext'?!!document.querySelector('#bcHistoryBattles [data-history-page="battle:-1"]:not([disabled])'):
+            st.task==='histFilter'?document.querySelector('#bcHistoryFilter')?.value==='w':
+            st.task==='fullTroopOut'?cur(S.t[0],'t',3)===0:
+            st.task==='fullHeroOut'?cur(S.h[1],'h',3)===0:
+            st.task==='battleEnd'?!!taskBase&&!S.tm?.run&&!S.adv:false;
+          if(taskArmed&&done){nextStep();return;}
         }
-        if(done){ window.__tutDone16=true; promClicked=false; enterStep(17); return; }
-      }
-      if(i===17 && !window.__tutDone17){
-        if(eroiOpen()){ window.__tutDone17=true; enterStep(18); return; }
-      }
-      if(i===23){
-        if(tabOn('battaglia')){ enterStep(24); return; }
-      }
-      if(i===IX.start){
-        if(document.getElementById('advMdl')){ enterStep(IX.adv1); return; }
-        if(startClicked || pausePresent()){ enterStep(IX.views1); return; }
-        var tn=timerText();
-        if(tn && timerPrev!==null && tn!==timerPrev){ timerChanges++; timerPrev=tn; }
-        else if(tn && timerPrev===null){ timerPrev=tn; }
-        if(timerChanges>=2){ enterStep(IX.views1); return; }
-      }
-      if(i===IX.views2 && viewClicked){
-        if(findBattleCard()){ enterStep(IX.bcard1); return; }
-      }
-      if(i===IX.exp1 && expSince){
-        if(expOpen()){ enterStep(IX.mvp); return; }
-        var el=Date.now()-expSince;
-        if(expTries<4 && el>expTries*260){ expTries++; tryOpenExp(); }
-        if(expOpen()){ enterStep(IX.mvp); return; }
-        if(el>2600){ enterStep(IX.mvp); return; }
-      }
-      if(i===IX.mvp){
-        if(mvpChecked() || anyExpChecked()){ enterStep(IX.wound1); return; }
-      }
-      if(i===IX.endbtn){
-        if(findConfirmDialog()){ enterStep(IX.endconf); return; }
-        if(endClicked && (Date.now()-endSince)>700){ enterStep(IX.endconf); return; }
-      }
-      if(i===IX.endconf){
-        if(endConfirmed){ enterStep(IX.expassign); return; }
-        if(!spotEls && findConfirmDialog()){ showSpot(IX.endconf); }
-        if(confirmSince && (Date.now()-confirmSince)>6000 && !findConfirmDialog()){ enterStep(IX.endbtn); return; }
-      }
-      if(typeof S!=='undefined'&&S){
-        if(i===IX.adv2 && document.querySelector('#advMdl .advo')){ enterStep(IX.adv3); return; }
-        if(i===IX.adv3 && S.tm && S.tm.run){ enterStep(IX.views1); return; }
-        if(i===IX.wound1){
-          var ti=firstTroopIdx();
-          if(ti>=0){
-            var wu=S.t[ti], wm=0; try{ wm=+troop(wu).p[6]||0; }catch(e){}
-            if(wu.bt && wu.bt[3]!=null && wm>0 && wu.bt[3]<wm){ wu.bt[3]=0; try{ save(); }catch(e){} enterStep(IX.wound2); try{ render(); }catch(e){} return; }
-          }
-        }
-        if(i===IX.cross && document.getElementById('injMdl')){ enterStep(IX.inj1); return; }
-        if(i===IX.inj3 && document.getElementById('injMdl') && !document.getElementById('injIn')){ enterStep(IX.injend); return; }
-        if(i===IX.injend && !document.getElementById('injMdl')){ nextStep(); return; }
-      }
-      var roLk=curLock(), ro=(roLk==='advview'||roLk==='injview');
-      ['advOpp','injIn'].forEach(function(id){ var el=document.getElementById(id); if(el){ el.readOnly=!!ro; if(ro&&document.activeElement===el)el.blur(); } });
-      if(st && st.mode==='spot' && !spotEls && !spotOff && !delayPending && !st.delay && !document.getElementById('tutOverlay')){
-        showSpot(i);
+        if(!st.dialogStep&&st.mode==='spot'&&!spotEls&&!spotOff&&!delayPending&&!document.getElementById('tutOverlay'))showSpot(i);
+        return;
       }
     }
 
@@ -1735,94 +1850,6 @@ document.addEventListener('visibilitychange',function(){
         if(!window.__tutOpen)return;
         var b=e.target.closest?e.target.closest('.tut-b'):null;
         if(b&&!b.closest('.tut-out')){ completeType(b); }
-        var st=STEPS[window.__tutStep];
-        if(!st||st.mode!=='spot'||st.advance!=='action')return;
-        var t=e.target; var lk=st.lock;
-        if(t&&t.closest&&t.closest('.tut-out'))return;
-        if(lk==='start'){
-          var sb=findStartBtn();
-          var hit=(sb&&(t===sb||sb.contains(t)));
-          if(!hit){
-            var rc=t&&t.closest?t.closest('button,a,summary,input,[role="button"],[data-act],.btn,[class*="btn"]'):null;
-            if(rc){
-              var tc1=findTimerCard();
-              var sc=startScore(rc,tc1);
-              if(sc>=100)hit=true;
-              else if(sc>0&&tc1&&tc1.contains(rc))hit=true;
-            }
-          }
-          if(hit){ startClicked=true; spotOff=true; removeSpot(); }
-          return;
-        }
-        if(lk==='mvp'){
-          if(mvpHit(t)){
-            setTimeout(function(){ if(window.__tutOpen&&window.__tutStep===IX.mvp&&(mvpChecked()||anyExpChecked()))enterStep(IX.wound1); },70);
-          }
-          return;
-        }
-        if(lk==='end'){
-          var eb=findEndBtn();
-          if(eb&&(t===eb||eb.contains(t))){ endClicked=true; endSince=Date.now(); spotOff=true; removeSpot(); }
-          return;
-        }
-        if(lk==='endconfirm'){
-          var cd=findConfirmDialog();
-          if(!cd)return;
-          if(!(t===cd||cd.contains(t)))return;
-          var rb=t.closest?t.closest('button,.btn,[role="button"]'):null;
-          if(!rb)return;
-          var tx=btnText(rb);
-          if(CANCEL_RE.test(tx)){ enterStep(IX.endbtn); return; }
-          if(CONF_RE.test(tx)){ endConfirmed=true; spotOff=true; removeSpot(); }
-          return;
-        }
-        if(lk==='promuovi'){
-          var pb=findPromAction();
-          var hitPb=(pb&&(t===pb||pb.contains(t)));
-          if(!hitPb){ var rb2=t&&t.closest?t.closest('button,.btn,[role="button"]'):null;
-            if(rb2&&PROM_RE.test(btnText(rb2)))hitPb=true; }
-          if(hitPb)promClicked=true;
-          return;
-        }
-        if(lk==='classica'){ var cv=findViews()[0]; if(cv&&(t===cv||cv.contains(t))){ viewClicked=true; spotOff=true; removeSpot(); } return; }
-        if(lk==='exp'){
-          if(expBusy)return;
-          var h=expHeader();
-          var d=expDetails();
-          var hitE=(h&&(t===h||h.contains(t)||(t.contains&&t.contains(h))));
-          if(!hitE&&d){ var sm=d.querySelector('summary'); if(sm&&(t===sm||sm.contains(t)))hitE=true; }
-          if(hitE){
-            e.stopPropagation(); e.preventDefault();
-            expSince=Date.now(); expTries=1;
-            tryOpenExp();
-            if(expOpen()){ enterStep(IX.mvp); }
-          }
-          return;
-        }
-        if(!spotEls)return;
-        var tgtEl=st.sel?document.querySelector(st.sel):null;
-        if(tgtEl&&t&&(t===tgtEl||tgtEl.contains(t))){
-          if(lk==='truppe'||lk==='eroi'){
-            popHidden=true;
-            if(spotEls.scene){ fadeOutRemove(spotEls.scene,OUT_MS); spotEls.scene=null; spotEls.balloon=null; spotEls.mascot=null; }
-          }
-          else{ spotOff=true; removeSpot(); }
-        }
-      },true);
-    }
-
-    if(!window.__tut4v43blk){ window.__tut4v43blk=1;
-      document.addEventListener('click',function(e){
-        if(!window.__tutOpen)return;
-        if(!isLock())return;
-        if(promClicked)return;
-        if(expBusy)return;
-        if(curLock()==='classica'&&viewClicked)return;
-        if(curLock()==='start'&&startClicked)return;
-        if(curLock()==='end'&&endClicked)return;
-        if(curLock()==='endconfirm'&&endConfirmed)return;
-        if(allowedTarget(e.target))return;
-        e.stopPropagation(); e.preventDefault();
       },true);
     }
 
@@ -1848,6 +1875,7 @@ document.addEventListener('visibilitychange',function(){
             if(ov&&isDialogNode(ov))raiseOverlay(ov);
           }
         }
+        if(sawAdd&&activeChapter&&window.__tutOpen)syncChapterDialog();
         if(sawAdd&&!window.__tutOpen)menuCheckSoon();
       });
       mo.observe(document.body,{childList:true,subtree:true});

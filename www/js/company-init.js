@@ -138,23 +138,19 @@ function presetTroops(bc){var out=[],pr=D.presets[bc];if(pr)pr.u.forEach(functio
 function applyPreset(full){if(full){S.t=presetTroops(S.bc)}else{S.t=S.t.filter(function(t){return t.pre?false:!emp(t)});S.t=S.t.concat(presetTroops(S.bc))}S.tDirty=false}
 function ask(msg,ok,no){var o=document.createElement('div');o.className='mdl';o.innerHTML='<div class="mb" role="dialog" aria-modal="true"><p>'+msg+'</p><div><button class="btn" data-q="no">Annulla</button><button class="btn pri" data-q="ok">Conferma</button></div></div>';
 o.addEventListener('click',function(e){e.stopPropagation();var q=e.target.dataset&&e.target.dataset.q;if(q){o.remove();if(q==='ok')ok();else if(no)no()}else if(e.target===o){o.remove();if(no)no()}});document.body.appendChild(o)}
-var lastBC=S.bc;
+var lastBC=S.bc,lastArmy=S;
 if(S.oro==null&&S.bc)S.oro=(D.presets[S.bc]||{}).o||0;
 document.addEventListener('change',function(e){var p=e.target.dataset&&e.target.dataset.p;if(!p)return;
 if(/^t\./.test(p)){S.tDirty=true;save()}
-if(p==='bc'){var nb=S.bc;if(nb===lastBC)return;
-if(S.tDirty){ask('Attenzione le truppe saranno ripristinate, confermi?',function(){S.bc=nb;S.oro=(D.presets[nb]||{}).o||0;applyPreset(true);S.h=[newH(),newH(),newH()];S.wand='';lastBC=nb;render();save()},function(){S.bc=lastBC;raceTheme(S);render();save()})}
-else{S.oro=(D.presets[nb]||{}).o||0;applyPreset(false);lastBC=nb;render();save()}
+if(p==='bc'){var nb=S.bc;if(S!==lastArmy){lastArmy=S;lastBC='';}if(nb===lastBC)return;
+if(S.tDirty){ask('Attenzione le truppe saranno ripristinate, confermi?',function(){S.bc=nb;S.oro=(D.presets[nb]||{}).o||0;applyPreset(true);S.h=[newH(),newH(),newH()];S.wand='';delete S.commandSuccession;delete S.recruitment;delete S.recruitLocked;delete S.scenarioRewards;lastBC=nb;render();save()},function(){S.bc=lastBC;raceTheme(S);render();save()})}
+else{S.oro=(D.presets[nb]||{}).o||0;applyPreset(false);delete S.commandSuccession;delete S.recruitment;delete S.recruitLocked;delete S.scenarioRewards;lastBC=nb;render();save()}
 return}
 var m=p.match(/^t\.(\d+)\.model$/);if(m){var t=S.t[+m[1]];if(t&&(t.bwa||!t.g.bw.some(Boolean))){fillBW(t);render()}return}
 if(/^t\.\d+\.g\.bw\./.test(p)){var t2=S.t[+p.split('.')[1]];if(t2)t2.bwa=0}});
 document.addEventListener('click',function(e){var x=e.target.closest?e.target.closest('[data-xp],[data-del],[data-pro],[data-act]'):null;if(!x)return;var d=x.dataset;
-if((d.xp&&/^t\./.test(d.xp))||(d.del&&/^t\./.test(d.del))||(d.pro&&/^t\./.test(d.pro))||d.act==='addt'){S.tDirty=true;save()}},true);
-function injectOro(){var hl=document.querySelector('.hl');if(!hl||hl.dataset.oro)return;hl.dataset.oro=1;hl.style.gridTemplateColumns='repeat(auto-fit,minmax(180px,1fr))';
-var b=document.createElement('div');b.className='hlc o';b.innerHTML='<h4><span class="ic">🪙</span>Oro</h4><div class="stp2"><button class="btn" data-oro="-1">−</button><input data-p="oro" data-t="n" type="number" min="0" value="'+(S.oro||0)+'"><button class="btn" data-oro="1">+</button></div>';
-hl.insertBefore(b,hl.children[1]||null)}
-var _r=window.render;window.render=function(){var x=_r.apply(this,arguments);injectOro();return x};
-document.addEventListener('click',function(e){var b=e.target.closest?e.target.closest('[data-oro]'):null;if(!b)return;S.oro=Math.max(0,(+S.oro||0)+(+b.dataset.oro));render()});
+if((d.xp&&S.customCompanyDraft===true&&/^t\./.test(d.xp))||(d.del&&S.customCompanyDraft===true&&/^t\./.test(d.del))||(d.pro&&/^t\./.test(d.pro))||(d.act==='addt'&&S.customCompanyDraft===true)){S.tDirty=true;save()}},true);
+document.addEventListener('click',function(e){var b=e.target.closest?e.target.closest('[data-oro]'):null;if(!b||S.customCompanyDraft!==true)return;S.oro=Math.max(0,(+S.oro||0)+(+b.dataset.oro));render()});
 render();
 })();
 }catch(e){console.error('[PRESET-PATCH v6]',e)}
@@ -245,15 +241,9 @@ try{
 /*ORO-FIX v13*/
 (function(){
 if(typeof S!=='undefined'&&S&&(!isFinite(S.oro)||S.oro==null))S.oro=+S.oro||0;
-function fixNest(){var o=document.querySelector('.hlc.o');if(!o)return;var p=o.parentNode;
-if(p&&!p.classList.contains('hl')){var hl=document.querySelector('.hl');if(hl){hl.insertBefore(o,hl.children[1]||null)}}}
-function syncOro(){fixNest();var i=document.querySelector('input[data-p="oro"]');if(i&&document.activeElement!==i&&i.value!==String(S.oro||0))i.value=(S.oro||0)}
+function syncOro(){var i=document.querySelector('input[data-p="oro"],input[data-balance="oro"]');if(i&&document.activeElement!==i&&i.value!==String(S.oro||0))i.value=(S.oro||0)}
 var _r=window.render;window.render=function(){var x=_r.apply(this,arguments);syncOro();return x};
-document.addEventListener('click',function(e){var t=e.target;window.__og={pre:S.oro,allow:!!(t&&t.hasAttribute&&t.hasAttribute('data-oro'))}},true);
-document.addEventListener('change',function(e){var t=e.target,p=t&&t.dataset?t.dataset.p:null;window.__og={pre:S.oro,allow:p==='oro'}},true);
-function guard(){var g=window.__og;window.__og=null;if(g&&!g.allow&&S.oro!==g.pre){S.oro=g.pre;render()}}
-document.addEventListener('click',guard,false);
-document.addEventListener('change',guard,false);
+// Balance protection is enforced at the edit handlers, not by rolling back valid purchases or army switches.
 syncOro();render();
 })();
 }catch(e){console.error('[ORO-FIX v13]',e)}
@@ -279,16 +269,16 @@ try{
 var ORO={"Minas_Tirith":4,"Osgiliath_Ithilien":4,"Fiefdoms":0,"Fornost":1,"Arnor":4,"The_Last_Alliance":1,"Rohan":2,"Helms_Deep":1,"Paths_of_the_Druadan":5,"Erebor_Dale":3,"Defenders_of_the_North":0,"Lothorien":3,"Rivendell":2,"Halls_of_Thranduil":4,"Durins_Folk":6,"Iron_Hills":1,"Lake_Town":1,"Wanderers_in_the_Wild":0,"Rangers_of_the_North":0,"Shire":0,"Mordor":0,"Cirith_Ungol":0,"Minas_Morgul":0,"Angmar_Carn_Dum":4,"Burning_of_the_Westfold":0,"Muster_of_Isengard":0,"Wolves_of_Isengard":3,"Hill_Tribes_of_Dunland":0,"Sharkeys_Rogues":0,"Moria":0,"Mirkwood":0,"Harad":4,"City_of_Umbar":0,"Easterlings":3,"Grand_Army_of_the_South":3,"Dol_Goldur":1,"Goblin_town":0,"Gundabad":0};
 D.presets=D.presets||{};
 for(var id in ORO){D.presets[id]=D.presets[id]||{};D.presets[id].o=ORO[id];D.presets[id].u=D.presets[id].u||[]}
-function syncInput(){var i=document.querySelector('input[data-p="oro"]');if(i&&document.activeElement!==i&&i.value!==String(S.oro||0))i.value=(S.oro||0)}
+function syncInput(){var i=document.querySelector('input[data-p="oro"],input[data-balance="oro"]');if(i&&document.activeElement!==i&&i.value!==String(S.oro||0))i.value=(S.oro||0)}
 function force(){if(!S.bc)return;S.oro=ORO[S.bc]||0;try{save()}catch(e){}syncInput()}
 function forceIfNoModal(){if(document.querySelector('.mdl'))return;force()}
 if(S.bc&&(S.oro==null||S.oro===''))force();
 document.addEventListener('change',function(e){var p=e.target.dataset&&e.target.dataset.p;
-if(p==='bc'){setTimeout(forceIfNoModal,0);return}
+if(p==='bc')return; // preset handler already sets the initial gold synchronously
 if(e.target.id==='asel'){setTimeout(function(){if(S.bc&&(S.oro==null||S.oro===''))force()},0)}
 },false);
 document.addEventListener('click',function(e){var t=e.target,c=t.closest?function(s){return t.closest(s)}:function(){return null};
-if(c('[data-q="ok"]')){setTimeout(force,0);return}
+if(c('[data-q="ok"]'))return; // company preset already sets gold synchronously
 if(c('[data-oro]')){setTimeout(syncInput,0);return}
 if(c('[data-act="new"],[data-act="dup"]')){setTimeout(function(){if(S.bc&&(S.oro==null||S.oro===''))force()},0);return}
 },true);
@@ -324,11 +314,31 @@ function lum(h){h=String(h||'#000').replace('#','');if(h.length===3)h=h[0]+h[0]+
 function onOf(c){return lum(c)>0.62?'#101418':'#ffffff'}
 var panel=null,view=null;
 function closePanel(){if(panel){panel.remove();panel=null;view=null}}
-function pick(id){closePanel();var sel=document.querySelector('select[data-p="bc"]');if(sel){sel.value=id;sel.dispatchEvent(new Event('change',{bubbles:true}))}else{S.bc=id;try{raceTheme(S)}catch(e){}render()}}
+function pick(id){if(window.__tutFull&&window.__tutChapter==='company'&&id!=='Minas_Tirith'){toast('Per il tutorial completo scegli Minas Tirith.');return}closePanel();if(companyIsLocked(S)){companyBlockedNotice();return;}var sel=document.querySelector('select[data-p="bc"]');if(sel){sel.value=id;var ev=new Event('change',{bubbles:true});if(window.__tutOpen)Object.defineProperty(ev,'bcTutorialFactionPick',{value:true});sel.dispatchEvent(ev)}else{S.bc=id;try{raceTheme(S)}catch(e){}render()}}
 var SVG_BENE="<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 320 160'><defs><linearGradient id='s' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='#cfe0da'/><stop offset='.5' stop-color='#7fa39b'/><stop offset='.78' stop-color='#2a6b66'/><stop offset='1' stop-color='#123f3c'/></linearGradient><linearGradient id='w' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='#3f8f88'/><stop offset='1' stop-color='#0e332f'/></linearGradient><radialGradient id='m' cx='.5' cy='.5' r='.5'><stop offset='0' stop-color='#eaf6f2' stop-opacity='.75'/><stop offset='1' stop-color='#eaf6f2' stop-opacity='0'/></radialGradient><linearGradient id='t' x1='0' y1='0' x2='1' y2='0'><stop offset='0' stop-color='#b7cdc6'/><stop offset='.5' stop-color='#8fa8a2'/><stop offset='1' stop-color='#647d77'/></linearGradient></defs><rect width='320' height='160' fill='url(#s)'/><ellipse cx='160' cy='98' rx='150' ry='30' fill='url(#m)'/><rect y='112' width='320' height='48' fill='url(#w)'/><path d='M0 0L52 0L40 58L48 160L0 160Z' fill='#20302b'/><path d='M320 0L268 0L280 62L272 160L320 160Z' fill='#20302b'/><g stroke='#22403a' stroke-width='1.1' stroke-linejoin='round'><path d='M100 116L98 62Q98 50 106 44L110 26Q114 16 122 16Q130 16 133 26L136 44Q144 50 144 62L142 116Z' fill='url(#t)'/><path d='M112 22L115 13L119 20L122 11L126 20L129 13L132 22Z' fill='#dcece6'/><path d='M136 48L152 22L158 26L144 54Z' fill='url(#t)'/><circle cx='155' cy='24' r='4.5' fill='#dcece6'/><path d='M104 50L95 78L100 81L108 56Z' fill='#647d77'/><path d='M110 68L108 112M120 64L120 114M130 68L132 112' fill='none' stroke='#516a64' stroke-width='1.3'/><path d='M116 30Q122 35 128 30' fill='none' stroke='#516a64' stroke-width='1'/></g><g stroke='#22403a' stroke-width='1.1' stroke-linejoin='round'><path d='M220 116L222 62Q222 50 214 44L210 26Q206 16 198 16Q190 16 187 26L184 44Q176 50 176 62L178 116Z' fill='url(#t)'/><path d='M208 22L205 13L201 20L198 11L194 20L191 13L188 22Z' fill='#dcece6'/><path d='M184 48L168 22L162 26L176 54Z' fill='url(#t)'/><circle cx='165' cy='24' r='4.5' fill='#dcece6'/><path d='M216 50L225 78L220 81L212 56Z' fill='#647d77'/><path d='M210 68L212 112M200 64L200 114M190 68L188 112' fill='none' stroke='#516a64' stroke-width='1.3'/><path d='M204 30Q198 35 192 30' fill='none' stroke='#516a64' stroke-width='1'/></g><path d='M100 120L142 120L138 150L104 150Z' fill='#8fa8a2' opacity='.28'/><path d='M178 120L220 120L216 150L182 150Z' fill='#8fa8a2' opacity='.28'/><path d='M150 138q10 6 24 0l-4 8h-16Z' fill='#0c2b28'/><path d='M118 146q8 4 18 0l-3 6h-12Z' fill='#0c2b28' opacity='.85'/><rect y='104' width='320' height='6' fill='#eaf6f2' opacity='.12'/><rect y='118' width='320' height='5' fill='#eaf6f2' opacity='.08'/></svg>";if(window.IMG_BENE)SVG_BENE=window.IMG_BENE;
 var SVG_MALE="<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 320 160'><defs><linearGradient id='k' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='#4a4a4a'/><stop offset='.5' stop-color='#2b2b2b'/><stop offset='1' stop-color='#151210'/></linearGradient><radialGradient id='e' cx='.5' cy='.5' r='.5'><stop offset='0' stop-color='#ffd24a'/><stop offset='.35' stop-color='#ff8c1a'/><stop offset='1' stop-color='#ff8c1a' stop-opacity='0'/></radialGradient><linearGradient id='l' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='#ff9a3c'/><stop offset='1' stop-color='#7a1d0a' stop-opacity='0'/></linearGradient></defs><rect width='320' height='160' fill='url(#k)'/><ellipse cx='70' cy='30' rx='90' ry='26' fill='#5a5a5a' opacity='.5'/><ellipse cx='240' cy='22' rx='110' ry='30' fill='#3f3f3f' opacity='.6'/><ellipse cx='160' cy='52' rx='140' ry='24' fill='#242424' opacity='.7'/><path d='M320 160L320 60L268 26L214 160Z' fill='#1c1815'/><path d='M268 26L262 60L270 92L262 128L268 160' stroke='url(#l)' stroke-width='6' fill='none'/><path d='M268 26L280 64L274 100L282 140' stroke='url(#l)' stroke-width='4' fill='none' opacity='.8'/><circle cx='268' cy='26' r='16' fill='url(#e)'/><path d='M96 160L100 64L92 60L104 54L102 34L110 30L108 16L118 12L128 16L126 30L134 34L132 54L144 60L136 64L140 160Z' fill='#0b0b0b'/><path d='M104 54L96 40L106 46Z' fill='#0b0b0b'/><path d='M132 54L140 40L130 46Z' fill='#0b0b0b'/><circle cx='118' cy='22' r='14' fill='url(#e)'/><path d='M110 22Q118 14 126 22Q118 30 110 22Z' fill='#ffe9a3'/><circle cx='118' cy='22' r='2.5' fill='#1a0d05'/><path d='M0 160L0 128L40 116L80 132L120 122L160 138L200 126L240 140L280 130L320 142L320 160Z' fill='#0d0b0a'/><ellipse cx='118' cy='158' rx='90' ry='14' fill='#ff8c1a' opacity='.12'/></svg>";if(window.IMG_MALE)SVG_MALE=window.IMG_MALE;
 var SCENES={Bene:{svg:SVG_BENE,bd:'rgba(143,198,189,.85)'},Male:{svg:SVG_MALE,bd:'rgba(232,100,28,.7)'}};
 function sceneBG(sv){if(typeof sv=="string"&&(sv.indexOf("data:")===0||/^assets\/images\/[a-z0-9_-]+\.svg$/i.test(sv)))return 'linear-gradient(180deg,rgba(0,0,0,.02) 0%,rgba(0,0,0,.12) 52%,rgba(0,0,0,.66) 100%), url("'+sv+'") center/cover no-repeat';return 'linear-gradient(180deg,rgba(0,0,0,.02) 0%,rgba(0,0,0,.12) 52%,rgba(0,0,0,.66) 100%), url("data:image/svg+xml,'+encodeURIComponent(sv)+'") center/cover no-repeat'}
+function openPersonalCompany(side){
+if(window.__tutOpen||companyIsLocked(S))return;
+var original=S, group=SIDES[side], ids=Object.values(group).flat();
+closePanel();
+var o=document.createElement('div');o.className='mdl';o.id='bcPersonalPicker';
+o.innerHTML='<div class="mb" role="dialog" aria-modal="true"><h3>Battle company già avviata</h3><p>Scegli la compagnia di riferimento dello schieramento '+esc2(side)+'. Potrai ricostruire il tuo roster senza costi o tiri di dado.</p><label>Compagnia di riferimento</label><select id="bcPersonalReference"><option value="">Seleziona una compagnia…</option>'+ids.map(id=>'<option value="'+esc2(id)+'">'+esc2(nameOf(id))+'</option>').join('')+'</select><div><button class="btn" data-personal-picker="cancel">Annulla</button><button class="btn pri" data-personal-picker="ok">Ricostruisci compagnia</button></div></div>';
+o.addEventListener('click',function(e){
+e.stopPropagation();
+var b=e.target.closest('[data-personal-picker]');if(!b)return;
+if(b.dataset.personalPicker==='cancel'){o.remove();view=side;openPanel();return}
+var id=o.querySelector('#bcPersonalReference').value;
+if(!ids.includes(id)){toast('Seleziona una compagnia di riferimento.');return}
+if(S!==original||companyIsLocked(S)||window.__tutOpen){o.remove();return}
+var draft=fresh();draft.bc=id;draft.h=[];draft.t=[];draft.infl=0;draft.oro=0;draft.customCompanyDraft=true;draft.companyLocked=true;
+army().data=S=draft;raceTheme(S);
+if(!save()){army().data=S=original;toast('Creazione non salvata. Riprova.');return}
+o.remove();tab='sum';render();scrollTo(0,0);
+});
+document.body.appendChild(o);
+}
 function build(){
 panel=document.createElement('div');panel.className='mdl bcui-dialog';
 var box=document.createElement('div');box.className='mb bcui-panel';
@@ -364,13 +374,16 @@ b.addEventListener('click',function(){pick(id)});
 wrap.appendChild(b)});
 body.appendChild(wrap);
 }
+if(!window.__tutOpen){
+var custom=document.createElement('button');custom.type='button';custom.className='btn pri bcui-company bcui-personal';custom.textContent='Battle company già avviata';custom.addEventListener('click',function(){openPersonalCompany(view)});body.appendChild(custom);
+}
 }
 box.appendChild(body);panel.appendChild(box);
 panel.addEventListener('click',function(e){if(e.target===panel)closePanel()});
 document.body.appendChild(panel);
 }
 function refresh(){if(panel){panel.remove();panel=null}build()}
-function openPanel(){if(!panel)build()}
+function openPanel(){if(companyIsLocked(S)){companyBlockedNotice();return;}if(!panel)build()}
 function inject(){
 var sel=document.querySelector('select[data-p="bc"]');if(!sel)return;
 if(sel.style.display!=='none'||sel.style.getPropertyPriority('display'))sel.style.display='none';
@@ -378,7 +391,8 @@ var host=sel.parentElement;
 var btn=host.querySelector('.bcui-btn');
 if(!btn){btn=document.createElement('button');btn.type='button';btn.className='btn bcui-btn';btn.addEventListener('click',function(e){e.stopPropagation();openPanel()});host.insertBefore(btn,sel)}
 btn.style.cssText='width:100%;font-style:italic;font-weight:700;padding:8px 10px';
-var label=S.bc?nameOf(S.bc):'Scegli la Battle Company…';
+var locked=companyIsLocked(S);btn.setAttribute('aria-disabled',String(locked));btn.title=locked?'Compagnia protetta: crea una nuova armata per cambiarla':'Scegli la Battle Company';
+var label=S.bc?(S.customCompanyDraft===true?'Battle company già avviata · ':'')+nameOf(S.bc):'Scegli la Battle Company…';
 if(btn.textContent!==label||btn.childNodes.length!==1||btn.firstChild.nodeType!==3)btn.textContent=label;
 }
 var _r=window.render;window.render=function(){var x=_r.apply(this,arguments);inject();return x};
@@ -386,3 +400,727 @@ inject();
 })();
 }catch(e){console.error('[BCUI-PATCH v25]',e)}
 ;
+
+/* Step 14: reinforcement charts, Community Edition pp. 35–72. @ = profile options; ! = special chart. */
+window.BCRecruitmentData = {
+  "tables": {
+    "Minas_Tirith": [
+      3,
+      "Warrior of Minas Tirith with Shield",
+      "Warrior of Minas Tirith with Bow",
+      "Warrior of Minas Tirith with Spear & Shield",
+      "@Warrior of Minas Tirith",
+      "!",
+      "@Citadel Guard",
+      "@Citadel Guard",
+      "Knight of Minas Tirith",
+      "Knight of Minas Tirith",
+      "Guard of the Fountain Court",
+      "Guard of the Fountain Court"
+    ],
+    "Osgiliath_Ithilien": [
+      3,
+      "@Warrior of Minas Tirith",
+      "@Warrior of Minas Tirith",
+      "Ranger of Gondor",
+      "Ranger of Gondor with Spear",
+      "!",
+      "@Osgiliath Veteran",
+      "@Osgiliath Veteran",
+      "@Osgiliath Veteran",
+      "Knight of Minas Tirith",
+      "Knight of Minas Tirith",
+      "Knight of Minas Tirith"
+    ],
+    "Fiefdoms": [
+      3,
+      "Clansman of Lamedon",
+      "Blackroot Vale Archer",
+      "Axeman of Lossarnach",
+      "Man-at-arms of Dol Amroth",
+      "Knight of Dol Amroth"
+    ],
+    "Fornost": [
+      3,
+      "Warrior of Minas Tirith with Shield",
+      "Warrior of Minas Tirith with Bow",
+      "Warrior of Minas Tirith with Spear & Shield",
+      "Ranger of Arnor",
+      "!",
+      "Knight of Minas Tirith",
+      "Knight of Minas Tirith",
+      "Knight of Minas Tirith",
+      "@Rivendell Warrior",
+      "@Rivendell Warrior",
+      "@Rivendell Warrior"
+    ],
+    "Arnor": [
+      3,
+      "Warrior of Arnor",
+      "Warrior of Arnor",
+      "Ranger of Arnor",
+      "Ranger of Arnor with Spear",
+      "Knight of Arnor"
+    ],
+    "The_Last_Alliance": [
+      4,
+      "@Warrior of Númenór",
+      "@Warrior of Númenór",
+      "@Rivendell Warrior",
+      "@Rivendell Warrior",
+      "@Warrior of Númenór|@Rivendell Warrior"
+    ],
+    "Rohan": [
+      3,
+      "Warrior of Rohan with Shield",
+      "Warrior of Rohan with Shield and Throwing Spear",
+      "Warrior of Rohan with Bow",
+      "@Warrior of Rohan",
+      "!",
+      "Rohan Outrider",
+      "Rohan Royal Guard",
+      "@Rider of Rohan",
+      "Rohan Royal Guard on horse",
+      "Son of Eorl",
+      "Rohan Outrider|Rohan Royal Guard|@Rider of Rohan|Rohan Royal Guard on horse|Son of Eorl"
+    ],
+    "Helms_Deep": [
+      3,
+      "@Warrior of Rohan",
+      "@Warrior of Rohan",
+      "@Helminga",
+      "@Helminga",
+      "@Galadhrim Warrior"
+    ],
+    "Paths_of_the_Druadan": [
+      3,
+      "Warrior of Rohan with Shield",
+      "Warrior of Rohan with Shield and Throwing Spear",
+      "Rohan Outrider",
+      "Woses Warrior",
+      "Warrior of Rohan with Shield|Warrior of Rohan with Shield and Throwing Spear|Rohan Outrider|Woses Warrior"
+    ],
+    "Erebor_Dale": [
+      3,
+      "@Warrior of Dale",
+      "@Warrior of Dale",
+      "@Warrior of Erebor",
+      "@Warrior of Erebor",
+      "Grimhammer"
+    ],
+    "Defenders_of_the_North": [
+      3,
+      "@Warrior of Dale",
+      "@Warrior of Dale",
+      "Knight of Dale",
+      "@Iron Hills Dwarf",
+      "@Iron Hills Dwarf"
+    ],
+    "Lothorien": [
+      4,
+      "@Lothlorien Warrior",
+      "@Lothlorien Warrior",
+      "@Galadhrim Warrior",
+      "@Galadhrim Warrior",
+      "!",
+      "@Galadhrim Knight",
+      "@Galadhrim Knight",
+      "Guard of the Galadhrim Court",
+      "Guard of the Galadhrim Court",
+      "Wood Elf Sentinel",
+      "Wood Elf Sentinel"
+    ],
+    "Rivendell": [
+      4,
+      "Rivendell Warrior",
+      "Rivendell Warrior with Spear and Shield",
+      "Rivendell Warrior with Elf bow",
+      "@Rivendell Warrior",
+      "!",
+      "@Noldorin Exile",
+      "@Noldorin Exile",
+      "@Noldorin Exile",
+      "Rivendell Knight",
+      "Rivendell Knight",
+      "Rivendell Knight"
+    ],
+    "Halls_of_Thranduil": [
+      4,
+      "Mirkwood Elf with Shield",
+      "Mirkwood Elf with Elven-made glaive",
+      "Mirkwood Elf with Elf bow",
+      "@Mirkwood Elf",
+      "!",
+      "@Palace Guard",
+      "@Palace Guard",
+      "Mirkwood Ranger",
+      "Mirkwood Ranger",
+      "Mirkwood Cavalry",
+      "Mirkwood Cavalry"
+    ],
+    "Durins_Folk": [
+      3,
+      "@Dwarf Warrior",
+      "@Dwarf Warrior",
+      "@Dwarf Ranger",
+      "@Dwarf Ranger",
+      "!",
+      "Khazâd Guard",
+      "Khazâd Guard",
+      "Iron Guard",
+      "Iron Guard",
+      "Vault Warden Team",
+      "Vault Warden Team"
+    ],
+    "Iron_Hills": [
+      4,
+      "Iron Hills Dwarf with mattock",
+      "Iron Hills Dwarf with Crossbow",
+      "Iron Hills Dwarf with shield & spear",
+      "@Iron Hills Dwarf",
+      "Iron Hills Goat Rider"
+    ],
+    "Lake_Town": [
+      2,
+      "Lake-town Militia with Light Shield",
+      "Lake-town Militia with Spear",
+      "Lake-town Militia with Bow",
+      "@Lake-town Guard",
+      "2*@Lake-town Guard"
+    ],
+    "Wanderers_in_the_Wild": [
+      3,
+      "@Hobbit|Tookish Hunter|Battlin’ Brandybuck",
+      "@Dwarf Ranger",
+      "@Warrior of Númenór",
+      "@Lothlorien Warrior",
+      "@Hobbit|Tookish Hunter|Battlin’ Brandybuck|@Dwarf Ranger|@Warrior of Númenór|@Lothlorien Warrior"
+    ],
+    "Shire": [
+      2,
+      "Hobbit Militia",
+      "Hobbit Archer",
+      "Hobbit Shiriff",
+      "2*Hobbit Militia",
+      "2*Hobbit Militia|Hobbit Archer|Hobbit Shiriff"
+    ],
+    "Mordor": [
+      3,
+      "Mordor Orc with Spear",
+      "Mordor Orc with Orc bow",
+      "Mordor Orc with Two-handed weapon",
+      "Mordor Orc with Shield",
+      "!",
+      "@Morannon Orc",
+      "@Morannon Orc",
+      "Mordor Uruk-hai",
+      "Warg Rider",
+      "Black Guard of Barad-dûr",
+      "Black Númenórean"
+    ],
+    "Cirith_Ungol": [
+      3,
+      "@Mordor Orc",
+      "@Mordor Orc",
+      "@Mordor Uruk-hai",
+      "@Mordor Uruk-hai",
+      "Giant Mirkwood Spider"
+    ],
+    "Minas_Morgul": [
+      3,
+      "Mordor Orc with Spear",
+      "Mordor Orc with Orc bow",
+      "Mordor Orc with Two-handed weapon",
+      "Mordor Orc with Shield",
+      "!",
+      "Morgul Stalker",
+      "Morgul Stalker",
+      "Black Númenórean",
+      "Black Númenórean",
+      "Spectre",
+      "Spectre"
+    ],
+    "Angmar_Carn_Dum": [
+      3,
+      "Wild Warg",
+      "@Angmar Orc Warrior",
+      "@Angmar Orc Warrior",
+      "@Angmar Orc Warrior",
+      "!",
+      "Warriors of Carn Dum",
+      "Warriors of Carn Dum",
+      "Angmar Warg Rider",
+      "Angmar Warg Rider",
+      "Spectre",
+      "Werewolf"
+    ],
+    "Burning_of_the_Westfold": [
+      3,
+      "@Wildman of Dunland",
+      "@Wildman of Dunland",
+      "@Isengard Orc Warrior",
+      "@Isengard Orc Warrior",
+      "!",
+      "@Uruk-hai Scout",
+      "@Uruk-hai Scout",
+      "@Uruk-hai Scout",
+      "Feral Uruk-hai",
+      "Feral Uruk-hai",
+      "Crebain"
+    ],
+    "Muster_of_Isengard": [
+      3,
+      "@Uruk-hai Scout",
+      "@Uruk-hai Scout",
+      "@Uruk-hai Warrior",
+      "@Uruk-hai Warrior",
+      "!",
+      "Feral Uruk-hai",
+      "Feral Uruk-hai",
+      "Feral Uruk-hai",
+      "Uruk-hai Berserker",
+      "Uruk-hai Berserker",
+      "Uruk-hai Berserker"
+    ],
+    "Wolves_of_Isengard": [
+      4,
+      "Isengard Warg",
+      "Isengard Warg",
+      "2*Isengard Warg",
+      "@Isengard Warg Rider",
+      "@Isengard Warg Rider"
+    ],
+    "Hill_Tribes_of_Dunland": [
+      3,
+      "@Hill Tribesman",
+      "@Hill Tribesman",
+      "@Dunlending Warrior",
+      "@Dunlending Warrior",
+      "!",
+      "Dunlending Huscarl",
+      "Dunlending Huscarl",
+      "Dunlending Huscarl",
+      "Dunlending Horseman",
+      "Dunlending Horseman",
+      "Crebain"
+    ],
+    "Sharkeys_Rogues": [
+      2,
+      "@Ruffian",
+      "@Ruffian",
+      "@Hill Tribesman",
+      "2*@Ruffian",
+      "2*@Hill Tribesman"
+    ],
+    "Moria": [
+      3,
+      "Moria Goblin Warrior with Spear",
+      "Moria Goblin Warrior with Orc bow",
+      "Moria Goblin Warrior with Shield",
+      "2*@Moria Goblin Warrior",
+      "!",
+      "Moria Goblin Prowler",
+      "Moria Goblin Prowler",
+      "Moria Goblin Prowler",
+      "Moria Blackshield",
+      "Moria Blackshield",
+      "Moria Blackshield"
+    ],
+    "Mirkwood": [
+      3,
+      "@Mordor Orc",
+      "@Mordor Orc",
+      "@Moria Goblin Warrior",
+      "Wild Warg",
+      "!",
+      "Moria Goblin Prowler",
+      "@Mordor Warg Rider",
+      "Mirkwood Hunting Spider",
+      "Mirkwood Giant Spider",
+      "Bat Swarm",
+      "Warg Marauder"
+    ],
+    "Harad": [
+      3,
+      "Haradrim Warrior with Spear",
+      "Haradrim Warrior with Spear",
+      "Haradrim Warrior with Bow",
+      "Haradrim Warrior with Bow",
+      "!",
+      "Haradrim Raider with Warspear",
+      "Haradrim Raider with Bow",
+      "Serpent Guard",
+      "Serpent Rider",
+      "@Watcher of Kârna",
+      "Abrakhân Guard"
+    ],
+    "City_of_Umbar": [
+      3,
+      "@Haradrim Warrior",
+      "@Haradrim Warrior",
+      "@Corsair of Umbar",
+      "@Corsair of Umbar",
+      "!",
+      "Corsair Crossbowman",
+      "Corsair Crossbowman",
+      "Corsair Reaver",
+      "Corsair Reaver",
+      "Black Númenórean",
+      "Black Númenórean"
+    ],
+    "Easterlings": [
+      3,
+      "Easterling Warrior with Shield",
+      "Easterling Warrior with Easterling Halberd and shield",
+      "Easterling Warrior with Bow",
+      "@Easterling Warrior",
+      "!",
+      "Easterling Kataphrakt",
+      "Easterling Kataphrakt",
+      "Easterling Kataphrakt",
+      "Dragon Cult Acolyte",
+      "Dragon Cult Acolyte",
+      "Rhûnish War Drake"
+    ],
+    "Grand_Army_of_the_South": [
+      3,
+      "@Haradrim Warrior",
+      "@Mahûd Warrior",
+      "@Khandish Warrior",
+      "@Corsair of Umbar",
+      "!",
+      "@Easterling Warrior",
+      "@Easterling Warrior",
+      "@Easterling Warrior",
+      "Khandish Horseman",
+      "Khandish Horseman",
+      "Half Troll"
+    ],
+    "Dol_Goldur": [
+      4,
+      "Fell Warg",
+      "Hunter Orc",
+      "Hunter Orc with Orc Bow",
+      "Hunter Orc with Two-handed weapon",
+      "!",
+      "@Hunter Orc Warg Rider",
+      "@Hunter Orc Warg Rider",
+      "@Hunter Orc Warg Rider",
+      "@Hunter Orc Warg Rider",
+      "Mirkwood Hunting Spider",
+      "Mirkwood Giant Spider"
+    ],
+    "Goblin_town": [
+      2,
+      "Goblin Warrior",
+      "Goblin Warrior",
+      "Goblin Warrior with Two-handed weapon",
+      "Goblin Warrior with Two-handed weapon",
+      "!",
+      "2*Goblin Warrior",
+      "2*Goblin Warrior",
+      "2*Goblin Warrior",
+      "2*Goblin Warrior",
+      "2*Goblin Mercenary",
+      "2*Goblin Mercenary"
+    ],
+    "Gundabad": [
+      3,
+      "Goblin Mercenary",
+      "Gundabad Orc with Shield",
+      "Gundabad Orc with Spear",
+      "@Gundabad Orc",
+      "!",
+      "Gundabad Berserker",
+      "Gundabad Berserker",
+      "Gundabad Berserker",
+      "Gundabad Berserker",
+      "War Bat",
+      "War Bat"
+    ]
+  },
+  "rare": {
+    "Osgiliath_Ithilien": {
+      "Knight of Minas Tirith": 2
+    },
+    "Fornost": {
+      "Rivendell Warrior": 5
+    },
+    "Durins_Folk": {
+      "Vault Warden Team": 2
+    },
+    "Wanderers_in_the_Wild": {
+      "Hobbit": 4,
+      "Dwarf Ranger": 1,
+      "Warrior of Númenór": 2,
+      "Lothlorien Warrior": 1
+    },
+    "Shire": {
+      "Hobbit Shiriff": 12,
+      "Ranger of the North": 1
+    },
+    "Mordor": {
+      "Black Númenórean": 3
+    },
+    "Cirith_Ungol": {
+      "Giant Mirkwood Spider": 1
+    },
+    "Minas_Morgul": {
+      "Spectre": 3
+    },
+    "Angmar_Carn_Dum": {
+      "Spectre": 3,
+      "Werewolf": 2
+    },
+    "Burning_of_the_Westfold": {
+      "Crebain": 1
+    },
+    "Hill_Tribes_of_Dunland": {
+      "Crebain": 2
+    },
+    "Mirkwood": {
+      "Mirkwood Hunting Spider": 2,
+      "Mirkwood Giant Spider": 2,
+      "Bat Swarm": 1,
+      "Warg Marauder": 1
+    },
+    "Easterlings": {
+      "Rhûnish War Drake": 2
+    },
+    "Grand_Army_of_the_South": {
+      "Half Troll": 3
+    },
+    "Dol_Goldur": {
+      "Mirkwood Hunting Spider": 2,
+      "Mirkwood Giant Spider": 2
+    },
+    "Moria": {
+      "Cave Troll": 1
+    },
+    "Goblin_town": {
+      "Goblin Hulk": 1
+    },
+    "Gundabad": {
+      "Gundabad Ogre": 1,
+      "War Bat": 2
+    }
+  },
+  "limits": {
+    "The_Last_Alliance": 12,
+    "Defenders_of_the_North": 12,
+    "Durins_Folk": 12,
+    "Wolves_of_Isengard": 12,
+    "Shire": 25,
+    "Sharkeys_Rogues": 20,
+    "Moria": 20,
+    "Goblin_town": 25
+  },
+  "special": {
+    "Moria": [
+      "Cave Troll",
+      15
+    ],
+    "Goblin_town": [
+      "Goblin Hulk",
+      15
+    ],
+    "Gundabad": [
+      "Gundabad Ogre",
+      15
+    ]
+  }
+};
+
+/* Step 14 profile reconciliation — user-supplied Ogre and Cave Troll profiles;
+   Goblin Hulk uses the Ogre profile (Community Edition p. 71). */
+(function(){
+ const addModel=(id,name)=>{const b=D.bcs.find(x=>x.id===id);if(b&&!b.models.includes(name))b.models.push(name)};
+ const gear=(id,items)=>{const b=D.bcs.find(x=>x.id===id);if(b)items.forEach(v=>{if(!b.wargear.includes(v))b.wargear.push(v)})};
+ addModel('Lothorien','Guard of the Galadhrim Court');
+ addModel('Lothorien','Wood Elf Sentinel');
+ addModel('Gundabad','War Bat');
+ gear('Lothorien',['Heavy Armour','Elven Pike (Elf Only)','Elven Cloak','Elven 1H Weapon (Elf Only)','Elf Bow']);
+ const monsters=[
+ ['Gundabad','Gundabad Ogre',[8,5,6,6,5,3,3,7,7,59],['1H Weapon']],
+ ['Goblin_town','Goblin Hulk',[8,5,6,6,5,3,3,7,7,59],['1H Weapon']],
+ ['Moria','Cave Troll with Hand-and-a-half weapon',[6,6,4,6,6,3,3,6,9,75],['Troll Chain','Troll Hand-and-a-half weapon']],
+ ['Moria','Cave Troll with Troll Spear',[6,6,4,6,6,3,3,6,9,75],['Troll Chain','Troll Spear']]
+ ];
+ Object.assign(D.wg.base,{'Troll Chain':0,'Troll Hand-and-a-half weapon':5,'Troll Spear':5});
+ for(const [id,name,profile,bw] of monsters){
+  D.profiles[name]=profile;D.bwbase[name]=bw;addModel(id,name);gear(id,bw);
+ }
+ D.bcMonsterRules={
+  'Gundabad Ogre':'Ancient Enemies (Dwarf), Ancient Enemies (Elf), Dominant (3), Terror; Relentless Advance (when commanded by Azog).',
+  'Goblin Hulk':'Gundabad Ogre profile, Goblin keyword; Ancient Enemies (Dwarf), Ancient Enemies (Elf), Dominant (3), Terror.',
+  'Cave Troll with Hand-and-a-half weapon':'Dominant (3), Terror, Throw Stones (12", Strength 8); Troll Chain (3", Strength 5).',
+  'Cave Troll with Troll Spear':'Dominant (3), Terror, Throw Stones (12", Strength 8); Troll Chain (3", Strength 5); Troll Spear: natural 6 To Wound when making Strikes, not Supporting, causes 2 Wounds if not prevented.'
+ };
+})();
+
+/* Vault Warden Team: Community Edition p.49 specifies individual ratings. */
+(function(){
+ const b=D.bcs.find(x=>x.id==='Durins_Folk');
+ for(const [name,rating] of [['Iron Shield Bearer',13],['Foe Spear Wielder',12]]){
+  if(!D.profiles[name]||!D.bwbase[name])continue;
+  const p=D.profiles[name].slice();
+  p[9]=rating-D.bwbase[name].reduce((n,g)=>n+(D.wg.base[g]||0),0);
+  D.profiles[name]=p;
+  if(b&&!b.models.includes(name))b.models.push(name);
+ }
+})();
+
+/* Step 15A — profile-based Wargear options (Community Edition pp.24,26).
+   Only database-supported loadouts; never erase legacy equipment. */
+(function(){
+ 'use strict';
+ const uniq=a=>[...new Set(a.filter(Boolean))];
+ const armour=/^(?:Light Armour|Armour|Heavy Armour|Dwarf Armour|Heavy Dwarf Armour)$/i;
+ const elf=m=>/^(?:Rivendell|High Elf|Noldorin|Galadhrim|Lothlorien|Lorien|Mirkwood Elf|Mirkwood Ranger|Mirkwood Cavalry|Palace Guard|Wood Elf Sentinel|Guard of the Galadhrim Court)/i.test(m);
+ const hobbit=m=>/^(?:Hobbit|Tookish Hunter|Battlin’ Brandybuck)/i.test(m);
+ // Known Beast profiles; keyword data is not yet complete in the source database.
+ const beast=m=>/^(?:Wild Warg|Fell Warg|Isengard Warg|Bat Swarm|Crebain|War Bat|Giant Mirkwood Spider|Mirkwood (?:Giant|Hunting) Spider|Rhûnish War Drake)$/i.test(m);
+ const riderlessWarg=m=>/^(?:Wild Warg|Fell Warg|Isengard Warg|Warg)$/i.test(m);
+ const exclusive=/^(?:Foe Spear|Iron Shield|Twin Blades|Berserker Blade|Troll Chain|Troll Hand-and-a-half weapon|Troll Spear)$/i;
+ function family(m){
+  if(/^Cave Troll/i.test(m))return m.toLowerCase();
+  if(/^Galadhrim Warrior Elven Spear/i.test(m))return 'galadhrim warrior';
+  return m.replace(/\s+with\s+.+$/i,'').toLowerCase();
+ }
+ function company(a){return D.bcs.find(b=>b.id===a.bc)}
+ // A mounted promotion changes the authorized loadout, not the database profile.
+ const mountGear=g=>/^(?:Horse|Armoured Horse|Warg|Fell Warg|Goat|Galadhrim Steed|Pony|War Camel)(?:$| \()/i.test(g);
+ function promotionMountRules(a,u){
+  if(!a||!u?.model||!company(a)?.models.includes(u.model))return [];
+  return (window.BCPromotionData?.[a.bc]||[]).filter(rule=>{
+   const [source,,target,granted=[]]=rule;
+   return family(source)===family(target)&&family(u.model)===family(target)&&granted.length>0&&granted.every(mountGear);
+  });
+ }
+ function promotionMountVariants(a,u,bases){
+  const variants=[];
+  for(const [,required,,granted] of promotionMountRules(a,u)){
+   for(const base of bases){
+    if(!required.every(g=>base.includes(g))||base.some(mountGear))continue;
+    variants.push({gear:uniq([...base,...granted]),mounts:granted.slice()});
+   }
+  }
+  return variants;
+ }
+ function isPromotionMount(a,u,item){
+  if(!mountGear(item)||!Array.isArray(D.bwbase[u?.model]))return false;
+  return promotionMountVariants(a,u,[D.bwbase[u.model]]).some(v=>v.mounts.includes(item));
+ }
+ function profileLabel(a,u){
+  const model=u?.model||'';
+  const equipped=uniq([...(u?.g?.bw||[]),...(u?.g?.aw||[])]);
+  const mount=equipped.find(g=>isPromotionMount(a,u,g));
+  return mount?model+' on '+mount:model;
+ }
+ function loadouts(a,u){
+  if(!u||!u.model)return [];
+  const b=company(a),m=u.model;
+  if(!b)return [];
+  if(riderlessWarg(m))return [[]];
+  const candidates=uniq([m,...b.models.filter(v=>family(v)===family(m))]);
+  const out=candidates.filter(v=>Array.isArray(D.bwbase[v])).map(v=>uniq(D.bwbase[v]));
+  for(const variant of promotionMountVariants(a,u,out.slice())){
+   if(!out.some(l=>l.length===variant.gear.length&&l.every(g=>variant.gear.includes(g))))out.push(variant.gear);
+  }
+  if(beast(m)){
+   const current=out.length?out:[[]];
+   return current.flatMap(g=>[g,...['Armour','Heavy Armour'].map(x=>uniq([...g.filter(v=>!armour.test(v)),x]))]);
+  }
+  return out;
+ }
+ function gearAllowed(u,g){
+  if(/Elf Only/i.test(g)&&!elf(u.model))return false;
+  if(/Hobbits only/i.test(g)&&!hobbit(u.model))return false;
+  return true;
+ }
+ function heroOptions(a,u){
+  const b=company(a);if(!b||!u||!u.model)return [];
+  if(beast(u.model))return uniq(loadouts(a,u).flat()).filter(g=>armour.test(g));
+  const own=uniq(loadouts(a,u).flat());
+  const promotedMounts=b.models.flatMap(model=>promotionMountRules(a,{model}).flatMap(rule=>rule[3]));
+  const pool=uniq([...b.models.flatMap(m=>D.bwbase[m]||[]),...own,...promotedMounts]);
+  return pool.filter(g=>gearAllowed(u,g)&&(!exclusive.test(g)||own.includes(g))&&(!(b.awex||[]).includes(g)||own.includes(g))).sort();
+ }
+ function options(a,u,isHero,key,index){
+  if(!u||!u.model)return [];
+  const layouts=loadouts(a,u),own=uniq(layouts.flat());
+  if(key==='eq')return beast(u.model)?['Trophy Pelt']:Object.keys(isHero?D.eq.heroHi:D.eq.troop);
+  if(key!=='bw'&&key!=='aw')return [];
+  const g=u.g||{},rest=['bw','aw'].flatMap(k=>(g[k]||[]).filter((v,i)=>v&&!(k===key&&i===index)));
+  if(isHero){
+   const pool=key==='bw'?own:heroOptions(a,u);
+   return pool.filter(v=>gearAllowed(u,v)&&!rest.includes(v));
+  }
+  return own.filter(v=>gearAllowed(u,v)&&!rest.includes(v)&&layouts.some(l=>[...rest,v].every(x=>l.includes(x)))).sort();
+ }
+ function warnings(a,u,isHero){
+  if(!u||!u.model)return [];
+  const g=u.g||{},items=[...(g.bw||[]),...(g.aw||[])].filter(Boolean),out=[];
+  const layouts=loadouts(a,u);
+  if(!isHero&&layouts.length&&!layouts.some(l=>l.length===items.length&&l.every(v=>items.includes(v))))out.push('Combinazione Wargear non corrispondente a un loadout registrato.');
+  if(!isHero&&!layouts.length)out.push('Opzioni del profilo non documentate nel database.');
+  if(isHero){
+   const allowed=uniq([...loadouts(a,u).flat(),...heroOptions(a,u)]);
+   const bad=items.filter(v=>!allowed.includes(v));if(bad.length)out.push('Wargear da verificare: '+uniq(bad).join(', ')+'.');
+  }
+  if(items.length!==uniq(items).length)out.push('Wargear duplicata.');
+  if(beast(u.model)&&(g.eq||[]).some(v=>v&&v!=='Trophy Pelt'))out.push('Equipaggiamento Beast da verificare.');
+  return out;
+ }
+ window.BCLegality=Object.freeze({family,loadouts,heroOptions,options,warnings,beast,elf,riderlessWarg,isPromotionMount,profileLabel});
+})();
+
+/* Step 15B — company composition. Fractions use exact thirds, rounded up
+   for bow/throwing limits; cavalry and faction quotas use strict maximum. */
+(function(){
+ const L=window.BCLegality, R=window.BCRecruitmentData;
+ for(const id of ['Lothorien','Rivendell','Halls_of_Thranduil','Iron_Hills','Muster_of_Isengard','Easterlings'])R.limits[id]=12;
+ const gear=u=>[...(u.g?.bw||[]),...(u.g?.aw||[])].filter(Boolean);
+ // MESBG Weapons and Wargear: blowpipes do not count towards Bow Limit.
+ const isBow=u=>gear(u).some(v=>/bow/i.test(v));
+ const isThrow=u=>gear(u).some(v=>/throwing/i.test(v));
+ const isCavalry=u=>gear(u).some(v=>/^(Horse|Armoured Horse|Warg|Fell Warg|Goat|Galadhrim Steed|Pony|War Camel)(?:$| \()/i.test(v))||/^(Warg Marauder|.*Warg Rider|Rider of Rohan|Son of Eorl|Mirkwood Cavalry|Galadhrim Knight|Rivendell Knight|Haradrim Raider|Serpent Rider|Easterling Kataphrakt|Khandish Horseman|Iron Hills Goat Rider|Knight of Minas Tirith|Knight of Dale|Knight of Arnor|Black Númenórean Knight)(?:$| with )/i.test(u.model);
+ const size=u=>u.model==='Warg Marauder'?3:1;
+ function report(a){
+  const all=[...(a.h||[]),...(a.t||[])].filter(u=>u.model);if(a.wand)all.push({model:a.wand,g:{bw:D.wdata?.[a.wand]?.wargear||[]}});const n=all.reduce((t,u)=>t+size(u),0);
+  const bowExempt=u=>['Rohan','Paths_of_the_Druadan'].includes(a.bc)&&/^Rider of Rohan(?:$| with )/i.test(u.model);
+  const cavalryExempt=u=>a.bc==='Rohan'&&/^Rider of Rohan(?:$| with )/i.test(u.model);
+  const bowN=all.length, bowMax=Math.ceil(bowN*(['Harad','Osgiliath_Ithilien'].includes(a.bc)?1/2:1/3));
+  const rows=[
+   {key:'size',label:'Modelli',n,max:R.limits[a.bc]||15},
+   {key:'bow',label:'Bow',n:all.filter(u=>!bowExempt(u)&&isBow(u)).length,max:bowMax},
+   {key:'throw',label:'Throwing Weapons',n:all.filter(isThrow).length,max:Math.ceil(n/3)},
+   {key:'cavalry',label:'Cavalry',n:all.filter(u=>!cavalryExempt(u)&&isCavalry(u)).length,max:Math.floor(n*(a.bc==='Wolves_of_Isengard'?2/3:1/3))}
+  ];
+  if(a.bc==='Helms_Deep')rows.push({key:'elf',label:'Elf',n:all.filter(u=>L.elf(u.model)).length,max:Math.floor(n/3)});
+  if(a.bc==='Defenders_of_the_North')rows.push({key:'dwarf',label:'Nani / Dale',n:all.filter(u=>/^Iron Hills Dwarf/i.test(u.model)).length,max:all.filter(u=>/^(Warrior of Dale|Knight of Dale)/i.test(u.model)).length});
+  for(const [m,max] of Object.entries(R.rare[a.bc]||{})){
+   const count=m==='Vault Warden Team'?Math.max(...['Iron Shield Bearer','Foe Spear Wielder'].map(v=>all.filter(u=>u.model===v).length)):all.filter(u=>u.model===m||u.model.startsWith(m+' ')||(m==='Hobbit'&&/^(Tookish Hunter|Battlin’ Brandybuck)$/.test(u.model))).length;
+   rows.push({key:'rare:'+m,label:'Rare · '+m,n:count,max});
+  }
+  return rows;
+ }
+ function worsened(a,next){if(a.customCompanyDraft===true)return [];const old=new Map(report(a).map(v=>[v.key,Math.max(0,v.n-v.max)]));return report(next).filter(v=>v.n-v.max>(old.get(v.key)||0));}
+ function addition(a,units){return worsened(a,{...a,t:a.t.concat(units)});}
+ function replacement(a,old,u){return worsened(a,{...a,t:a.t.map(v=>v===old?u:v),h:a.h.map(v=>v===old?u:v)});}
+ function html(a){if(!a.bc||(window.__tutOpen&&!window.__tutChapter))return '';const rows=report(a),bad=rows.filter(v=>v.n>v.max);return '<section class="card"><h3>Limiti della compagnia</h3>'+rows.map(v=>'<div class="ro"><span style="flex:1">'+esc(v.label)+'</span><b style="color:'+(v.n>v.max?'#d85a50':'var(--tx)')+'">'+v.n+'/'+v.max+'</b></div>').join('')+'<p role="status">'+(bad.length?'⚠ Limiti superati: '+bad.map(v=>esc(v.label)).join(', '):'✓ Limiti di composizione rispettati')+'</p></section>'}
+ function editPreview(a,kind,index,field,value,slot,position){
+  const u=a[kind]?.[index];if(!u)return [];
+  const copy={...u,g:{...u.g,bw:[...(u.g?.bw||[])],aw:[...(u.g?.aw||[])]}};
+  if(field==='model'){
+   copy.model=value;
+   if(kind==='t'&&(u.bwa||!copy.g.bw.some(Boolean))&&Array.isArray(D.bwbase[value]))copy.g.bw=D.bwbase[value].slice(0,6);
+  }else if(field==='g'&&(slot==='bw'||slot==='aw'))copy.g[slot][position]=value;
+  else return [];
+  return replacement(a,u,copy);
+ }
+ function removal(a,kind,index){return worsened(a,{...a,[kind]:a[kind].filter((_,i)=>i!==index)});}
+ function violations(a){return report(a).filter(v=>v.n>v.max);}
+ function explain(rows){return rows.map(v=>v.label+': '+v.n+' / '+v.max+' consentiti');}
+ window.BCLegality=Object.freeze({...L,report,worsened,addition,replacement,isBow,isThrow,isCavalry,html,editPreview,removal,violations,explain});
+})();

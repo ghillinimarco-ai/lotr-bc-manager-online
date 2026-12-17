@@ -84,7 +84,7 @@ try{
         var t=e.target&&e.target.closest?
             e.target.closest('[data-mfw]'):null;
 
-        if(!t)return;
+        if(!t||S.customCompanyDraft!==true)return;
 
         var p=t.getAttribute('data-mfw').split('.');
         var i=+p[0];

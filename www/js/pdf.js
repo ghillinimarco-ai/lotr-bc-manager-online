@@ -28,11 +28,11 @@ function buildPdf(){
  const lists=(u,SL,ks)=>ks.map(k=>[SL[k][0],u.g[k].filter(Boolean).join(', ')]).filter(a=>a[1]);
  const head=(name,u,isH,pts,miss,x,t)=>{rect(x,t,CWd,30,c1);txt(x+10,t+21,fit(name,14,CWd-110,1),14,{b:1,c:'#ffffff'});txt(x+CWd-10,t+21,typeof pts==='number'?pts+' pt':pts,14,{a:'r',b:1,c:'#ffffff'});
   let cx=x+8;const chip=(s,f,c)=>{s=String(s).toUpperCase();const w=tw(s,8,1)+14;rect(cx,t+36,w,14,f);txt(cx+7,t+46.5,s,8,{b:1,c});cx+=w+6};
-  if(u.model)chip(u.model,BG,TX);if(isH&&u.rank)chip(u.rank,'#ffb400','#3a2a00');if(isH&&u.path)chip('Path: '+u.path,c2,'#ffffff');
+  if(u.model)chip(bcProfileLabel(u),BG,TX);if(isH&&u.rank)chip(u.rank,'#ffb400','#3a2a00');if(isH&&u.path)chip('Path: '+u.path,c2,'#ffffff');
   if(miss){const s='SALTA PARTITA',w=tw(s,8,1)+14;rect(x+CWd-8-w,t+36,w,14,'#c4162a');txt(x+CWd-8-w/2,t+46.5,s,8,{a:'c',b:1,c:'#ffffff'})}};
  const photo=(img,x,t,s,nm)=>{if(!pic(img,x,t,s,s)){rect(x,t,s,s,BG);txt(x+s/2,t+s/2+10,(nm||'?').charAt(0).toUpperCase(),30,{a:'c',b:1,c:BD})}};
  const HD=52,card=(u,isH)=>{const r=isH?hero(u):troop(u),body=isH?106:78,it=isH?lists(u,HS,['bw','aw','eq','mn','sp','cu',...(u.path==='Channeling'?['spl']:[]),'ha','inj']):lists(u,TS,['bw','aw','eq','inj']),w=CWd-16,H=HD+body+8+rows(it,0,0,w,false)+8;
-  if(cy+H>PH-PM-8)np(isH?'Eroi (segue)':'Truppe (segue)');const x=PM,t=cy,nm=u.name||u.model;rect(x,t,CWd,H,'#ffffff',BD,.8);
+  if(cy+H>PH-PM-8)np(isH?'Eroi (segue)':'Truppe (segue)');const x=PM,t=cy,nm=u.name||bcProfileLabel(u);rect(x,t,CWd,H,'#ffffff',BD,.8);
   head(nm,u,isH,r.c.rating,u.miss,x,t);photo(u.img,x+8,t+HD,body,nm);
   const rx=x+8+body+10,rw=CWd-16-body-10,sw=(rw-16)/9,vals=isH?r.tot:r.p.slice(0,9).map((v,j)=>j===4?r.d:v);
   vals.forEach((v,i)=>stat(rx+i*(sw+2),t+HD,sw,32,LBL[i],v,true));
@@ -60,7 +60,7 @@ function buildPdf(){
  const H1=s=>{if(cy+30>PH-PM)np('Panoramica generale (segue)');txt(PM,cy+10,s,12,{b:1,c:c1});E(`${rg(c1)} RG 1 w ${P(PM,cy+15)} m ${P(PM+CWd,cy+15)} l S`);cy+=24};
  H1('La compagnia');if(!hs.length&&!ts.length){txt(PM,cy+10,'Nessun modello inserito.',9,{c:MU});cy+=20}
  [...hs.map(u=>[u,1]),...ts.map(u=>[u,0])].forEach(([u,isH])=>{if(cy+28>PH-PM-6){np('Panoramica generale (segue)')}const r=isH?hero(u):troop(u);if(!pic(u.img,PM,cy,22,22)){rect(PM,cy,22,22,BG)}
-  txt(PM+30,cy+10,fit(u.name||u.model,10,350,1),10,{b:1});txt(PM+30,cy+20,(isH?'Eroe':'Truppa')+' · '+(u.model||'-')+(u.miss?' · salta partita':''),8,{c:MU});txt(PM+CWd,cy+15,r.c.rating+' pt',11,{a:'r',b:1,c:c1});E(`${rg(BD)} RG .3 w ${P(PM,cy+26)} m ${P(PM+CWd,cy+26)} l S`);cy+=28});
+  txt(PM+30,cy+10,fit(u.name||bcProfileLabel(u),10,350,1),10,{b:1});txt(PM+30,cy+20,(isH?'Eroe':'Truppa')+' · '+(bcProfileLabel(u)||'-')+(u.miss?' · salta partita':''),8,{c:MU});txt(PM+CWd,cy+15,r.c.rating+' pt',11,{a:'r',b:1,c:c1});E(`${rg(BD)} RG .3 w ${P(PM,cy+26)} m ${P(PM+CWd,cy+26)} l S`);cy+=28});
  if(S.notes&&S.notes.trim()){cy+=8;H1('Cronache della compagnia');wrap(S.notes,9,CWd,0).forEach(l=>{if(cy+12>PH-PM-6){np('Panoramica generale (segue)')}txt(PM,cy+9,l,9);cy+=12})}
  const EX=extras();if(hs.length||EX.h.length){np('Eroi');hs.forEach(h=>card(h,1));EX.h.forEach(xcard)}
  if(ts.length||EX.t.length){np('Truppe');ts.forEach(t=>card(t,0));EX.t.forEach(xcard)}

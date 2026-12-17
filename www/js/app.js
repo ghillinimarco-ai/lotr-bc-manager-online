@@ -159,6 +159,45 @@ function updateRosterXP(el,k,i,u,previous){
 
 /* BATTLE EXPERIENCE OPTIMIZATION */
 
+// MVP is a single battle-wide XP flag, shared by heroes and troops.
+function battleMvpHolders(state,except){
+    return [...state.h,...state.t].filter(u=>u!==except&&u.bx?.[3]);
+}
+function eligibleBattleMvp(state,u){
+    return [...state.h,...state.t].includes(u)&&!!(u.model||u.name)&&!u.miss;
+}
+function applyBattleMvp(state,u,checked){
+    if(!eligibleBattleMvp(state,u))return false;
+    if(checked)battleMvpHolders(state,u).forEach(other=>{other.bx[3]=false});
+    u.bx=u.bx||[false,false,false,false];
+    u.bx[3]=!!checked;
+    return true;
+}
+function handleBattleMvp(el,k,i,u){
+    const state=S,checked=el.checked,previous=!!u.bx?.[3];
+    if(!eligibleBattleMvp(state,u)){el.checked=previous;return;}
+    const owners=checked?battleMvpHolders(state,u):[];
+    if(owners.length){
+        // Keep both the visible checkbox and saved state unchanged until confirmation.
+        el.checked=previous;
+        const names=owners.map(x=>x.name||x.model||'Personaggio').join(', ');
+        const next=u.name||u.model||'Personaggio';
+        confirmBox('MVP già assegnato a '+names+'. Vuoi riassegnarlo a '+next+'? Confermando, l’MVP e il relativo +1 XP verranno rimossi da chi lo possiede ora.',function(){
+            if(S!==state||!eligibleBattleMvp(state,u))return;
+            const current=battleMvpHolders(state,u);
+            if(current.length!==owners.length||current.some(x=>!owners.includes(x))){
+                infoBox(['Assegnazione MVP cambiata. Seleziona nuovamente il personaggio.']);return;
+            }
+            if(!applyBattleMvp(state,u,true))return;
+            const y=scrollY;render();scrollTo(0,y);
+        });
+        return;
+    }
+    if(!applyBattleMvp(state,u,checked)){el.checked=previous;return;}
+    if(updateBattleExperience(el,k,i,u))return;
+    const y=scrollY;render();scrollTo(0,y);
+}
+
 function updateBattleExperience(el,k,i,u){
 
     if(tab!=='bat'||window.__tutOpen||mo)return false;
@@ -218,7 +257,13 @@ function updateBattleExperience(el,k,i,u){
 document.addEventListener('toggle',e=>{const d=e.target;if(d.dataset&&d.dataset.k)OP[d.dataset.k]=d.open},true);
 document.addEventListener('input',e=>{const i=e.target.id;if(i==='c1'||i==='c2'){S[i]=e.target.value;delete S.cAuto;applyTheme();save()}
  if(i==='bgo'||i==='bgb'){S[i]=+e.target.value;e.target.style.setProperty('--p',i==='bgo'?S[i]:Math.round(S[i]/12*100));applyBg();const l=document.getElementById(i==='bgo'?'bgov':'bgbv');if(l)l.textContent=S[i]+(i==='bgo'?'%':'px');save()}});
+// Reject prohibited edits before any legacy capture-phase purchase or preset listener.
+document.addEventListener('change',e=>{
+    if(rosterFieldLocked(S,e.target?.dataset?.p)){e.stopImmediatePropagation();e.preventDefault();render();}
+},true);
 document.addEventListener('change',e=>{const el=e.target,p=el.dataset.p;
+ if(rosterFieldLocked(S,p)){e.stopImmediatePropagation();e.preventDefault();render();return;}
+ if(S.customCompanyDraft!==true&&/^h\.\d+\.path$/.test(p||'')&&!Object.keys(D.paths).includes(el.value)){e.stopImmediatePropagation();render();return;}
  if(el.id==='bgt'){S.bgt=el.checked;render();return}
  if(el.dataset.bx){
 
@@ -226,6 +271,7 @@ document.addEventListener('change',e=>{const el=e.target,p=el.dataset.p;
     const u=(k==='h'?S.h:S.t)[+i];
 
     if(!u)return;
+    if(+j===3){handleBattleMvp(el,k,i,u);return;}
 
     u.bx=u.bx||[false,false,false,false];
     u.bx[+j]=el.checked;
@@ -327,7 +373,7 @@ if(el.id==='imp'){
 }
 
  if(el.id==='asel'){DB.cur=el.value;S=army().data;render();scrollTo(0,0);return}
- if(el.id==='aname'){army().name=el.value.trim()||'Senza nome';render();return}if(el.dataset.img){
+ if(el.id==='aname'){const name=el.value.trim()||'Senza nome';if(S.bc&&name!==army().name){S.companyLocked=true;delete S.companyBaseline;}army().name=name;render();return}if(el.dataset.img){
   const[a,i]=el.dataset.img.split('.'),f=el.files[0];if(!f)return;
   const state=S,unit=(a==='h'||a==='t')&&state[a]&&state[a][i];
   if(a!=='logo'&&a!=='bg'&&a!=='ex'&&!unit)return;
@@ -380,8 +426,42 @@ if(window.BCNewImages){
   }catch(e){fail()}
   return
  }if(!p)return;const v=el.dataset.t==='c'?el.checked:el.dataset.t==='n'?(+el.value||0):el.value;
- const k=p.split('.');let o=S;for(let i=0;i<k.length-1;i++)o=o[k[i]];o[k[k.length-1]]=v;
- if(p==='h.'+k[1]+'.path'&&k[2]==='path'){S.h[k[1]].g.sp=Array(5).fill('');S.h[k[1]].g.spl=Array(6).fill('')}
+ if(p==='bc'&&v!==S.bc&&companyIsLocked(S)){el.value=S.bc;companyBlockedNotice();return;}
+ if(p==='bc'&&v!==S.bc){companyInitializing.add(S);delete S.companyBaseline;delete S.companyLocked;}
+ const k=p.split('.');let o=S;for(let i=0;i<k.length-1;i++)o=o[k[i]];const oldValue=o[k[k.length-1]];
+ if(S.customCompanyDraft===true&&/^[ht]\.\d+\.xp$/.test(p)){
+     BCAdvancement.setInitialXP(S,S[k[0]][+k[1]],Math.max(0,Math.floor(+el.value||0)));render();return;
+ }
+ if(/^h\.\d+\.rank$/.test(p)&&!BCAdvancement.rankAllowed(S,o,v)){el.value=oldValue||'';infoBox(['Gerarchia non valida','La compagnia può avere un solo Leader e al massimo due Sergenti.']);return}
+ const rosterEdit=/^([ht])\.(\d+)\.(model|g\.(bw|aw)\.(\d+))$/.exec(p);
+ if(rosterEdit&&window.BCLegality){
+     const L=window.BCLegality,kind=rosterEdit[1],idx=+rosterEdit[2],field=rosterEdit[3]==='model'?'model':'g',slot=rosterEdit[4],position=+rosterEdit[5];
+     const issues=L.editPreview(S,kind,idx,field,v,slot,position);
+     if(issues.length){
+         el.value=oldValue??'';
+         e.stopImmediatePropagation();
+         infoBox(['⚠ Modifica non consentita','La modifica non è stata applicata.',...L.explain(issues)]);
+         return;
+     }
+ }
+ if(/^h\.\d+\.g\.spl\.\d+$/.test(p)){
+     const h=S.h[+k[1]];
+     if(S.customCompanyDraft!==true||h.path!=='Channeling'||(v&&!spellCastingVariants(D.spells,v).includes(v))){
+         el.value=oldValue||'';render();return;
+     }
+     if(v!==oldValue&&h.advDetails&&Object.prototype.hasOwnProperty.call(h.advDetails,oldValue)){
+         if(v&&spellCastingVariants(D.spells,v).includes(oldValue))h.advDetails[v]=h.advDetails[oldValue];
+         if(!h.g.spl.some((s,j)=>j!==+k[4]&&s===oldValue))delete h.advDetails[oldValue];
+     }
+ }
+ o[k[k.length-1]]=v;
+ if(p==='wand'&&v!==oldValue&&S.ex)delete S.ex.w;
+ if(S.customCompanyDraft===true&&/^[ht]\.\d+\.model$/.test(p)&&v!==oldValue){
+     const u=S[k[0]][+k[1]],size=(k[0]==='h'?HS:TS).bw[1],base=(D.bwbase[v]||[]).slice();
+     while(base.length<size)base.push('');
+     u.g.bw=base;u.bwa=1;
+ }
+ if(p==='h.'+k[1]+'.path'&&k[2]==='path'&&v!==oldValue){const h=S.h[k[1]];h.g.sp=Array(5).fill('');h.g.spl=Array(6).fill('');if(!window.__tutOpen&&!oldValue&&v)BCAdvancement.applyInitialPath(h,v)}
  if(p==='bc')raceTheme(S);
 
 if(updateRosterStats(el,p))return;
@@ -391,6 +471,38 @@ render();
 scrollTo(0,y)});
 
 document.addEventListener('click',e=>{
+    const buy=e.target.closest&&e.target.closest('[data-wanderer-open]');
+    if(buy){
+        if(window.__tutOpen||S.customCompanyDraft===true||!S.bc||S.wand||S.adv||S.tm?.run||S.tm?.acc)return;
+        const a=S,o=document.createElement('div');o.className='mdl';o.id='bcWandererPurchase';
+        o.innerHTML='<div class="mb" role="dialog" aria-modal="true"><h3>Acquista Wanderer</h3><p>Un solo Wanderer per compagnia. Rimane nella campagna, non ottiene XP o avanzamenti.</p><p>Influenza: <b>'+esc(a.infl||0)+'</b> · Oro: <b>'+esc(a.oro||0)+'</b></p><label>Profilo</label><select id="bcWandererChoice">'+D.wanderers.map(n=>'<option value="'+esc(n)+'">'+esc(n)+'</option>').join('')+'</select><div class="advrow"><button class="btn" data-wanderer-pay="cancel">Annulla</button><button class="btn pri" data-wanderer-pay="infl">9 influenza</button><button class="btn" data-wanderer-pay="oro">70 oro</button></div><p role="status" id="bcWandererError"></p></div>';
+        o.addEventListener('click',ev=>{
+            ev.stopPropagation();const b=ev.target.closest('[data-wanderer-pay]');if(!b)return;
+            const cur=b.dataset.wandererPay;if(cur==='cancel'){o.remove();return;}
+            const name=o.querySelector('#bcWandererChoice').value,err=BCWanderers.reason(a,name,cur);
+            if(S!==a||err){o.querySelector('#bcWandererError').textContent=err||'Compagnia cambiata.';return;}
+            o.remove();confirmBox('Acquistare '+name+' per '+BCWanderers.cost[cur]+' '+(cur==='oro'?'oro':'influenza')+'?',function(){
+                if(S!==a||!BCWanderers.purchase(a,name,cur,save)){toast('Acquisto non effettuato: verifica risorse, limiti e salvataggio.');return;}
+                render();toast(name+' reclutato.');
+            });
+        });document.body.appendChild(o);return;
+    }
+    const promote=e.target.closest&&e.target.closest('[data-custom-promote]');
+    if(promote){if(S.customCompanyDraft===true&&!window.__tutOpen)BCAdvancement.openHeroPromotion(S.t[+promote.dataset.customPromote],false);return;}
+    const confirm=e.target.closest&&e.target.closest('[data-custom-confirm]');
+    if(confirm){
+        if(S.customCompanyDraft!==true||window.__tutOpen)return;
+        const a=S, units=a.h.concat(a.t);
+        if(!units.some(u=>u.model)){infoBox(['Aggiungi almeno un personaggio prima di confermare.']);return;}
+        if(units.some(u=>u.name&&!u.model)){infoBox(['Assegna un profilo ai personaggi con un nome prima di confermare.']);return;}
+        const issues=window.BCLegality?BCLegality.violations(a):[];
+        if(issues.length){infoBox(['Limiti della compagnia','Correggi la composizione prima di confermare.',...BCLegality.explain(issues)]);return;}
+        confirmBox('Confermare definitivamente l’armata? Da questo momento valgono le normali regole, i costi e gli avanzamenti. Non potrai tornare alla preparazione libera.',function(){
+            if(S!==a||a.customCompanyDraft!==true)return;
+            if(!BCAdvancement.confirmInitialCompany(a,save)){toast('Conferma non salvata. Riprova.');return;}
+            tab='sum';render();scrollTo(0,0);infoBox(['Armata confermata!','La compagnia è pronta per iniziare la campagna.']);
+        });return;
+    }
     const lvb=e.target.closest&&e.target.closest('[data-lv]');
 
     if(lvb){
@@ -431,15 +543,16 @@ if(kb){
     return;
 }
 
- if(e.target.id==='endb'){confirmBox('Attenzione: i contatori saranno ripristinati e 1xp sarà assegnato a ogni partecipante. Gli xp aggiuntivi saranno calcolati e assegnati in base alle caselle fleggate. Confermare il punteggio di '+((S.sc||[0,0])[0]||0)+' - '+((S.sc||[0,0])[1]||0)+'?',function(){var part=S.h.concat(S.t).filter(function(u){return (u.model||u.name)&&!u.miss});if(!part.some(function(u){return u.bx&&u.bx[3]})){infoBox(["Attenzione scegliere l'MVP prima di concludere la battaglia"]);return}endBattle()});return}
- if(e.target.id==='afix'){if(pend!=='fix'){pend='fix';render();setTimeout(()=>{if(pend==='fix'){pend='';render()}},3000);return}pend='';const n=audit(S).map(i=>i.clear()).length;render();toast(`Rimosse ${n} voci non valide`);return}
+ if(e.target.id==='endb'){confirmBox('Attenzione: i contatori saranno ripristinati e 1xp sarà assegnato a ogni partecipante. Gli xp aggiuntivi saranno calcolati e assegnati in base alle caselle fleggate. Confermare il punteggio di '+((S.sc||[0,0])[0]||0)+' - '+((S.sc||[0,0])[1]||0)+'?',function(){var part=S.h.concat(S.t).filter(function(u){return (u.model||u.name)&&!u.miss});if(!part.some(function(u){return u.bx&&u.bx[3]})){infoBox(["Attenzione scegliere l'MVP prima di concludere la battaglia"]);return}if(battleMvpHolders(S).length!==1){infoBox(['MVP già assegnato a più personaggi.','Seleziona un solo MVP prima di concludere la battaglia.']);return}endBattle()});return}
+ if(e.target.id==='afix'){if(S.customCompanyDraft!==true)return;if(pend!=='fix'){pend='fix';render();setTimeout(()=>{if(pend==='fix'){pend='';render()}},3000);return}pend='';const n=audit(S).map(i=>i.clear()).length;render();toast(`Rimosse ${n} voci non valide`);return}
  if(e.target.closest&&e.target.closest('#mbb')){mb=!mb;render();return}
  if(e.target.closest&&e.target.closest('#mcb')){mc=!mc;render();return}
- const inf=e.target.closest&&e.target.closest('[data-inf]');if(inf){S.infl=Math.max(0,(+S.infl||0)+(+inf.dataset.inf));const y=scrollY;render();scrollTo(0,y);return}
+ const inf=e.target.closest&&e.target.closest('[data-inf]');if(inf){if(S.customCompanyDraft!==true)return;S.infl=Math.max(0,(+S.infl||0)+(+inf.dataset.inf));const y=scrollY;render();scrollTo(0,y);return}
 const xb=e.target.closest&&e.target.closest('[data-xp]');
 
 if(xb){
 
+    if(S.customCompanyDraft!==true)return;
     const[k,i,d]=xb.dataset.xp.split('.');
     const u=(k==='h'?S.h:S.t)[+i];
 
@@ -455,7 +568,7 @@ if(xb){
         return;
     }
 
-    BCAdvancement.updateXP(u,next);
+    BCAdvancement.setInitialXP(S,u,next);
 
     if(updateRosterXP(xb,k,i,u,previous))return;
 
@@ -584,44 +697,13 @@ if(a==='storage'){
     return;
 }
 
-  if(a==='addh'||a==='addt'){a==='addh'?S.h.push(newH()):S.t.push(newT());render();return}if(a==='del'&&pend!=='del'){pend='del';render();setTimeout(()=>{pend='';render()},3000);return}pend='';mo=false;
+  if(a==='addh'||a==='addt'){if(S.customCompanyDraft!==true)return;a==='addh'?S.h.push(newH()):S.t.push(newT());render();return}if(a==='del'&&pend!=='del'){pend='del';render();setTimeout(()=>{pend='';render()},3000);return}pend='';mo=false;
   if(a==='new'||a==='dup'){const n={id:uid(),name:a==='new'?'Armata '+(DB.list.length+1):army().name+' (copia)',data:a==='new'?fresh():JSON.parse(JSON.stringify(S))};DB.list.push(n);DB.cur=n.id}
   if(a==='del'){if(DB.list.length>1){DB.list=DB.list.filter(x=>x.id!==DB.cur);DB.cur=DB.list[0].id}else army().data=fresh()}
   S=army().data;render();scrollTo(0,0);return}const rm=e.target.closest('[data-rm]');if(rm){const[a,i]=rm.dataset.rm.split('.');if(a==='logo')S.logo='';else if(a==='bg')S.bg='';else if(a==='ex')exs(i).img='';else S[a][i].img='';render();return}
 
- const pr=e.target.closest('[data-pro]');
-
- if(pr){
-     const id=pr.dataset.pro;
-
-     if(pend!=='p'+id){
-         pend='p'+id;
-         render();
-
-         setTimeout(()=>{
-             if(pend==='p'+id){
-                 pend='';
-                 render();
-             }
-         },3000);
-
-         return;
-     }
-
-     pend='';
-
-     const i=+id.split('.')[1];
-     const unit=S.t[i];
-
-     render();
-
-     BCAdvancement.openHeroPromotion(unit,false);
-
-     return;
- }
-
- const dl=e.target.closest('[data-del]');if(dl){const id=dl.dataset.del;if(pend!=='d'+id){pend='d'+id;render();setTimeout(()=>{if(pend==='d'+id){pend='';render()}},3000);return}pend='';const[a,i]=id.split('.');S[a].splice(+i,1);Object.keys(OP).forEach(k=>{if(k.startsWith(a+'.'))delete OP[k]});render();return}const t=e.target.closest('[data-tab]');if(t){tab=t.dataset.tab;render();scrollTo(0,0)}
- if(e.target.id==='rs'){if(pend!=='rs'){pend='rs';e.target.textContent='Conferma azzeramento?';setTimeout(()=>{pend='';render()},3000)}else{pend='';army().data=S=fresh();render()}}});
+ const dl=e.target.closest('[data-del]');if(dl){if(S.customCompanyDraft!==true)return;const id=dl.dataset.del;if(pend!=='d'+id){pend='d'+id;render();setTimeout(()=>{if(pend==='d'+id){pend='';render()}},3000);return}pend='';const[a,i]=id.split('.');if(!window.__tutOpen&&window.BCLegality){const issues=window.BCLegality.removal(S,a,+i);if(issues.length){render();infoBox(['⚠ Rimozione non consentita','Il modello non è stato rimosso.',...window.BCLegality.explain(issues)]);return}}S[a].splice(+i,1);Object.keys(OP).forEach(k=>{if(k.startsWith(a+'.'))delete OP[k]});render();return}const t=e.target.closest('[data-tab]');if(t){tab=t.dataset.tab;render();scrollTo(0,0)}
+ if(e.target.id==='rs'){if(S.customCompanyDraft!==true)return;if(pend!=='rs'){pend='rs';e.target.textContent='Conferma azzeramento?';setTimeout(()=>{pend='';render()},3000)}else{pend='';army().data=S=fresh();render()}}});
 /* ==========================================================================
    LOTR Battle Company Roster
    BATTLE CLOCK & APPLICATION LIFECYCLE
@@ -679,4 +761,5 @@ render();if(aliasN){save();toast(`Aggiornate ${aliasN} voci rinominate nelle arm
 ;
 /* ----- [CUSTOM-01] MFW-UI ----- */
 function mfwStep(i,j,v){v=+v||0;var N=['Might','Will','Fate'][j];
-return '<div class="mfwc"><div class="mfwh">'+N+'</div><div class="mfwrow"><button type="button" class="mfwb" data-mfw="'+i+'.'+j+'.-1">&#8722;</button><div class="mfwv"><b>'+v+'</b><span>/'+v+'</span></div><button type="button" class="mfwb" data-mfw="'+i+'.'+j+'.1">+</button></div></div>';}
+var editable=S.customCompanyDraft===true;
+ return '<div class="mfwc"><div class="mfwh">'+N+'</div><div class="mfwrow">'+(editable?'<button type="button" class="mfwb" data-mfw="'+i+'.'+j+'.-1">&#8722;</button>':'')+'<div class="mfwv"><b>'+v+'</b><span>/'+v+'</span></div>'+(editable?'<button type="button" class="mfwb" data-mfw="'+i+'.'+j+'.1">+</button>':'')+'</div></div>';}

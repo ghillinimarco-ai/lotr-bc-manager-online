@@ -37,6 +37,9 @@ jobs:
       - name: Valida codice applicazione
         run: node scripts/validate-code.cjs
 
+      - name: Test game rules
+        run: node scripts/test-rules.cjs
+
       - name: Prepara il sito
         shell: bash
         run: |

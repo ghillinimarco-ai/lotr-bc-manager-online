@@ -35,19 +35,87 @@ body[data-th="mordor"] #crest,body[data-th="mordor"] .cr,body[data-th="mordor"] 
 #bcDiceModal .bc-dice-intro{display:block!important;color:#d9caab;text-align:center;margin:0 0 16px}
 #bcDiceModal .bc-dice-stage{display:flex!important;flex-direction:column;gap:12px;padding:0;width:100%;box-sizing:border-box}
 #bcDiceModal .bc-dice-group{display:flex!important;flex-direction:column;align-items:center;gap:10px;padding:14px 8px;background:#0d1821;border:1px solid #b3986044;border-radius:12px}
-#bcDiceModal .bc-dice-row{display:flex!important;justify-content:center;align-items:center;gap:18px;padding:4px 0}
-#bcDiceModal .bc-dice-cell{display:block!important;width:72px;height:72px;flex:none;filter:drop-shadow(3px 5px 2px #0008)}
-#bcDiceModal .bc-dice-cell svg{display:block!important;width:72px!important;height:72px!important;max-width:none!important}
-#bcDiceModal .bc-dice-cell.rolling{animation:bcDiceTumble .48s ease-in-out infinite alternate}
-#bcDiceModal .bc-dice-cell.rolling:nth-child(even){animation-direction:alternate-reverse}
+/* Real CSS 3D cubes on a faction-coloured felt tray. No external assets. */
+#bcDiceModal .bc-dice-row{
+ --die-size:clamp(43px,11vw,61px);
+ display:flex!important;justify-content:center;align-items:flex-end;gap:clamp(12px,4vw,25px);
+ position:relative;isolation:isolate;width:100%;min-width:0;box-sizing:border-box;
+ min-height:calc(var(--die-size) * 2.15 + 18px);padding:8px 5px 13px;
+ border:1px solid #d6b66a80;border-radius:12px;overflow:hidden;
+ background:radial-gradient(ellipse at 42% 18%,#ffffff18,transparent 58%),radial-gradient(ellipse at center,color-mix(in srgb,var(--bc-modal-ac,var(--ac,#385c98)) 50%,#23313a),color-mix(in srgb,var(--bc-modal-ac,var(--ac,#385c98)) 24%,#0a1119) 85%);
+ box-shadow:inset 0 0 18px #0008,inset 0 0 0 3px #090e1540;
+}
+#bcDiceModal .bc-dice-cell{display:block!important;position:relative;width:calc(var(--die-size) * 1.32);height:calc(var(--die-size) * 1.60);flex:none;filter:none}
+#bcDiceModal .bc-dice-shadow{
+ position:absolute;left:8%;bottom:2%;width:92%;height:26%;
+ border-radius:50%;background:#000;opacity:.5;filter:blur(5px);transform:translate(6px,1px) scale(1.05,.82);
+}
+#bcDiceModal .bc-dice-flight{
+ display:block;position:absolute;left:50%;top:43%;width:var(--die-size);height:var(--die-size);
+ margin-left:calc(var(--die-size) * -.5);margin-top:calc(var(--die-size) * -.5);
+ perspective:calc(var(--die-size) * 6.5);transform:translate3d(0,0,0);z-index:1;
+}
+#bcDiceModal .bc-dice-cube{
+ display:block;position:relative;width:100%;height:100%;transform-style:preserve-3d;
+ transform:rotateX(-54deg) rotateY(var(--yaw));will-change:transform;
+}
+#bcDiceModal .bc-dice-face{
+ display:block;position:absolute;inset:0;box-sizing:border-box;border-radius:10%;border:1px solid #c8bd9f;
+ background:linear-gradient(145deg,#fffef7,#eee6d4 60%,#c9bfa8);
+ box-shadow:inset 0 1px 3px #fff,inset 0 -3px 4px #a99a7c44;
+ color:#302b24;backface-visibility:hidden;overflow:hidden;
+}
+#bcDiceModal .bc-dice-face svg{display:block!important;width:100%!important;height:100%!important;max-width:100%!important;filter:drop-shadow(0 1px 0 #fff8)}
+#bcDiceModal .bc-dice-front{transform:translateZ(calc(var(--die-size) / 2));background:linear-gradient(150deg,#eee7d7,#bdb29a)}
+#bcDiceModal .bc-dice-back{transform:rotateY(180deg) translateZ(calc(var(--die-size) / 2))}
+#bcDiceModal .bc-dice-right{transform:rotateY(90deg) translateZ(calc(var(--die-size) / 2));background:linear-gradient(140deg,#d9d0be,#9d927d)}
+#bcDiceModal .bc-dice-left{transform:rotateY(-90deg) translateZ(calc(var(--die-size) / 2));background:linear-gradient(140deg,#e1d8c6,#ada18a)}
+#bcDiceModal .bc-dice-top{transform:rotateX(90deg) translateZ(calc(var(--die-size) / 2));background:linear-gradient(140deg,#fffef8,#ece4d0)}
+#bcDiceModal .bc-dice-bottom{transform:rotateX(-90deg) translateZ(calc(var(--die-size) / 2));background:linear-gradient(145deg,#ddd3bf,#ada18a)}
+#bcDiceModal .is-preparing .bc-dice-flight,#bcDiceModal .is-preparing .bc-dice-shadow{visibility:hidden}
+#bcDiceModal .is-rolling:not(.is-reduced) .bc-dice-flight{animation:bcDiceFlight3d var(--bc-dice-duration,3000ms) linear both}
+#bcDiceModal .is-rolling:not(.is-reduced) .bc-dice-cube{animation:bcDiceSpin3d var(--bc-dice-duration,3000ms) linear both}
+#bcDiceModal .is-rolling:not(.is-reduced) .bc-dice-shadow{animation:bcDiceShadow3d var(--bc-dice-duration,3000ms) linear both}
+#bcDiceModal .is-rolling.is-reduced .bc-dice-flight,#bcDiceModal .is-rolling.is-reduced .bc-dice-shadow{visibility:hidden}
+#bcDiceModal .is-settled .bc-dice-row{border-color:#e1c277;box-shadow:inset 0 0 18px #0008,0 0 12px #d6b66a44}
+#bcDiceModal .is-settled .bc-dice-top{border-color:#f8df9b;box-shadow:inset 0 0 0 1px #e0b859,inset 0 1px 3px #fff}
+@keyframes bcDiceFlight3d{
+ 0%{transform:translate3d(var(--throw-x),-135px,0) scale(.8);opacity:0}
+ 5%{opacity:1}
+ 20%{transform:translate3d(calc(var(--throw-x) * .35),-5px,0) scale(1.03)}
+ 32%{transform:translate3d(var(--recoil-x),-38px,0) scale(1)}
+ 45%{transform:translate3d(calc(var(--throw-x) * -.28),0,0) scale(1)}
+ 56%{transform:translate3d(calc(var(--throw-x) * .18),-19px,0)}
+ 67%{transform:translate3d(calc(var(--recoil-x) * .45),0,0)}
+ 76%{transform:translate3d(calc(var(--recoil-x) * -.25),-7px,0)}
+ 86%{transform:translate3d(0,0,0)}
+ 94%{transform:translate3d(0,-2px,0)}
+ 100%{transform:translate3d(0,0,0);opacity:1}
+}
+@keyframes bcDiceSpin3d{
+ 0%{transform:rotateX(calc(-54deg + var(--spin-x))) rotateY(calc(var(--yaw) + var(--spin-y))) rotateZ(var(--spin-z))}
+ 20%{transform:rotateX(calc(-54deg + var(--spin-x) * .60)) rotateY(calc(var(--yaw) + var(--spin-y) * .66)) rotateZ(calc(var(--spin-z) * .7))}
+ 45%{transform:rotateX(calc(-54deg + var(--spin-x) * .26)) rotateY(calc(var(--yaw) + var(--spin-y) * .29)) rotateZ(calc(var(--spin-z) * .33))}
+ 67%{transform:rotateX(calc(-54deg + var(--spin-x) * .08)) rotateY(calc(var(--yaw) + var(--spin-y) * .10)) rotateZ(calc(var(--spin-z) * .10))}
+ 86%{transform:rotateX(-48deg) rotateY(calc(var(--yaw) + 6deg)) rotateZ(0deg)}
+ 94%{transform:rotateX(-56deg) rotateY(calc(var(--yaw) - 2deg)) rotateZ(0deg)}
+ 100%{transform:rotateX(-54deg) rotateY(var(--yaw)) rotateZ(0deg)}
+}
+@keyframes bcDiceShadow3d{
+ 0%{transform:translateX(var(--throw-x)) scale(.48);opacity:.12;filter:blur(10px)}
+ 20%,45%,67%{transform:translateX(0) scale(1.08,.82);opacity:.55;filter:blur(4px)}
+ 32%{transform:translateX(var(--recoil-x)) scale(.68);opacity:.26;filter:blur(8px)}
+ 56%{transform:translateX(calc(var(--throw-x) * .18)) scale(.8);opacity:.36;filter:blur(6px)}
+ 76%{transform:scale(.94);opacity:.42;filter:blur(5px)}
+ 86%,100%{transform:translate(6px,1px) scale(1.05,.82);opacity:.5;filter:blur(5px)}
+}
 #bcDiceModal .bc-dice-total{display:block;color:#ffdfa0;font-size:24px;line-height:1.2;font-variant-numeric:tabular-nums}
 #bcDiceModal .bc-dice-result{display:block!important;text-align:center;font-size:13px;color:#e0d2b6;margin:12px 0}
 #bcDiceModal .bc-dice-actions{display:flex!important;justify-content:center;flex-wrap:wrap;gap:8px;margin-top:12px}
 #bcDiceModal .bc-dice-actions button{margin:0;flex:1 1 auto;min-height:40px}
 #bcDiceModal .bc-dice-actions [hidden]{display:none!important}
-@keyframes bcDiceTumble{from{transform:translateY(-8px) rotate(-23deg) scale(.92)}to{transform:translateY(3px) rotate(23deg) scale(1.05)}}
-@media(min-width:420px){#bcDiceModal .bc-dice-stage{flex-direction:row}#bcDiceModal .bc-dice-group{flex:1;min-width:0}#bcDiceModal .bc-dice-row{gap:9px}#bcDiceModal .bc-dice-cell,#bcDiceModal .bc-dice-cell svg{width:62px!important;height:62px!important}}
-@media(prefers-reduced-motion:reduce){#bcDiceModal .bc-dice-cell.rolling{animation:none}}
+@media(min-width:620px){#bcDiceModal .bc-dice-stage{flex-direction:row}#bcDiceModal .bc-dice-group{flex:1;min-width:0}#bcDiceModal .bc-dice-row{--die-size:52px;gap:12px}}
+@media(prefers-reduced-motion:reduce){#bcDiceModal .bc-dice-flight,#bcDiceModal .bc-dice-cube,#bcDiceModal .bc-dice-shadow{animation:none!important}}
 
 /* Readable hero advancement choices and compact dialog footer */
 #bcHeroAdvanceModal .bc-hero-roll{display:flex!important;flex-direction:column;align-items:stretch;gap:8px;min-width:0;padding:12px 0;border-top:1px solid var(--bd,#c7d1dc)}
@@ -67,3 +135,20 @@ body[data-th="mordor"] #crest,body[data-th="mordor"] .cr,body[data-th="mordor"] 
 .bc-troop-option{display:flex!important;flex-direction:column;align-items:stretch;gap:6px;margin:10px 0;padding:10px 0;border-top:1px solid var(--bd,#c7d1dc);min-width:0}
 .bc-troop-option button{width:100%;white-space:normal;overflow-wrap:anywhere;box-sizing:border-box}
 .bc-troop-option>p{display:block!important;white-space:normal;overflow-wrap:anywhere;margin:0}
+
+/* Company management: injury treatments */
+.bc-treatment-row{display:block!important;clear:both;width:100%;margin:12px 0 4px;box-sizing:border-box}
+.bc-treatment-row .bc-treatment-button{display:block;width:100%;white-space:normal;padding:11px 9px;border:1px solid #bc5555;font-weight:700;box-sizing:border-box}
+#injMdl .advo{box-sizing:border-box;overflow-wrap:anywhere;line-height:1.35}
+#injMdl .advo small{white-space:normal;overflow-wrap:anywhere}
+
+/* Company leadership and founding */
+.bc-command-card{margin:12px 0}.bc-command-card>p{white-space:normal;line-height:1.4}.bc-command-card .btn{width:100%;white-space:normal;box-sizing:border-box}.bc-command-warning{font-weight:700;color:var(--ac,#385c98)}
+#bcCommandModal .bc-command-dialog{display:block!important;max-height:88vh;overflow:auto;box-sizing:border-box}
+#bcCommandModal .bc-command-dialog>p{display:block!important;white-space:normal;line-height:1.4}
+#bcCommandModal select{display:block;width:100%;min-width:0;margin:6px 0 10px;box-sizing:border-box}
+#bcCommandModal .bc-command-slot{display:flex!important;flex-direction:column;align-items:stretch;min-width:0;padding:10px 0;border-top:1px solid var(--bd,#c7d1dc)}
+#bcCommandModal .bc-advance-footer{margin-top:12px}
+
+/* Respect explicit visibility in the scenario picker despite the launcher display override. */
+.bc-dice-launcher[hidden]{display:none!important}

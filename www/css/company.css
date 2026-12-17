@@ -93,6 +93,14 @@
     font-weight:600;
 }
 
+.mdl.bcui-dialog .bcui-company.bcui-personal {
+    grid-column:1 / -1;
+    justify-content:center;
+    text-align:center;
+    min-height:44px;
+    margin:10px 0 3px;
+}
+
 .mdl.bcui-dialog .bcui-emblem {
     width:20px;
     height:20px;
@@ -108,3 +116,181 @@
     white-space:nowrap;
 }
 
+
+/* Step 15 — recruitment chart and mobile dialog */
+#bcRecruitModal .mb {
+    width: min(100%, 570px);
+    max-width: 570px;
+    max-height: 88vh;
+    max-height: 88dvh;
+    overflow-y: auto;
+    box-sizing: border-box;
+    padding: 18px;
+}
+#bcRecruitModal h3 { margin: 0 0 12px; }
+#bcRecruitModal .bc-rec-stats {
+    display: grid; grid-template-columns: repeat(2, minmax(0,1fr));
+    gap: 8px; margin: 0 0 14px;
+}
+#bcRecruitModal .bc-rec-stats > div {
+    border: 1px solid var(--bd); border-radius: 10px;
+    padding: 9px 10px;
+}
+#bcRecruitModal .bc-rec-stats small,
+#bcRecruitModal .bc-rec-result small {
+    display: block; font-size: 11px; color: var(--mu);
+}
+#bcRecruitModal .bc-rec-stats b { display:block; font-size: 20px; margin-top: 2px; }
+#bcRecruitModal .bc-rec-table-wrap { margin: 12px 0; overflow-x: auto; }
+#bcRecruitModal .bc-rec-table { width:100%; border-collapse:separate; border-spacing:0; font-size:13px; table-layout:auto; }
+#bcRecruitModal .bc-rec-table caption {
+    text-align:left; font-size:12px; font-weight:700; margin-bottom:6px; color:var(--mu);
+}
+#bcRecruitModal .bc-rec-table th,
+#bcRecruitModal .bc-rec-table td { border-bottom:1px solid var(--bd); padding:8px 7px; text-align:left; vertical-align:middle; overflow-wrap:anywhere; }
+#bcRecruitModal .bc-rec-table th:first-child { width:32px; text-align:center; }
+#bcRecruitModal .bc-rec-table thead th { font-size:11px; color:var(--mu); }
+#bcRecruitModal .bc-rec-table td:last-child { font-variant-numeric:tabular-nums; }
+#bcRecruitModal .bc-rec-table .is-unreachable { opacity:.62; }
+#bcRecruitModal .bc-rec-table .is-reachable { background:rgba(18,184,134,.09); }
+#bcRecruitModal .bc-rec-table .is-current { background:color-mix(in srgb,var(--ac) 15%,transparent); font-weight:700; }
+#bcRecruitModal .bc-rec-table .is-current th { box-shadow:inset 3px 0 var(--ac); }
+#bcRecruitModal .bc-rec-marker { display:block; font-size:10px; font-weight:600; color:var(--tx); margin-top:3px; }
+#bcRecruitModal .bc-rec-result {
+    border:1px solid var(--ac); border-radius:10px; padding:11px;
+    margin:10px 0 14px; font-size:12px; line-height:1.55;
+}
+#bcRecruitModal .bc-rec-result strong { display:block; font-size:16px; margin:4px 0; }
+#bcRecruitModal .bc-rec-picks { display:grid; gap:7px; margin-top:14px; }
+#bcRecruitModal select, #bcRecruitModal #bcRecruitRoll {
+    width:100%; min-height:44px; box-sizing:border-box; font-size:16px;
+}
+#bcRecruitModal .bc-rec-note { font-size:12px; color:var(--mu); line-height:1.5; margin:12px 0; }
+#bcRecruitModal .bc-advance-footer { display:flex; gap:8px; margin-top:14px; }
+#bcRecruitModal .bc-advance-footer .btn { flex:1; margin:0; min-height:44px; white-space:normal; }
+#bcRecruitModal .bc-rec-secondary { display:grid; gap:7px; margin-top:10px; }
+#bcRecruitModal .bc-rec-secondary .btn { margin:0; width:100%; min-height:40px; white-space:normal; font-size:12px; }
+@media(max-width:400px) {
+    #bcRecruitModal .mb { padding:14px; }
+    #bcRecruitModal .bc-rec-table th, #bcRecruitModal .bc-rec-table td { padding:7px 5px; }
+}
+
+/* Recruitment result selector — explicitly override generic modal flex rules. */
+#bcRecruitModal .mb { width:min(100%,760px); max-width:760px; }
+#bcRecruitModal #bcRecruitPreview {
+    display:grid; grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);
+    gap:14px; align-items:start; width:100%; margin:14px 0;
+}
+#bcRecruitModal #bcRecruitPreview > .bc-rec-table-wrap { margin:0; min-width:0; }
+#bcRecruitModal #bcRecruitPreview > .bc-rec-result {
+    display:block; min-width:0; margin:0; padding:14px;
+    border:1px solid var(--bd); border-radius:12px;
+}
+#bcRecruitModal .bc-rec-detail-head,
+#bcRecruitModal .bc-rec-spend { display:block; }
+#bcRecruitModal .bc-rec-table { font-size:14px; table-layout:fixed; }
+#bcRecruitModal .bc-rec-table th:first-child { width:42px; }
+#bcRecruitModal #bcRecruitPreview > .bc-rec-table-wrap th:last-child { width:46px; }
+#bcRecruitModal .bc-rec-table caption { font-size:14px; font-weight:800; }
+#bcRecruitModal .bc-rec-table td { padding:0 6px; }
+#bcRecruitModal .bc-rec-table .is-unreachable td { padding:11px 6px; }
+#bcRecruitModal .bc-rec-table .is-current { background:color-mix(in srgb,var(--ac) 20%,transparent); }
+#bcRecruitModal .bc-rec-table .is-reachable { background:color-mix(in srgb,var(--ac) 6%,transparent); }
+#bcRecruitModal .bc-rec-table .is-reachable:hover { background:color-mix(in srgb,var(--ac) 13%,transparent); }
+#bcRecruitModal .bc-rec-row-button {
+    display:block; width:100%; min-height:48px; margin:0; padding:10px 0;
+    background:transparent; color:inherit; border:0; font:inherit;
+    text-align:left; white-space:normal; overflow-wrap:anywhere; cursor:pointer;
+}
+#bcRecruitModal .bc-rec-row-button:focus-visible { outline:2px solid var(--ac); outline-offset:-2px; }
+#bcRecruitModal .bc-rec-original { display:block; font-size:10px; color:var(--mu); }
+#bcRecruitModal .bc-rec-extra { text-align:center; font-weight:800; }
+#bcRecruitModal .bc-rec-spend {
+    margin:12px 0; padding:12px; border-radius:10px; text-align:center;
+    border:1px solid var(--bd);
+}
+#bcRecruitModal .bc-rec-spend.has-extra { background:#fff0cd; color:#754700; border-color:#d6a33e; }
+#bcRecruitModal .bc-rec-spend b { display:block; font-size:25px; line-height:1.2; }
+#bcRecruitModal .bc-rec-spend.has-extra small { color:#754700; }
+#bcRecruitModal .bc-rec-cost { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+#bcRecruitModal .bc-rec-cost span { display:block; border:1px solid var(--bd); border-radius:8px; padding:8px; }
+#bcRecruitModal .bc-rec-cost b { display:block; font-size:19px; }
+#bcRecruitModal .bc-rec-result h4 { margin:16px 0 8px; font-size:14px; }
+#bcRecruitModal .bc-rec-option-list { list-style:none; padding:0; margin:0; }
+#bcRecruitModal .bc-rec-option-list li { padding:9px 0; border-bottom:1px solid var(--bd); font-size:13px; overflow-wrap:anywhere; }
+#bcRecruitModal .bc-rec-option-unknown { opacity:.65; }
+#bcRecruitModal .bc-rec-result .bc-rec-table { font-size:12px; }
+#bcRecruitModal .bc-rec-result .bc-rec-table td,
+#bcRecruitModal > .mb > .bc-rec-table-wrap td { padding:8px 6px; }
+@media(max-width:520px) {
+    #bcRecruitModal #bcRecruitPreview { grid-template-columns:minmax(0,1fr); gap:12px; }
+    #bcRecruitModal .bc-rec-table th:first-child { width:36px; }
+    #bcRecruitModal .bc-rec-result { padding:12px; }
+}
+
+/* Inline recruitment selection and summary tiles */
+#bcRecruitModal .bc-rec-option-list li {padding:2px 0;border:0}
+#bcRecruitModal .bc-rec-choice {display:block;width:100%;text-align:left;white-space:normal;overflow-wrap:anywhere;min-height:44px;padding:9px;border:1px solid var(--bd);border-radius:8px;background:transparent;color:var(--tx);font:inherit;cursor:pointer}
+#bcRecruitModal .bc-rec-choice.is-picked {background:color-mix(in srgb,var(--ac) 20%,transparent);border-color:var(--ac);box-shadow:inset 3px 0 var(--ac);font-weight:700}
+#bcRecruitModal .bc-rec-choice:disabled {opacity:.55;cursor:not-allowed}
+#bcRecruitModal .bc-rec-choice:focus-visible {outline:2px solid var(--ac)}
+.bc-rec-inline-pick + .bc-rec-inline-pick {margin-top:12px}
+.tiles .bc-summary-tile {min-width:0;overflow-wrap:anywhere}
+.tiles .bc-summary-tile .btn {width:100%;white-space:normal;margin-top:8px;min-height:36px;font-size:12px}
+.tiles .bc-summary-tile .bc-rank-n {font-size:clamp(18px,3vw,34px)}
+.tiles .bc-summary-tile .bc-rank-n span {font-size:.65em}
+.tiles .bc-summary-tile small {white-space:normal}
+
+.tiles .bc-rank-names {display:grid;gap:6px;margin:12px auto 4px;line-height:1.35;font-size:clamp(12px,1.8vw,19px);color:var(--ac);max-width:100%;overflow-wrap:anywhere;text-align:left;width:max-content}
+.tiles .bc-rank-names span {font-weight:500;color:var(--mu)}
+.bc-scenario-guide {margin:10px 0}.bc-scenario-guide li {margin:5px 0}.bc-scenario-score {display:grid;gap:8px;margin:12px 0}.bc-scenario-score-row {display:grid;grid-template-columns:minmax(0,1fr) 64px 64px;gap:6px;align-items:center}.bc-scenario-score-row input {min-width:0;width:100%;text-align:center}.bc-scenario-score-row label {overflow-wrap:anywhere;font-size:13px}.bc-scenario-totals {font-weight:700;margin:12px 0}.bc-scenario-score-row select {min-width:0;width:100%}
+
+.bc-battle-reward {grid-column:1/-1;margin:8px 0;padding:10px;border:1px solid var(--ac);border-radius:8px;background:color-mix(in srgb,var(--ac) 8%,transparent)}
+.bc-battle-reward small {display:block;margin:4px 0;color:var(--mu);line-height:1.4}.bc-battle-reward .btn {white-space:normal;width:100%;margin-top:5px}
+
+.bc-history-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:12px 0}.bc-history-stats>div{border:1px solid var(--bd);border-radius:10px;padding:10px 4px;text-align:center}.bc-history-stats small{display:block;color:var(--mu);font-size:clamp(10px,2.7vw,13px)}.bc-history-stats b{display:block;color:var(--ac);font-size:clamp(22px,5vw,36px)}.bc-history-head{display:flex;justify-content:space-between;align-items:center;gap:8px}.bc-history-head h3{margin:4px 0}.bc-history-head small{color:var(--mu)}.bc-history-score{font-size:32px;font-weight:800;color:var(--ac);margin:8px 0}.bc-history-result.win{color:#23864c}.bc-history-result.loss{color:#c24c4c}.bc-history-result.draw{color:#a17828}.bc-history-entry details{margin-top:10px}.bc-history-entry .ro{gap:8px;overflow-wrap:anywhere}.bc-history-entry .ro small{display:block;color:var(--mu)}
+
+.bc-history-chart{display:block;width:100%;height:auto;max-height:180px;color:var(--ac);background:color-mix(in srgb,var(--ac) 5%,transparent);border-radius:8px}.bc-history-range{display:flex;justify-content:space-between;gap:8px;color:var(--mu);font-size:12px;margin:6px 0}.bc-history-event{display:grid;gap:3px;padding:10px 0;border-bottom:1px solid var(--bd);overflow-wrap:anywhere}.bc-history-event small{color:var(--mu)}.bc-history-event b{color:var(--ac)}
+
+/* Step 18.5: responsive history and bounded rendering. */
+.bc-history-layout{max-width:1180px;margin:auto;min-width:0}.bc-history-pager{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:12px 0}.bc-history-pager .btn{min-height:44px;white-space:nowrap}.bc-history-pager span{text-align:center;font-size:12px;color:var(--mu)}.bc-history-toolbar{display:grid;grid-template-columns:1fr auto minmax(100px,160px);gap:8px;align-items:center}.bc-history-toolbar h3{margin:0}.bc-history-toolbar small{grid-column:1/-1;color:var(--mu)}.bc-history-battle-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}.bc-history-battle-grid .card{min-width:0;margin:0}.bc-history-chart{max-height:300px}.bc-history-head>div{min-width:0;overflow-wrap:anywhere}@media(min-width:850px){.bc-history-battle-grid{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}.bc-history-layout .bc-history-stats{gap:16px}}@media(max-width:360px){.bc-history-toolbar{grid-template-columns:1fr 1fr}.bc-history-toolbar h3{grid-column:1/-1}.bc-history-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* Responsive custom scenario editor */
+#bcScenarioEditor .bc-scenario-editor{width:min(920px,94vw);max-width:920px;max-height:88dvh;overflow:auto;box-sizing:border-box;padding:clamp(14px,3vw,26px)}.bc-se-heading{position:static;background:none;color:inherit;padding:0;box-shadow:none}.bc-se-section{border:1px solid var(--bd);border-radius:12px;padding:12px;margin:12px 0}.bc-se-section h4{margin:0 0 10px}.bc-se-field{display:grid;gap:6px;margin:8px 0;min-width:0}.bc-se-field input,.bc-se-field select,.bc-se-field textarea{box-sizing:border-box;width:100%;min-width:0;font:inherit}.bc-se-field textarea{resize:vertical}.bc-se-row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}.bc-se-row .btn{min-height:44px}.bc-se-criterion{padding:10px;border:1px solid var(--bd);border-radius:10px;margin-bottom:10px;min-width:0}.bc-se-level{display:grid;grid-template-columns:minmax(0,1fr) 80px 38px;align-items:end;gap:6px}.bc-se-status{padding:12px;border-radius:8px;background:color-mix(in srgb,var(--ac) 10%,transparent);margin:12px 0;overflow-wrap:anywhere}.bc-se-status[data-valid='0']{color:var(--mu)}@media(min-width:700px){.bc-se-criteria{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;align-items:start}}
+
+.bc-se-score-grid{display:grid;grid-template-columns:minmax(0,1.1fr) repeat(2,minmax(0,1fr));gap:8px;align-items:center;font-size:13px}.bc-se-score-grid select{width:100%;min-width:0;box-sizing:border-box}.bc-se-score-grid span{overflow-wrap:anywhere}.bc-se-score-total{font-weight:700;margin:14px 0;padding:10px;border:1px solid var(--bd);border-radius:8px}@media(max-width:400px){.bc-se-score-grid{gap:4px;font-size:11px}}
+
+#bcScenarioLibrary .bc-scenario-library{width:min(850px,94vw);max-width:850px;max-height:88dvh;overflow:auto;box-sizing:border-box;padding:clamp(14px,3vw,26px)}.bc-sl-list{display:grid;gap:12px;margin:16px 0}.bc-sl-card{border:1px solid var(--bd);border-radius:12px;padding:14px;min-width:0;overflow-wrap:anywhere}.bc-sl-card h4{margin:0}.bc-sl-card .btn{min-height:44px}@media(min-width:700px){.bc-sl-list{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}}
+
+/* Compact campaign event accordion. Native details/summary supports keyboard and touch. */
+.bc-history-events-heading{display:flex;align-items:center;gap:8px;cursor:pointer;list-style:none;font-weight:800;min-height:32px;overflow-wrap:anywhere}.bc-history-events-heading::-webkit-details-marker{display:none}.bc-history-events-heading>span:first-child{flex:1;min-width:0}.bc-history-event-count{color:var(--mu);font-size:12px;font-weight:500;white-space:nowrap}.bc-history-events-arrow{width:9px;height:9px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg);margin:0 4px 4px 3px;flex-shrink:0}.bc-history-events[open] .bc-history-events-arrow{transform:rotate(225deg);margin-top:5px;margin-bottom:0}.bc-history-events[open] .bc-history-events-body{margin-top:8px;border-top:1px solid var(--bd)}.bc-history-events-heading:focus-visible{outline:2px solid var(--ac);outline-offset:3px;border-radius:4px}
+
+/* Overview: three compact numeric tiles, then full-width command/recruitment. */
+#app .bc-overview-balances{grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(5px,1.5vw,18px)}
+#app .bc-overview-balances .tile{min-width:0;box-sizing:border-box;justify-content:center;min-height:clamp(86px,11vw,120px);padding:clamp(6px,1.2vw,12px);overflow-wrap:anywhere}
+#app .bc-overview-balances .tile small{min-height:2em;font-size:clamp(10px,1.4vw,14px);letter-spacing:0}
+#app .bc-balance-value{display:block;width:100%;min-width:0;max-width:100%;box-sizing:border-box;margin:0;padding:2px 0;border:0;background:transparent;color:var(--ac);text-align:center;font-size:clamp(24px,5vw,42px);font-weight:800;line-height:1.15;appearance:textfield;-moz-appearance:textfield;font-variant-numeric:tabular-nums}
+#app .bc-balance-value::-webkit-inner-spin-button,#app .bc-balance-value::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+#app .bc-balance-infl{border-color:var(--ac)}
+#app .bc-balance-oro{border-color:#b99746}
+#app .bc-balance-controls{display:flex;width:100%;gap:3px;justify-content:center}
+#app .bc-balance-controls .btn{flex:1;min-width:0;min-height:32px;padding:3px;font-size:16px}
+#app .bc-overview-actions{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;margin:12px 0}
+#app .bc-overview-actions:empty{display:none}
+#app .bc-overview-actions .bc-summary-tile{min-width:0;width:100%;box-sizing:border-box;text-align:left;padding:14px;overflow-wrap:anywhere}
+#app .bc-overview-actions .bc-summary-tile small{display:block;font-size:clamp(13px,1.7vw,17px);font-weight:800;text-transform:uppercase;letter-spacing:.025em;margin-bottom:8px}
+#app .bc-overview-actions .bc-summary-tile .btn{display:block;width:100%;box-sizing:border-box;white-space:normal;overflow-wrap:anywhere;min-height:44px;margin:10px 0 0;padding:10px;font-size:clamp(13px,1.6vw,16px)}
+#app .bc-overview-actions .bc-rank-names{display:grid;gap:6px;margin:8px 0;font-size:clamp(13px,1.8vw,19px);line-height:1.4;color:var(--ac)}
+#app .bc-overview-actions .bc-rank-names span{color:var(--mu);font-weight:500}
+#app .bc-overview-actions .bc-summary-tile .n{font-size:clamp(25px,4vw,36px);margin:4px 0}
+#app .bc-overview-actions .bc-summary-tile em{display:block;font-style:normal;color:var(--mu);font-size:13px}
+#app .bc-overview-wanderers{grid-template-columns:minmax(0,1fr)}
+
+/* Draft Channeling spell and casting threshold controls. */
+.bc-draft-spell{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,76px);gap:8px;align-items:end;margin:6px 0}
+.bc-draft-spell>select{min-width:0;width:100%}
+.bc-draft-spell>select:only-child{grid-column:1/-1}
+.bc-spell-cast{display:flex;flex-direction:column;gap:3px;min-width:0;font-size:12px}
+.bc-spell-cast select{width:100%;min-width:0;font-weight:700}
+.bc-wanderer-buy{display:block;width:100%;margin-top:12px;min-height:44px;white-space:normal}
+#bcWandererPurchase .advrow{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}#bcWandererPurchase .advrow .btn{flex:1;min-width:100px}

@@ -44,6 +44,7 @@
         if (!unit) return 0;
 
                unit.advPending = xpValue(value);
+        unit.advBonusPending = Math.min(xpValue(unit.advBonusPending),unit.advPending);
         unit.lvUp = unit.advPending > 0;
 
         if (!unit.lvUp) {
@@ -52,6 +53,35 @@
         }
 
         return unit.advPending;
+    }
+
+    // Imported campaign progress is already resolved: no retroactive rolls.
+    function setInitialXP(a,unit,value){
+        if(!a||a.customCompanyDraft!==true||!unit||!a.h.concat(a.t).includes(unit))return false;
+        unit.xp=xpValue(value);
+        unit.advBonusPending=0;
+        setPending(unit,0);
+        return true;
+    }
+
+    function confirmInitialCompany(a,write){
+        if(!a||a.customCompanyDraft!==true||typeof write!=='function')return false;
+        const units=a.h.concat(a.t);
+        if(!units.some(u=>u.model)||units.some(u=>u.name&&!u.model))return false;
+        if(window.BCLegality&&window.BCLegality.violations(a).length)return false;
+        const old={...a};
+        const oldUnits=units.map(u=>({...u}));
+        for(const u of units)setInitialXP(a,u,xpValue(u.xp));
+        delete a.customCompanyDraft;
+        a.companyLocked=true;delete a.companyBaseline;
+        let ok=false;
+        try{ok=write()===true;}catch(e){ok=false;}
+        if(!ok){
+            for(const k of Object.keys(a))delete a[k];
+            Object.assign(a,old);
+            units.forEach((u,i)=>{for(const k of Object.keys(u))delete u[k];Object.assign(u,oldUnits[i]);});
+        }
+        return ok;
     }
 
     function updateXP(unit, value) {
@@ -68,7 +98,8 @@
 
         const count = Math.max(
             0,
-            pending(unit) + difference
+            pending(unit) + difference,
+            Math.min(pending(unit),xpValue(unit.advBonusPending))
         );
 
         unit.xp = next;
@@ -87,11 +118,21 @@
         );
     }
 
+    function addBonus(unit, amount) {
+        if (!unit || ownPath(unit)) return 0;
+        const n=xpValue(amount), total=pending(unit);
+        if (!n || !Number.isSafeInteger(total+n)) return 0;
+        unit.advBonusPending=Math.min(total,xpValue(unit.advBonusPending))+n;
+        setPending(unit,total+n);
+        return n;
+    }
+
     function completeOne(unit) {
         const count = pending(unit);
 
         if (count === 0) return false;
 
+        unit.advBonusPending=Math.max(0,xpValue(unit.advBonusPending)-1);
         setPending(unit, count - 1);
 
         return true;
@@ -175,18 +216,12 @@
         return true;
     }
 
-    function promoteToHero(unit, path, consumeAdvance) {
-        const index = S.t.indexOf(unit);
-
-        if (index < 0 || !unit.model || ownPath(unit)) return false;
-
-        if (consumeAdvance && pending(unit) === 0) {
-            return false;
-        }
-
+    function buildPromotedHero(unit, path, consumeAdvance, rank) {
+        if (!unit || !unit.model || ownPath(unit) ||
+            (consumeAdvance && pending(unit) === 0)) return null;
         const hero = Object.assign(newH(), unit);
 
-        hero.rank = '';
+        hero.rank = rank || '';
         hero.pre = 0;
         
         hero.mod = Array.from({length: 9}, function (_, i) {
@@ -213,9 +248,10 @@
         });
 
         if (!applyInitialPath(hero, path)) {
-            return false;
+            return null;
         }
 
+        if(consumeAdvance)hero.advBonusPending=Math.max(0,xpValue(unit.advBonusPending)-1);
         setPending(
             hero,
             pending(unit) - (consumeAdvance ? 1 : 0)
@@ -225,6 +261,14 @@
         hero.bx = [];
         hero.kl = 0;
         delete hero.advTroopRoll;
+        return hero;
+    }
+
+    function promoteToHero(unit, path, consumeAdvance, rank) {
+        const index = S.t.indexOf(unit);
+        if (index < 0 || (rank && !rankAllowed(S,unit,rank))) return false;
+        const hero = buildPromotedHero(unit, path, consumeAdvance, rank);
+        if (!hero) return false;
         const oldHeroes = S.h.slice();
         const oldTroops = S.t.slice();
         const oldDirty = S.tDirty;
@@ -240,8 +284,11 @@
 
         S.t.splice(index, 1);
         S.tDirty = true;
+        const oldEvents=S.campaignEvents;
+        if(S.customCompanyDraft!==true&&window.BCHistory)BCHistory.record(S,'hero',[hero],'Path of '+path);
 
         if (!save()) {
+            S.campaignEvents=oldEvents;
             S.h = oldHeroes;
             S.t = oldTroops;
             S.tDirty = oldDirty;
@@ -263,7 +310,7 @@
         render();
         scrollTo(0, 0);
 
-        celebrateAdvancement('Un nuovo eroe!', hero, 'Path of '+path+' · Might, Will e Fate: 1');
+        if(S.customCompanyDraft!==true)celebrateAdvancement('Un nuovo eroe!', hero, 'Path of '+path+' · Might, Will e Fate: 1');
         toast('Promozione a eroe completata!');
 
         return true;
@@ -475,8 +522,8 @@
         return true;
     }
 
-    function applyTroopPromotion(unit, option) {
-        return finishTroop(unit, function () {
+    // Build the exact replacement once for both the eligibility preview and the commit.
+    function troopPromotionPreview(unit, option) {
             const base = option.base.slice();
 
             // Retain gear only when the destination profile or one of its
@@ -509,6 +556,32 @@
                 additional.push('');
             }
 
+            return Object.assign({},unit,{model:option.model,g:{...unit.g,bw:base,aw:additional}});
+    }
+
+    // Warrior Progression (p.9) and Wargear Limits (p.23, Community Edition Beta 1.0).
+    // No reroll: a promotion that would worsen a composition limit is not an available choice.
+    function troopPromotionAvailability(unit) {
+        const {options,unresolved}=getTroopPromotions(unit);
+        const allowed=[],blocked=[];
+        for(const option of options){
+            const violations=window.BCLegality?window.BCLegality.replacement(S,unit,troopPromotionPreview(unit,option)):[];
+            if(violations.length)blocked.push({option,violations});
+            else allowed.push(option);
+        }
+        return {options:allowed,blocked,unresolved};
+    }
+
+    function troopImprovementAvailable(unit,result=troopPromotionAvailability(unit)){
+        return [4,5].includes(unit.advTroopRoll)&&!result.options.length&&!result.unresolved.length;
+    }
+
+    function applyTroopPromotion(unit, option) {
+            const preview=troopPromotionPreview(unit,option);
+            if(window.BCLegality){const violations=window.BCLegality.replacement(S,unit,preview);if(violations.length){infoBox(['Promozione non consentita',...violations.map(v=>v.label+' '+v.n+'/'+v.max)]);return false}}
+            const {bw:base,aw:additional}=preview.g;
+            const oldModel=window.BCLegality?.profileLabel?.(S,unit)||unit.model;
+            const ok=finishTroop(unit, function () {
             unit.model = option.model;
 
             unit.g = Object.assign({}, unit.g, {
@@ -519,9 +592,12 @@
             unit.bwa = 1;
             delete unit.bt;
         });
+        if(ok&&window.BCHistory){const old=S.campaignEvents;BCHistory.record(S,'promotion',[unit],oldModel+' → '+(window.BCLegality?.profileLabel?.(S,unit)||unit.model));if(!save()){S.campaignEvents=old;toast('Evento promozione non salvato.')}}
+        return ok;
     }
 
     function improveTroop(unit) {
+        if(!troopImprovementAvailable(unit))return false;
         return finishTroop(unit, function () {
             const mod = Array.from({length: 9}, function (_, i) {
                 return Number(
@@ -572,14 +648,15 @@
         const validRoll = Number.isInteger(roll) &&
             roll >= 1 && roll <= 6;
 
-        const result = getTroopPromotions(unit);
+        const result = troopPromotionAvailability(unit);
         const options = result.options;
 
         let html =
             '<div class="mb" role="dialog" aria-modal="true">' +
-            '<h3>Avanzamento truppa</h3>' +
-            '<p><b>' + esc(unit.name || unit.model) + '</b></p>' +
-            '<p>' + pending(unit) + ' avanzamenti pendenti</p>';
+            '<section class="bc-advance-header"><h3>✦ Avanzamento truppa ✦</h3>' +
+            '<strong class="bc-advance-name">' + esc(unit.name || unit.model) + '</strong>' +
+            '<button type="button" class="btn bc-modal-close" data-troop-advance="cancel" aria-label="Chiudi">×</button></section>' +
+            '<div class="bc-advance-ribbon">' + pending(unit) + ' in attesa</div>';
 
         function button(action, label, primary) {
             return '<button class="btn' +
@@ -614,12 +691,9 @@
                 }
 
                 options.forEach(function (option, index) {
-                    const label = option.model +
-                        (
-                            option.granted.length
-                                ? ' + ' + option.granted.join(', ')
-                                : ''
-                        );
+                    const configured=window.BCLegality?.profileLabel?.(S,{model:option.model,g:{bw:option.base,aw:[]}})||option.model;
+                    const label = configured!==option.model?configured:option.model+
+                        (option.granted.length?' + '+option.granted.join(', '):'');
 
                     html += '<section class="bc-troop-option">' +
                         button('promotion:' + index, label, true) +
@@ -628,19 +702,21 @@
                         '</p></section>';
                 });
 
+                if(result.blocked.length){
+                    html+='<section class="bc-troop-option"><p><b>Promozioni non disponibili per i limiti della compagnia</b></p>'+
+                        result.blocked.map(({option,violations})=>'<p>'+esc(option.model)+': '+esc(violations.map(v=>v.label+' '+v.n+'/'+v.max).join(' · '))+'</p>').join('')+
+                        '</section>';
+                }
+
                 if (result.unresolved.length) {
                     html += '<p>Profili da verificare: ' +
                         esc(result.unresolved.join(', ')) +
                         '</p>';
                 }
 
-                if (
-                    roll <= 5 &&
-                    !options.length &&
-                    !result.unresolved.length
-                ) {
+                if (troopImprovementAvailable(unit,result)) {
                     html +=
-                        '<p>Nessuna promozione disponibile.</p>' +
+                        '<p>Nessuna promozione consentita. Il tiro resta '+roll+': applica il miglioramento di Courage e Intelligence (+1 ciascuna, entro i limiti delle caratteristiche).</p>' +
                         button(
                             'improve',
                             'Migliora Courage e Intelligence',
@@ -650,10 +726,7 @@
             }
         }
 
-        html += '<hr><section class="bc-advance-footer">' +
-            button('cancel', 'Annulla', false) +
-            button('manual', 'Gestione manuale', false) +
-            '</section></div>';
+        html += '<section class="bc-advance-footer"></section></div>';
 
         overlay.innerHTML = html;
 
@@ -692,6 +765,7 @@
                     return;
                 }
 
+                if(window.__tutChapter==='advancement'&&value!==6){toast('Per questa prova scegli 6.');return;}
                 unit.advTroopRoll = value;
 
                 if (!save()) {
@@ -701,21 +775,6 @@
                 }
 
                 openTroopAdvancement(unit);
-                return;
-            }
-
-            if (action === 'manual') {
-                confirmBox(
-                    'Concludere questo avanzamento senza applicare modifiche automatiche? Potrai gestire il personaggio manualmente.',
-                    function () {
-                        if (S !== armyData) return;
-
-                        if (finishTroop(unit)) {
-                            overlay.remove();
-                        }
-                    }
-                );
-
                 return;
             }
 
@@ -734,13 +793,8 @@
                 return;
             }
 
-            if (
-                action === 'improve' &&
-                roll >= 4 &&
-                roll <= 5 &&
-                !options.length &&
-                !result.unresolved.length
-            ) {
+            if (action === 'improve' && [4,5].includes(roll)) {
+                if(!troopImprovementAvailable(unit)){openTroopAdvancement(unit);return;}
                 if (improveTroop(unit)) {
                     overlay.remove();
                     celebrateAdvancement('Avanzamento!', unit, 'Courage e Intelligence aggiornati');
@@ -755,8 +809,11 @@
                 const option = options[index];
 
                 if (!option) return;
+                // Recheck the live roster before committing; reopen if a limit changed.
+                const live=troopPromotionAvailability(unit).options.find(o=>o.key===option.key);
+                if(!live){openTroopAdvancement(unit);return;}
 
-                if (applyTroopPromotion(unit, option)) {
+                if (applyTroopPromotion(unit, live)) {
                     overlay.remove();
                     celebrateAdvancement('Promozione!', unit, option.model);
                     toast('Promozione completata!');
@@ -858,6 +915,8 @@
     function showLevelUpNotice(units) {
         const list = (Array.isArray(units) ? units : [units]).filter(Boolean);
         if (!list.length) return;
+        if(window.BCBattleTransactionActive?.notices){list.forEach(u=>window.BCBattleTransactionActive.notices.add(u));return;}
+        if(window.__tutFull)return;
         if (window.__tutOpen) {
             infoBox(list.map(u=>'Attenzione: '+(u.name||u.model)+' è salito di livello'));
             return;
@@ -1026,6 +1085,92 @@
         return true;
     }
 
+    // Long choice lists live in a dedicated view of the same modal. The
+    // original option index is retained regardless of grouping or filtering.
+    function heroChoiceCategory(o){
+        if(o.type==='spellImprove')return 'Miglioramento incantesimi';
+        if(o.type==='slot')return ({spl:'Incantesimi',mn:'Regole minori',sp:'Regole speciali',cu:'Upgrade di compagnia',ha:'Azioni eroiche'})[o.field]||'Altri miglioramenti';
+        return 'Caratteristiche';
+    }
+    function heroChoiceLabel(o,keepOther){
+        return o.label+(o.keep&&keepOther?' (+ altro tiro)':'');
+    }
+    function heroChoiceMarkup(options,i,keepOther){
+        const radio=(o,j)=>'<label class="bc-hero-option"><input type="radio" name="bcHeroOption'+i+'" data-hero-choice="'+i+'" value="'+j+'"><span>'+esc(heroChoiceLabel(o,keepOther))+'</span></label>';
+        const input='<input type="hidden" id="bcHeroChoice'+i+'" value="">';
+        const start='<section class="bc-hero-options" role="group" aria-label="Scegli avanzamento">';
+        if(options.length<=4)return {main:start+input+options.map(radio).join('')+'</section>',menu:''};
+        const groups=new Map();
+        options.forEach((o,j)=>{const category=heroChoiceCategory(o);if(!groups.has(category))groups.set(category,[]);groups.get(category).push(radio(o,j));});
+        const title=groups.size===1?[...groups.keys()][0]:'Scegli miglioramento';
+        const main=start+input+'<button type="button" class="btn bc-hero-menu-open" data-hero-menu="open" data-hero-menu-index="'+i+'" aria-expanded="false" aria-controls="bcHeroMenu'+i+'"><span>'+esc(title)+'</span><span class="bc-hero-menu-count">'+options.length+' opzioni ›</span></button><p class="bc-hero-menu-summary" id="bcHeroSummary'+i+'" aria-live="polite">Nessuna opzione selezionata</p></section>';
+        const menu='<section class="bc-hero-choice-view" id="bcHeroMenu'+i+'" data-hero-menu-view="'+i+'" hidden aria-label="'+esc(title)+'">'+
+            '<section class="bc-hero-menu-header"><button type="button" class="btn" data-hero-menu="back" data-hero-menu-index="'+i+'">‹ Indietro</button><h3>'+esc(title)+'</h3></section>'+
+            '<label class="bc-hero-menu-search-label">Cerca per nome<input type="search" data-hero-menu-search="'+i+'" placeholder="Cerca…" autocomplete="off"></label>'+
+            '<p class="bc-hero-menu-status" aria-live="polite">'+options.length+' opzioni disponibili</p>'+
+            '<section class="bc-hero-options bc-hero-menu-list" role="radiogroup" aria-label="Scegli avanzamento">'+
+            Array.from(groups,([name,items])=>'<section class="bc-hero-menu-category"><h4>'+esc(name)+'</h4>'+items.join('')+'</section>').join('')+
+            '</section><section class="bc-hero-menu-footer"><button type="button" class="btn pri" data-hero-menu="use" data-hero-menu-index="'+i+'" disabled>Usa selezione</button></section></section>';
+        return {main,menu};
+    }
+    function bindHeroChoiceMenus(overlay,available,state){
+        const panel=overlay.querySelector('.mb');
+        let active=null,previousScroll=0,opener=null;
+        function filter(view){
+            const q=view.querySelector('[data-hero-menu-search]').value.trim().toLocaleLowerCase();
+            let count=0;
+            view.querySelectorAll('.bc-hero-menu-category').forEach(group=>{
+                let visible=0;
+                group.querySelectorAll('.bc-hero-option').forEach(row=>{
+                    row.hidden=!row.textContent.toLocaleLowerCase().includes(q);
+                    if(!row.hidden){visible++;count++;}
+                });
+                group.hidden=!visible;
+            });
+            view.querySelector('.bc-hero-menu-status').textContent=count?count+' opzioni disponibili':'Nessun risultato';
+        }
+        function close(){
+            if(!active)return;
+            active.hidden=true;active=null;delete panel.dataset.heroMenuActive;
+            opener.setAttribute('aria-expanded','false');
+            opener.focus({preventScroll:true});panel.scrollTop=previousScroll;opener=null;
+        }
+        overlay.addEventListener('input',e=>{
+            if(active&&e.target.matches('[data-hero-menu-search]')){e.stopPropagation();filter(active);}
+        });
+        overlay.addEventListener('change',e=>{
+            if(active&&e.target.matches('[data-hero-choice]')&&active.contains(e.target)){
+                // Do not change the main choice until the submenu is confirmed.
+                active.querySelector('[data-hero-menu="use"]').disabled=false;
+            }
+        });
+        overlay.addEventListener('click',e=>{
+            const b=e.target.closest('[data-hero-menu]');if(!b)return;
+            e.stopPropagation();
+            const i=Number(b.dataset.heroMenuIndex),action=b.dataset.heroMenu;
+            const view=overlay.querySelector('#bcHeroMenu'+i),choice=overlay.querySelector('#bcHeroChoice'+i);
+            if(!view||!choice||!available[i])return;
+            if(action==='open'&&!active){
+                opener=b;previousScroll=panel.scrollTop;active=view;
+                view.querySelector('[data-hero-menu-search]').value='';
+                view.querySelectorAll('[data-hero-choice]').forEach(r=>r.checked=choice.value!==''&&r.value===choice.value);
+                view.querySelector('[data-hero-menu="use"]').disabled=choice.value==='';
+                filter(view);view.hidden=false;panel.dataset.heroMenuActive=String(i);
+                b.setAttribute('aria-expanded','true');panel.scrollTop=0;
+                view.querySelector('[data-hero-menu="back"]').focus({preventScroll:true});return;
+            }
+            if(view!==active)return;
+            if(action==='back'){close();return;}
+            if(action==='use'){
+                const selected=view.querySelector('[data-hero-choice]:checked');
+                const option=selected&&available[i][Number(selected.value)];if(!option)return;
+                choice.value=selected.value;
+                overlay.querySelector('#bcHeroSummary'+i).textContent=heroChoiceLabel(option,state.values.length===2);
+                close();
+            }
+        });
+    }
+
     function openHeroAdvancement(unit) {
         if (!unit || !unit.model || pending(unit)===0) return;
         if (unit.inj) {toast('Risolvi prima le ferite del personaggio.');return;}
@@ -1041,9 +1186,9 @@
         const button=(action,label,primary=false)=>'<button type="button" class="btn'+
             (primary?' pri':'')+'" data-hero-advance="'+esc(action)+'">'+esc(label)+'</button>';
         let html='<div class="mb" role="dialog" aria-modal="true" style="max-height:85vh;overflow:auto">'+
-            '<h3>Avanzamento eroe</h3><p><b>'+esc(unit.name||unit.model)+'</b></p>'+
-            '<p>'+pending(unit)+' avanzamenti pendenti</p>';
-        const available=[];
+            '<section class="bc-advance-header"><h3>✦ Avanzamento eroe ✦</h3><strong class="bc-advance-name">'+esc(unit.name||unit.model)+'</strong><button type="button" class="btn bc-modal-close" data-hero-advance="cancel" aria-label="Chiudi">×</button></section>'+
+            '<div class="bc-advance-ribbon">'+(validPath?'Path of '+esc(unit.path)+' · ':'')+pending(unit)+' in attesa</div>';
+        const available=[],choiceMenus=[];
         const exhausted=validPath && !Array.from({length:11},(_,i)=>i+2)
             .some(roll=>heroOptions(unit,roll).length);
         if(!validPath){
@@ -1053,7 +1198,7 @@
         }else if(exhausted){
             html+='<p>Tutti i risultati del Path sono esauriti.</p>'+button('exhausted','Concludi avanzamento',true);
         }else{
-            html+='<p>Path of '+esc(unit.path)+'</p>';
+            // Path is already displayed in the ribbon.
             state.values.forEach((roll,i)=>{
                 const options=roll===null?[]:heroOptions(unit,roll);
                 available[i]=options;
@@ -1068,9 +1213,9 @@
                     html+='<p>Risultato '+roll+'</p>';
                     if(state.values.every(v=>v!==null) &&
                        state.values.every(v=>heroOptions(unit,v).length)){
-                        html+='<section class="bc-hero-options" role="radiogroup" aria-label="Scegli avanzamento"><input type="hidden" id="bcHeroChoice'+i+'" value="">'+
-                            options.map((o,j)=>'<label class="bc-hero-option"><input type="radio" name="bcHeroOption'+i+'" data-hero-choice="'+i+'" value="'+j+'"><span>'+esc(o.label)+(o.keep&&state.values.length===2?' (+ altro tiro)':'')+'</span></label>').join('')+
-                            '</section><p>'+button('apply:'+i,'Applica risultato',true)+'</p>';
+                        const choice=heroChoiceMarkup(options,i,state.values.length===2);
+                        html+=choice.main+'<p>'+button('apply:'+i,'Applica risultato',true)+'</p>';
+                        if(choice.menu)choiceMenus.push(choice.menu);
                     }
                 }
                 html+='</section>';
@@ -1079,12 +1224,13 @@
                 html+='<p>'+button('confirm-rolls',state.values.length===1?'Conferma risultato':'Conferma risultati',true)+'</p>';
             }
         }
-        html+='<hr><section class="bc-advance-footer">'+button('cancel','Annulla')+' '+button('manual','Gestione manuale')+'</section></div>';
+        html+='<section class="bc-advance-footer"></section>'+choiceMenus.join('')+'</div>';
         overlay.innerHTML=html;
+        bindHeroChoiceMenus(overlay,available,state);
         overlay.addEventListener('change',e=>{
             if(e.target.matches('[data-hero-choice]')){
                 e.stopPropagation();
-                overlay.querySelector('#bcHeroChoice'+e.target.dataset.heroChoice).value=e.target.value;
+                if(!e.target.closest('.bc-hero-choice-view'))overlay.querySelector('#bcHeroChoice'+e.target.dataset.heroChoice).value=e.target.value;
             }
         });
         overlay.addEventListener('click',function(e){
@@ -1104,11 +1250,6 @@
                 return;
             }
             const finish=()=>{completeOne(unit);delete unit.advHeroRolls;return true;};
-            if(action==='manual'){
-                confirmBox('Concludere un avanzamento senza modifiche automatiche?',()=>{
-                    if(S===armyData&&commitHeroChange(unit,finish))overlay.remove();
-                });return;
-            }
             if(action==='exhausted'&&exhausted){
                 if(commitHeroChange(unit,finish))overlay.remove();return;
             }
@@ -1123,6 +1264,7 @@
                     }
                     values[idx]=v;
                 }
+                if(window.__tutChapter==='advancement'&&(values[0]!==6||values[1]!==9)){toast('Per questa prova scegli 6 e 9.');return;}
                 if(commitHeroChange(unit,()=>{
                     unit.advHeroRolls={path:unit.path,values};return true;
                 }))openHeroAdvancement(unit);
@@ -1157,13 +1299,205 @@
         if(window.BCDice)window.BCDice.attach(overlay,state.values.map((_,i)=>({selector:'#bcHeroRoll'+i,count:2})));
     }
 
+    /* Step 13: leadership and succession (Community Edition pp. 5, 7). */
+    function commandHeroes(armyData) {
+        return armyData.h.filter(u=>u.model);
+    }
+    function commandCounts(armyData) {
+        const hs=commandHeroes(armyData);
+        return {leader:hs.filter(u=>u.rank==='Leader').length,
+            sergeant:hs.filter(u=>u.rank==='Sargente'||u.rank==='Sergeant').length};
+    }
+    function commandEligible(unit) {
+        return !!(unit&&unit.model&&!ownPath(unit));
+    }
+    function rankAllowed(armyData,unit,rank) {
+        if(!rank)return true;
+        if(!commandEligible(unit))return false;
+        if(rank!=='Leader'&&rank!=='Sargente')return false;
+        const others=commandHeroes(armyData).filter(h=>h!==unit);
+        return rank==='Leader'?!others.some(h=>h.rank==='Leader'):
+            others.filter(h=>h.rank==='Sargente'||h.rank==='Sergeant').length<2;
+    }
+    function noteCommandLoss(armyData,unit) {
+        if(!unit||!unit.model||!['Leader','Sargente','Sergeant'].includes(unit.rank))return false;
+        const c=commandCounts(armyData),old=armyData.commandSuccession||{};
+        armyData.commandSuccession={leader:Math.max(c.leader?1:0,old.leader||0),
+            sergeant:Math.min(2,Math.max(c.sergeant,old.sergeant||0))};
+        return true;
+    }
+    function successorTroops(armyData,ratingFn) {
+        const eligible=armyData.t.filter(u=>commandEligible(u)&&!u.inj);
+        if(!eligible.length)return [];
+        const xp=Math.max(...eligible.map(u=>xpValue(u.xp)));
+        const same=eligible.filter(u=>xpValue(u.xp)===xp);
+        const best=Math.max(...same.map(u=>Number(ratingFn(u))||0));
+        return same.filter(u=>(Number(ratingFn(u))||0)===best);
+    }
+    function successionPlan(armyData,ratingFn) {
+        const target=armyData.commandSuccession;
+        if(!target)return null;
+        const c=commandCounts(armyData),hs=commandHeroes(armyData).filter(commandEligible);
+        const free=hs.filter(u=>!u.rank&&!u.inj);
+        let rank=c.leader<target.leader?'Leader':c.sergeant<target.sergeant?'Sargente':'';
+        if(!rank)return {complete:true};
+        let candidates=rank==='Leader'?hs.filter(u=>['Sargente','Sergeant'].includes(u.rank)&&!u.inj):free;
+        if(rank==='Leader'&&!candidates.length)candidates=free;
+        if(candidates.length)return {rank,kind:'h',candidates};
+        const troops=successorTroops(armyData,ratingFn);
+        return troops.length?{rank,kind:'t',candidates:troops}:{rank,kind:'none',candidates:[]};
+    }
+    function commandReady(armyData) {
+        return !armyData.h.concat(armyData.t).some(u=>u.inj);
+    }
+    function commandActive(armyData){
+        return !!(armyData.adv||(armyData.tm&&armyData.tm.run)||tmNow()>0);
+    }
+    function troopRating(u){return troop(u).c.rating}
+    function commandPending(armyData){
+        if(!armyData.commandSuccession)return false;
+        const p=successionPlan(armyData,troopRating);
+        return !!(p&&!p.complete&&p.kind!=='none');
+    }
+    function commandPathOptions(){
+        return '<option value="">Scegli Path</option>'+Object.keys(D.paths).map(p=>'<option value="'+esc(p)+'">Path of '+esc(p)+'</option>').join('');
+    }
+    function commandModal(html,handler){
+        const old=document.getElementById('bcCommandModal');if(old)old.remove();
+        const o=document.createElement('div');o.id='bcCommandModal';o.className='mdl';
+        o.innerHTML='<div class="mb bc-command-dialog" role="dialog" aria-modal="true">'+html+'</div>';
+        o.addEventListener('click',e=>{e.stopPropagation();const b=e.target.closest('[data-command-action]');if(!b)return;
+            if(b.dataset.commandAction==='close'){o.remove();return}
+            handler(b.dataset.commandAction,o);
+        });
+        document.body.appendChild(o);return o;
+    }
+    function commandButton(action,label,primary=false){
+        return '<button type="button" class="btn'+(primary?' pri':'')+'" data-command-action="'+action+'">'+esc(label)+'</button>';
+    }
+    function openSuccession(){
+        const armyData=S;
+        if(commandActive(armyData)){infoBox(['Successione','Completa prima la battaglia in corso.']);return}
+        if(!commandReady(armyData)){infoBox(['Successione','Risolvi prima tutte le ferite dei caduti.']);return}
+        const plan=successionPlan(armyData,troopRating);
+        if(!plan)return;
+        if(plan.complete){delete armyData.commandSuccession;save();render();infoBox(['Gerarchia completata','La compagnia ha ripristinato i gradi vacanti.']);return}
+        const rank=plan.rank;
+        if(plan.kind==='none'){infoBox(['Successione','Nessun sostituto idoneo al momento. La vacanza rimane registrata.']);return}
+        const choices=plan.candidates.map((u,i)=>'<option value="'+i+'">'+esc((plan.kind==='t'?'Truppa ':'Eroe ')+(armyData[plan.kind].indexOf(u)+1)+' · '+(u.name||u.model))+' · '+xpValue(u.xp)+' XP'+(plan.kind==='t'?' · '+troopRating(u)+' pt':'')+'</option>').join('');
+        commandModal('<h3>Successione · '+rank+'</h3><p>'+(plan.kind==='t'?'Nessun eroe disponibile: promozione della truppa con più XP e, a parità, rating più alto.':'Scegli il nuovo '+rank+' tra gli eroi idonei.')+'</p>'+
+            '<label>Personaggio</label><select id="bcCommandCandidate"><option value="">Scegli personaggio</option>'+choices+'</select>'+
+            (plan.kind==='t'?'<label>Heroic Path</label><select id="bcCommandPath">'+commandPathOptions()+'</select>':'')+
+            '<section class="bc-advance-footer">'+commandButton('close','Più tardi')+commandButton('confirm','Conferma successione',true)+'</section>',(action,o)=>{
+            if(action!=='confirm'||S!==armyData||commandActive(armyData)||!commandReady(armyData))return;
+            const v=o.querySelector('#bcCommandCandidate').value;
+            if(v===''){toast('Scegli il personaggio.');return}
+            const unit=plan.candidates[Number(v)],next=successionPlan(armyData,troopRating);
+            if(!next||next.rank!==rank||next.kind!==plan.kind||!next.candidates.includes(unit)){o.remove();openSuccession();return}
+            if(plan.kind==='t'){
+                const path=o.querySelector('#bcCommandPath').value;
+                if(!path){toast('Scegli il Path.');return}
+                if(!promoteToHero(unit,path,false,rank))return;
+            }else{
+                if(!rankAllowed(armyData,unit,rank))return;
+                const prev=unit.rank;unit.rank=rank;
+                if(!save()){unit.rank=prev;toast('Successione non salvata.');return}
+            }
+            o.remove();render();
+            // The promotion celebration remains visible before the next succession.
+            const p=successionPlan(armyData,troopRating);
+            if(p&&p.complete){delete armyData.commandSuccession;save();render();toast('Gerarchia completata!')}
+            else toast('Successione registrata. Completa eventuali altri gradi dalla Panoramica.');
+        });
+    }
+    function initialCandidates(armyData){
+        return armyData.t.filter(u=>commandEligible(u)&&!u.inj);
+    }
+    function canFoundCommand(armyData){
+        return !!armyData.bc&&!armyData.commandSuccession&&!armyData.h.some(u=>!emp(u))&&
+            commandReady(armyData)&&initialCandidates(armyData).length>=3;
+    }
+    function foundCommand(armyData,units,paths){
+        if(!canFoundCommand(armyData)||units.length!==3||paths.length!==3||
+            new Set(units).size!==3||!units.every(u=>initialCandidates(armyData).includes(u)))return false;
+        const promoted=units.map((u,i)=>buildPromotedHero(u,paths[i],false,i===0?'Leader':'Sargente'));
+        if(promoted.some(u=>!u))return false;
+        const oldH=armyData.h,oldT=armyData.t,oldDirty=armyData.tDirty;
+        armyData.h=oldH.filter(u=>!emp(u)).concat(promoted);
+        armyData.t=oldT.filter(u=>!units.includes(u));armyData.tDirty=true;
+        if(!save()){armyData.h=oldH;armyData.t=oldT;armyData.tDirty=oldDirty;return false}
+        Object.keys(OP).forEach(k=>{if(k.startsWith('h.')||k.startsWith('t.'))delete OP[k]});
+        return true;
+    }
+    // Each slot retains its own choice; candidates assigned elsewhere are omitted.
+    function founderChoices(values,count,slot){
+        const reserved=new Set(values.filter((v,i)=>i!==slot&&v!==''));
+        return Array.from({length:count},(_,i)=>String(i)).filter(v=>!reserved.has(v)||v===values[slot]);
+    }
+    function syncFounderChoices(selects,catalogue){
+        const values=selects.map(el=>el.value);
+        selects.forEach((el,slot)=>{
+            const allowed=new Set(founderChoices(values,catalogue.length-1,slot));
+            el.replaceChildren(...catalogue.filter(o=>o.value===''||allowed.has(o.value)).map(o=>o.cloneNode(true)));
+            el.value=values[slot];
+        });
+    }
+    function openFoundCommand(){
+        const armyData=S;
+        if(!canFoundCommand(armyData))return;
+        if(commandActive(armyData)){infoBox(['Fondazione','Completa prima la battaglia in corso.']);return}
+        const candidates=initialCandidates(armyData);
+        const options='<option value="">Scegli personaggio</option>'+candidates.map((u,i)=>'<option value="'+i+'">'+esc('Truppa '+(armyData.t.indexOf(u)+1)+' · '+(u.name||u.model))+'</option>').join('');
+        const modal=commandModal('<h3>Fondazione della compagnia</h3><p>Scegli tre membri diversi della compagnia: un Leader e due Sergenti. Ognuno riceve 1 Might, 1 Will, 1 Fate e il proprio Path.</p>'+
+            ['Leader','Sargente 1','Sargente 2'].map((rank,i)=>'<section class="bc-command-slot"><b>'+rank+'</b><select id="bcFounder'+i+'">'+options+'</select><select id="bcFounderPath'+i+'">'+commandPathOptions()+'</select></section>').join('')+
+            '<section class="bc-advance-footer">'+commandButton('close','Annulla')+commandButton('confirm','Conferma fondazione',true)+'</section>',(action,o)=>{
+            if(action!=='confirm'||S!==armyData||commandActive(armyData)||!canFoundCommand(armyData))return;
+            const indexes=[0,1,2].map(i=>o.querySelector('#bcFounder'+i).value);
+            const paths=[0,1,2].map(i=>o.querySelector('#bcFounderPath'+i).value);
+            if(indexes.some(v=>v==='')||paths.some(v=>!v)||new Set(indexes).size!==3){toast('Scegli tre personaggi diversi e tutti i Path.');return}
+            if(!foundCommand(armyData,indexes.map(v=>candidates[Number(v)]),paths)){toast('Fondazione non salvata.');return}
+            o.remove();tab='h';render();scrollTo(0,0);if(window.__tutChapter!=='company')infoBox(['Compagnia fondata!','Leader e due Sergenti pronti per la battaglia.']);
+        });
+        const selects=[0,1,2].map(i=>modal.querySelector('#bcFounder'+i));
+        const catalogue=Array.from(selects[0].options).map(o=>o.cloneNode(true));
+        selects.forEach(el=>el.addEventListener('change',()=>syncFounderChoices(selects,catalogue)));
+        syncFounderChoices(selects,catalogue);
+    }
+    function commandHTML(armyData,tile=false){
+        
+        const c=commandCounts(armyData),pending=armyData.commandSuccession;
+        if(!armyData.bc&&!pending)return '';
+        const hs=commandHeroes(armyData),leader=hs.find(u=>u.rank==='Leader'),sergeants=hs.filter(u=>['Sargente','Sergeant'].includes(u.rank));
+        const name=u=>esc(u?(u.name||u.model):'Da nominare');
+        const ranks='<div class="bc-rank-names">'+[['Leader',leader],['Sergente',sergeants[0]],['Sergente',sergeants[1]]].map(([label,u])=>'<div><span>'+label+':</span> <b>'+name(u)+'</b></div>').join('')+'</div>';
+        return (tile?'<section class="tile te bc-summary-tile"><small>Gerarchia della compagnia</small>'+ranks+'':'<section class="card bc-command-card"><h3>Gerarchia della compagnia</h3><p>Leader: '+c.leader+'/1 · Sergenti: '+c.sergeant+'/2</p>')+
+            (c.leader>1||c.sergeant>2?'<p class="bc-command-warning">Gradi in eccesso: correggi le schede degli eroi.</p>':'')+
+            (pending?'<p class="bc-command-warning">Successione da completare.</p><button class="btn pri" data-command-open="succession">Gestisci successione</button>':
+            armyData.customCompanyDraft!==true&&canFoundCommand(armyData)?'<button class="btn pri" data-command-open="found">Scegli Leader e Sergenti iniziali</button>':'')+'</section>';
+    }
+    document.addEventListener('click',e=>{
+        const b=e.target.closest&&e.target.closest('[data-command-open]');
+        if(!b)return;e.stopImmediatePropagation();e.preventDefault();
+        if(b.dataset.commandOpen==='found')openFoundCommand();else openSuccession();
+    },true);
+
     window.BCAdvancement = Object.freeze({
         XP_STEP,
+        rankAllowed,
+        founderChoices,
+        syncFounderChoices,
+        noteCommandLoss,
+        commandPending,
+        openSuccession,
+        commandHTML,
         ownPath,
         pending,
         setPending,
         updateXP,
+        setInitialXP,
+        confirmInitialCompany,
         addXP,
+        addBonus,
         completeOne,
         hasPending,
         totalPending,
@@ -1184,3 +1518,253 @@
 
 })();
 
+
+/* Step 14 — recruitment. Persist paid rolls before displaying their result. */
+(function(){
+'use strict';
+function config(a){return window.BCRecruitmentData&&window.BCRecruitmentData.tables[a.bc]}
+function count(a){return a.h.concat(a.t).filter(u=>u.model).reduce((n,u)=>n+(u.model==='Warg Marauder'?3:1),a.wand?1:0)}
+function balance(a){return Math.max(0,Math.floor(+a.infl||0))}
+function active(a){return !!(a.adv||(a.tm&&a.tm.run)||tmNow()>0)}
+function available(a){return a.customCompanyDraft!==true&&!active(a)&&!a.h.concat(a.t,a.wand&&a.ex?.w?[a.ex.w]:[]).some(u=>u.inj||u.injTreatment)&&!BCAdvancement.hasPending(a)&&!BCAdvancement.commandPending(a)}
+function match(model,key){return model===key||model.startsWith(key+' with ')||model.startsWith(key+' ')}
+function rareMatch(model,key){return match(model,key)||(key==='Hobbit'&&/^(Tookish Hunter|Battlin’ Brandybuck)$/.test(model))}
+function maxSlots(a){return window.BCRecruitmentData.limits[a.bc]||15}
+const vaultModels=['Iron Shield Bearer','Foe Spear Wielder'];
+function vaultCounts(a){const all=a.h.concat(a.t);return vaultModels.map(m=>all.filter(u=>u.model===m).length)}
+function legal(a,models){
+ if(count(a)+models.reduce((n,m)=>n+(m==='Warg Marauder'?3:1),0)>maxSlots(a))return 'Limite della compagnia raggiunto.';
+ const all=a.h.concat(a.t).map(u=>u.model).filter(Boolean).concat(models);
+ if(a.bc==='Durins_Folk'&&vaultModels.some(m=>all.filter(v=>v===m).length>2))return 'Vault Warden Team: Rare 2.';
+ const rare=window.BCRecruitmentData.rare[a.bc]||{};
+ for(const k of Object.keys(rare))if(all.filter(m=>rareMatch(m,k)).length>rare[k])return 'Limite Rare '+rare[k]+' · '+k;
+ if(a.bc==='Defenders_of_the_North'&&all.filter(m=>/^Iron Hills Dwarf/.test(m)).length>all.filter(m=>/^(Warrior of Dale|Knight of Dale)/.test(m)).length)return 'I Nani non possono superare i modelli di Dale.';
+ return '';
+}
+function resolve(a,expr){
+ let n=1;const m=expr.match(/^([2-9])\*(.*)$/);if(m){n=+m[1];expr=m[2]}
+ const b=D.bcs.find(x=>x.id===a.bc);let choices=[];
+ for(const k of expr.split('|')){
+  if(k.startsWith('@'))choices.push(...(b.models||[]).filter(v=>match(v,k.slice(1))));
+  else choices.push(k);
+ }
+ if(a.bc==='Wanderers_in_the_Wild')choices=choices.filter(v=>!(/^(Hobbit|Tookish Hunter|Battlin’ Brandybuck)/.test(v))||!a.h.concat(a.t).some(u=>u.model===v));
+ if(a.bc==='Shire'&&n===1&&!a.h.concat(a.t).some(u=>u.model==='Ranger of the North'))choices.push('Ranger of the North');
+ if(a.bc==='Fornost')choices.push('Hobbit Archer');
+ return {n,choices:[...new Set(choices)].map(v=>{const mounted=a.bc==='Rohan'&&v==='Rohan Royal Guard on horse';const model=mounted?'Rohan Royal Guard':v;return {model,label:v,extra:mounted?['Horse']:[],known:!!D.profiles[model]&&(b.models||[]).includes(model)}})};
+}
+function chart(a,phase,roll){let t=config(a);return phase==='special'?t[5+roll]:roll===1?'':t[roll-1]}
+function state(a){return a.recruitment&&a.recruitment.bc===a.bc?a.recruitment:null}
+function persist(a,mutate){const old={infl:a.infl,recruitment:a.recruitment,recruitLocked:a.recruitLocked,t:a.t,h:a.h,tDirty:a.tDirty,scenarioRewards:a.scenarioRewards,campaignEvents:a.campaignEvents};if(!mutate())return false;const added=a.h.concat(a.t).filter(u=>u.model&&!old.h.includes(u)&&!old.t.includes(u));if(added.length&&window.BCHistory)BCHistory.record(a,'recruit',added);if(!save()){Object.assign(a,old);toast('Reclutamento non salvato.');return false}return true}
+function close(){document.getElementById('bcRecruitModal')?.remove()}
+function modal(html,handler){close();let o=document.createElement('div');o.id='bcRecruitModal';o.className='mdl';o.innerHTML='<div class="mb bc-command-dialog" role="dialog" aria-modal="true">'+html+'</div>';o.addEventListener('click',e=>{e.stopPropagation();let b=e.target.closest('[data-a]');if(!b)return;if(b.dataset.a==='close'){close();return}handler(b.dataset.a,o)});document.body.appendChild(o);return o}
+function btn(a,label,primary=false){return '<button type="button" class="btn'+(primary?' pri':'')+'" data-a="'+a+'">'+esc(label)+'</button>'}
+function header(a,title){return '<h3>'+esc(title)+'</h3><div class="bc-rec-stats"><div><small>Influenza disponibile</small><b>'+balance(a)+'</b></div><div><small>Posti occupati</small><b>'+count(a)+' / '+maxSlots(a)+'</b></div></div>'}
+function outcome(a,phase,n){
+ if(phase==='main'&&n===1)return 'Nessun rinforzo';
+ const expr=chart(a,phase,n);
+ if(expr==='!')return 'Tira sulla Special Chart';
+ if(!expr)return 'Non disponibile';
+ return expr.replace(/^(\d+)\*/,'$1 × ').replaceAll('@','').replaceAll('|',' / ');
+}
+function costFor(a,p,n){return p.phase==='main'&&n===1&&a.bc!=='Helms_Deep'?0:p.base+n-p.roll}
+function resultTable(a,phase,p=null,selected=null,paid=false){
+ const max=p&&!paid?Math.min(3,6-p.roll,Math.max(0,balance(a)-p.base)):0;
+ return '<div class="bc-rec-table-wrap"><table class="bc-rec-table"><caption>'+(phase==='special'?'Special Chart · D6':'Reinforcement Chart · D6')+'</caption><thead><tr><th scope="col">D6</th><th scope="col">Esito</th>'+(p&&!paid?'<th scope="col">Extra</th>':'')+'</tr></thead><tbody>'+Array.from({length:6},(_,i)=>{
+ const n=i+1,reachable=p&&!paid&&n>=p.roll&&n<=p.roll+max,current=selected===n,original=p&&!paid&&n===p.roll;
+ const cls=(current?'is-current':p&&!paid?(reachable?'is-reachable':'is-unreachable'):'')+(original?' is-original':'');
+ const label=esc(outcome(a,phase,n));
+ const detail=(original?'<small class="bc-rec-original">Tiro originale</small>':'')+(current?'<small class="bc-rec-marker">Selezionato</small>':'');
+ const action=reachable?'<button type="button" class="bc-rec-row-button" data-a="result-'+n+'" aria-pressed="'+(current?'true':'false')+'">'+label+detail+'</button>':label+detail;
+ return '<tr class="'+cls.trim()+'" data-recruit-row="'+n+'"><th scope="row">'+n+'</th><td>'+action+'</td>'+(p&&!paid?'<td class="bc-rec-extra">'+(reachable?'+'+(n-p.roll):'—')+'</td>':'')+'</tr>';
+ }).join('')+'</tbody></table></div>';
+}
+function resultOptions(a,phase,n,picks=[]){
+ if(phase==='main'&&n===1)return '<p class="bc-rec-note">Nessun modello verrà reclutato.</p>';
+ const expr=chart(a,phase,n);
+ if(expr==='!')return '<p class="bc-rec-note">Conferma per tirare sulla tabella speciale.</p>';
+ if(!expr)return '<p class="bc-rec-note">Nessuna opzione registrata.</p>';
+ if(a.bc==='Durins_Folk'&&phase==='special'){
+  const options=vaultOptions(a,expr);
+  return options.length?'<ul class="bc-rec-option-list">'+options.map((ms,i)=>'<li><button type="button" class="bc-rec-choice'+((options.length===1||picks[0]===i)?' is-picked':'')+'" data-a="vault-'+i+'" aria-pressed="'+(options.length===1||picks[0]===i)+'">'+esc(ms.join(' + '))+'</button></li>').join('')+'</ul>':'<p class="bc-rec-note">Nessun rinforzo consentito. Conferma per la gestione manuale.</p>';
+ }
+ const result=resolve(a,expr);
+ return (result.n>1?'<p class="bc-rec-note">Reclute da scegliere: '+result.n+'</p>':'')+Array.from({length:result.n},(_,i)=>'<div class="bc-rec-inline-pick">'+(result.n>1?'<b>Rinforzo '+(i+1)+'</b>':'')+'<ul class="bc-rec-option-list">'+result.choices.map((v,j)=>'<li><button type="button" class="bc-rec-choice'+(picks[i]===j?' is-picked':'')+'" data-a="pick-'+i+'-'+j+'" aria-pressed="'+(picks[i]===j)+'"'+(!v.known?' disabled':'')+'>'+esc(v.label||v.model)+(!v.known?' · Profilo non disponibile':'')+'</button></li>').join('')+'</ul>'+(a.bc==='Wanderers_in_the_Wild'?'<label>Path <select id="bcInlinePath'+i+'"><option value="">Scegli Path</option>'+Object.keys(D.paths).map(k=>'<option>'+esc(k)+'</option>').join('')+'</select></label>':'')+'</div>').join('')+(result.choices.length?'':'<p class="bc-rec-note">Nessuna opzione disponibile.</p>')+'<p class="bc-rec-note">I limiti della compagnia vengono verificati alla conferma.</p>';
+}
+function resultSummary(a,p,n,picks=[]){const extra=n-p.roll;return '<section class="bc-rec-result"><div class="bc-rec-detail-head"><small>Esito selezionato · D6 '+n+'</small><strong>'+esc(outcome(a,p.phase,n))+'</strong></div><div class="bc-rec-spend'+(extra?' has-extra':'')+'"><b>+'+extra+' influenza</b><small>'+ (extra?'Punti aggiuntivi per modificare il tiro':'Nessun incremento del tiro')+'</small></div><div class="bc-rec-cost"><span>Spesa totale <b>'+costFor(a,p,n)+'</b></span><span>Residuo <b>'+(balance(a)-costFor(a,p,n))+'</b></span></div><h4>Opzioni di reclutamento</h4>'+resultOptions(a,p.phase,n,picks)+'</section>'}
+function rollDialog(a,phase){
+ let cost=phase==='main'?config(a)[0]:0;
+ let rendezvous=phase==='main'&&a.scenarioRewards?.bc===a.bc&&a.scenarioRewards.rendezvous;
+ let o=modal(header(a,phase==='main'?'Recluta rinforzi':'Special Chart')+'<p>Costo base: '+cost+' influenza. Inserisci il risultato D6.</p>'+resultTable(a,phase)+'<input id="bcRecruitRoll" type="number" min="1" max="6" step="1" inputmode="numeric">'+(rendezvous?'<label>Rendezvous · modifica gratuita<select id="bcRendezvous"><option value="0">0</option><option value="-1">−1</option><option value="1">+1</option></select></label>':'')+'<section class="bc-advance-footer">'+btn('close','Annulla')+btn('ok','Conferma tiro',true)+'</section>',(action,o)=>{
+ if(action!=='ok'||S!==a||!available(a))return;
+ let r=Number(o.querySelector('#bcRecruitRoll').value);if(!Number.isInteger(r)||r<1||r>6){toast('Inserisci un risultato da 1 a 6.');return}
+ if(window.__tutChapter==='recruitment'&&r!==(phase==='main'?4:3)){toast('Per questa prova inserisci '+(phase==='main'?4:3));return}
+ if(phase==='main'&&(state(a)||a.recruitLocked||balance(a)<cost))return;
+ if(phase==='special'&&state(a)?.phase!=='special-wait')return;
+ let original=r,mod=rendezvous?Number(o.querySelector('#bcRendezvous')?.value||0):0;
+ if(![-1,0,1].includes(mod)||r+mod<1||r+mod>6)return toast('Risultato modificato non valido.');
+ r+=mod;
+ const consume=()=>{if(rendezvous){a.scenarioRewards={...a.scenarioRewards};delete a.scenarioRewards.rendezvous}};
+ if(phase==='main'&&r===6&&chart(a,phase,r)==='!'){
+  if(!persist(a,()=>{consume();a.infl=balance(a)-cost;a.recruitment={bc:a.bc,phase:'special-wait',source:phase,final:r};return true}))return;
+  render();rollDialog(a,'special');return;
+ }
+ if(!persist(a,()=>{consume();a.recruitment={bc:a.bc,phase,roll:r,original,modifier:mod,base:cost,boost:0};return true}))return;
+ showResult(a)
+ });if(window.BCDice)BCDice.attach(o,[{selector:'#bcRecruitRoll',count:1}])
+}
+function showResult(a){
+ let p=state(a);if(!p)return open();if(p.phase==='special-wait')return rollDialog(a,'special');
+ let max=Math.min(3,6-p.roll,Math.max(0,balance(a)-p.base));
+ let selected=p.roll,picks=[];
+ const preview=()=>resultTable(a,p.phase,p,selected)+resultSummary(a,p,selected,picks);
+ const repaint=o=>{const paths=Array.from(o.querySelectorAll('[id^="bcInlinePath"]'),e=>e.value);o.querySelector('#bcRecruitPreview').innerHTML=preview();paths.forEach((v,i)=>{const el=o.querySelector('#bcInlinePath'+i);if(el)el.value=v})};
+ let html=header(a,p.phase==='special'?'Risultato Special Chart':'Risultato reclutamento')+'<p>Tiro originale: <b>'+(p.original??p.roll)+'</b>'+(p.modifier?' · Rendezvous '+(p.modifier>0?'+':'')+p.modifier+' → '+p.roll:'')+' · Costo base: '+p.base+' influenza.</p><div id="bcRecruitPreview">'+preview()+'</div><section class="bc-advance-footer">'+btn('close','Più tardi')+btn('ok','Conferma risultato',true)+'</section>';
+ modal(html,(action,o)=>{
+ if(S!==a||state(a)!==p||!available(a))return;
+ if(action.startsWith('result-')){
+  const n=Number(action.slice(7));
+  if(!Number.isInteger(n)||n<p.roll||n>p.roll+max||balance(a)<costFor(a,p,n))return;
+  if(selected!==n)picks=[];
+  selected=n;
+  repaint(o);
+  o.querySelector('[data-a="result-'+n+'"]')?.focus({preventScroll:true});
+  return;
+ }
+ if(action.startsWith('vault-')){
+  if(a.bc!=='Durins_Folk'||p.phase!=='special')return;
+  const i=Number(action.slice(6)),options=vaultOptions(a,chart(a,p.phase,selected));
+  if(!options[i])return;picks[0]=i;repaint(o);return;
+ }
+ if(action.startsWith('pick-')){
+  const [,i,j]=action.split('-').map(Number),expr=chart(a,p.phase,selected);
+  if(!expr||expr==='!')return;
+  const r=resolve(a,expr);if(i<0||i>=r.n||!r.choices[j]?.known)return;
+  picks[i]=j;repaint(o);o.querySelector('[data-a="'+action+'"]')?.focus({preventScroll:true});return;
+ }
+ if(action!=='ok')return;
+ let boost=selected-p.roll;if(!Number.isInteger(boost)||boost<0||boost>max||balance(a)<costFor(a,p,selected))return;
+ let final=selected;
+ if(p.phase==='main'&&final===1){if(!persist(a,()=>{a.recruitment=null;a.recruitLocked=a.bc!=='Helms_Deep';if(a.bc==='Helms_Deep')a.infl=balance(a)-p.base;return true}))return;close();render();infoBox(['Nessun rinforzo',a.bc==='Helms_Deep'?'Nessun rinforzo. Costo: '+p.base+' influenza.':'Nessuna influenza spesa. Nuovi tiri dalla prossima fase post-battaglia.']);return}
+ const expr=chart(a,p.phase,final);
+ if(expr&&a.bc==='Durins_Folk'&&p.phase==='special'){
+  const options=vaultOptions(a,expr);
+  if(options.length){
+   const ms=options.length===1?options[0]:options[picks[0]];
+   if(!ms)return toast('Seleziona il rinforzo.');
+   vaultComplete(a,ms,p.base+boost);return;
+  }
+ }
+ if(expr&&expr!=='!'&&!(a.bc==='Durins_Folk'&&p.phase==='special')){
+  const r=resolve(a,expr),models=Array.from({length:r.n},(_,i)=>r.choices[picks[i]]);
+  const possible=r.choices.some(v=>v.known&&!legal(a,[v.model])&&!compositionError(a,[recruitUnit(v)]));
+  if(!possible){/* Preserve paid-result recovery and manual fallback. */}
+  else{
+   if(models.some(v=>!v||!v.known))return toast('Seleziona tutti i rinforzi.');
+   const error=legal(a,models.map(v=>v.model));if(error)return toast(error);
+   const units=models.map(recruitUnit),violation=compositionError(a,units);if(violation)return toast('Limite superato: '+violation);
+   let heroes=[];
+   if(a.bc==='Wanderers_in_the_Wild')for(let i=0;i<units.length;i++){const path=o.querySelector('#bcInlinePath'+i)?.value;if(!D.paths[path])return toast('Scegli tutti i Path.');let h=Object.assign(newH(),units[i]);h.g=Object.assign(mk(HS),units[i].g);h.mfw=[1,1,1];BCAdvancement.applyInitialPath(h,path);heroes.push(h)}
+   if(!persist(a,()=>{a.infl=balance(a)-p.base-boost;a.t=heroes.length?a.t:a.t.concat(units);a.h=a.h.concat(heroes);a.tDirty=true;a.recruitment=null;return true}))return;
+   close();render();infoBox(['Rinforzi reclutati!',...models.map(v=>v.model)]);return;
+  }
+ }
+ if(!persist(a,()=>{a.infl=balance(a)-p.base-boost;a.recruitment={bc:a.bc,phase:chart(a,p.phase,final)==='!'?'special-wait':'choose',source:p.phase,final};return true}))return;
+ render();resume(a)
+ });
+}
+function resume(a){let p=state(a);if(!p)return open();if(p.phase==='choose')return choose(a);return showResult(a)}
+function recruitUnit(v){const u=newT();u.model=v.model;u.g.bw=[...new Set([...(D.bwbase[v.model]||[]),...(v.extra||[])])];while(u.g.bw.length<6)u.g.bw.push('');u.bwa=1;return u}
+function compositionError(a,units){return window.BCLegality?window.BCLegality.addition(a,units).map(v=>v.label+' '+v.n+'/'+v.max).join(', '):''}
+function choose(a){
+ let p=state(a);if(!p||p.phase!=='choose')return;
+ let expr=p.source==='direct'?window.BCRecruitmentData.special[a.bc][0]:chart(a,p.source,p.final);if(!expr)return;
+ if(a.bc==='Durins_Folk'&&p.source==='special')return vaultChoice(a,p,expr);
+ let result=resolve(a,expr);
+ let slots=result.n;
+ const direct=p.source==='direct';
+ let options='<option value="">Scegli profilo</option>'+result.choices.map((v,i)=>'<option value="'+i+'"'+(!v.known?' disabled':'')+'>'+esc((v.label||v.model)+(!v.known?' — profilo non disponibile':''))+'</option>').join('');
+ let html=header(a,'Aggiungi rinforzi')+'<div class="bc-rec-result"><small>Risultato confermato · D6 '+p.final+'</small><strong>'+esc(direct?expr:outcome(a,p.source,p.final))+'</strong></div>'+(direct?'':resultTable(a,p.source,null,p.final,true))+'<div class="bc-rec-picks">'+Array.from({length:slots},(_,i)=>'<label>Rinforzo '+(i+1)+'</label><select id="bcRecruitPick'+i+'">'+options+'</select>'+(a.bc==='Wanderers_in_the_Wild'?'<label>Path</label><select id="bcRecruitPath'+i+'"><option value="">Scegli Path</option>'+Object.keys(D.paths).map(k=>'<option>'+esc(k)+'</option>').join('')+'</select>':'')).join('')+'</div><p class="bc-rec-note">I limiti della compagnia vengono verificati alla conferma.</p><section class="bc-advance-footer">'+btn('close','Più tardi')+btn('ok','Aggiungi',true)+'</section><div class="bc-rec-secondary">';
+ if(!direct&&p.final>(p.source==='main'?2:1))html+=btn('lower','Valuta risultato inferiore (solo se non consentito)');
+ html+=btn('manual','Gestione manuale del risultato')+'</div>';
+ modal(html,(action,o)=>{
+ if(S!==a||state(a)!==p||!available(a))return;
+ if(action==='lower'&&!direct){if(result.n===1&&result.choices.some(v=>v.known&&!legal(a,[v.model])&&!compositionError(a,[recruitUnit(v)]))){toast('Il risultato contiene un rinforzo disponibile.');return}let next=p.final-1;if(next<(p.source==='main'?2:1))return;if(!persist(a,()=>{a.recruitment={...p,final:next};return true}))return;choose(a);return}
+ if(action==='manual'){close();confirmBox('Chiudere il reclutamento già pagato e gestire manualmente i rinforzi?',()=>{if(S!==a||state(a)!==p)return;if(persist(a,()=>{a.recruitment=null;return true})){close();render()}});return}
+ if(action!=='ok')return;
+ let picks=Array.from({length:slots},(_,i)=>o.querySelector('#bcRecruitPick'+i).value);
+ if(picks.some(v=>v==='')){toast('Seleziona tutti i rinforzi.');return}
+ let models=picks.map(v=>result.choices[+v]);if(models.some(v=>!v||!v.known))return;
+ let error=legal(a,models.map(v=>v.model));if(error){toast(error);return}
+ let units=models.map(recruitUnit);const violation=compositionError(a,units);if(violation){toast('Limite superato: '+violation);return}
+ let heroes=[];
+ if(a.bc==='Wanderers_in_the_Wild'){
+ for(let i=0;i<units.length;i++){let path=o.querySelector('#bcRecruitPath'+i).value;if(!D.paths[path]){toast('Scegli tutti i Path.');return}let h=Object.assign(newH(),units[i]);h.g=Object.assign(mk(HS),units[i].g);h.mfw=[1,1,1];BCAdvancement.applyInitialPath(h,path);heroes.push(h)}
+ }
+ if(!persist(a,()=>{a.t=heroes.length?a.t:a.t.concat(units);a.h=a.h.concat(heroes);a.tDirty=true;a.recruitment=null;return true}))return;
+ close();render();infoBox(['Rinforzi reclutati!',...models.map(v=>v.model)])
+ })
+}
+function vaultOptions(a,expr){
+ const counts=vaultCounts(a),pair=expr==='Vault Warden Team',b=D.bcs.find(x=>x.id===a.bc);
+ let options=pair?[vaultModels]:resolve(a,expr).choices.filter(v=>v.known).map(v=>[v.model]);
+ if(pair&&count(a)+2>maxSlots(a))options=[['Khazâd Guard'],['Iron Guard']];
+ if(pair&&legal(a,vaultModels)&&count(a)+2<=maxSlots(a))options=[['Iron Guard'],['Khazâd Guard']];
+ if(counts[0]!==counts[1])options.push([vaultModels[counts[0]<counts[1]?0:1]]);
+ options=options.filter(ms=>ms.every(m=>D.profiles[m]&&b.models.includes(m))&&!legal(a,ms)&&!compositionError(a,ms.map(model=>recruitUnit({model}))));
+ return options;
+}
+function vaultUnits(a,ms){
+ const existing=a.h.concat(a.t),missing=ms.length===1&&vaultModels.includes(ms[0]);
+ const partner=missing?existing.find(u=>u.model===vaultModels.find(m=>m!==ms[0])&&u.vaultTeam&&!existing.some(v=>v.model===ms[0]&&v.vaultTeam===u.vaultTeam)):null;
+ const id=ms.length===2?('vault-'+Date.now()+'-'+Math.random().toString(36).slice(2,9)):partner?.vaultTeam;
+ const units=ms.map(model=>{const u=newT();u.model=model;u.g.bw=(D.bwbase[model]||[]).slice();while(u.g.bw.length<6)u.g.bw.push('');u.bwa=1;if(id)u.vaultTeam=id;return u});
+ return units;
+}
+function vaultComplete(a,ms,cost=0){
+ if(!ms||balance(a)<cost||legal(a,ms))return false;
+ const units=vaultUnits(a,ms);if(compositionError(a,units))return false;
+ if(!persist(a,()=>{a.infl=balance(a)-cost;a.t=a.t.concat(units);a.tDirty=true;a.recruitment=null;return true}))return false;
+ close();render();infoBox(['Rinforzi reclutati!',...ms]);return true;
+}
+function vaultChoice(a,p,expr){
+ const counts=vaultCounts(a),options=vaultOptions(a,expr);
+ if(options.length===1){vaultComplete(a,options[0]);return}
+ let h=header(a,'Special Chart · Durin’s Folk')+'<div class="bc-rec-result"><small>Risultato confermato · D6 '+p.final+'</small><strong>'+esc(expr)+'</strong></div>'+resultTable(a,'special',null,p.final,true)+'<p class="bc-rec-note">Vault Warden Team: 2 modelli, 25 punti. Iron Shield Bearer '+counts[0]+'/2 · Foe Spear Wielder '+counts[1]+'/2.</p>'+options.map((ms,i)=>btn('pick'+i,ms.join(' + '),true)).join('')+btn('close','Più tardi')+btn('manual','Gestione manuale');
+ modal(h,(action)=>{if(S!==a||state(a)!==p||!available(a))return;
+ if(action==='manual'){close();confirmBox('Chiudere il risultato già pagato?',()=>{if(S===a&&state(a)===p&&persist(a,()=>{a.recruitment=null;return true}))render()});return}
+ const ms=options[Number(action.slice(4))];if(!action.startsWith('pick')||!ms||legal(a,ms))return;
+ vaultComplete(a,ms);
+ })
+}
+
+function open(){
+ let a=S,t=config(a);if(!t)return infoBox(['Reclutamento','Tabella non disponibile per questa compagnia.']);
+ if(!available(a))return infoBox(['Reclutamento','Completa battaglia, ferite, avanzamenti e successione prima di reclutare.']);
+ if(state(a))return resume(a);
+ if(a.recruitLocked)return infoBox(['Reclutamento','Nessun altro tiro fino alla prossima battaglia.']);
+ if(count(a)>=maxSlots(a))return infoBox(['Reclutamento','Limite della compagnia raggiunto.']);
+ if(balance(a)<t[0])return infoBox(['Reclutamento','Influenza insufficiente: servono '+t[0]+' punti.']);
+ rollDialog(a,'main')
+}
+function direct(){
+ let a=S,d=window.BCRecruitmentData.special[a.bc];
+ if(!d||!available(a)||state(a))return infoBox(['Unità speciale','Completa prima le operazioni pendenti.']);
+ let model=d[0],cost=d[1],error=legal(a,[model]);
+ if(error||balance(a)<cost)return infoBox(['Unità speciale',error||'Influenza insufficiente: servono '+cost+' punti.']);
+ let b=D.bcs.find(x=>x.id===a.bc);
+ const options=b.models.filter(v=>match(v,model)&&D.profiles[v]);
+ if(!options.length)return infoBox(['Unità speciale',model+' · '+cost+' influenza. Profilo non ancora verificato nel database. Nessun punto speso.']);
+ modal(header(a,'Acquista '+model)+'<p>Costo: '+cost+' influenza</p><label>Profilo ed equipaggiamento</label><select id="bcDirectProfile">'+options.map(v=>'<option value="'+esc(v)+'">'+esc(v)+'</option>').join('')+'</select><section class="bc-advance-footer">'+btn('close','Annulla')+btn('ok','Conferma acquisto',true)+'</section>',(action,o)=>{
+ if(action!=='ok'||S!==a||!available(a)||state(a)||balance(a)<cost)return;
+ let picked=o.querySelector('#bcDirectProfile').value;
+ if(!options.includes(picked)||legal(a,[picked]))return toast('Profilo non disponibile o limite raggiunto.');
+ let u=newT();u.model=picked;u.g.bw=(D.bwbase[picked]||[]).slice();while(u.g.bw.length<6)u.g.bw.push('');u.bwa=1;
+ const violation=compositionError(a,[u]);if(violation)return toast('Limite superato: '+violation);
+ if(persist(a,()=>{a.infl=balance(a)-cost;a.t=a.t.concat(u);a.tDirty=true;return true})){close();render();infoBox(['Unità speciale reclutata',picked])}
+ })
+}
+function html(a,tile=false){if(a.customCompanyDraft===true)return '';if((window.__tutOpen&&window.__tutChapter!=='recruitment')||!config(a))return '';let d=window.BCRecruitmentData.special[a.bc];return (tile?'<section class="tile ts bc-summary-tile"><small>Reclutamento</small><div class="n">'+count(a)+'/'+maxSlots(a)+'</div><em>'+config(a)[0]+' influenza · Posti occupati</em>':'<section class="card bc-command-card"><h3>Reclutamento</h3><p>Costo: '+config(a)[0]+' influenza · Posti: '+count(a)+'/'+maxSlots(a)+'</p>')+'<button class="btn pri" data-bc-recruit="1">'+(state(a)?'Completa reclutamento':a.recruitLocked?'Reclutamento sospeso':'Recluta rinforzi')+'</button>'+(d&&!state(a)?'<button class="btn" data-bc-recruit="direct">'+esc(d[0])+' · '+d[1]+' influenza</button>':'')+'</section>'}
+document.addEventListener('click',e=>{let b=e.target.closest&&e.target.closest('[data-bc-recruit]');if(!b)return;e.stopImmediatePropagation();e.preventDefault();if(window.__tutChapter==='recruitment'&&(window.BCTutorialCurrentStep?.()?.task!=='recOpen'||b.dataset.bcRecruit!=='1'))return;if(b.dataset.bcRecruit==='direct')direct();else open()},true);
+window.BCRecruitment=Object.freeze({html,open,pending:a=>!!state(a),legal,resolve,chart,count,outcome,resultTable,costFor,resultOptions,resultSummary});
+})();

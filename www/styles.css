@@ -60,6 +60,10 @@ textarea.scroll{line-height:24px;background:repeating-linear-gradient(transparen
 .xpb span{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;z-index:1;font-size:12px;font-weight:700;color:#fff;text-shadow:0 1px 2px #000a}
 .xpc{display:flex;gap:4px}.xpc .btn{width:32px;height:32px;padding:0;border-radius:50%;font-size:18px;line-height:1}
 .dr{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px}.skip{display:flex;align-items:center;gap:6px;margin:0;font-size:12px;text-transform:none;letter-spacing:0;color:var(--tx);cursor:pointer}.skip input{width:auto}
+/* Automatic absence notice: only visible when the character must miss a match. */
+.bc-skip-notice{display:block;width:100%;box-sizing:border-box;margin-top:12px;padding:12px 10px;border:1px solid #a13228;border-radius:10px;background:#a13228;color:#fff;text-align:center;font-size:14px;font-weight:800;line-height:1.35;overflow-wrap:anywhere}
+.card.miss:has(.bc-skip-notice){opacity:1}
+.bc-vault-team-label{display:block;width:100%;box-sizing:border-box;margin:6px 0 10px;padding:7px 10px;border:1px solid var(--ac);border-radius:8px;color:var(--ac);background:var(--bg);text-align:center;font-size:13px;font-weight:800}
 .injs{margin-top:8px;padding:6px 8px;border-radius:8px;background:var(--bg);border:1px dashed var(--bd)}.injs small{display:block;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:var(--mu);margin-bottom:3px}.injs em{font-size:12px;color:var(--mu)}.injs .chips{margin:0}
 .pop{max-height:75vh;overflow:auto}.pop label.btn{display:block;margin:0;font-size:inherit;color:var(--tx);text-transform:none;letter-spacing:0;cursor:pointer;text-align:left}.pop .pc .btn{width:100%}.toast{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:99;background:#0d1620;color:#fff;padding:10px 16px;border-radius:999px;font-size:13px;box-shadow:0 6px 20px #0006;max-width:90vw;text-align:center}
 .tile{padding:7px 6px}.tile small{font-size:11px}
