@@ -159,6 +159,45 @@ function updateRosterXP(el,k,i,u,previous){
 
 /* BATTLE EXPERIENCE OPTIMIZATION */
 
+// MVP is a single battle-wide XP flag, shared by heroes and troops.
+function battleMvpHolders(state,except){
+    return [...state.h,...state.t].filter(u=>u!==except&&u.bx?.[3]);
+}
+function eligibleBattleMvp(state,u){
+    return [...state.h,...state.t].includes(u)&&!!(u.model||u.name)&&!u.miss;
+}
+function applyBattleMvp(state,u,checked){
+    if(!eligibleBattleMvp(state,u))return false;
+    if(checked)battleMvpHolders(state,u).forEach(other=>{other.bx[3]=false});
+    u.bx=u.bx||[false,false,false,false];
+    u.bx[3]=!!checked;
+    return true;
+}
+function handleBattleMvp(el,k,i,u){
+    const state=S,checked=el.checked,previous=!!u.bx?.[3];
+    if(!eligibleBattleMvp(state,u)){el.checked=previous;return;}
+    const owners=checked?battleMvpHolders(state,u):[];
+    if(owners.length){
+        // Keep both the visible checkbox and saved state unchanged until confirmation.
+        el.checked=previous;
+        const names=owners.map(x=>x.name||x.model||'Personaggio').join(', ');
+        const next=u.name||u.model||'Personaggio';
+        confirmBox('MVP già assegnato a '+names+'. Vuoi riassegnarlo a '+next+'? Confermando, l’MVP e il relativo +1 XP verranno rimossi da chi lo possiede ora.',function(){
+            if(S!==state||!eligibleBattleMvp(state,u))return;
+            const current=battleMvpHolders(state,u);
+            if(current.length!==owners.length||current.some(x=>!owners.includes(x))){
+                infoBox(['Assegnazione MVP cambiata. Seleziona nuovamente il personaggio.']);return;
+            }
+            if(!applyBattleMvp(state,u,true))return;
+            const y=scrollY;render();scrollTo(0,y);
+        });
+        return;
+    }
+    if(!applyBattleMvp(state,u,checked)){el.checked=previous;return;}
+    if(updateBattleExperience(el,k,i,u))return;
+    const y=scrollY;render();scrollTo(0,y);
+}
+
 function updateBattleExperience(el,k,i,u){
 
     if(tab!=='bat'||window.__tutOpen||mo)return false;
@@ -232,6 +271,7 @@ document.addEventListener('change',e=>{const el=e.target,p=el.dataset.p;
     const u=(k==='h'?S.h:S.t)[+i];
 
     if(!u)return;
+    if(+j===3){handleBattleMvp(el,k,i,u);return;}
 
     u.bx=u.bx||[false,false,false,false];
     u.bx[+j]=el.checked;
@@ -503,7 +543,7 @@ if(kb){
     return;
 }
 
- if(e.target.id==='endb'){confirmBox('Attenzione: i contatori saranno ripristinati e 1xp sarà assegnato a ogni partecipante. Gli xp aggiuntivi saranno calcolati e assegnati in base alle caselle fleggate. Confermare il punteggio di '+((S.sc||[0,0])[0]||0)+' - '+((S.sc||[0,0])[1]||0)+'?',function(){var part=S.h.concat(S.t).filter(function(u){return (u.model||u.name)&&!u.miss});if(!part.some(function(u){return u.bx&&u.bx[3]})){infoBox(["Attenzione scegliere l'MVP prima di concludere la battaglia"]);return}endBattle()});return}
+ if(e.target.id==='endb'){confirmBox('Attenzione: i contatori saranno ripristinati e 1xp sarà assegnato a ogni partecipante. Gli xp aggiuntivi saranno calcolati e assegnati in base alle caselle fleggate. Confermare il punteggio di '+((S.sc||[0,0])[0]||0)+' - '+((S.sc||[0,0])[1]||0)+'?',function(){var part=S.h.concat(S.t).filter(function(u){return (u.model||u.name)&&!u.miss});if(!part.some(function(u){return u.bx&&u.bx[3]})){infoBox(["Attenzione scegliere l'MVP prima di concludere la battaglia"]);return}if(battleMvpHolders(S).length!==1){infoBox(['MVP già assegnato a più personaggi.','Seleziona un solo MVP prima di concludere la battaglia.']);return}endBattle()});return}
  if(e.target.id==='afix'){if(S.customCompanyDraft!==true)return;if(pend!=='fix'){pend='fix';render();setTimeout(()=>{if(pend==='fix'){pend='';render()}},3000);return}pend='';const n=audit(S).map(i=>i.clear()).length;render();toast(`Rimosse ${n} voci non valide`);return}
  if(e.target.closest&&e.target.closest('#mbb')){mb=!mb;render();return}
  if(e.target.closest&&e.target.closest('#mcb')){mc=!mc;render();return}
