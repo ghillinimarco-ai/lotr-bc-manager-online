@@ -17,6 +17,8 @@ il numero di esecuzione del workflow Build APK.
 
 ## [Unreleased]
 
+- Center standalone dialog actions and troop advancement confirmation buttons, including stat-improvement and promotion choices. Preserve full-width actions, close controls and long-label readability.
+
 - Center operational modal field pairs and action rows, including the scenario D6 inputs, while preserving readable labels, existing lists and tutorial controls. Enforce a single battle-wide MVP across heroes and troops, with named confirmation before reassignment, unchanged state on cancellation, and a closing guard for legacy duplicate flags. Two regression checks.
 
 - Keep tutorial spotlights and mascot placement steady while advancement shields and injury crosses pulse. Use the maximum unanimated layout size scaled to 114% around the current center, preserving true scrolling, resize and layout changes. Add a regression check.
