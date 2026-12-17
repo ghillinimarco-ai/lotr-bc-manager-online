@@ -1205,3 +1205,22 @@ La decisione GO resta da registrare. Confermare disponibilità del backup armate
 - [Build PWA #202](https://github.com/ghillinimarco-ai/lotr-bc-manager2/actions/runs/49645297259)
 - [Deploy PWA Test #69](https://github.com/ghillinimarco-ai/lotr-bc-manager2-pwa-test/actions/runs/49645698272)
 - [Build APK #104](https://github.com/ghillinimarco-ai/lotr-bc-manager2/actions/runs/49646430874)
+
+## Step 22–24 — Accettazione finale del 17 dicembre 2026
+
+| Verifica | Esito |
+| --- | --- |
+| Step 22: 12 sezioni PWA | 327/327 confermati dall'utente |
+| Build APK #107 — 1.0.107 | PASS |
+| Suite automatica | 318/318, nessun fallimento |
+| Audit npm completo e produzione | 0 vulnerabilità rilevate |
+| Firma, identità, versione, integrità | PASS nei log CI |
+| Step 23.4: aggiornamento Android | 8/8 confermati, nessuna perdita di dati |
+| Step 23.5: collaudo funzionale Android | 40/40 confermati dall'utente |
+| Publish Stable Release | SKIPPED, candidata su branch di sviluppo |
+
+Commit applicativo verificato: `19f606d05f9817cefcbcdacf4a4da2a633c65281`.
+Evidenza CI: [Build APK #107](https://github.com/ghillinimarco-ai/lotr-bc-manager2/actions/runs/50039114157).
+I controlli manuali sono dichiarati superati dal collaudatore; la suite automatica è verificata dai log GitHub Actions. I conteggi non rappresentano test necessariamente indipendenti né garantiscono copertura esaustiva.
+
+La documentazione dello Step 24 non modifica l'applicazione. Prima della release verificare che la differenza dal commit candidato sia limitata alla documentazione; dopo il merge verificare nuovamente entrambi i workflow di produzione, il numero di versione effettivo, la firma e il checksum dell'APK, l'aggiornamento della PWA e un collaudo essenziale sul prodotto distribuito. Non dichiarare pubblicata la release fino al successo dei controlli.
