@@ -17,6 +17,8 @@ il numero di esecuzione del workflow Build APK.
 
 ## [Unreleased]
 
+- Keep the illustrated Tutorial launch button in its original full color even when inactive. Preserve the existing muted treatment and selected-state styling on all four page tabs.
+
 - Add a guided army rename step to chapter one in both standalone and full tutorials, immediately after faction selection. Use the actual army name field and normal change event, support Enter to commit, reject blank values during the task and advance only after a changed name. Include the demonstration army name in rewind checkpoints; leave real companies untouched. Bump chapter one to revision 8 only.
 
 - Apply the overview navigation artwork's existing muted saturation and brightness to every inactive illustrated navigation button. Restore original colors for the selected page and while the tutorial chapter picker is open. Retain the selected outline and warning indicator.
