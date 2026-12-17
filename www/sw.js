@@ -69,6 +69,7 @@ const SHELL=[
     'js/battle.js',
     'js/render.js',
     'js/app.js',
+    'js/ring-inscription.js',
     'js/company-init.js',
     'js/roster-extensions.js',
     'js/battle-extensions.js',
