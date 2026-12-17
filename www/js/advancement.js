@@ -580,7 +580,7 @@
             const preview=troopPromotionPreview(unit,option);
             if(window.BCLegality){const violations=window.BCLegality.replacement(S,unit,preview);if(violations.length){infoBox(['Promozione non consentita',...violations.map(v=>v.label+' '+v.n+'/'+v.max)]);return false}}
             const {bw:base,aw:additional}=preview.g;
-            const oldModel=unit.model;
+            const oldModel=window.BCLegality?.profileLabel?.(S,unit)||unit.model;
             const ok=finishTroop(unit, function () {
             unit.model = option.model;
 
@@ -592,7 +592,7 @@
             unit.bwa = 1;
             delete unit.bt;
         });
-        if(ok&&window.BCHistory){const old=S.campaignEvents;BCHistory.record(S,'promotion',[unit],oldModel+' → '+unit.model);if(!save()){S.campaignEvents=old;toast('Evento promozione non salvato.')}}
+        if(ok&&window.BCHistory){const old=S.campaignEvents;BCHistory.record(S,'promotion',[unit],oldModel+' → '+(window.BCLegality?.profileLabel?.(S,unit)||unit.model));if(!save()){S.campaignEvents=old;toast('Evento promozione non salvato.')}}
         return ok;
     }
 
@@ -691,12 +691,9 @@
                 }
 
                 options.forEach(function (option, index) {
-                    const label = option.model +
-                        (
-                            option.granted.length
-                                ? ' + ' + option.granted.join(', ')
-                                : ''
-                        );
+                    const configured=window.BCLegality?.profileLabel?.(S,{model:option.model,g:{bw:option.base,aw:[]}})||option.model;
+                    const label = configured!==option.model?configured:option.model+
+                        (option.granted.length?' + '+option.granted.join(', '):'');
 
                     html += '<section class="bc-troop-option">' +
                         button('promotion:' + index, label, true) +
