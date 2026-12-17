@@ -1,5 +1,5 @@
 
-# LOTR Battle Company Roster — Changelog
+# LOTR Battle Company Manager — Changelog
 
 Tutte le modifiche significative al progetto
 LOTR Battle Company Roster saranno documentate
@@ -230,6 +230,14 @@ il numero di esecuzione del workflow Build APK.
 - Build APK #104 (1.0.104): superata; 270/270 test automatici, audit npm completo e produzione con 0 vulnerabilità rilevate, firma permanente, identità, versione e checksum verificati.
 - Step 21: 24/24 controlli Android confermati dall'utente.
 - Step 22: consolidamento documentale e preparazione del merge. GO e pubblicazione su main non ancora autorizzati.
+
+- Candidata definitiva del 17 dicembre 2026: commit applicativo `19f606d05f9817cefcbcdacf4a4da2a633c65281`.
+- [Build APK #107](https://github.com/ghillinimarco-ai/lotr-bc-manager2/actions/runs/50039114157): PASS; Version Code 107, Version Name 1.0.107; 318/318 test automatici, audit npm completo e produzione senza vulnerabilità rilevate, firma permanente, Application ID e checksum verificati. Pubblicazione stabile SKIPPED, come previsto sul branch di sviluppo.
+- Step 22: 327/327 controlli di accettazione PWA in 12 sezioni confermati dall'utente, con successiva correzione grafica circoscritta del pulsante Tutorial verificata prima dell'APK.
+- Step 23.4: 8/8 controlli di installazione e aggiornamento Android confermati dall'utente, senza perdita di dati.
+- Step 23.5: 40/40 controlli funzionali Android confermati dall'utente.
+- Step 24: candidata approvata; documentazione pre-release consolidata. Nessun cambiamento a codice applicativo, dipendenze, firma o workflow di compilazione.
+- Pubblicazione stabile (Step 25) ancora da autorizzare ed eseguire. Il tag vN e la versione Android 1.0.N saranno registrati con il numero effettivo del workflow Build APK di produzione. La PWA di produzione sarà identificata dal commit effettivamente distribuito.
 
 ### Known limitations
 
@@ -1202,10 +1210,11 @@ Version Name:
 
 ---
 
-Ultimo aggiornamento: 5 dicembre 2026.
+Ultimo aggiornamento: 17 dicembre 2026.
 
-La versione consolidata del refactoring è stata
-pubblicata come Stable Release v97 (1.0.97).
+La prima versione consolidata del refactoring è stata
+pubblicata come Stable Release v97 (1.0.97), seguita dalla correzione v99 (1.0.99).
+La candidata 1.0.107 è collaudata; non è ancora una release stabile.
 
 Il branch main rappresenta la configurazione
 ufficiale di produzione.
