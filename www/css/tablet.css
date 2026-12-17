@@ -1562,10 +1562,10 @@ main#app > .bc-roster-grid > .card.add:focus-visible{outline:2px solid #ffdc80;o
  background-image:var(--bc-nav-art);background-position:center;
  background-repeat:no-repeat;background-size:100% 100%;
 }
-/* Keep the same muted artwork treatment on every inactive navigation entry. */
-#bcAppHeader #nav>button:is([data-tab="sum"],#gcbtn,[data-tab="bat"],[data-tab="hist"],#tutPanoramaBtn.bc-tutorial-art-ready):not(.on)::before{filter:saturate(.32) brightness(.98)}
-#bcAppHeader #nav>button:is([data-tab="sum"],#gcbtn,[data-tab="bat"],[data-tab="hist"],#tutPanoramaBtn.bc-tutorial-art-ready).on::before{filter:none}
-body:has(#bcTutorialMenu) #bcAppHeader #nav>button#tutPanoramaBtn.bc-tutorial-art-ready::before{filter:none}
+/* Mute inactive page tabs; Tutorial is a launch action and always stays in full color. */
+#bcAppHeader #nav>button:is([data-tab="sum"],#gcbtn,[data-tab="bat"],[data-tab="hist"]):not(.on)::before{filter:saturate(.32) brightness(.98)}
+#bcAppHeader #nav>button:is([data-tab="sum"],#gcbtn,[data-tab="bat"],[data-tab="hist"]).on::before{filter:none}
+#bcAppHeader #nav>button#tutPanoramaBtn.bc-tutorial-art-ready::before{filter:none}
 #bcAppHeader #nav>button:is([data-tab="sum"],#gcbtn,[data-tab="bat"],[data-tab="hist"],#tutPanoramaBtn.bc-tutorial-art-ready)>i{display:none!important}
 #bcAppHeader #nav>button:is([data-tab="sum"],#gcbtn,[data-tab="bat"],[data-tab="hist"],#tutPanoramaBtn.bc-tutorial-art-ready)>span:not(.bat-lupo){
  position:absolute!important;inset:auto!important;width:1px!important;height:1px!important;min-height:0!important;
