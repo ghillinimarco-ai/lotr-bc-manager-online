@@ -854,5 +854,15 @@ test('Mounted display names never replace canonical saved profile IDs',()=>{
  assert.ok(battle.includes('type:bcProfileLabel(u)'));assert.ok(pdf.includes('chip(bcProfileLabel(u)'));
  assert.ok(adv.includes('hero.g[key] = values;'));assert.ok(adv.includes('unit.model = option.model;'));
 });
+test('Illustrated navigation uses the same inactive filter and full-color selected state',()=>{
+ const css=fs.readFileSync('www/css/tablet.css','utf8'),nav=fs.readFileSync('www/js/navigation.js','utf8'),menu=fs.readFileSync('www/js/tutorial-menu.js','utf8');
+ const selector="#bcAppHeader #nav>button:is([data-tab=\"sum\"],#gcbtn,[data-tab=\"bat\"],[data-tab=\"hist\"],#tutPanoramaBtn.bc-tutorial-art-ready)";
+ assert.ok(css.includes(selector+':not(.on)::before{filter:saturate(.32) brightness(.98)}'));
+ assert.ok(css.includes(selector+'.on::before{filter:none}'));
+ assert.ok(css.includes("body:has(#bcTutorialMenu) #bcAppHeader #nav>button#tutPanoramaBtn.bc-tutorial-art-ready::before{filter:none}"));
+ assert.ok(!css.includes("#bcAppHeader #nav>button[data-tab=\"sum\"]:not(.on)::before{filter:saturate(.32) brightness(.98)}"));
+ assert.ok(nav.includes("gc.classList.toggle('on',!!on)"));
+ assert.ok(menu.includes("root.id='bcTutorialMenu'")&&menu.includes('overlay.remove()'));
+});
 console.log('RULE TESTS: '+passed+' passed, '+failed+' failed');
 if(failed)process.exitCode=1;
