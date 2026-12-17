@@ -2,7 +2,7 @@
 # LOTR Battle Company Manager — Changelog
 
 Tutte le modifiche significative al progetto
-LOTR Battle Company Roster saranno documentate
+LOTR Battle Company Manager saranno documentate
 in questo file.
 
 Il changelog è organizzato per versioni
@@ -16,6 +16,36 @@ il numero di esecuzione del workflow Build APK.
 
 
 ## [Unreleased]
+
+Nessuna modifica in attesa di pubblicazione.
+
+---
+
+## [v108 - 1.0.108] - 2026-12-17
+
+Release stabile di Battle Company Manager.
+
+- Version Code: 108
+- Version Name: 1.0.108
+- Commit di produzione: `13744d9e3722861dbf977ef11be00b19d22cf40e`
+- Commit applicativo della candidata collaudata: `19f606d05f9817cefcbcdacf4a4da2a633c65281`
+- [Release v108](https://github.com/ghillinimarco-ai/lotr-bc-manager2/releases/tag/v108)
+- [Build APK #108](https://github.com/ghillinimarco-ai/lotr-bc-manager2/actions/runs/50046525941)
+- [Deploy PWA #264](https://github.com/ghillinimarco-ai/lotr-bc-manager2/actions/runs/50046525972)
+- [Pull Request #11](https://github.com/ghillinimarco-ai/lotr-bc-manager2/pull/11)
+- Stato: pubblicata e approvata in produzione il 17 dicembre 2026.
+
+### Riepilogo
+
+- Automazione delle campagne, ferite, successione, avanzamenti, reclutamento, influenza e oro.
+- Ricostruzione delle compagnie già avviate, protezione dei parametri dopo la conferma, configurazioni di cavalleria e Wanderers.
+- Scenari personalizzati, archivio, criteri di punteggio, import/export e storico.
+- Tutorial in sette capitoli con ambiente isolato e navigazione Avanti/Indietro/Esci.
+- Interfaccia fantasy adattiva, pulsanti illustrati, Tutorial sempre a colori, popup e animazioni.
+- Persistenza locale, backup JSON e PDF, aggiornamenti PWA, APK con firma permanente.
+
+### Dettaglio delle modifiche
+
 
 - Keep the illustrated Tutorial launch button in its original full color even when inactive. Preserve the existing muted treatment and selected-state styling on all four page tabs.
 
@@ -229,7 +259,7 @@ il numero di esecuzione del workflow Build APK.
 - Step 20: 16/16 controlli funzionali confermati dall'utente.
 - Build APK #104 (1.0.104): superata; 270/270 test automatici, audit npm completo e produzione con 0 vulnerabilità rilevate, firma permanente, identità, versione e checksum verificati.
 - Step 21: 24/24 controlli Android confermati dall'utente.
-- Step 22: consolidamento documentale e preparazione del merge. GO e pubblicazione su main non ancora autorizzati.
+- La precedente candidata del 15 dicembre rimase sul branch di sviluppo fino al completamento dei collaudi e all'autorizzazione del 17 dicembre.
 
 - Candidata definitiva del 17 dicembre 2026: commit applicativo `19f606d05f9817cefcbcdacf4a4da2a633c65281`.
 - [Build APK #107](https://github.com/ghillinimarco-ai/lotr-bc-manager2/actions/runs/50039114157): PASS; Version Code 107, Version Name 1.0.107; 318/318 test automatici, audit npm completo e produzione senza vulnerabilità rilevate, firma permanente, Application ID e checksum verificati. Pubblicazione stabile SKIPPED, come previsto sul branch di sviluppo.
@@ -237,7 +267,11 @@ il numero di esecuzione del workflow Build APK.
 - Step 23.4: 8/8 controlli di installazione e aggiornamento Android confermati dall'utente, senza perdita di dati.
 - Step 23.5: 40/40 controlli funzionali Android confermati dall'utente.
 - Step 24: candidata approvata; documentazione pre-release consolidata. Nessun cambiamento a codice applicativo, dipendenze, firma o workflow di compilazione.
-- Pubblicazione stabile (Step 25) ancora da autorizzare ed eseguire. Il tag vN e la versione Android 1.0.N saranno registrati con il numero effettivo del workflow Build APK di produzione. La PWA di produzione sarà identificata dal commit effettivamente distribuito.
+- Step 25.1–25.2: GO esplicito dell'utente; PR #11 integrata su main, commit `13744d9e3722861dbf977ef11be00b19d22cf40e`, codice applicativo invariato.
+- Step 25.3: Build APK #108 e Publish Stable Release riusciti; Version Code 108, Version Name 1.0.108, certificato permanente, Application ID e checksum SHA-256 verificati nei log; audit npm senza vulnerabilità rilevate.
+- Step 25.4: Deploy PWA #264 riuscito; service worker versionato con il commit di produzione. Suite automatica 318/318 in entrambi i workflow.
+- Step 25.5: 16/16 controlli essenziali di produzione confermati dall'utente (8 Android, 8 PWA), incluso aggiornamento senza perdita di dati.
+- Step 25.6: chiusura documentale v108. Riepilogo: 391 controlli manuali (327 + 8 + 40 + 16) confermati dall'utente e 318 test automatici (709 complessivi, senza sommare le ripetizioni CI). Non è una misura di copertura esaustiva o di casi necessariamente indipendenti.
 
 ### Known limitations
 
@@ -1214,7 +1248,7 @@ Ultimo aggiornamento: 17 dicembre 2026.
 
 La prima versione consolidata del refactoring è stata
 pubblicata come Stable Release v97 (1.0.97), seguita dalla correzione v99 (1.0.99).
-La candidata 1.0.107 è collaudata; non è ancora una release stabile.
+La release stabile v108 (1.0.108) è stata pubblicata e approvata in produzione il 17 dicembre 2026.
 
 Il branch main rappresenta la configurazione
 ufficiale di produzione.
