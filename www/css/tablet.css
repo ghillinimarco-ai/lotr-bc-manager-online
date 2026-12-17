@@ -1009,6 +1009,30 @@
 :is(.mdl:not(:where(#bcTutorialMenu,#tutOverlay,.tut-ov,.tut-scene,.tut-pop-scene)),.bc-pwa-dialog) > .mb > div:has(>.btn)>.btn{flex:1 1 105px}
 #bcHeroAdvanceModal .bc-hero-roll + p > .btn.pri,#bcTroopModal .mb > p > .btn.pri{min-height:48px}
 
+/* Center operational dialog controls without altering content/list alignment.
+   Legacy .mb div is flex/end-aligned, even for nested .two field grids. */
+.mdl > .mb .two{
+ display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;
+ justify-content:center;align-items:start;min-width:0;width:100%;box-sizing:border-box;
+}
+.mdl > .mb .two > div:has(>label):has(>input,>select){
+ display:flex;flex-direction:column;justify-content:flex-start;align-items:stretch;gap:6px;min-width:0;
+}
+.mdl > .mb .two > div:has(>label):has(>input,>select)>label{margin:0;overflow-wrap:normal;word-break:normal;line-height:1.35}
+.mdl > .mb .two > div:has(>label):has(>input,>select)>:is(input,select){width:100%;min-width:0}
+.mdl > .mb .two > div:has(>input[type=number])>label,
+.mdl > .mb .two > div > input[type=number]{text-align:center}
+#advMdl > .mb .bc-dialog-dice-pair{max-width:320px;margin:12px auto 0;gap:clamp(8px,2vw,18px)}
+#advMdl > .mb .bc-dialog-dice-pair > div > label{text-align:center}
+#advMdl > .mb .bc-dialog-dice-pair > div > input{font-variant-numeric:tabular-nums}
+.mdl > .mb :is(.advrow,.bc-advance-footer,.bc-dice-actions),
+.mdl > .mb > div:has(>.btn){justify-content:center}
+.mdl > .mb > :is(input[type=number],select):not([hidden]){display:block;width:100%;margin-inline:auto}
+@media(max-width:350px){
+ #advMdl > .mb .bc-dialog-dice-pair{gap:8px}
+ #advMdl > .mb .bc-dialog-dice-pair label{font-size:11px}
+}
+
 /* Long advancement choices: dedicated searchable view, not a second roll. */
 #bcHeroAdvanceModal .bc-hero-choice-view[hidden],
 #bcHeroAdvanceModal .bc-hero-menu-category[hidden],
