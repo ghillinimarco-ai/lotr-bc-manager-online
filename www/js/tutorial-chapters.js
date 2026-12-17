@@ -6,9 +6,9 @@
   {
     "id": "company",
     "title": "Crea la tua compagnia",
-    "description": "Creazione, panoramica, rating e gerarchia",
+    "description": "Creazione, nome armata, rating e gerarchia",
     "number": 1,
-    "version": 7,
+    "version": 8,
     "ready": true
   },
   {
@@ -64,6 +64,7 @@
  company:[
   {"mode":"modal","title":"Crea la tua compagnia","body":"Benvenuto! Qui puoi fondare un'armata di prova e sperimentare senza pensieri.\nScegli pure la fazione che ti incuriosisce di più: i tuoi dati reali resteranno esattamente come sono.","dialogueId":"01.01"},
   {"mode":"spot","advance":"action","title":"Scegli una compagnia","body":"Ogni compagnia parte da una fazione. Apri il menu, scegli quella che vuoi guidare e conferma la composizione iniziale.","sel":".bcui-btn","scroll":"center","gap":12,"task":"faction","dialogAllow":".bcui-dialog button,.mdl [data-q]","dialogueId":"01.02"},
+  {"mode":"spot","advance":"action","title":"Dai un nome alla tua armata","body":"Ogni compagnia merita un nome! Tocca il campo Nome armata in alto, scegli un nome a tuo piacere e conferma con Invio o Fine sulla tastiera. Il nome verrà aggiornato automaticamente.","sel":"#aname","autoTab":"panoramica","gap":12,"task":"renameArmy","dialogAllow":null,"dialogueId":"01.NOME"},
   {"mode":"spot","advance":"next","title":"Rating totale","body":"Questo è il rating, cioè il valore complessivo della tua compagnia.\nLo vedrai cambiare ogni volta che recluti qualcuno, acquisti equipaggiamento o migliori i tuoi personaggi.","sel":".tile.big","autoTab":"panoramica","scroll":"center","gap":12,"dialogueId":"01.03"},
   {"mode":"spot","advance":"next","title":"Fondazione della compagnia","body":"Ogni compagnia ha bisogno di qualcuno che la guidi: un Leader e due Sergenti, tre personaggi diversi, ciascuno con il proprio Path.","sel":"[data-command-open=\"found\"]","autoTab":"panoramica","scroll":"center","gap":12,"dialogueId":"01.04.1"},
   {"mode":"spot","advance":"action","title":"Scegli i tuoi comandanti","body":"Tocca Scegli Leader e Sergenti iniziali, assegna i ruoli e i Path, poi conferma. Se la tua fazione ha requisiti particolari, ricordati di rispettarli.","sel":"[data-command-open=\"found\"]","autoTab":"panoramica","scroll":"center","gap":12,"task":"command","dialogAllow":"#bcCommandModal select,#bcCommandModal [data-command-action]","dialogueId":"01.04.2"},
