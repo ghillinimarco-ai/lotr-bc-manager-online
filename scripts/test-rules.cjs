@@ -765,5 +765,38 @@ test('Tutorial shield and injury cross spotlight ignores pulse scale but follows
  const plain=api.computeRects([make('.btn',80,40,100,200,1.1)],{});
  assert.equal(plain[0].width,80*1.1);
 });
+test('MVP is unique across heroes and troops and cancellation preserves the current holder',()=>{
+ const src=fs.readFileSync('www/js/app.js','utf8');
+ const start=src.indexOf('function battleMvpHolders('),end=src.indexOf('function updateBattleExperience(',start);
+ assert.ok(start>=0&&end>start);
+ let pending=null,renders=0,notices=0;
+ const hero={name:'Aldor',model:'Hero',bx:[true,false,false,false,true]},troop={name:'Doran',model:'Warrior',bx:[false,true,false,false]},other={model:'Warrior',bx:[false,false,true,false]};
+ const state={h:[hero],t:[troop,other]};
+ const api=new Function('S','confirmBox','render','scrollTo','updateBattleExperience','infoBox','scrollY',src.slice(start,end)+'return {battleMvpHolders,applyBattleMvp,handleBattleMvp};')(state,(msg,ok)=>{pending={msg,ok}},()=>renders++,noop,()=>false,()=>notices++,0);
+ const first={checked:true};api.handleBattleMvp(first,'h',0,hero);assert.equal(hero.bx[3],true);assert.equal(pending,null);
+ const transfer={checked:true};api.handleBattleMvp(transfer,'t',0,troop);
+ assert.equal(transfer.checked,false);assert.equal(hero.bx[3],true);assert.equal(troop.bx[3],false);assert.ok(pending.msg.includes('Aldor')&&pending.msg.includes('Doran'));
+ pending=null; // Cancelling the modal performs no callback.
+ assert.equal(api.battleMvpHolders(state).length,1);assert.equal(hero.bx[3],true);
+ transfer.checked=true;api.handleBattleMvp(transfer,'t',0,troop);pending.ok();
+ assert.equal(hero.bx[3],false);assert.equal(troop.bx[3],true);assert.equal(api.battleMvpHolders(state).length,1);
+ assert.equal(hero.bx[0],true);assert.equal(hero.bx[4],true);assert.equal(troop.bx[1],true);assert.equal(other.bx[2],true);
+ // Repair legacy multiple flags by explicitly confirming a new assignment.
+ hero.bx[3]=true;const third={checked:true};api.handleBattleMvp(third,'t',1,other);pending.ok();
+ assert.equal(api.battleMvpHolders(state).length,1);assert.equal(other.bx[3],true);
+ api.handleBattleMvp({checked:false},'t',1,other);assert.equal(api.battleMvpHolders(state).length,0);
+ assert.equal(api.applyBattleMvp(state,{model:'Missing',miss:true},true),false);
+ assert.ok(src.includes('if(+j===3){handleBattleMvp'));
+ assert.ok(src.includes('if(battleMvpHolders(S).length!==1)'));
+});
+test('Operational modal field pairs are centered and labels retain their associations',()=>{
+ const css=fs.readFileSync('www/css/tablet.css','utf8'),post=fs.readFileSync('www/js/post-battle.js','utf8');
+ assert.ok(css.includes('.mdl > .mb .two{'));
+ assert.ok(css.includes('grid-template-columns:repeat(2,minmax(0,1fr))'));
+ assert.ok(css.includes('flex-direction:column;justify-content:flex-start;align-items:stretch'));
+ assert.ok(css.includes('.bc-dialog-dice-pair{max-width:320px;margin:12px auto 0'));
+ assert.ok(post.includes('class="two bc-dialog-dice-pair"'));
+ assert.ok(post.includes('for="bcScenarioTable"')&&post.includes('for="bcScenarioRoll"'));
+});
 console.log('RULE TESTS: '+passed+' passed, '+failed+' failed');
 if(failed)process.exitCode=1;
