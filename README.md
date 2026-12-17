@@ -329,6 +329,17 @@ il 4 dicembre 2026.
 
 La PWA esclude MP3 e MP4 dalla cache offline; l'APK include i file musicali distribuiti con l'applicazione.
 
+### Candidata definitiva — 17 dicembre 2026
+
+- Commit applicativo: `19f606d05f9817cefcbcdacf4a4da2a633c65281`.
+- Android 1.0.107: [Build APK #107](https://github.com/ghillinimarco-ai/lotr-bc-manager2/actions/runs/50039114157), compilazione e firma verificate.
+- PWA: 327/327 controlli di accettazione confermati dall'utente (12 sezioni); ultima correzione grafica Tutorial verificata.
+- Suite automatica: 318/318; audit npm senza vulnerabilità rilevate.
+- Android: 8/8 controlli di aggiornamento senza perdita di dati e 40/40 controlli funzionali confermati dall'utente.
+- Stato: candidata approvata per la preparazione della release. La pubblicazione su main rimane subordinata allo Step 25.
+- Versionamento invariato: Version Code = numero del workflow Build APK, Version Name = 1.0.N, tag GitHub = vN. Il numero stabile effettivo viene registrato soltanto dopo la pubblicazione.
+- Compatibilità: Application ID `com.tuonome.lotrroster`, firma permanente e identificatori della persistenza invariati.
+
 ## Sviluppi futuri
 
 - Introduzione di nuove funzionalità.
