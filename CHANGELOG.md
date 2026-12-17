@@ -17,6 +17,8 @@ il numero di esecuzione del workflow Build APK.
 
 ## [Unreleased]
 
+- Redesign the offline PDF export in the approved fantasy style (faction accents, gold double borders, serif headings, portrait cards). Replace obsolete rating breakdown with total rating, influence and gold; include hierarchy, Wanderers, injuries, pending advancements and canonical mounted display labels. Embed saved portraits and logos as deduplicated, export-only JPEGs (max 480 px); use a vector silhouette when no photo is present and the actual faction emblem when available. Preserve Android and browser export, paginate long details, use standard Flate compression where supported. Add regression coverage for sample/empty/large companies, images and compression. Pending PWA and Android acceptance.
+
 - Replace the invented base-theme rune outlines with the attributed One Ring inscription in Tengwar (Ssolbergj, CC BY-SA 4.0), joined into a gold strip and curved into the original crest/background rings. Preserve rendering guards, theme switching, custom logos, SVG animation hooks, offline operation and layout. Two regression checks. Pending visual acceptance in PWA Test.
 
 ---
