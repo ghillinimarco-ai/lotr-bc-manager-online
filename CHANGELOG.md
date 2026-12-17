@@ -17,6 +17,8 @@ il numero di esecuzione del workflow Build APK.
 
 ## [Unreleased]
 
+- Center operational modal field pairs and action rows, including the scenario D6 inputs, while preserving readable labels, existing lists and tutorial controls. Enforce a single battle-wide MVP across heroes and troops, with named confirmation before reassignment, unchanged state on cancellation, and a closing guard for legacy duplicate flags. Two regression checks.
+
 - Keep tutorial spotlights and mascot placement steady while advancement shields and injury crosses pulse. Use the maximum unanimated layout size scaled to 114% around the current center, preserving true scrolling, resize and layout changes. Add a regression check.
 
 - Simplify the visible campaign diary export label and remove the source spreadsheet filename from the overview footer, retaining data version/date and JSON export behavior.
