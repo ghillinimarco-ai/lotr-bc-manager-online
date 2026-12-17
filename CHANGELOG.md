@@ -42,7 +42,7 @@ Aggiornamento stabile: iscrizione dell'Unico Anello in Tengwar, esportazione PDF
 - PWA Test #98, #99 e #100 riusciti; 25/25 controlli manuali confermati dall'utente (6 iscrizione, 14 PDF, 5 menu).
 - [Build APK #111](https://github.com/ghillinimarco-ai/lotr-bc-manager2/actions/runs/50090151976) e [Deploy PWA #265](https://github.com/ghillinimarco-ai/lotr-bc-manager2/actions/runs/50090151861): PASS; 325/325 test automatici in entrambi i workflow, stessa suite; 0 vulnerabilità rilevate dai due audit npm.
 - Version Code 111, Version Name 1.0.111, certificato permanente, Application ID e checksum SHA-256 verificati nei log; tag v111 corrispondente al commit di produzione.
-- Stato: release pubblicata e verificata tecnicamente. Il controllo manuale della versione effettivamente distribuita rimane da confermare; non viene confuso con il collaudo della candidata.
+- Stato: release pubblicata e definitivamente approvata in produzione il 17 dicembre 2026. Tutti e 5 i controlli manuali sul prodotto distribuito sono stati confermati dall'utente, distinti dai 25 controlli PWA della candidata.
 
 ---
 
