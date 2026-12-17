@@ -41,8 +41,8 @@
   make:data=>{const id='tutorial-'+uid();return {cur:id,list:[{id,name:'Armata dimostrativa',data:data?JSON.parse(JSON.stringify(data)):fresh()}]}},
   capture:()=>({DB,S,tab,pend,mo,mc,mb,op:{...OP},bx:Array.from(BX)}),
   install:demo=>{DB=demo;S=army().data;tab='sum';pend='';mo=false;mc=false;mb=false;Object.keys(OP).forEach(k=>delete OP[k]);BX.clear()},
-  checkpoint:()=>{const data=clone(S);if(data.tm?.run){data.tm.acc=tmNow();data.tm.t0=0}return {data,tab,op:{...OP},bx:Array.from(BX)}},
-  rewind:state=>{if(state.data.tm?.run)state.data.tm.t0=Date.now();army().data=S=state.data;tab=state.tab;pend='';mo=false;mc=false;mb=false;Object.keys(OP).forEach(k=>delete OP[k]);Object.assign(OP,state.op);BX.clear();state.bx.forEach(k=>BX.add(k))},
+  checkpoint:()=>{const data=clone(S);if(data.tm?.run){data.tm.acc=tmNow();data.tm.t0=0}return {data,armyName:army().name,tab,op:{...OP},bx:Array.from(BX)}},
+  rewind:state=>{if(state.data.tm?.run)state.data.tm.t0=Date.now();if(typeof state.armyName==='string')army().name=state.armyName;army().data=S=state.data;tab=state.tab;pend='';mo=false;mc=false;mb=false;Object.keys(OP).forEach(k=>delete OP[k]);Object.assign(OP,state.op);BX.clear();state.bx.forEach(k=>BX.add(k))},
   restore:old=>{DB=old.DB;S=old.S;tab=old.tab;pend=old.pend;mo=old.mo;mc=old.mc;mb=old.mb;Object.keys(OP).forEach(k=>delete OP[k]);Object.assign(OP,old.op);BX.clear();old.bx.forEach(k=>BX.add(k))}
  });
 })();
