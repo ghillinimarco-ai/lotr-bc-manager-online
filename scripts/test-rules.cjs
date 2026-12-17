@@ -974,5 +974,17 @@ test('PDF native Flate streams and export-only photo normalization',()=>{
  const code="const fs=require('node:fs'),assert=require('node:assert/strict');\n"+pdfBuild.toString()+"\n"+pdfCheck.toString()+"\nconst pdfFixture="+pdfFixture.toString()+";\nconst PDF_JPEG="+JSON.stringify(PDF_JPEG)+";\n"+pdfAsyncChecks.toString()+"\npdfAsyncChecks().catch(e=>{console.error(e);process.exitCode=1});";
  run(process.execPath,['-e',code],{cwd:process.cwd(),timeout:30000});
 });
+test('Header action menu sizes to its longest label without shrinking touch targets',()=>{
+ const css=fs.readFileSync('www/css/tablet.css','utf8');
+ const block=css.slice(css.indexOf('#bcAppHeader #ar .mn,#bcAppHeader #ar .mn36{'),css.indexOf('#bcAppHeader #nav{flex:1 1 100%;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(5px,1vw,10px)}'));
+ assert.ok(block.includes('width:max-content;max-width:min(100%,calc(100vw - 28px))'));
+ assert.ok(block.includes('min-width:0;width:auto;max-width:100%'));
+ assert.ok(block.includes('scrollbar-gutter:stable'));
+ assert.ok(block.includes('min-height:40px')&&block.includes('font:700 13px/1.35 system-ui,sans-serif'));
+ assert.ok(block.includes('white-space:normal;overflow-wrap:anywhere'));
+ assert.ok(block.includes('img.bgp{max-width:100%;object-fit:contain;contain:inline-size}'));
+ assert.ok(block.includes('.pop .hint{contain:inline-size;overflow-wrap:anywhere}'));
+ assert.ok(!block.includes('width:min(330px'));
+});
 console.log('RULE TESTS: '+passed+' passed, '+failed+' failed');
 if(failed)process.exitCode=1;
