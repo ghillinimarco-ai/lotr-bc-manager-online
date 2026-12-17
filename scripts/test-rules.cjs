@@ -893,5 +893,34 @@ test('Production tutorial sandbox restores the demonstration army name on rewind
  assert.equal(x.DB.list[0].name,'Nuovo nome');
  assert.equal(box.exit(),true);assert.equal(x.DB,real);assert.equal(real.list[0].name,'Armata reale');
 });
+test('Ring inscription uses licensed local vector artwork in all three original decorations',()=>{
+ const source=fs.readFileSync('www/js/ring-inscription.js','utf8'),window={};
+ new Function('window',source)(window);
+ const art=window.BCRingInscription;
+ for(const svg of [art.strip(),art.circle('#ffd24a',false),art.circle('#e8b53a',true)]){
+  assert.equal((svg.match(/<path /g)||[]).length,57);
+  assert.ok(svg.includes('fill-rule="evenodd"')&&svg.includes('Ssolbergj')&&svg.includes('CC BY-SA 4.0'));
+  assert.ok(!/NaN|Infinity|<text|<image|<script/.test(svg));
+ }
+ assert.ok(art.strip().includes('viewBox="0 0 852 68"'));
+ assert.ok(art.circle('#e8b53a',true).includes('stdDeviation="3"'));
+ assert.ok(company.includes("ring('#e8b53a',true)")&&company.includes("ring('#ffd24a',false)")&&company.includes('BCRingInscription.strip()'));
+ assert.ok(fs.readFileSync('www/js/storage-bootstrap.js','utf8').includes("'ring-inscription','company-init'"));
+ assert.ok(fs.readFileSync('www/sw.js','utf8').includes("'js/ring-inscription.js'"));
+});
+test('Ring inscription retains the original empty-company and custom-logo guards and animation hooks',()=>{
+ const begin=company.indexOf('function injectTeng()'),end=company.indexOf('var _r=window.render;',begin),S={bc:''};
+ assert.ok(begin>=0&&end>begin);
+ let el=null,ban={style:{},classList:{contains:k=>k==='t-on'},querySelector:()=>el,insertBefore:e=>{el=e;e.remove=()=>{el=null}}};
+ const document={querySelector:()=>ban,createElement:()=>({style:{}})};
+ const run=new Function('document','S','URI',company.slice(begin,end)+'return injectTeng;')(document,S,'data:image/svg+xml,test');
+ run();assert.equal(el.className,'tengrow');assert.equal(ban.style.paddingTop,'86px');assert.ok(el.style.cssText.includes('repeat-x center/auto 100%'));
+ const first=el;run();assert.equal(el,first);
+ S.bc='Mordor';run();assert.equal(el,null);assert.equal(ban.style.paddingTop,'');
+ assert.ok(company.includes('if(!S.bc&&!S.logo)'));
+ const fx=fs.readFileSync('www/css/effects.css','utf8'),js=fs.readFileSync('www/js/graphics-effects.js','utf8');
+ assert.ok(fx.includes('.f52teng,.f53teng{animation:f53teng 10s ease-in-out infinite alternate}'));
+ assert.ok(js.includes("document.querySelector('[class*=\"teng\"]')"));
+});
 console.log('RULE TESTS: '+passed+' passed, '+failed+' failed');
 if(failed)process.exitCode=1;
