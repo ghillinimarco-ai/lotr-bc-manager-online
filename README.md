@@ -33,7 +33,7 @@ Web App (PWA).
 - Branch di produzione: main.
 - Commit di produzione: `d504c9088c7ffbc2a1e7c0d9d0cd91f844de3d1c`.
 - [Download APK](https://github.com/ghillinimarco-ai/lotr-bc-manager2/releases/download/v111/LOTR-Roster.apk) · [Checksum SHA-256](https://github.com/ghillinimarco-ai/lotr-bc-manager2/releases/download/v111/LOTR-Roster.apk.sha256).
-- Stato: pubblicata e verificata tecnicamente; breve verifica manuale in produzione da confermare.
+- Stato: pubblicata, verificata tecnicamente e definitivamente approvata in produzione (5/5 controlli confermati dall'utente).
 - Novità: iscrizione Tengwar, PDF fantasy con fotografie e menu compatto per smartphone.
 
 Versioni precedenti: v108 (collaudata e approvata in produzione il 17 dicembre 2026), v99 (5 dicembre 2026), v97 (4 dicembre 2026).
@@ -366,7 +366,7 @@ La PWA esclude MP3 e MP4 dalla cache offline; l'APK include i file musicali dist
 - PWA Test #98, #99 e #100 riusciti; 25/25 controlli manuali confermati dall'utente (6 iscrizione, 14 PDF, 5 menu).
 - [Build APK #111](https://github.com/ghillinimarco-ai/lotr-bc-manager2/actions/runs/50090151976) e [Deploy PWA #265](https://github.com/ghillinimarco-ai/lotr-bc-manager2/actions/runs/50090151861): PASS; 325/325 test automatici in entrambi i workflow, stessa suite; 0 vulnerabilità rilevate dai due audit npm.
 - Version Code 111, Version Name 1.0.111, certificato permanente, Application ID e checksum SHA-256 verificati nei log; tag v111 corrispondente al commit di produzione.
-- Stato: release pubblicata e verificata tecnicamente. Il controllo manuale della versione effettivamente distribuita rimane da confermare; non viene confuso con il collaudo della candidata.
+- Stato: release pubblicata e definitivamente approvata in produzione il 17 dicembre 2026. Tutti e 5 i controlli manuali sul prodotto distribuito sono stati confermati dall'utente, distinti dai 25 controlli PWA della candidata.
 
 ## Sviluppi futuri
 
