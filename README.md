@@ -369,6 +369,10 @@ La PWA esclude MP3 e MP4 dalla cache offline; l'APK include i file musicali dist
 - Manutenzione della compatibilità Android e PWA.
 
 
+## Crediti grafici
+
+- Iscrizione dell'Unico Anello: [One Ring inscription.svg](https://commons.wikimedia.org/wiki/File:One_Ring_inscription.svg), Ssolbergj, 28 aprile 2008, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Adattamento vettoriale: tracciati appiattiti, righe unite, colore oro e disposizione circolare. La grafica adattata è distribuita con la stessa licenza. Sorgente locale: `www/js/ring-inscription.js`. Nessun collegamento remoto richiesto durante l'uso.
+
 ## Disclaimer
 
 Questo progetto è uno strumento amatoriale non ufficiale.
