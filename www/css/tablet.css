@@ -1132,16 +1132,17 @@
  color:#fff9ed;font-size:23px;line-height:1;box-shadow:0 3px 0 #090e15;
 }
 #bcAppHeader #ar .mn,#bcAppHeader #ar .mn36{
- min-width:0;width:min(330px,calc(100vw - 28px));max-width:calc(100vw - 28px);
+ /* Size to the longest menu label, but never exceed the available header width. */
+ min-width:0;width:max-content;max-width:min(100%,calc(100vw - 28px));
  border:2px solid var(--bc-header-gold);border-radius:13px;
  background:linear-gradient(155deg,var(--bc-header-panel),#11161e);
  color:var(--tx);box-shadow:inset 0 0 0 2px #141b23,0 12px 30px #0009;
  padding:7px;
 }
 #bcAppHeader #ar .mn>.pop{
- position:static;inset:auto;min-width:0;width:100%;margin:0;padding:3px;
+ position:static;inset:auto;min-width:0;width:auto;max-width:100%;margin:0;padding:3px;
  max-height:min(63vh,510px);max-height:min(63dvh,510px);
- overflow:auto;overscroll-behavior:contain;border:0;border-radius:8px;background:transparent;
+ overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable;border:0;border-radius:8px;background:transparent;
  box-shadow:none;gap:6px;
 }
 #bcAppHeader #ar .pop :is(button.btn,label.btn){
@@ -1158,7 +1159,9 @@
 #bcAppHeader #ar .pop input[type=range]{width:100%;max-width:100%;accent-color:var(--bc-header-gold)}
 #bcAppHeader #ar .pop input[type=checkbox]{width:auto;accent-color:var(--bc-header-gold)}
 #bcAppHeader #ar .pop input[type=color]{border-color:var(--bc-header-gold)}
-#bcAppHeader #ar .pop img.bgp{max-width:100%;object-fit:contain}
+#bcAppHeader #ar .pop img.bgp{max-width:100%;object-fit:contain;contain:inline-size}
+#bcAppHeader #ar .pop .hint{contain:inline-size;overflow-wrap:anywhere}
+#bcAppHeader #ar .pop .pc,#bcAppHeader #ar .pop .r2>*{min-width:0}
 #bcAppHeader #nav{flex:1 1 100%;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(5px,1vw,10px)}
 /* Integrated engraved navigation nameplates; art stays behind readable captions. */
 #bcAppHeader #nav button{

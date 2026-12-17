@@ -851,7 +851,7 @@ test('Mounted promotion loadouts are derived from faction rules without duplicat
 test('Mounted display names never replace canonical saved profile IDs',()=>{
  const cards=fs.readFileSync('www/js/cards.js','utf8'),battle=fs.readFileSync('www/js/battle.js','utf8'),pdf=fs.readFileSync('www/js/pdf.js','utf8'),adv=fs.readFileSync('www/js/advancement.js','utf8');
  assert.ok(cards.includes('bcProfileSelect('));assert.ok(cards.includes('esc(bcProfileLabel(t)'));assert.ok(cards.includes('esc(bcProfileLabel(h)'));
- assert.ok(battle.includes('type:bcProfileLabel(u)'));assert.ok(pdf.includes('chip(bcProfileLabel(u)'));
+ assert.ok(battle.includes('type:bcProfileLabel(u)'));assert.ok(pdf.includes('bcProfileLabel(u)!==name(u)'));
  assert.ok(adv.includes('hero.g[key] = values;'));assert.ok(adv.includes('unit.model = option.model;'));
 });
 test('Illustrated navigation mutes inactive page tabs but always keeps Tutorial in full color',()=>{
@@ -892,6 +892,99 @@ test('Production tutorial sandbox restores the demonstration army name on rewind
  x.DB.list[0].name='Nuovo nome';box.rewind({data:{bc:'Fiefdoms'},tab:'sum',op:{},bx:[]});
  assert.equal(x.DB.list[0].name,'Nuovo nome');
  assert.equal(box.exit(),true);assert.equal(x.DB,real);assert.equal(real.list[0].name,'Armata reale');
+});
+test('Ring inscription uses licensed local vector artwork in all three original decorations',()=>{
+ const source=fs.readFileSync('www/js/ring-inscription.js','utf8'),window={};
+ new Function('window',source)(window);
+ const art=window.BCRingInscription;
+ for(const svg of [art.strip(),art.circle('#ffd24a',false),art.circle('#e8b53a',true)]){
+  assert.equal((svg.match(/<path /g)||[]).length,57);
+  assert.ok(svg.includes('fill-rule="evenodd"')&&svg.includes('Ssolbergj')&&svg.includes('CC BY-SA 4.0'));
+  assert.ok(!/NaN|Infinity|<text|<image|<script/.test(svg));
+ }
+ assert.ok(art.strip().includes('viewBox="0 0 852 68"'));
+ assert.ok(art.circle('#e8b53a',true).includes('stdDeviation="3"'));
+ assert.ok(company.includes("ring('#e8b53a',true)")&&company.includes("ring('#ffd24a',false)")&&company.includes('BCRingInscription.strip()'));
+ assert.ok(fs.readFileSync('www/js/storage-bootstrap.js','utf8').includes("'ring-inscription','company-init'"));
+ assert.ok(fs.readFileSync('www/sw.js','utf8').includes("'js/ring-inscription.js'"));
+});
+test('Ring inscription retains the original empty-company and custom-logo guards and animation hooks',()=>{
+ const begin=company.indexOf('function injectTeng()'),end=company.indexOf('var _r=window.render;',begin),S={bc:''};
+ assert.ok(begin>=0&&end>begin);
+ let el=null,ban={style:{},classList:{contains:k=>k==='t-on'},querySelector:()=>el,insertBefore:e=>{el=e;e.remove=()=>{el=null}}};
+ const document={querySelector:()=>ban,createElement:()=>({style:{}})};
+ const run=new Function('document','S','URI',company.slice(begin,end)+'return injectTeng;')(document,S,'data:image/svg+xml,test');
+ run();assert.equal(el.className,'tengrow');assert.equal(ban.style.paddingTop,'86px');assert.ok(el.style.cssText.includes('repeat-x center/auto 100%'));
+ const first=el;run();assert.equal(el,first);
+ S.bc='Mordor';run();assert.equal(el,null);assert.equal(ban.style.paddingTop,'');
+ assert.ok(company.includes('if(!S.bc&&!S.logo)'));
+ const fx=fs.readFileSync('www/css/effects.css','utf8'),js=fs.readFileSync('www/js/graphics-effects.js','utf8');
+ assert.ok(fx.includes('.f52teng,.f53teng{animation:f53teng 10s ease-in-out infinite alternate}'));
+ assert.ok(js.includes("document.querySelector('[class*=\"teng\"]')"));
+});
+
+function pdfBuild(data,extrasFn=()=>({h:[],t:[]}),opts={}){
+ const source=fs.readFileSync('www/js/pdf.js','utf8'),keys=['bw','aw','eq','mn','sp','cu','spl','ha','inj','tk'],labels=['Wargear base','Wargear aggiuntivo','Equipaggiamento / Creature','Regole minori','Regole speciali','Upgrade di compagnia','Incantesimi (Channeling)','Azioni eroiche','Infortuni','Kit (temporaneo)'],SL=Object.fromEntries(keys.map((k,i)=>[k,[labels[i],5]]));
+ const ufn=u=>({c:{rating:u.rating},tot:[6,4,3,3,5,1,1,6,7],p:[6,4,3,3,5,1,1,6,7],d:5});
+ const fn=new Function('S','D','army','bc','bcProfileLabel','hero','troop','rH','rT','rW','HS','TS','LBL','extras','window','document','atob','Image','isSafeImageData',source+';return {buildPdf,preparePdfAssets};');
+ return fn(data,{ver:{v:'1.21'},themes:opts.themes||{}},()=>({name:'Armata 2'}),()=>({name:'Fiefdoms',race:'Uomini'}),u=>u.display||u.model,ufn,ufn,()=>data.h.reduce((s,u)=>s+u.rating,0),()=>data.t.reduce((s,u)=>s+u.rating,0),()=>0,SL,SL,['Mv','Fv','Sv','S','D','A','W','C','I'],extrasFn,{BCAdvancement:{pending:u=>u.pending||0,ownPath:u=>!!u.own}},opts.document||{},atob,opts.Image,src=>/^data:image\/(?:jpeg|png|webp);base64,/.test(src));
+}
+function pdfCheck(bytes){
+ const pdf=Array.from(bytes,b=>String.fromCharCode(b)).join(''),n=Number(pdf.match(/\/Count (\d+)/)[1]),off=Number(pdf.match(/startxref\n(\d+)/)[1]);
+ assert.ok(pdf.startsWith('%PDF-1.4')&&pdf.slice(off,off+4)==='xref'&&!/NaN|Infinity/.test(pdf));
+ const xref=pdf.slice(off).split('\n'),count=+xref[1].split(' ')[1];for(let i=1;i<count;i++){const o=+xref[2+i].slice(0,10);assert.ok(pdf.startsWith(i+' 0 obj\n',o),'xref '+i)}
+ return {pdf,n,bytes:bytes.length};
+}
+const pdfFixture=()=>({"bc":"Fiefdoms","c1":"#1d5a8f","infl":13,"oro":7,"h":[{"name":"Blackroot Vale Archer","model":"Blackroot Vale Archer","rank":"Leader","path":"Combat","xp":6,"rating":33,"mfw":[1,1,1],"g":{"bw":["Armour","1H Weapon","Bow"]}},{"name":"Axeman of Lossarnach","model":"Axeman of Lossarnach","rank":"Sargente","path":"Channeling","xp":20,"rating":34,"mfw":[1,1,1],"g":{"bw":["Heavy Armour","1H Weapon","Axe of Lossarnach"],"spl":["Wither (12”, 5+)","Aura of Command (Self, 5+)","Enrage Beast (6”, 5+)","Panic Steed (12”, 5+)"],"ha":["Heroic Channeling"]}},{"name":"Clansman of Lamedon","model":"Clansman of Lamedon","rank":"Sargente","path":"Strength","xp":5,"rating":23,"mfw":[1,1,1],"g":{"bw":["Armour","2H Weapon"],"ha":["Heroic Strength"]}},{"name":"Blackroot Vale Archer","model":"Blackroot Vale Archer","rank":"","path":"Combat","xp":11,"rating":23,"mfw":[1,1,1],"g":{"bw":["Armour","Bow"]}}],"t":[{"name":"Knight of Dol Amroth on Armoured Horse","model":"Knight of Dol Amroth on Armoured Horse","rank":"","path":"","xp":5,"rating":21,"mfw":[1,1,1],"g":{"bw":["Heavy Armour","1H Weapon","Shield","Armoured Horse"]}},{"name":"Clansman of Lamedon","model":"Clansman of Lamedon","rank":"","path":"","xp":5,"rating":8,"mfw":[1,1,1],"g":{"bw":["Armour","2H Weapon"]}},{"name":"Clansman of Lamedon","model":"Clansman of Lamedon","rank":"","path":"","xp":5,"rating":8,"mfw":[1,1,1],"g":{"bw":["Armour","2H Weapon"]}},{"name":"Knight of Dol Amroth","model":"Knight of Dol Amroth","rank":"","path":"","xp":3,"rating":11,"mfw":[1,1,1],"g":{"bw":["Heavy Armour","1H Weapon","Shield"]}}],"notes":"","ex":{}});
+const PDF_JPEG="data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAYEBQYFBAYGBQYHBwYIChAKCgkJChQODwwQFxQYGBcUFhYaHSUfGhsjHBYWICwgIyYnKSopGR8tMC0oMCUoKSj/2wBDAQcHBwoIChMKChMoGhYaKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCj/wAARCAAYABADASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAX/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/8QAFQEBAQAAAAAAAAAAAAAAAAAAAAX/xAAUEQEAAAAAAAAAAAAAAAAAAAAA/9oADAMBAAIRAxEAPwCuArpoAD//2Q==";
+test('PDF fantasy export uses current balances, rank labels and compact pagination',()=>{
+ const d=pdfFixture(),r=pdfCheck(pdfBuild(d).buildPdf());
+ assert.equal(r.n,3);assert.ok(r.pdf.includes('(ORO)')&&r.pdf.includes('(7)')&&r.pdf.includes('(161)')&&r.pdf.includes('(Gerarchia della compagnia)'));
+ assert.ok(!r.pdf.includes('(70%)')&&!r.pdf.includes('(30%)')&&!r.pdf.includes('(Eroi)'));
+ assert.ok(r.pdf.includes('Times-Bold')&&r.pdf.includes('Armoured Horse'));
+ assert.ok(r.bytes<150000);
+});
+test('PDF long rules, pending advancements and empty company are handled',()=>{
+ const d=pdfFixture();d.h[0].g.sp=Array.from({length:200},(_,i)=>'Regola speciale molto lunga numero '+i+' con dettagli e descrizione');d.h[0].pending=2;d.t=Array.from({length:25},()=>d.t[0]);
+ const large=pdfCheck(pdfBuild(d).buildPdf());assert.ok(large.n>=6&&large.pdf.includes('numero 199')&&large.pdf.includes('2 in attesa')&&large.pdf.includes('DETTAGLI')&&large.pdf.includes('NESSUNA FOTO'));
+ const empty=pdfCheck(pdfBuild({...d,h:[],t:[]}).buildPdf());assert.equal(empty.n,1);assert.ok(empty.pdf.includes('Nessun modello inserito'));
+});
+test('PDF embeds a shared JPEG once, preserves mounted display names and exports extras',()=>{
+ const d=pdfFixture();d.logo=PDF_JPEG;d.h[0].img=PDF_JPEG;d.t[0].img=PDF_JPEG;d.t[0].model='Knight of Dol Amroth';d.t[0].display='Knight of Dol Amroth on Armoured Horse';d.h[0].own=true;d.h[1].inj=1;d.wand='Wandering Sage';d.ex.w={img:PDF_JPEG,miss:true};
+ const before=JSON.stringify(d),r=pdfCheck(pdfBuild(d,()=>({h:[{key:'w',kind:'Wanderer',name:d.wand,miss:true,stats:[6,3,3,3,4,1,1,6,7],mfw:[1,1,1],info:[['Regole speciali','Test']]}],t:[]})).buildPdf({photos:new Map([[PDF_JPEG,PDF_JPEG]])}));
+ assert.equal((r.pdf.match(/\/Subtype \/Image/g)||[]).length,1);assert.ok(r.pdf.includes('/Width 16 /Height 24')&&(r.pdf.match(/\/Im1 Do/g)||[]).length>=4);
+ assert.ok(r.pdf.includes('Armoured Horse')&&r.pdf.includes('On Their Own Path')&&r.pdf.includes('Da risolvere')&&r.pdf.includes('Wandering Sage')&&r.pdf.includes('(0 pt)'));
+ assert.equal(JSON.stringify(d),before);
+});
+async function pdfAsyncChecks(){
+ const d=pdfFixture(),api=pdfBuild(d),raw=pdfCheck(api.buildPdf()),packed=pdfCheck(await api.buildPdf({photos:new Map(),compress:true}));
+ assert.equal(packed.n,raw.n);assert.ok(packed.bytes<raw.bytes*.5&&packed.pdf.includes('/FlateDecode'));
+ const re=/<< \/Filter \/FlateDecode \/Length (\d+) >>\nstream\n/g;let m,n=0;
+ while((m=re.exec(packed.pdf))){const offset=m.index+m[0].length,z=Buffer.from(packed.pdf.slice(offset,offset+Number(m[1])),'latin1'),decoded=require('node:zlib').inflateSync(z).toString('latin1');assert.ok(decoded.includes('BATTLE COMPANY MANAGER'));n++}
+ assert.equal(n,raw.n);
+ const png='data:image/png;base64,AAAA',webp='data:image/webp;base64,BBBB';d.h[0].img=png;d.h[1].img=png;d.t[0].img=webp;
+ const before=JSON.stringify(d),seen=[],sizes=[];
+ class MockImage{set src(s){seen.push(s);this.naturalWidth=960;this.naturalHeight=480;this.onload()}}
+ const doc={createElement:()=>({getContext:()=>({fillRect(){},drawImage(){}}),toDataURL(){sizes.push([this.width,this.height]);return PDF_JPEG}})};
+ const assets=await pdfBuild(d,undefined,{Image:MockImage,document:doc}).preparePdfAssets(d);
+ assert.equal(assets.photos.size,2);assert.equal(seen.length,2);assert.deepEqual(sizes,[[480,240],[480,240]]);assert.equal(JSON.stringify(d),before);
+}
+test('PDF native Flate streams and export-only photo normalization',()=>{
+ const run=require('node:child_process').execFileSync;
+ const code="const fs=require('node:fs'),assert=require('node:assert/strict');\n"+pdfBuild.toString()+"\n"+pdfCheck.toString()+"\nconst pdfFixture="+pdfFixture.toString()+";\nconst PDF_JPEG="+JSON.stringify(PDF_JPEG)+";\n"+pdfAsyncChecks.toString()+"\npdfAsyncChecks().catch(e=>{console.error(e);process.exitCode=1});";
+ run(process.execPath,['-e',code],{cwd:process.cwd(),timeout:30000});
+});
+test('Header action menu sizes to its longest label without shrinking touch targets',()=>{
+ const css=fs.readFileSync('www/css/tablet.css','utf8');
+ const block=css.slice(css.indexOf('#bcAppHeader #ar .mn,#bcAppHeader #ar .mn36{'),css.indexOf('#bcAppHeader #nav{flex:1 1 100%;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(5px,1vw,10px)}'));
+ assert.ok(block.includes('width:max-content;max-width:min(100%,calc(100vw - 28px))'));
+ assert.ok(block.includes('min-width:0;width:auto;max-width:100%'));
+ assert.ok(block.includes('scrollbar-gutter:stable'));
+ assert.ok(block.includes('min-height:40px')&&block.includes('font:700 13px/1.35 system-ui,sans-serif'));
+ assert.ok(block.includes('white-space:normal;overflow-wrap:anywhere'));
+ assert.ok(block.includes('img.bgp{max-width:100%;object-fit:contain;contain:inline-size}'));
+ assert.ok(block.includes('.pop .hint{contain:inline-size;overflow-wrap:anywhere}'));
+ assert.ok(!block.includes('width:min(330px'));
 });
 console.log('RULE TESTS: '+passed+' passed, '+failed+' failed');
 if(failed)process.exitCode=1;
