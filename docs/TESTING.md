@@ -1265,11 +1265,18 @@ Stato: release v108 pubblicata e approvata; ciclo di rilascio concluso. Il tag d
 - PWA Test #98, #99 e #100 riusciti; 25/25 controlli manuali confermati dall'utente (6 iscrizione, 14 PDF, 5 menu).
 - [Build APK #111](https://github.com/ghillinimarco-ai/lotr-bc-manager2/actions/runs/50090151976) e [Deploy PWA #265](https://github.com/ghillinimarco-ai/lotr-bc-manager2/actions/runs/50090151861): PASS; 325/325 test automatici in entrambi i workflow, stessa suite; 0 vulnerabilità rilevate dai due audit npm.
 - Version Code 111, Version Name 1.0.111, certificato permanente, Application ID e checksum SHA-256 verificati nei log; tag v111 corrispondente al commit di produzione.
-- Stato: release pubblicata e verificata tecnicamente. Il controllo manuale della versione effettivamente distribuita rimane da confermare; non viene confuso con il collaudo della candidata.
+- Stato: release pubblicata e definitivamente approvata in produzione il 17 dicembre 2026. Tutti e 5 i controlli manuali sul prodotto distribuito sono stati confermati dall'utente, distinti dai 25 controlli PWA della candidata.
 
-### Controlli mirati ancora da confermare sul prodotto distribuito
+### Collaudo finale sul prodotto distribuito — 5/5
 
-- APK v111: installazione come aggiornamento, conservazione delle compagnie, iscrizione Tengwar, menu compatto, PDF con fotografie e salvataggio nativo offline.
-- PWA ufficiale: aggiornamento, conservazione dei dati, tre migliorie e PDF offline.
+Tutti i seguenti controlli sono stati confermati dall'utente il 17 dicembre 2026:
 
-I 25 controlli PWA della candidata e la conferma generale Android sono dichiarazioni dell'utente; la suite automatica e la pubblicazione risultano dai log GitHub Actions. Non è stato svolto un secondo controllo indipendente del dispositivo o del file scaricato. La chiusura del Changelog registra la pubblicazione effettiva e non attribuisce risultati manuali non ancora confermati.
+1. Aggiornamento APK alla versione 1.0.111 senza perdita di dati.
+2. Aggiornamento della PWA ufficiale.
+3. Corretta visualizzazione dell'iscrizione dell'Unico Anello.
+4. Esportazione del nuovo PDF con fotografie su Android e PWA.
+5. Corretta visualizzazione del menu compatto.
+
+Riepilogo v111: 25/25 controlli PWA della candidata, 5/5 controlli finali in produzione e 325/325 test automatici (stessa suite nei workflow di compilazione), oltre alla conferma generale del funzionamento Android della candidata. Le verifiche manuali sono dichiarate superate dall'utente; non è stato svolto un secondo controllo indipendente del dispositivo o del file scaricato. I conteggi non garantiscono copertura esaustiva.
+
+Stato: release v111 definitivamente approvata, ciclo di rilascio concluso. Nessuna modifica applicativa, al tag o agli artefatti distribuiti.
