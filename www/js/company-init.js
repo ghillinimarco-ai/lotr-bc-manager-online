@@ -988,6 +988,35 @@ window.BCRecruitmentData = {
   return m.replace(/\s+with\s+.+$/i,'').toLowerCase();
  }
  function company(a){return D.bcs.find(b=>b.id===a.bc)}
+ // A mounted promotion changes the authorized loadout, not the database profile.
+ const mountGear=g=>/^(?:Horse|Armoured Horse|Warg|Fell Warg|Goat|Galadhrim Steed|Pony|War Camel)(?:$| \()/i.test(g);
+ function promotionMountRules(a,u){
+  if(!a||!u?.model||!company(a)?.models.includes(u.model))return [];
+  return (window.BCPromotionData?.[a.bc]||[]).filter(rule=>{
+   const [source,,target,granted=[]]=rule;
+   return family(source)===family(target)&&family(u.model)===family(target)&&granted.length>0&&granted.every(mountGear);
+  });
+ }
+ function promotionMountVariants(a,u,bases){
+  const variants=[];
+  for(const [,required,,granted] of promotionMountRules(a,u)){
+   for(const base of bases){
+    if(!required.every(g=>base.includes(g))||base.some(mountGear))continue;
+    variants.push({gear:uniq([...base,...granted]),mounts:granted.slice()});
+   }
+  }
+  return variants;
+ }
+ function isPromotionMount(a,u,item){
+  if(!mountGear(item)||!Array.isArray(D.bwbase[u?.model]))return false;
+  return promotionMountVariants(a,u,[D.bwbase[u.model]]).some(v=>v.mounts.includes(item));
+ }
+ function profileLabel(a,u){
+  const model=u?.model||'';
+  const equipped=uniq([...(u?.g?.bw||[]),...(u?.g?.aw||[])]);
+  const mount=equipped.find(g=>isPromotionMount(a,u,g));
+  return mount?model+' on '+mount:model;
+ }
  function loadouts(a,u){
   if(!u||!u.model)return [];
   const b=company(a),m=u.model;
@@ -995,8 +1024,9 @@ window.BCRecruitmentData = {
   if(riderlessWarg(m))return [[]];
   const candidates=uniq([m,...b.models.filter(v=>family(v)===family(m))]);
   const out=candidates.filter(v=>Array.isArray(D.bwbase[v])).map(v=>uniq(D.bwbase[v]));
-  if((a.bc==='Rohan'||a.bc==='Paths_of_the_Druadan')&&m==='Rohan Outrider'&&out.length)out.push(uniq([...out[0],'Horse']));
-  if(a.bc==='Rohan'&&m==='Rohan Royal Guard'&&out.length)out.push(uniq([...out[0],'Horse']));
+  for(const variant of promotionMountVariants(a,u,out.slice())){
+   if(!out.some(l=>l.length===variant.gear.length&&l.every(g=>variant.gear.includes(g))))out.push(variant.gear);
+  }
   if(beast(m)){
    const current=out.length?out:[[]];
    return current.flatMap(g=>[g,...['Armour','Heavy Armour'].map(x=>uniq([...g.filter(v=>!armour.test(v)),x]))]);
@@ -1012,8 +1042,8 @@ window.BCRecruitmentData = {
   const b=company(a);if(!b||!u||!u.model)return [];
   if(beast(u.model))return uniq(loadouts(a,u).flat()).filter(g=>armour.test(g));
   const own=uniq(loadouts(a,u).flat());
-  const pool=uniq([...b.models.flatMap(m=>D.bwbase[m]||[]),...own,
-   ...(a.bc==='Rohan'||a.bc==='Paths_of_the_Druadan'?['Horse']:[])]);
+  const promotedMounts=b.models.flatMap(model=>promotionMountRules(a,{model}).flatMap(rule=>rule[3]));
+  const pool=uniq([...b.models.flatMap(m=>D.bwbase[m]||[]),...own,...promotedMounts]);
   return pool.filter(g=>gearAllowed(u,g)&&(!exclusive.test(g)||own.includes(g))&&(!(b.awex||[]).includes(g)||own.includes(g))).sort();
  }
  function options(a,u,isHero,key,index){
@@ -1042,7 +1072,7 @@ window.BCRecruitmentData = {
   if(beast(u.model)&&(g.eq||[]).some(v=>v&&v!=='Trophy Pelt'))out.push('Equipaggiamento Beast da verificare.');
   return out;
  }
- window.BCLegality=Object.freeze({family,loadouts,heroOptions,options,warnings,beast,elf,riderlessWarg});
+ window.BCLegality=Object.freeze({family,loadouts,heroOptions,options,warnings,beast,elf,riderlessWarg,isPromotionMount,profileLabel});
 })();
 
 /* Step 15B — company composition. Fractions use exact thirds, rounded up
