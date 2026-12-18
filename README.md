@@ -26,7 +26,14 @@ Web App (PWA).
 - [Versione offline indipendente](https://github.com/ghillinimarco-ai/lotr-bc-manager2)
 - [Changelog della base offline](CHANGELOG.md)
 
-### Android: v5 (1.0.5)
+### Candidata multiplayer — Step 11
+
+- La PWA #17 e l'APK di collaudo 1.0.9 contengono le funzionalità online fino allo Step 10C, con lo stesso codice applicativo.
+- [Collaudo generale multiplayer Step 11](docs/online-final-acceptance.md): 30 controlli manuali in attesa di esecuzione, 327/327 test regole e 44/44 test online automatici superati.
+- [Inviti e scanner QR](docs/online-invitations.md); [APK candidato v9](https://github.com/ghillinimarco-ai/lotr-bc-manager-online/actions/runs/50390069565#artifacts).
+- Una nuova release stabile sarà pubblicata soltanto dopo l'accettazione. Lo sviluppo delle campagne multiplayer seguirà il collaudo della modalità 1 contro 1.
+
+### Android: v5 (1.0.5), ultima stabile
 
 - [Release Android v5](https://github.com/ghillinimarco-ai/lotr-bc-manager-online/releases/tag/v5), Step 4 collaudato dall'utente.
 - La PWA riceve anticipatamente i passaggi intermedi, a partire dallo [Step 5A](docs/online-match.md), con [schede di battaglia Online (Step 5B)](docs/online-units.md), [conclusione condivisa (Step 5C)](docs/online-aftermath.md), [dadi virtuali condivisi (Step 6)](docs/online-dice.md) e [riconnessione e recupero (Step 8)](docs/online-recovery.md).
