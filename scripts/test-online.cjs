@@ -340,7 +340,8 @@ test('Lobby unit action handlers persist isolated counters and never reach legac
     run("let S=fresh();const OP={};S.bc='Minas_Tirith';S.h[0].model='Warrior of Minas Tirith with Shield';S.h[0].name='Hero Test';S.h[0].rank='Leader';S.h[0].mfw=[1,1,1];S.t[0].model='Warrior of Minas Tirith with Bow';const selected={id:'army-test',name:'Test',data:S};const army=()=>selected;function scoreSec(){return ''};const baseline=JSON.stringify(S)");
     run(fs.readFileSync('www/js/post-battle.js','utf8'));
     const id='a'.repeat(32);
-    let confirmations=0,notices=[];ctx.infoBox=lines=>notices.push(lines);
+    let confirmations=0,notices=[],animations=[],closedAnimation=null;ctx.infoBox=lines=>notices.push(lines);
+    ctx.BCDice={showShared:(faces,label,onClose)=>{animations.push({faces,label});closedAnimation=onClose;return onClose;}};
     ctx.mockSDK={inviteQR:async()=> 'data:image/png;base64,TEST',openRoom:async(config,code,action,options)=>{
         const state={role:'host',connected:true,closed:false,guestJoined:true,hostOnline:true,guestOnline:true,hostCompany:options.company,guestCompany:{name:'Opp',faction:'F',rating:options.company.rating+80,hasWanderer:false},setup:{id,locked:true,hostReady:true,guestReady:true,advantage:{kind:'wd',detail:'Wandering Sage'},scenario:{mode:'manual',index:2}},match:{id,clock:{rev:0,turn:1,mode:'up',duration:0,acc:0,start:0,stop:0},hostScore:{rev:0,points:0},guestScore:{rev:0,points:0}},offset:0};
         let notify;ctx.simulatedState=state;ctx.simulate=(changes)=>{Object.assign(state,changes);notify(state)};
@@ -388,14 +389,23 @@ test('Lobby unit action handlers persist isolated counters and never reach legac
     assert.equal(run('JSON.stringify(S)===baseline'),true);
     docEvents.click.at(-1)(event({bcLobby:'match:roll'}));await new Promise(r=>setImmediate(r));
     assert.match(lobbyPanel.innerHTML,/Ultimo lancio condiviso/);assert.match(lobbyPanel.innerHTML,/aria-label="Dado: 6"/);
+    assert.deepEqual(animations.map(r=>r.faces),['6']);
+    // Repaints do not replay, and simultaneous new events queue behind the current modal.
+    ctx.simulate({});assert.equal(animations.length,1);
+    originalMatch.dice=[{role:'guest',key:'0001',faces:'123456',at:1235},...originalMatch.dice];
+    ctx.simulate({match:originalMatch});assert.equal(animations.length,1);
+    closedAnimation();assert.deepEqual(animations.map(r=>r.faces),['6','123456']);assert.equal(animations[1].label,'Opp');
+    closedAnimation();ctx.simulate({});assert.equal(animations.length,2);
+
     assert.equal(run('JSON.stringify(S)===baseline'),true);
     const beforeDisconnect=records.get(key);
     ctx.simulate({connected:false});
+    originalMatch.dice=[{role:'guest',key:'0002',faces:'22',at:1236},...originalMatch.dice];
     assert.match(lobbyPanel.innerHTML,/Sincronizzazione sospesa/);assert.match(lobbyPanel.innerHTML,/bc-lobby-qr/);
     assert.match(panel.innerHTML,/sola lettura/);
     click({bt:'h.0.0.1'});assert.equal(records.get(key),beforeDisconnect);
     assert.doesNotMatch(lobbyPanel.innerHTML,/data-bc-lobby="match:roll"/);
-    ctx.simulate({connected:true,guestOnline:false});
+    ctx.simulate({connected:true,guestOnline:false});assert.equal(animations.length,2);
     assert.match(lobbyPanel.innerHTML,/Avversario non connesso/);assert.match(lobbyPanel.innerHTML,/bc-lobby-qr/);
     assert.doesNotMatch(lobbyPanel.innerHTML,/data-bc-lobby="match:roll"/);
     ctx.simulate({guestOnline:true,pending:true});assert.match(panel.innerHTML,/sola lettura/);
@@ -546,4 +556,27 @@ test('All 18 online scenario score options match the offline guide; totals and i
         assert.throws(()=>api.nextScore(m.hostScore,1));
         assert.equal(api.read(m,id,0),null);
     });
+});
+
+test('Shared 3D presenter uses authoritative faces, waits three seconds and closes without reroll',()=>{
+    const vm=require('node:vm');
+    const noop=()=>{},frames=[],timers=[],selectors=new Map();
+    function node(){return {textContent:'',innerHTML:'',disabled:false,children:[],classList:{add:noop,remove:noop},style:{setProperty:noop},setAttribute:noop,appendChild(v){this.children.push(v);},addEventListener:noop,focus:noop,remove(){overlay=null;},querySelector(s){if(!selectors.has(s))selectors.set(s,node());return selectors.get(s);}};}
+    let overlay=null,closed=0;
+    const context={document:{getElementById:()=>overlay,createElement:node,body:{appendChild(v){overlay=v;}}},requestAnimationFrame:fn=>(frames.push(fn),1),cancelAnimationFrame:noop,setTimeout:(fn,ms)=>(timers.push({fn,ms}),2),clearTimeout:noop,crypto:{getRandomValues(){throw Error('Shared presenter must not reroll');}}};
+    context.window=context;
+    const source=fs.readFileSync('www/js/graphics-effects.js','utf8');
+    vm.runInNewContext(source.slice(source.indexOf('/* Virtual dice:')),context);
+    assert.equal(context.BCDice.showShared('70','Invalid',noop),null);
+    const faces='123456123456',dismiss=context.BCDice.showShared(faces,'Compagnia',()=>closed++);
+    assert.equal(typeof dismiss,'function');
+    assert.equal(context.BCDice.showShared('1','Concurrent',noop),null);
+    const row=selectors.get('.bc-dice-row');
+    assert.equal(row.children.length,12);
+    row.children.forEach((cell,j)=>assert.match(cell.innerHTML,new RegExp('bc-dice-top" data-face="'+faces[j]+'"')));
+    frames[0]();
+    assert.equal(timers[0].ms,3000);
+    timers[0].fn();
+    assert.match(selectors.get('.bc-dice-total').textContent,/= 42$/);
+    dismiss();dismiss();assert.equal(closed,1);assert.equal(overlay,null);
 });

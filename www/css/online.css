@@ -64,3 +64,9 @@
 .bc-online-scenario .bc-scenario-score-row>label{overflow-wrap:anywhere}
 .bc-online-scenario h4{color:#f1d48d;margin:9px 0}
 @media(max-width:420px){.bc-lobby,.bc-match,.bc-lobby .bc-online-scenario{padding:8px}.bc-online-scenario .bc-scenario-score-row{grid-template-columns:minmax(0,1fr) 48px 48px;gap:4px}.bc-online-scenario select{padding-inline:3px}}
+
+/* Use the offline 3D dice tray, with a wrapping grid for shared rolls up to 12 D6. */
+#bcDiceModal.bc-shared-roll-modal .bc-dice-modal{width:min(94vw,680px);max-width:680px}
+#bcDiceModal.bc-shared-roll-modal .bc-dice-row{--die-size:clamp(38px,12vw,62px);flex-wrap:wrap;gap:8px 12px;align-items:center;padding:12px 8px}
+#bcDiceModal.bc-shared-roll-modal .bc-dice-total{overflow-wrap:anywhere;max-width:100%;font-size:clamp(18px,4vw,24px)}
+.bc-shared-dice-latest .bc-shared-die{font-size:3rem;min-width:44px}
