@@ -298,8 +298,13 @@ test('Online unit drafts start clean, preserve the original roster and persist o
 test('MVP and toolkit allocation are isolated, bounded and role-aware',()=>{
     const api=require('../www/js/online-units.js'),base={bc:'Test',h:[{model:'Hero',g:{tk:[]}}],t:[{model:'Troop',g:{tk:[]}},{model:'Absent',miss:true,g:{tk:[]}}]};
     const d=api.initial('army',base);
-    assert.ok(api.mvp(d,base,'h',0,true));assert.ok(api.mvp(d,base,'t',0,true));assert.equal(d.h[0].bx[3],false);assert.equal(d.t[0].bx[3],true);
+    assert.equal(api.selectedMvp(d,base),null);
+    assert.ok(api.mvp(d,base,'h',0,true));assert.equal(api.selectedMvp(d,base),base.h[0]);assert.ok(api.mvp(d,base,'t',0,true));assert.equal(d.h[0].bx[3],false);assert.equal(d.t[0].bx[3],true);
     assert.equal(api.mvp(d,base,'t',1,true),false);
+    assert.equal(api.selectedMvp(d,base),base.t[0]);
+    d.h[0].bx[3]=true;assert.equal(api.selectedMvp(d,base),null);d.h[0].bx[3]=false;
+    d.t[0].bx[3]=false;d.t[1].bx[3]=true;assert.equal(api.selectedMvp(d,base),null);d.t[1].bx[3]=false;
+    api.mvp(d,base,'t',0,true);
     const def=[['Herbs (Hero Only)',1],['Weapon (Evil Only)',2]];
     assert.equal(api.assignKit(d,base,def,def[0][0],'t',0,true),false);
     assert.ok(api.assignKit(d,base,def,def[0][0],'h',0,true));assert.equal(api.assignKit(d,base,def,def[0][0],'h',0,true),false);
@@ -335,11 +340,12 @@ test('Lobby unit action handlers persist isolated counters and never reach legac
     run("let S=fresh();const OP={};S.bc='Minas_Tirith';S.h[0].model='Warrior of Minas Tirith with Shield';S.h[0].name='Hero Test';S.h[0].rank='Leader';S.h[0].mfw=[1,1,1];S.t[0].model='Warrior of Minas Tirith with Bow';const selected={id:'army-test',name:'Test',data:S};const army=()=>selected;function scoreSec(){return ''};const baseline=JSON.stringify(S)");
     run(fs.readFileSync('www/js/post-battle.js','utf8'));
     const id='a'.repeat(32);
-    ctx.mockSDK={inviteQR:async()=>'',openRoom:async(config,code,action,options)=>{
+    let confirmations=0,notices=[];ctx.infoBox=lines=>notices.push(lines);
+    ctx.mockSDK={inviteQR:async()=> 'data:image/png;base64,TEST',openRoom:async(config,code,action,options)=>{
         const state={role:'host',connected:true,closed:false,guestJoined:true,hostOnline:true,guestOnline:true,hostCompany:options.company,guestCompany:{name:'Opp',faction:'F',rating:options.company.rating+80,hasWanderer:false},setup:{id,locked:true,hostReady:true,guestReady:true,advantage:{kind:'wd',detail:'Wandering Sage'},scenario:{mode:'manual',index:2}},match:{id,clock:{rev:0,turn:1,mode:'up',duration:0,acc:0,start:0,stop:0},hostScore:{rev:0,points:0},guestScore:{rev:0,points:0}},offset:0};
         let notify;ctx.simulatedState=state;ctx.simulate=(changes)=>{Object.assign(state,changes);notify(state)};
         state.match.dice=[];
-        return {code,snapshot:()=>state,subscribe:fn=>{notify=fn;fn(state)},leave:async()=>{},scoreCriterion:async(row,value)=>{state.match.hostScore=ctx.BCOnlineMatch.nextCriterion(state.match.hostScore,2,row,value);notify(state)},rollDice:async count=>{state.match.dice=[{role:'host',key:'0001',faces:'6'.repeat(count),at:1234}];notify(state)}};
+        return {code,snapshot:()=>state,subscribe:fn=>{notify=fn;fn(state)},leave:async()=>{},confirmFinish:async()=>{confirmations++;state.match.finish={...state.match.finish,[state.role]:ctx.BCOnlineMatch.confirmation(state.match)};notify(state)},cancelFinish:async()=>{state.match.finish={};notify(state)},scoreCriterion:async(row,value)=>{state.match.hostScore=ctx.BCOnlineMatch.nextCriterion(state.match.hostScore,2,row,value);notify(state)},rollDice:async count=>{state.match.dice=[{role:'host',key:'0001',faces:'6'.repeat(count),at:1234}];notify(state)}};
     }};
     // Only the SDK import is replaced, to supply a deterministic connected test room.
     const source=fs.readFileSync('www/js/online-lobby.js','utf8'),instrumented=source.replace("await import('./online-sdk.mjs')","mockSDK");
@@ -349,6 +355,21 @@ test('Lobby unit action handlers persist isolated counters and never reach legac
     const event=(dataset,checked=false)=>{const target={dataset,checked,closest:()=>target};return {target,preventDefault:noop,stopImmediatePropagation:()=>{consumed=true;}}};
     docEvents.click.at(-1)(event({bcLobby:'create'}));await new Promise(r=>setImmediate(r));
     assert.match(panel.innerHTML,/Hero Test/);assert.match(panel.innerHTML,/Wandering Sage/);
+    // No visible invitation in a connected lobby or match; pending writes do not reveal it.
+    assert.doesNotMatch(lobbyPanel.innerHTML,/bc-lobby-invite|bc-lobby-qr|Codice per il rientro/);
+    const originalMatch=ctx.simulatedState.match;
+    ctx.simulate({match:null,guestJoined:false,guestOnline:false});
+    assert.match(lobbyPanel.innerHTML,/Codice di invito/);assert.match(lobbyPanel.innerHTML,/bc-lobby-qr/);
+    ctx.simulate({guestJoined:true,guestOnline:true});
+    assert.doesNotMatch(lobbyPanel.innerHTML,/bc-lobby-invite|bc-lobby-qr/);
+    ctx.simulate({guestOnline:false});
+    assert.match(lobbyPanel.innerHTML,/Codice per il rientro/);assert.match(lobbyPanel.innerHTML,/bc-lobby-qr/);
+    ctx.simulate({guestOnline:true,match:originalMatch,pending:true});
+    assert.doesNotMatch(lobbyPanel.innerHTML,/bc-lobby-invite|bc-lobby-qr/);
+    ctx.simulate({pending:false});
+    assert.match(lobbyPanel.innerHTML,/Seleziona un solo MVP/);
+    docEvents.click.at(-1)(event({bcLobby:'match:finish'}));await new Promise(r=>setImmediate(r));
+    assert.equal(confirmations,0);assert.match(notices.at(-1).join(' '),/MVP/);
     const key='bc.online.units.v1.'+id;
     const click=dataset=>{consumed=false;winEvents.click.at(-1)(event(dataset));assert.equal(consumed,true);};
     const change=(dataset,checked)=>{consumed=false;winEvents.change.at(-1)(event(dataset,checked));assert.equal(consumed,true);};
@@ -370,17 +391,34 @@ test('Lobby unit action handlers persist isolated counters and never reach legac
     assert.equal(run('JSON.stringify(S)===baseline'),true);
     const beforeDisconnect=records.get(key);
     ctx.simulate({connected:false});
-    assert.match(lobbyPanel.innerHTML,/Sincronizzazione sospesa/);
+    assert.match(lobbyPanel.innerHTML,/Sincronizzazione sospesa/);assert.match(lobbyPanel.innerHTML,/bc-lobby-qr/);
     assert.match(panel.innerHTML,/sola lettura/);
     click({bt:'h.0.0.1'});assert.equal(records.get(key),beforeDisconnect);
     assert.doesNotMatch(lobbyPanel.innerHTML,/data-bc-lobby="match:roll"/);
     ctx.simulate({connected:true,guestOnline:false});
-    assert.match(lobbyPanel.innerHTML,/Avversario non connesso/);
+    assert.match(lobbyPanel.innerHTML,/Avversario non connesso/);assert.match(lobbyPanel.innerHTML,/bc-lobby-qr/);
     assert.doesNotMatch(lobbyPanel.innerHTML,/data-bc-lobby="match:roll"/);
     ctx.simulate({guestOnline:true,pending:true});assert.match(panel.innerHTML,/sola lettura/);
     ctx.simulate({pending:false});assert.match(lobbyPanel.innerHTML,/data-bc-lobby="match:roll"/);
     assert.equal(records.get(key),beforeDisconnect);
     assert.equal(JSON.parse(records.get('bc.online.recent-rooms.v2'))[0].armyId,'army-test');
+    assert.doesNotMatch(lobbyPanel.innerHTML,/bc-lobby-invite|bc-lobby-qr/);
+    // Opponent confirms first; shared score freezes, but own MVP remains selectable.
+    change({bx:'h.0.3'},false);assert.match(lobbyPanel.innerHTML,/Seleziona un solo MVP/);
+    originalMatch.finish={guest:ctx.BCOnlineMatch.confirmation(originalMatch)};
+    ctx.simulate({match:originalMatch});
+    assert.doesNotMatch(panel.innerHTML,/<fieldset[^>]* disabled/);
+    assert.match(lobbyPanel.innerHTML,/data-bc-online-criterion="0" disabled/);
+    docEvents.click.at(-1)(event({bcLobby:'match:finish'}));await new Promise(r=>setImmediate(r));
+    assert.equal(confirmations,0);assert.match(notices.at(-1).join(' '),/MVP/);
+    change({bx:'t.0.3'},true);
+    assert.match(lobbyPanel.innerHTML,/MVP: Warrior of Minas Tirith with Bow/);
+    docEvents.click.at(-1)(event({bcLobby:'match:finish'}));await new Promise(r=>setImmediate(r));
+    assert.equal(confirmations,1);assert.match(lobbyPanel.innerHTML,/Risultato definitivo/);
+    assert.match(panel.innerHTML,/<fieldset[^>]* disabled/);
+    const confirmed=records.get(key);change({bx:'t.0.3'},false);assert.equal(records.get(key),confirmed);
+    assert.equal(run('JSON.stringify(S)===baseline'),true);
+
 });
 
 test('Final result is immutable by revision and mirrored for each role',()=>{
