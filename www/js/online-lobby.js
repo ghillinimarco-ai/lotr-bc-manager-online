@@ -33,6 +33,7 @@
 
     let active=false, busy=false, session=null, state=null, input='', error='', qr='', hint='';
     let draftId='',scenarioIndex=0,tableDie=1,resultDie=1,matchMode='up',matchMinutes=60;
+    let unitKey='',unitDraft=null,unitIssue='';
     let lastRoom=null,lastArmy=null,pinnedArmy=null,publishedCompany=null,publishing=false,failedCompany=null,companyError='',selectionWarning='';
     try{lastRoom=normalizeCode(localStorage.getItem(LAST_ROOM));lastArmy=localStorage.getItem(LAST_ARMY);}catch(_){}
     function remember(code,armyId=pinnedArmy){
@@ -175,7 +176,7 @@
         const m=state?.match;if(!m||state.closed)return '';
         const api=root.BCOnlineMatch,c=m.clock,owner=state.role==='host',available=state.connected&&!state.closed&&companyMatches()&&!busy;
         const score=(role,value)=>'<div class="bc-lobby-player"><strong>'+esc((role==='host'?state.hostCompany:state.guestCompany)?.name)+(state.role===role?' (tu)':'')+'</strong><b class="bc-match-score">'+value.points+'</b>'+(available&&state.role===role?'<div class="bc-match-controls">'+(value.points>0?button('match:minus','−'):'')+(value.points<999?button('match:plus','+'):'')+'</div>':'')+'</div>';
-        return '<section class="bc-lobby-plan bc-match"><h3>Battaglia online</h3><div class="bc-match-time"><span class="mu">'+(c.mode==='up'?'Cronometro':'Timer')+' · '+(api.running(c)?'In corso':'In pausa')+'</span><b data-bc-match-time>'+api.format(c,Date.now()+state.offset)+'</b>'+(available&&owner?button(api.running(c)?'match:pause':'match:play',api.running(c)?'Pausa':'Avvia','pri'):'')+'</div><div class="bc-match-turn"><strong>Turno '+c.turn+'</strong>'+(available&&owner?'<div class="bc-match-controls">'+(c.turn>1?button('match:prev','Indietro'):'')+(c.turn<999?button('match:next','Turno successivo'):'')+'</div>':'')+'</div><h4>Punti vittoria</h4><div class="bc-lobby-players">'+score('host',m.hostScore)+score('guest',m.guestScore)+'</div><p class="mu">'+(state.connected?'Il creatore gestisce tempo e turni. Ogni giocatore può aggiornare i propri PV.':'Connessione interrotta: tempo stimato, controlli sospesi.')+'</p><p class="mu">Plancia condivisa di collaudo: non assegna XP, vantaggi o risultati alle compagnie locali.</p></section>';
+        return '<section class="bc-lobby-plan bc-match"><h3>Battaglia online</h3><div class="bc-match-time"><span class="mu">'+(c.mode==='up'?'Cronometro':'Timer')+' · '+(api.running(c)?'In corso':'In pausa')+'</span><b data-bc-match-time>'+api.format(c,Date.now()+state.offset)+'</b>'+(available&&owner?button(api.running(c)?'match:pause':'match:play',api.running(c)?'Pausa':'Avvia','pri'):'')+'</div><div class="bc-match-turn"><strong>Turno '+c.turn+'</strong>'+(available&&owner?'<div class="bc-match-controls">'+(c.turn>1?button('match:prev','Indietro'):'')+(c.turn<999?button('match:next','Turno successivo'):'')+'</div>':'')+'</div><h4>Punti vittoria</h4><div class="bc-lobby-players">'+score('host',m.hostScore)+score('guest',m.guestScore)+'</div><p class="mu">'+(state.connected?'Il creatore gestisce tempo e turni. Ogni giocatore può aggiornare i propri PV.':'Connessione interrotta: tempo stimato, controlli sospesi.')+'</p><p class="mu">Le schede della tua compagnia sono qui sotto. I PV sono condivisi; i dati delle singole unità rimangono sul dispositivo.</p></section>';
     }
     async function matchAction(action){
         if(!session||!state?.connected||state.closed||busy||!companyMatches())return;
@@ -212,7 +213,7 @@
         return '<h3>✦ '+(state?.match&&!closed?'Partita condivisa':'Sala d’attesa')+'</h3>'+message+
             '<div class="bc-lobby-players">'+player('Giocatore 1',true,!!state?.hostOnline,state?.role==='host',state?.hostCompany)+
             player('Giocatore 2',!!state?.guestJoined,!!state?.guestOnline,state?.role==='guest',state?.guestCompany)+'</div>'+
-            (state?.match&&!closed?matchHTML()+planHTML():comparison()+planHTML())+
+            (state?.match&&!closed?matchHTML()+'<details class="bc-lobby-plan"><summary>Scenario e vantaggio confermati</summary>'+planHTML()+'</details>':comparison()+planHTML())+
             (selectionWarning?'<p role="status" class="warn">'+esc(selectionWarning)+'</p>':'')+
             (publishing?'<p role="status" class="mu">Aggiornamento compagnia in corso…</p>':'')+
             (companyError?'<p role="status" class="warn">'+esc(companyError)+'</p>'+button('sync','Riprova sincronizzazione'):'')+
@@ -222,9 +223,77 @@
             button('local','← Esci e torna alla battaglia locale')+
             (state?.role==='host'&&!closed?button('close','Chiudi stanza','warn'):'');
     }
+    function unitContext(){
+        if(!active||!session||!state?.match||state.closed||!companyMatches())return null;
+        const setup=state.setup,own=ownCompany(),other=state.role==='host'?state.guestCompany:state.hostCompany;
+        const mineLow=own.rating<other.rating,chosen=setup.advantage,kind=mineLow?chosen.kind:'none';
+        const adv={kind,mine:own.rating,opp:other.rating,diff:Math.abs(own.rating-other.rating),mineLow,scenarioChosen:true,scenario:setup.scenario.mode==='none'?'':root.BCScenarios.names()[setup.scenario.index-1]};
+        if(kind==='wd')adv.wd=adv.wdn=chosen.detail;
+        if(kind==='tk')adv.kit=chosen.detail;
+        return {key:'bc.online.units.v1.'+state.match.id,armyId:pinnedArmy,base:S,adv,evil:typeof SIDES!=='undefined'&&Object.values(SIDES.Male||{}).flat().includes(S.bc)};
+    }
+    function writeUnits(ctx,d){
+        try{localStorage.setItem(ctx.key,JSON.stringify(d));unitIssue='';return true;}
+        catch(_){unitIssue='Impossibile salvare le schede sul dispositivo. Nessuna modifica applicata. Libera spazio e riprova.';return false;}
+    }
+    function readUnits(ctx){
+        if(unitKey!==ctx.key){unitKey=ctx.key;unitDraft=null;unitIssue='';}
+        try{
+            if(!unitDraft){
+                const raw=localStorage.getItem(ctx.key);
+                unitDraft=raw?JSON.parse(raw):root.BCOnlineUnits.initial(ctx.armyId,ctx.base);
+                if(!raw&&!writeUnits(ctx,unitDraft)){unitDraft=null;return null;}
+            }
+            if(!root.BCOnlineUnits.compatible(unitDraft,ctx.armyId,ctx.base)){unitIssue='La composizione della compagnia è cambiata. Torna alla compagnia iniziale prima di modificare le schede online.';return null;}
+            return unitDraft;
+        }catch(_){unitIssue='Registro locale della battaglia non leggibile. Nessun dato della compagnia è stato modificato.';return null;}
+    }
+    function withProjection(ctx,d,fn){
+        const original=S;
+        try{S=root.BCOnlineUnits.projection(ctx.base,d,ctx.adv);return fn(S);}
+        finally{S=original;}
+    }
+    function kitHTML(ctx,d){
+        if(ctx.adv.kind!=='tk')return '';
+        const api=root.BCOnlineUnits,items=root.BCBattleRating.kitItems(ctx.adv.kit);
+        return '<section class="card bc-online-kit"><h3>'+esc(ctx.adv.kit)+'</h3>'+items.map(([item,max],i)=>{
+            const remaining=max-d.kits.filter(x=>x.item===item).length;
+            const options=['h','t'].flatMap(k=>ctx.base[k].flatMap((u,j)=>api.validUnit(u)&&api.kitAllowed(item,k,ctx.evil)?['<option value="'+k+'.'+j+'">'+esc(u.name||u.model)+'</option>']:[]));
+            return '<label>'+esc(item)+' · '+remaining+'/'+max+' disponibili</label>'+(remaining>0&&options.length?'<select data-bc-online-kit="'+i+'"><option value="">Assegna a…</option>'+options.join('')+'</select>':'');
+        }).join('')+d.kits.map((x,i)=>'<div class="bc-online-kit-row"><span>'+esc(x.item)+' · '+esc(ctx.base[x.kind]?.[x.index]?.name||ctx.base[x.kind]?.[x.index]?.model)+'</span><button type="button" class="btn sm" data-bc-online-remove-kit="'+i+'">Rimuovi</button></div>').join('')+'</section>';
+    }
+    function unitHTML(){
+        if(!state?.match||state.closed)return '';
+        const ctx=unitContext();
+        if(!ctx)return '<p class="warn">Seleziona la compagnia associata alla stanza per accedere alle tue unità.</p>';
+        const d=readUnits(ctx);
+        if(!d)return '<p class="warn">'+esc(unitIssue)+'</p>';
+        const a=ctx.adv,rr=a.kind==='rr'?'<div class="card"><h3>Reroll</h3>'+d.rr.map((used,i)=>'<label class="tgl"><input type="checkbox" data-bc-online-rr="'+i+'"'+(used?' checked disabled':'')+'> Reroll '+(i+1)+'</label>').join('')+'</div>':'';
+        const bonus=a.kind==='infl'||a.kind==='xp'?'<p class="mu">Vantaggio '+(a.kind==='infl'?'Influenza':'Esperienza')+': verrà contabilizzato nella fase di dopobattaglia condivisa.</p>':'';
+        let cards;try{cards=withProjection(ctx,d,()=>battleCards(d));}catch(_){return '<p class="warn">Schede online non disponibili per questa compagnia. Nessun dato locale modificato.</p>';}
+        return '<h2 class="sec">La tua compagnia</h2><p class="mu">Contatori e selezioni XP salvati in questa stanza, solo su questo dispositivo. Il salvataggio della campagna non cambia.</p>'+(unitIssue?'<p class="warn">'+esc(unitIssue)+'</p>':'')+bonus+rr+kitHTML(ctx,d)+cards;
+    }
+    function paintUnits(force=false){
+        const panel=document.querySelector('[data-bc-online-units]');
+        if(!panel)return;
+        const ctx=unitContext(),stamp=ctx?ctx.key+'|'+root.BCOnlineUnits.signature(ctx.base):'none|'+!!state?.match+'|'+!!state?.closed;
+        if(!force&&panel._bcUnitStamp===stamp)return;
+        panel._bcUnitStamp=stamp;
+        panel.innerHTML=unitHTML();
+    }
+    function changeUnits(change){
+        const ctx=unitContext();if(!ctx)return;
+        const current=readUnits(ctx);if(!current)return;
+        const d=JSON.parse(JSON.stringify(current));
+        try{
+            if(change(ctx,d)!==false&&writeUnits(ctx,d))unitDraft=d;
+        }catch(_){unitIssue='Modifica non applicata. Verifica la compagnia e riprova.';}
+        paintUnits(true);
+    }
     function paint(){
         const section=document.querySelector('[data-bc-lobby-panel]');
         if(section)section.innerHTML=contents();
+        paintUnits();
     }
     function rerender(){if(typeof root.render==='function')root.render();}
     async function enter(action,code){
@@ -257,7 +326,7 @@
     }
     function closeRoom(){
         if(busy||!session||state?.role!=='host'||!state.connected)return;
-        const question='Chiudere questa stanza? L’avversario non potrà più rientrare.';
+        const question=state?.match?'Chiudere questa stanza? La partita online non sarà più accessibile; in questa versione non verranno assegnati XP o ricompense.':'Chiudere questa stanza? L’avversario non potrà più rientrare.';
         if(typeof root.confirmBox==='function')root.confirmBox(question,performClosure);
         else if(root.confirm(question))performClosure();
     }
@@ -271,13 +340,72 @@
     root.BCLobby=Object.freeze({
         isActive:()=>active&&!root.__tutOpen,
         syncCompany,
-        html:()=>'<section class="card bc-lobby" data-bc-lobby-panel>'+contents()+'</section>',
+        html:()=>'<section class="card bc-lobby" data-bc-lobby-panel>'+contents()+'</section><section data-bc-online-units>'+unitHTML()+'</section>',
         show(){
             if(root.__tutOpen||root.BCOnline?.snapshot().status==='checking'||!root.BCOnline?.snapshot().configured)return;
             active=true;error='';hint='';input=inviteFromHash(location.hash)?pretty(inviteFromHash(location.hash)):input;
             rerender();
         }
     });
+    // Capture before the legacy battle handlers. Never pass online unit actions to local S.
+    const withinUnits=el=>el?.closest?.('[data-bc-online-units]');
+    const consume=e=>{e.stopImmediatePropagation();};
+    window.addEventListener('click',e=>{
+        if(!withinUnits(e.target))return;
+        const el=e.target.closest?.('[data-bt],[data-kl],[data-vw],[data-ex],[data-injx],[data-injcare],[data-scenario-might],[data-bc-online-remove-kit]');
+        if(!el)return;
+        consume(e);e.preventDefault();
+        if(el.dataset.injx!==undefined||el.dataset.injcare!==undefined){root.toast?.('Ferite permanenti e cure saranno gestite nel dopobattaglia.');return;}
+        if(el.dataset.vw!==undefined){changeUnits((ctx,d)=>{d.compact=el.dataset.vw==='1';});return;}
+        if(el.dataset.ex!==undefined){changeUnits((ctx,d)=>{const k=el.dataset.ex;d.expanded=d.expanded.includes(k)?d.expanded.filter(x=>x!==k):[...d.expanded,k];});return;}
+        if(el.dataset.bcOnlineRemoveKit!==undefined){changeUnits((ctx,d)=>{d.kits.splice(Number(el.dataset.bcOnlineRemoveKit),1);});return;}
+        if(el.dataset.kl){const [k,i,delta]=el.dataset.kl.split('.');changeUnits((ctx,d)=>{if(!root.BCOnlineUnits.validUnit(ctx.base[k]?.[i]))return false;d[k][i].kl=Math.max(0,Math.min(999,d[k][i].kl+Number(delta)));});return;}
+        if(el.dataset.scenarioMight!==undefined){
+            const key=unitContext()?.key;
+            const apply=()=>{if(unitContext()?.key!==key)return;changeUnits((ctx,d)=>withProjection(ctx,d,p=>{
+                const u=p.h.find(x=>x.model&&!x.miss&&x.rank==='Leader')||p.h.filter(x=>x.model&&!x.miss&&['Sargente','Sergeant'].includes(x.rank)).sort((x,y)=>hero(y).c.rating-hero(x).c.rating)[0];
+                if(ctx.adv.scenario!=='Show of Strength'||!u||cur(u,'h',3)<=0||cur(u,'h',0)>=mx(u,'h',0))return false;
+                u.bt[0]=cur(u,'h',0)+1;root.BCOnlineUnits.collect(p,d);
+            }));};
+            if(typeof root.confirmBox==='function')root.confirmBox('Confermi una nuova eliminazione valida per The Last Stand?',apply);else apply();return;
+        }
+        if(el.dataset.bt){
+            const [k,i,j,delta]=el.dataset.bt.split('.');
+            changeUnits((ctx,d)=>withProjection(ctx,d,p=>{
+                let u;
+                if(k==='x'){const ex=exFind(i);if(!ex||ex.miss||ex.hmiss)return false;u=exs(i);u.model=ex.model;u.mfw=ex.mfw;}
+                else {u=p[k]?.[i];if(!root.BCOnlineUnits.validUnit(u))return false;}
+                const idx=Number(j),max=mx(u,k,idx),previous=cur(u,k,idx);
+                if(!Number.isFinite(max)||!Number.isFinite(previous))return false;
+                u.bt=u.bt||[];u.bt[idx]=Math.max(0,Math.min(max,previous+Number(delta)));root.BCOnlineUnits.collect(p,d);
+            }));
+        }
+    },true);
+    window.addEventListener('change',e=>{
+        if(!withinUnits(e.target))return;
+        const el=e.target;
+        if(el.dataset.bx!==undefined){
+            consume(e);const [k,i,j]=el.dataset.bx.split('.'),checked=el.checked;
+            if(Number(j)===3&&checked){
+                const ctx=unitContext(),d=ctx&&readUnits(ctx);
+                const already=d&&['h','t'].some(kind=>d[kind].some((u,index)=>u.bx?.[3]&&(kind!==k||index!==Number(i))));
+                if(already&&typeof root.confirmBox==='function'){
+                    el.checked=false;const key=ctx.key;
+                    root.confirmBox('Riassegnare l’MVP a questo modello? Il precedente MVP perderà il relativo +1 XP.',()=>{if(unitContext()?.key===key)changeUnits((c,next)=>root.BCOnlineUnits.mvp(next,c.base,k,Number(i),true));});return;
+                }
+            }
+            changeUnits((ctx,d)=>{if(!root.BCOnlineUnits.validUnit(ctx.base[k]?.[i]))return false;if(Number(j)===3)return root.BCOnlineUnits.mvp(d,ctx.base,k,Number(i),checked);d[k][i].bx[Number(j)]=checked;});return;
+        }
+        if(el.dataset.bcOnlineRr!==undefined){consume(e);const i=Number(el.dataset.bcOnlineRr);changeUnits((ctx,d)=>{if(ctx.adv.kind!=='rr'||![0,1].includes(i))return false;d.rr[i]=true;});return;}
+        if(el.dataset.bcOnlineKit!==undefined){consume(e);const [k,index]=el.value.split('.');if(!el.value)return;changeUnits((ctx,d)=>{const def=root.BCBattleRating.kitItems(ctx.adv.kit);return root.BCOnlineUnits.assignKit(d,ctx.base,def,def[Number(el.dataset.bcOnlineKit)]?.[0],k,Number(index),ctx.evil);});}
+    },true);
+    window.addEventListener('toggle',e=>{
+        if(e.target.dataset?.bcOnlineDetail===undefined||!withinUnits(e.target))return;
+        const ctx=unitContext();if(!ctx||!unitDraft)return;
+        const key=e.target.dataset.bcOnlineDetail,open=e.target.open;
+        if(!!unitDraft.open[key]===open)return;
+        const d=JSON.parse(JSON.stringify(unitDraft));d.open[key]=open;if(writeUnits(ctx,d))unitDraft=d;
+    },true);
     document.addEventListener('input',event=>{if(event.target.id==='bcLobbyCode')input=event.target.value;});
     document.addEventListener('change',event=>{
         const el=event.target;

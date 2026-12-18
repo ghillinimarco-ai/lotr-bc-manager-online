@@ -19,6 +19,7 @@ function availableRatingOptions(diff,hasWanderer){
 }
 window.BCBattleRating=Object.freeze({
  available:availableRatingOptions,
+ kitItems:name=>(KITS[name]||[]).map(x=>x.slice()),
  compare(first,second,firstHasWanderer,secondHasWanderer){
   const difference=Math.abs(first-second);
   const beneficiary=difference<15?null:first<second?'host':'guest';
