@@ -22,6 +22,8 @@
     }
     const ready=state=>!!state?.connected&&!state.pending&&!state.closed;
     const together=state=>ready(state)&&state.hostOnline&&state.guestOnline;
+    const showInvite=state=>!state?.closed&&(!state?.connected||!state.hostOnline||!state.guestOnline);
+    const ownConfirmed=state=>!!state?.match?.finish?.[state.role];
     function roomStatus(state){
         if(!state)return 'Collegamento alla stanza…';
         if(state.closed)return 'Stanza chiusa.';
@@ -194,7 +196,9 @@
         const canConfirm=ready(state)&&!busy&&(companyMatches()||saved);
         const status=role=>'<span>'+ (role==='host'?'Creatore':'Ospite')+': '+(m.finish?.[role]?'✓ Confermato':'In attesa')+(m.applied?.[role]?' · ✓ Registrato':'')+'</span>';
         if(final)return '<section class="card"><h3>Risultato definitivo</h3><div class="bc-lobby-players">'+status('host')+status('guest')+'</div><p class="mu">'+(saved?'Risultato già salvato nello storico della tua compagnia.':'Registra il risultato per assegnare XP, influenza, ferite e ricompense alla tua compagnia.')+'</p>'+(canConfirm&&!m.applied?.[state.role]?button('match:apply',saved?'Conferma registrazione':'Registra nella mia compagnia','pri'):'')+(!saved&&m.applied?.[state.role]?'<p class="warn">Registrazione già confermata da questo account. Controlla il salvataggio originale prima di continuare.</p>':'')+'</section>';
-        return '<section class="card"><h3>Conclusione battaglia</h3>'+(locked?'<div class="bc-lobby-players">'+status('host')+status('guest')+'</div><p class="mu">Punteggio, timer e schede bloccati fino alla conferma di entrambi o all’annullamento.</p>':'<p class="mu">Completa le schede e metti in pausa il cronometro prima di confermare il risultato.</p>')+(canConfirm&&together(state)&&!api.running(m.clock)&&!mine?button('match:finish','Conferma risultato','pri'):'')+(canConfirm&&locked?button('match:cancel','Annulla conferma'):'')+'</section>';
+        const ctx=unitContext(),d=ctx&&readUnits(ctx),mvp=d&&root.BCOnlineUnits.selectedMvp(d,ctx.base);
+        const mvpStatus='<p class="'+(mvp?'mu':'warn')+'" data-bc-mvp-status>'+(mvp?'✓ MVP: '+esc(mvp.name||mvp.model):'Seleziona un solo MVP nelle schede della tua compagnia prima di confermare.')+'</p>';
+        return '<section class="card"><h3>Conclusione battaglia</h3>'+(locked?'<div class="bc-lobby-players">'+status('host')+status('guest')+'</div><p class="mu">Punteggio e timer bloccati. Ogni giocatore può completare le proprie schede fino alla sua conferma.</p>':'<p class="mu">Completa le schede e metti in pausa il cronometro prima di confermare il risultato.</p>')+mvpStatus+(canConfirm&&together(state)&&!api.running(m.clock)&&!mine?button('match:finish','Conferma risultato','pri'):'')+(canConfirm&&locked?button('match:cancel','Annulla conferma'):'')+'</section>';
     }
     function diceHTML(m,available){
         const rolls=(m.dice||[]).filter(r=>!diceSending||r.role!==state.role||r.key<=diceSending);
@@ -236,6 +240,15 @@
         if(!session||!ready(state)||busy||(!companyMatches()&&!(action==='apply'&&recorded())))return;
         if(!['pause','cancel','apply'].includes(action)&&!together(state))return;
         const target=session;
+        if(action==='finish'){
+            const ctx=unitContext(),d=ctx&&readUnits(ctx);
+            if(!d||ctx.base.adv||ctx.base.tm?.run||ctx.base.tm?.acc){
+                root.infoBox?.(['Schede non disponibili.','Verifica la compagnia e assicurati che non sia in corso una battaglia locale.']);return;
+            }
+            if(!root.BCOnlineUnits.selectedMvp(d,ctx.base)){
+                root.infoBox?.(["Attenzione: scegli un solo MVP prima di concludere la battaglia."]);return;
+            }
+        }
         if(action==='roll'){
             if(root.BCOnlineMatch.locked(state.match))return;
             // Hide our optimistic Firebase event until the write is acknowledged.
@@ -246,7 +259,6 @@
             if(action==='roll')await target.rollDice(diceCount);
             else if(action==='start')await target.startMatch(state.setup.id,matchMode,matchMode==='down'?matchMinutes*60000:0);
             else if(action==='finish'){
-                const ctx=unitContext();if(!ctx||!readUnits(ctx)||ctx.base.adv||ctx.base.tm?.run||ctx.base.tm?.acc)throw Error('Schede non disponibili o battaglia locale in corso.');
                 await target.confirmFinish();
             }
             else if(action==='cancel')await target.cancelFinish();
@@ -300,10 +312,9 @@
             (selectionWarning?'<p role="status" class="warn">'+esc(selectionWarning)+'</p>':'')+
             (publishing?'<p role="status" class="mu">Aggiornamento compagnia in corso…</p>':'')+
             (companyError?'<p role="status" class="warn">'+esc(companyError)+'</p>'+button('sync','Riprova sincronizzazione'):'')+
-            (!closed&&!state?.match?'<div class="bc-lobby-invite"><label>Codice di invito</label><strong class="bc-lobby-code">'+pretty(session.code)+'</strong>'+
+            (showInvite(state)?'<div class="bc-lobby-invite"><label>'+(state?.guestJoined?'Codice per il rientro':'Codice di invito')+'</label><strong class="bc-lobby-code">'+pretty(session.code)+'</strong>'+
              button('copy','Copia codice')+(qr?'<img class="bc-lobby-qr" alt="QR Code per entrare nella stanza" src="'+esc(qr)+'">':'')+
-             '<p class="mu">L’avversario può scansionare il QR con la fotocamera e aprire la PWA, oppure inserire il codice nell’app. Il primo accesso è possibile entro 24 ore.</p></div>':'')+
-            (!closed&&state?.match?'<details class="bc-lobby-plan"><summary>Codice per il rientro</summary><strong class="bc-lobby-code">'+pretty(session.code)+'</strong>'+button('copy','Copia codice')+'</details>':'')+
+             '<p class="mu">'+(state?.guestJoined?'Usa il codice o il QR per ritornare nella stessa stanza con la compagnia originale.':'L’avversario può scansionare il QR con la fotocamera e aprire la PWA, oppure inserire il codice nell’app. Il primo accesso è possibile entro 24 ore.')+'</p></div>':'')+
             button('local','← Esci e torna alla battaglia locale')+
             (state?.role==='host'&&ready(state)&&(!root.BCOnlineMatch.locked(state?.match)||(state.match.applied?.host&&state.match.applied?.guest))?button('close','Chiudi stanza','warn'):'');
     }
@@ -326,7 +337,7 @@
             if(!unitDraft){
                 const raw=localStorage.getItem(ctx.key);
                 if(!raw&&!ready(state)){unitIssue='Attendi la sincronizzazione per accedere alle schede.';return null;}
-                if(!raw&&root.BCOnlineMatch.locked(state.match)){unitIssue='Schede originali non trovate su questo dispositivo. Rientra dal dispositivo usato durante la battaglia.';return null;}
+                if(!raw&&ownConfirmed(state)){unitIssue='Schede originali non trovate su questo dispositivo. Rientra dal dispositivo usato durante la battaglia.';return null;}
                 unitDraft=raw?JSON.parse(raw):root.BCOnlineUnits.initial(ctx.armyId,ctx.base);
                 if(!raw&&!writeUnits(ctx,unitDraft)){unitDraft=null;return null;}
             }
@@ -355,30 +366,31 @@
         if(!ctx)return '<p class="warn">Seleziona la compagnia associata alla stanza per accedere alle tue unità.</p>';
         const d=readUnits(ctx);
         if(!d)return '<p class="warn">'+esc(unitIssue)+'</p>';
-        const locked=root.BCOnlineMatch.locked(state.match)||!ready(state);
+        const locked=ownConfirmed(state)||!ready(state)||busy;
         const a=ctx.adv,rr=a.kind==='rr'?'<div class="card"><h3>Reroll</h3>'+d.rr.map((used,i)=>'<label class="tgl"><input type="checkbox" data-bc-online-rr="'+i+'"'+(used?' checked disabled':'')+'> Reroll '+(i+1)+'</label>').join('')+'</div>':'';
         const bonus=a.kind==='infl'||a.kind==='xp'?'<p class="mu">Vantaggio '+(a.kind==='infl'?'Influenza':'Esperienza')+': verrà contabilizzato nella fase di dopobattaglia condivisa.</p>':'';
         let cards;try{cards=withProjection(ctx,d,()=>battleCards(d));}catch(_){return '<p class="warn">Schede online non disponibili per questa compagnia. Nessun dato locale modificato.</p>';}
         const facts=d.rewardFacts||{},fact=(k,label)=>'<label class="tgl"><input type="checkbox" data-bc-online-fact="'+k+'"'+(facts[k]?' checked':'')+'> '+label+'</label>';
         const rewards=a.scenario==='Rescue'?fact('survived','Leader non rimosso dal campo'):a.scenario==='Baggage Train'?fact('cargo','Tutti e cinque i carichi ottenuti'):a.scenario==='Scavenge the Battlefield'?fact('markers','Tutti e sei gli obiettivi ottenuti'):a.scenario==='Relic of Ages Past'?'<label>Possessore della reliquia<select data-bc-online-fact="relic"><option value="">Nessuno</option>'+['h','t'].flatMap(k=>ctx.base[k].flatMap((u,i)=>root.BCOnlineUnits.validUnit(u)?['<option value="'+k+'.'+i+'"'+(facts.relic===k+'.'+i?' selected':'')+'>'+esc(u.name||u.model)+'</option>']:[])).join('')+'</select></label>':'';
-        return '<h2 class="sec">La tua compagnia</h2><p class="mu">Contatori e selezioni XP salvati in questa stanza, solo su questo dispositivo. Il salvataggio della campagna non cambia.</p>'+(unitIssue?'<p class="warn">'+esc(unitIssue)+'</p>':'')+bonus+(locked?'<p class="mu">'+(!ready(state)?'Schede in sola lettura fino alla sincronizzazione.':'Schede bloccate dal risultato.')+'</p>':'')+'<fieldset style="border:0;padding:0;min-width:0"'+(locked?' disabled':'')+'>'+(rewards?'<section class="card"><h3>Ricompensa dello scenario</h3>'+rewards+'</section>':'')+rr+kitHTML(ctx,d)+cards+'</fieldset>';
+        return '<h2 class="sec">La tua compagnia</h2><p class="mu">Contatori e selezioni XP salvati in questa stanza, solo su questo dispositivo. Il salvataggio della campagna non cambia.</p>'+(unitIssue?'<p class="warn">'+esc(unitIssue)+'</p>':'')+bonus+(locked?'<p class="mu">'+(!ready(state)?'Schede in sola lettura fino alla sincronizzazione.':(busy?'Operazione in corso.':'Schede bloccate dalla tua conferma.'))+'</p>':'')+'<fieldset style="border:0;padding:0;min-width:0"'+(locked?' disabled':'')+'>'+(rewards?'<section class="card"><h3>Ricompensa dello scenario</h3>'+rewards+'</section>':'')+rr+kitHTML(ctx,d)+cards+'</fieldset>';
     }
     function paintUnits(force=false){
         const panel=document.querySelector('[data-bc-online-units]');
         if(!panel)return;
-        const ctx=unitContext(),stamp=ctx?ctx.key+'|'+ready(state)+'|'+root.BCOnlineMatch.locked(state.match)+'|'+root.BCOnlineUnits.signature(ctx.base):'none|'+!!state?.match+'|'+!!state?.closed;
+        const ctx=unitContext(),stamp=ctx?ctx.key+'|'+ready(state)+'|'+ownConfirmed(state)+'|'+busy+'|'+root.BCOnlineUnits.signature(ctx.base):'none|'+!!state?.match+'|'+!!state?.closed;
         if(!force&&panel._bcUnitStamp===stamp)return;
         panel._bcUnitStamp=stamp;
         panel.innerHTML=unitHTML();
     }
-    function changeUnits(change){
-        const ctx=unitContext();if(!ctx||!ready(state)||root.BCOnlineMatch.locked(state.match))return;
+    function changeUnits(change,refreshMvp=false){
+        const ctx=unitContext();if(!ctx||!ready(state)||ownConfirmed(state)||busy)return;
         const current=readUnits(ctx);if(!current)return;
         const d=JSON.parse(JSON.stringify(current));
         try{
             if(change(ctx,d)!==false&&writeUnits(ctx,d))unitDraft=d;
         }catch(_){unitIssue='Modifica non applicata. Verifica la compagnia e riprova.';}
         paintUnits(true);
+        if(refreshMvp)paint();
     }
     function paint(){
         const section=document.querySelector('[data-bc-lobby-panel]');
@@ -493,10 +505,10 @@
                 const already=d&&['h','t'].some(kind=>d[kind].some((u,index)=>u.bx?.[3]&&(kind!==k||index!==Number(i))));
                 if(already&&typeof root.confirmBox==='function'){
                     el.checked=false;const key=ctx.key;
-                    root.confirmBox('Riassegnare l’MVP a questo modello? Il precedente MVP perderà il relativo +1 XP.',()=>{if(unitContext()?.key===key)changeUnits((c,next)=>root.BCOnlineUnits.mvp(next,c.base,k,Number(i),true));});return;
+                    root.confirmBox('Riassegnare l’MVP a questo modello? Il precedente MVP perderà il relativo +1 XP.',()=>{if(unitContext()?.key===key)changeUnits((c,next)=>root.BCOnlineUnits.mvp(next,c.base,k,Number(i),true),true);});return;
                 }
             }
-            changeUnits((ctx,d)=>{if(!root.BCOnlineUnits.validUnit(ctx.base[k]?.[i]))return false;if(Number(j)===3)return root.BCOnlineUnits.mvp(d,ctx.base,k,Number(i),checked);d[k][i].bx[Number(j)]=checked;});return;
+            changeUnits((ctx,d)=>{if(!root.BCOnlineUnits.validUnit(ctx.base[k]?.[i]))return false;if(Number(j)===3)return root.BCOnlineUnits.mvp(d,ctx.base,k,Number(i),checked);d[k][i].bx[Number(j)]=checked;},Number(j)===3);return;
         }
         if(el.dataset.bcOnlineRr!==undefined){consume(e);const i=Number(el.dataset.bcOnlineRr);changeUnits((ctx,d)=>{if(ctx.adv.kind!=='rr'||![0,1].includes(i))return false;d.rr[i]=true;});return;}
         if(el.dataset.bcOnlineKit!==undefined){consume(e);const [k,index]=el.value.split('.');if(!el.value)return;changeUnits((ctx,d)=>{const def=root.BCBattleRating.kitItems(ctx.adv.kit);return root.BCOnlineUnits.assignKit(d,ctx.base,def,def[Number(el.dataset.bcOnlineKit)]?.[0],k,Number(index),ctx.evil);});}

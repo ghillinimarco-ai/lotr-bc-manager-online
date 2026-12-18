@@ -34,6 +34,12 @@
         for(const [k,x] of Object.entries(project.ex||{}))if(Array.isArray(x.bt))d.ex[k]=x.bt.slice(0,4);
         return d;
     }
+    // A single eligible hero or troop, as required by the offline end-battle check.
+    function selectedMvp(d,base){
+        if(!d||!base)return null;
+        const chosen=['h','t'].flatMap(k=>(d[k]||[]).flatMap((u,i)=>u?.bx?.[3]?[base[k]?.[i]]:[]));
+        return chosen.length===1&&validUnit(chosen[0])?chosen[0]:null;
+    }
     function mvp(d,base,k,i,checked){
         if(!['h','t'].includes(k)||!validUnit(base[k][i]))return false;
         if(checked)for(const kind of ['h','t'])for(const u of d[kind])if(u.bx)u.bx[3]=false;
@@ -57,6 +63,6 @@
         p.adv.blessingActive=base.scenarioRewards?.bc===base.bc?base.scenarioRewards.blessing||'':'';
         return p;
     }
-    const api=Object.freeze({forCommit,signature,initial,compatible,projection,collect,mvp,kitAllowed,assignKit,validUnit});
+    const api=Object.freeze({forCommit,signature,initial,compatible,projection,collect,mvp,selectedMvp,kitAllowed,assignKit,validUnit});
     if(typeof module==='object'&&module.exports)module.exports=api;else root.BCOnlineUnits=api;
 })(typeof window==='undefined'?globalThis:window);
