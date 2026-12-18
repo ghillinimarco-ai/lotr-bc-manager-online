@@ -164,11 +164,24 @@ try{
     pass('Both clients see identical dice values');
     await deny('Previous roll cannot be overwritten',()=>set(ref(hdb,dicePath+'/host/0001'),validRoll));
     await deny('Previous roll cannot be deleted',()=>remove(ref(hdb,dicePath+'/host/0001')));
-    await host.rollDice(1);
+    // Existing subscription is used to inspect the immediate pending snapshot.
+    const extraRoll=host.rollDice(1);assert.equal(host.snapshot().pending,true);
+    await assert.rejects(()=>host.scoreAction(1),/Preparazione non disponibile|verifica/);
+    await extraRoll;assert.equal(host.snapshot().pending,false);pass('In-flight write blocks duplicate actions and releases after acknowledgement');
     await waitFor('Second roll preserves previous results',()=>hostState?.match?.dice.length===3&&guestState?.match?.dice.length===3);
     await guest.leave();guest=null;
-    guest=await openRoom(config,code,'join',{appName:guestName,company:guestCompany});guest.subscribe(next=>{guestState=next;},()=>{});
+    guest=await openRoom(config,code,'resume',{appName:guestName,company:guestCompany});guest.subscribe(next=>{guestState=next;},()=>{});
     await waitFor('Re-entry restores shared roll journal',()=>guestState?.connected&&guestState?.match?.dice.length===3);
+    guest.reconnect();
+    await waitFor('Manual reconnect refreshes authoritative match',()=>guestState?.connected&&guestState?.match?.dice.length===3&&guestState.match.hostScore.points===1);
+    await guest.leave();guest=null;
+    await waitFor('Guest absent before host pauses',()=>!hostState?.guestOnline);
+    await host.clockAction('pause');
+    await waitFor('Host can pause while opponent is absent',()=>hostState?.match?.clock.stop>0);
+    guest=await openRoom(config,code,'resume',{appName:guestName,company:guestCompany});guest.subscribe(next=>{guestState=next;},()=>{});
+    await waitFor('Resuming member recovers paused clock and dice journal',()=>guestState?.connected&&guestState?.match?.clock.stop>0&&guestState.match.dice.length===3);
+    await host.clockAction('play');
+    await waitFor('Host resumes clock after opponent returns',()=>guestState?.match?.clock.stop===0);
     await deny('Cannot confirm while clock running',()=>set(ref(hdb,battlePath+'/finish/host'),{clockRev:hostState.match.clock.rev,hostRev:hostState.match.hostScore.rev,guestRev:hostState.match.guestScore.rev}));
     await host.clockAction('pause');
     await waitFor('Final pause synchronized',()=>guestState?.match?.clock.stop>0);

@@ -174,7 +174,7 @@ test('Local persistence and pinned identity protect against unintended summary r
     const ui=fs.readFileSync('www/js/online-lobby.js','utf8');
     const save=fs.readFileSync('www/js/state-storage.js','utf8');
     assert.match(ui,/local.armyId!==pinnedArmy/);
-    assert.match(ui,/code===lastRoom&&lastArmy&&local.armyId!==lastArmy/);
+    assert.match(ui,/savedRoom&&local.armyId!==savedRoom.armyId/);
     assert.match(ui,/__tutOpen\|\|root.BCTutorialSandbox\?\.active/);
     assert.match(ui,/rating:rH\(\)\+rT\(\)\+rW\(\)/);
     assert.match(save,/save.lastError='';[\s\S]{1,250}BCLobby\?\.syncCompany/);
@@ -337,7 +337,7 @@ test('Lobby unit action handlers persist isolated counters and never reach legac
     const id='a'.repeat(32);
     ctx.mockSDK={inviteQR:async()=>'',openRoom:async(config,code,action,options)=>{
         const state={role:'host',connected:true,closed:false,guestJoined:true,hostOnline:true,guestOnline:true,hostCompany:options.company,guestCompany:{name:'Opp',faction:'F',rating:options.company.rating+80,hasWanderer:false},setup:{id,locked:true,hostReady:true,guestReady:true,advantage:{kind:'wd',detail:'Wandering Sage'},scenario:{mode:'manual',index:2}},match:{id,clock:{rev:0,turn:1,mode:'up',duration:0,acc:0,start:0,stop:0},hostScore:{rev:0,points:0},guestScore:{rev:0,points:0}},offset:0};
-        let notify;
+        let notify;ctx.simulatedState=state;ctx.simulate=(changes)=>{Object.assign(state,changes);notify(state)};
         state.match.dice=[];
         return {code,snapshot:()=>state,subscribe:fn=>{notify=fn;fn(state)},leave:async()=>{},rollDice:async count=>{state.match.dice=[{role:'host',key:'0001',faces:'6'.repeat(count),at:1234}];notify(state)}};
     }};
@@ -361,6 +361,19 @@ test('Lobby unit action handlers persist isolated counters and never reach legac
     docEvents.click.at(-1)(event({bcLobby:'match:roll'}));await new Promise(r=>setImmediate(r));
     assert.match(lobbyPanel.innerHTML,/Ultimo lancio condiviso/);assert.match(lobbyPanel.innerHTML,/aria-label="Dado: 6"/);
     assert.equal(run('JSON.stringify(S)===baseline'),true);
+    const beforeDisconnect=records.get(key);
+    ctx.simulate({connected:false});
+    assert.match(lobbyPanel.innerHTML,/Sincronizzazione sospesa/);
+    assert.match(panel.innerHTML,/sola lettura/);
+    click({bt:'h.0.0.1'});assert.equal(records.get(key),beforeDisconnect);
+    assert.doesNotMatch(lobbyPanel.innerHTML,/data-bc-lobby="match:roll"/);
+    ctx.simulate({connected:true,guestOnline:false});
+    assert.match(lobbyPanel.innerHTML,/Avversario non connesso/);
+    assert.doesNotMatch(lobbyPanel.innerHTML,/data-bc-lobby="match:roll"/);
+    ctx.simulate({guestOnline:true,pending:true});assert.match(panel.innerHTML,/sola lettura/);
+    ctx.simulate({pending:false});assert.match(lobbyPanel.innerHTML,/data-bc-lobby="match:roll"/);
+    assert.equal(records.get(key),beforeDisconnect);
+    assert.equal(JSON.parse(records.get('bc.online.recent-rooms.v2'))[0].armyId,'army-test');
 });
 
 test('Final result is immutable by revision and mirrored for each role',()=>{
@@ -444,4 +457,29 @@ test('Shared roll journal validates faces, timestamp, keys, ownership and orders
     assert.deepEqual(api.readDice(undefined),[]);
     const id='a'.repeat(32),b=api.initial(id,'up',0);
     assert.deepEqual(api.read({...b,dice:raw},id).dice,rolls);
+});
+
+test('Uncertain Firebase write stays gated after timeout until actual acknowledgement',async()=>{
+    const {createWriteGate}=await import('../src/online-sdk.mjs');
+    let resolve, calls=0, flips=0;
+    const gate=createWriteGate(()=>flips++,()=>Promise.reject(Error('timeout')));
+    await assert.rejects(()=>gate.run(()=>{calls++;return new Promise(r=>resolve=r)}),/timeout/);
+    assert.ok(gate.pending);
+    await assert.rejects(()=>gate.run(()=>{calls++}),/precedente/);assert.equal(calls,1);
+    resolve(true);await new Promise(r=>setImmediate(r));
+    assert.equal(gate.pending,null);assert.equal(flips,2);
+});
+test('Failed write clears gate; success returns the original server response',async()=>{
+    const {createWriteGate}=await import('../src/online-sdk.mjs');
+    const gate=createWriteGate(()=>{},p=>p);
+    await assert.rejects(()=>gate.run(()=>Promise.reject(Error('denied'))),/denied/);
+    assert.equal(gate.pending,null);assert.equal(await gate.run(()=>Promise.resolve('ok')),'ok');assert.equal(gate.pending,null);
+});
+test('Recovery UI distinguishes local connection, pending write and absent opponent',()=>{
+    const lobby=require('../www/js/online-lobby.js');
+    assert.equal(lobby.ready({connected:true,pending:true}),false);
+    assert.match(lobby.roomStatus({connected:true,pending:true}),/verifica/);
+    assert.equal(lobby.together({connected:true,pending:false,hostOnline:true,guestOnline:false}),false);
+    assert.equal(lobby.together({connected:true,hostOnline:true,guestOnline:true}),true);
+    assert.equal(lobby.ready({connected:true,closed:true}),false);
 });
