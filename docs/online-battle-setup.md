@@ -6,7 +6,7 @@ Il creatore sceglie lo scenario ufficiale, senza scenario oppure mediante i due 
 
 Entrambi confermano indipendentemente. Il creatore può riaprire la preparazione prima della doppia conferma, ma non dopo. Una riconnessione conserva scelte, rating e conferme. Una nuova preparazione ha un nuovo identificativo per rifiutare operazioni obsolete.
 
-Firebase valida ruoli, soglie, campi, appartenenza alla stanza e immutabilità delle scelte. Nessun dato completo delle compagnie viene trasmesso. La preparazione non modifica le compagnie locali; applicazione effettiva dei bonus, distribuzione dei kit, scenari personalizzati, Vantage Point, avvio condiviso, timer e punti vittoria saranno affrontati in step successivi.
+Firebase valida ruoli, soglie, campi, appartenenza alla stanza e immutabilità delle scelte. Nessun dato completo delle compagnie viene trasmesso. La preparazione non modifica le compagnie locali; applicazione effettiva dei bonus, distribuzione dei kit, scenari personalizzati, Vantage Point saranno affrontati in step successivi. Avvio, timer e punti vittoria sono introdotti nello [Step 5A](online-match.md).
 
 ## Collaudo
 - Validazione codice, regressione locale, suite Online.

@@ -27,3 +27,8 @@
 .bc-lobby-plan details button {margin-top:5px}
 .bc-lobby-dice,.bc-lobby-ready {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .bc-lobby-ready span {text-align:center;padding:8px;border:1px solid var(--bd);border-radius:6px}
+.bc-match-time,.bc-match-turn{display:flex;flex-direction:column;align-items:center;gap:8px;padding:12px;border:1px solid var(--br, #39404b);border-radius:12px}
+.bc-match-time>b{font-size:clamp(2rem,7vw,3.8rem);font-variant-numeric:tabular-nums;color:#e3c787;line-height:1.2}
+.bc-match-score{font-size:2rem;color:#e3c787;font-variant-numeric:tabular-nums}
+.bc-match-controls{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+.bc-match-controls button{min-width:44px;min-height:44px}

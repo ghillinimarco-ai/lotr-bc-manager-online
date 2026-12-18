@@ -254,3 +254,30 @@ test('Preparation choices are immutable, double acknowledgement is versioned and
     assert.equal(room.setup.$other['.validate'],false);
     assert.match(fs.readFileSync('www/js/online-lobby.js','utf8'),/state\.setup\)return/);
 });
+
+test('Shared clock uses authoritative timestamps and preserves elapsed time across pauses',()=>{
+    const m=require('../www/js/online-match.js'),id='a'.repeat(32);
+    let c=m.initial(id,'down',60000).clock;
+    assert.equal(m.format(c,1000),'00:01:00');
+    c=m.nextClock(c,'play',1000);
+    assert.equal(m.format(c,6000),'00:00:55');
+    c=m.nextClock(c,'pause',6000);
+    assert.equal(m.elapsed(c,25000),5000);
+    c=m.nextClock(c,'play',25000);
+    assert.equal(c.acc,5000);
+    assert.equal(m.elapsed(c,30000),10000);
+    c=m.nextClock(c,'next',null);
+    assert.equal(c.turn,2);assert.equal(c.start,25000);
+    assert.equal(m.format(c,90000),'-00:00:10');
+});
+test('Shared match validates configuration, scores and generation',()=>{
+    const m=require('../www/js/online-match.js'),id='b'.repeat(32),b=m.initial(id,'up',0);
+    assert.deepEqual(m.read(b,id),b);
+    assert.equal(m.read(b,'a'.repeat(32)),null);
+    assert.equal(m.read({...b,hostScore:{rev:1,points:-1}},id),null);
+    assert.throws(()=>m.initial(id,'down',12345));
+    assert.throws(()=>m.nextScore(b.guestScore,-1));
+    assert.deepEqual(m.nextScore(b.guestScore,1),{rev:1,points:1});
+    assert.throws(()=>m.nextClock(b.clock,'prev',0));
+    assert.throws(()=>m.nextClock(b.clock,'pause',0));
+});
