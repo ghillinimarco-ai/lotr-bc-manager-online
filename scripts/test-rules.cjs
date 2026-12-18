@@ -369,7 +369,9 @@ test('Direct roster removal reset balance and audit actions reject standard comp
 test('Only temporary wanderer and skip status expire after a completed battle',()=>{
  const src=fs.readFileSync('www/js/post-battle.js','utf8');
  assert.ok(src.includes("if(S.ex)delete S.ex.aw;"));assert.ok(!src.includes("S.wand='';\nS.adv=null;"));
- assert.ok(src.includes("!(own&&S.wand&&o.k==='wd')"));
+ assert.ok(src.includes('availableRatingOptions(diff,!!(own&&S.wand))'));
+ assert.ok(ctx.BCBattleRating.available(70,false).some(o=>o.k==='wd'));
+ assert.ok(!ctx.BCBattleRating.available(70,true).some(o=>o.k==='wd'));
  assert.ok(src.includes('if(u.injSkip||u.miss){u.miss=false;u.injSkip=false}'));
 });
 test('Company tutorial highlights the protected influence balance',()=>{for(const id of ['company','aftermath','recruitment'])assert.ok(ctx.BCTutorialLessons[id].some(s=>s.sel==='.bc-balance-infl'));});

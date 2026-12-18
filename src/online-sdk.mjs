@@ -2,6 +2,7 @@ import { getApps, initializeApp } from 'firebase/app';
 import { getAuth, signInAnonymously } from 'firebase/auth';
 import { getDatabase, goOnline, goOffline, ref, onValue, get, set, remove, onDisconnect, serverTimestamp } from 'firebase/database';
 import QRCode from 'qrcode';
+import companyUtils from '../www/js/online-company.js';
 
 const APP_NAME = 'bc-manager-online';
 const CODE_RE = /^[0-9A-HJKMNP-TV-Z]{16}$/;
@@ -71,6 +72,8 @@ function stateFor(room, uid, connected) {
         guestJoined: !!room?.guestUid,
         hostOnline: hasPresence(room?.hostUid),
         guestOnline: hasPresence(room?.guestUid),
+        hostCompany: companyUtils.readSummary(room?.companies?.[room?.hostUid]),
+        guestCompany: companyUtils.readSummary(room?.companies?.[room?.guestUid]),
         connected
     };
 }
@@ -98,6 +101,12 @@ export async function openRoom(config, code, action, options = {}) {
         catch (error) {throw new Error('Stanza non disponibile: verifica il codice o chiedi un nuovo invito.');}
         if (!room || room.state !== 'open' || (room.hostUid !== uid && room.guestUid !== uid)) {
             throw new Error('Stanza non disponibile o già chiusa.');
+        }
+        if (options.company) {
+            const summary=companyUtils.makeSummary(options.company);
+            await bounded(set(ref(database,path+'/companies/'+uid),summary));
+            // The first state already contains the server-acknowledged summary.
+            room={...room,companies:{...room.companies,[uid]:summary}};
         }
         joined = true;
         const connectionId = [...crypto.getRandomValues(new Uint8Array(16))].map(byte => byte.toString(16).padStart(2,'0')).join('');
@@ -142,7 +151,13 @@ export async function openRoom(config, code, action, options = {}) {
             if (!active || !live || current?.hostUid !== uid) throw new Error('Solo il creatore connesso può chiudere la stanza.');
             await bounded(set(ref(database,path+'/state'),'closed'));
         }
-        return Object.freeze({code, snapshot: () => stateFor(current,uid,live), subscribe, leave, close});
+        async function updateCompany(value) {
+            if(!active||!live||current?.state!=='open')throw new Error('Stanza non connessa.');
+            const summary=companyUtils.makeSummary(value);
+            await bounded(set(ref(database,path+'/companies/'+uid),summary));
+            return summary;
+        }
+        return Object.freeze({code, snapshot: () => stateFor(current,uid,live), subscribe, leave, close, updateCompany});
     } finally {
         if (!joined) goOffline(database);
     }

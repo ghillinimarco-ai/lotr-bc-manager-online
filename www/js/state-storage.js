@@ -217,6 +217,8 @@ const save=()=>{
 
         save.w=0;
         save.lastError='';
+        // Online shares only the selected company's confirmed summary, after local persistence.
+        try{window.BCLobby?.syncCompany?.()}catch(_){}
 
         return true;
 

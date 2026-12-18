@@ -14,6 +14,17 @@ var OPTS=[
 {k:'tk',min:30,t:'Tool kit',d:'Scegli uno dei 5 kit di equipaggiamento.'},
 {k:'amb',min:30,t:'Ambush!',d:'Scegli tu lo scenario.'},
 {k:'wd',min:70,t:'Wanderers',d:'Recluti temporaneamente un mercenario per la partita.'}];
+function availableRatingOptions(diff,hasWanderer){
+ return OPTS.filter(function(o){return diff>=o.min&&!(hasWanderer&&o.k==='wd')}).map(o=>Object.freeze({...o}));
+}
+window.BCBattleRating=Object.freeze({
+ available:availableRatingOptions,
+ compare(first,second,firstHasWanderer,secondHasWanderer){
+  const difference=Math.abs(first-second);
+  const beneficiary=difference<15?null:first<second?'host':'guest';
+  return Object.freeze({difference,beneficiary,options:Object.freeze(beneficiary?availableRatingOptions(difference,beneficiary==='host'?firstHasWanderer:secondHasWanderer):[])});
+ }
+});
 var short=function(n){return String(n).replace(/\s*\(.*\)\s*$/,'')};
 var kitTxt=function(n){return KITS[n].map(function(x){return x[1]+'× '+short(x[0])}).join(' · ')};
 var lastOpp='';
@@ -268,7 +279,7 @@ setTimeout(function(){var i=document.getElementById('advOpp');if(i)i.focus()},50
 
 /* 2) scelta del vantaggio */
 function step2(mine,opp,diff){
-var own=mine<opp,av=OPTS.filter(function(o){return diff>=o.min&&!(own&&S.wand&&o.k==='wd')});
+var own=mine<opp,av=availableRatingOptions(diff,!!(own&&S.wand));
 modal('<h3>Vantaggio da rating</h3><p style="margin:0">Differenza: <b>'+diff+'</b> punti (tu '+mine+' · avversario '+opp+')</p><p class="advwho '+(own?'me':'op')+'">Il vantaggio è <b>'+(own?'tuo':'dell\'avversario')+'</b> (rating più basso).'+(own?'':'<br><b>Nessuna modifica verrà applicata alla tua armata.</b>')+'</p><p class="mu" style="margin:0 0 4px">Scegli 1 opzione:</p>'+av.map(function(o){return '<button class="btn advo" data-a="o:'+o.k+'"><b>'+o.t+'</b><small>'+o.d+'</small></button>'}).join('')+'<div class="advrow"><button class="btn" data-a="no">Annulla</button></div>',function(a){
 if(a==='no'){closeM();return}
 if(window.__tutOpen&&a!=='o:rr')return;

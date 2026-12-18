@@ -10,7 +10,7 @@
     "rooms": {
       "$roomId": {
         ".read": "auth != null && (data.child('hostUid').val() === auth.uid || data.child('guestUid').val() === auth.uid)",
-        ".write": "(auth != null && !data.exists() && newData.exists() && $roomId.matches(/^[0-9A-HJKMNP-TV-Z]{16}$/) && newData.child('hostUid').val() === auth.uid && newData.child('state').val() === 'open' && !newData.child('guestUid').exists() && !newData.child('presence').exists()) || (auth != null && data.child('hostUid').val() === auth.uid && data.child('state').val() === 'closed' && !newData.exists())",
+        ".write": "(auth != null && !data.exists() && newData.exists() && $roomId.matches(/^[0-9A-HJKMNP-TV-Z]{16}$/) && newData.child('hostUid').val() === auth.uid && newData.child('state').val() === 'open' && !newData.child('guestUid').exists() && !newData.child('presence').exists() && !newData.child('companies').exists()) || (auth != null && data.child('hostUid').val() === auth.uid && data.child('state').val() === 'closed' && !newData.exists())",
         ".validate": "newData.hasChildren(['version','hostUid','state','createdAt'])",
         "version": {
           ".validate": "newData.val() === 1"
@@ -39,6 +39,27 @@
         },
         "$other": {
           ".validate": false
+        },
+        "companies": {
+          "$uid": {
+            ".write": "auth != null && auth.uid === $uid && (root.child('rooms').child($roomId).child('hostUid').val() === auth.uid || root.child('rooms').child($roomId).child('guestUid').val() === auth.uid) && root.child('rooms').child($roomId).child('state').val() === 'open' && newData.exists()",
+            ".validate": "newData.hasChildren(['name','faction','rating','hasWanderer'])",
+            "name": {
+              ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 120"
+            },
+            "faction": {
+              ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 120"
+            },
+            "rating": {
+              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 1000000 && newData.val() % 1 === 0"
+            },
+            "hasWanderer": {
+              ".validate": "newData.isBoolean()"
+            },
+            "$other": {
+              ".validate": false
+            }
+          }
         }
       }
     }
