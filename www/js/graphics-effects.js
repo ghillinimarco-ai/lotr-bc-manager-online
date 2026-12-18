@@ -604,13 +604,14 @@ try{
         });
     }
     // Shared rolls already have authoritative faces. This presenter never generates another roll.
-    function showShared(faces,label,onClose){
+    function showShared(faces,label,onClose,options={}){
         const values=Array.from(faces||[],Number);
         if(!values.length||values.length>12||values.some(n=>!Number.isInteger(n)||n<1||n>6)||document.getElementById('bcDiceModal'))return null;
         const overlay=document.createElement('div');
         overlay.id='bcDiceModal';overlay.className='mdl bc-shared-roll-modal';
         overlay.innerHTML='<section class="mb bc-dice-modal" role="dialog" aria-modal="true" aria-labelledby="bcDiceTitle"><h3 id="bcDiceTitle">Dadi virtuali condivisi</h3><p class="bc-dice-intro"></p><section class="bc-dice-stage"><section class="bc-dice-group"><section class="bc-dice-row"></section><strong class="bc-dice-total">…</strong></section></section><p class="bc-dice-result" role="status" aria-live="polite">Lancio in corso…</p><section class="bc-dice-actions"><button type="button" class="btn pri" data-dice="close" disabled>Chiudi</button></section></section>';
         document.body.appendChild(overlay);
+        if(options.scenario)overlay.querySelector('#bcDiceTitle').textContent='Dadi virtuali · Scenario';
         overlay.querySelector('.bc-dice-intro').textContent=label+' · '+values.length+' D6';
         const stage=overlay.querySelector('.bc-dice-stage'),row=overlay.querySelector('.bc-dice-row'),total=overlay.querySelector('.bc-dice-total'),result=overlay.querySelector('.bc-dice-result'),close=overlay.querySelector('[data-dice="close"]');
         stage.classList.add('is-preparing');
@@ -621,6 +622,7 @@ try{
             cell.className='bc-dice-cell';cell.setAttribute('aria-hidden','true');
             for(const [k,v] of Object.entries({'--throw-x':dir*(24+j%3*5)+'px','--recoil-x':-dir*9+'px','--yaw':dir*23+'deg','--spin-x':dir*(1080+j*90)+'deg','--spin-y':-dir*720+'deg','--spin-z':dir*360+'deg'}))cell.style.setProperty(k,v);
             cell.innerHTML='<span class="bc-dice-shadow"></span><span class="bc-dice-flight"><span class="bc-dice-cube">'+cubeMarkup(n)+'</span></span>';
+            if(options.scenario){const caption=document.createElement('small');caption.className='bc-scenario-die-caption';caption.textContent=j===0?'Tabella':'Risultato';cell.appendChild(caption);}
             row.appendChild(cell);
         }
         let timer=null,frame=null,closed=false;
@@ -638,8 +640,8 @@ try{
             timer=scheduleDiceFinish(window,()=>{
                 timer=null;if(closed)return;
                 stage.classList.remove('is-rolling');stage.classList.add('is-settled');
-                total.textContent=values.length===1?String(values[0]):values.join(' + ')+' = '+values.reduce((a,b)=>a+b,0);
-                result.textContent='Risultato condiviso registrato.';close.disabled=false;close.focus();
+                total.textContent=options.scenario?'Tabella '+values[0]+' · Risultato '+values[1]:values.length===1?String(values[0]):values.join(' + ')+' = '+values.reduce((a,b)=>a+b,0);
+                result.textContent=options.scenario?'Scenario: '+options.scenario:'Risultato condiviso registrato.';close.disabled=false;close.focus();
             });
         });
         return dismiss;

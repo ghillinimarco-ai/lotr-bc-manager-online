@@ -71,7 +71,7 @@ function battleCards(online=null){const hs=S.h.filter(h=>(h.model||h.name)&&!h.m
   if(expanded.has(key))return`<div class="expw" data-exw="${key}"><button class="btn sm collapse" data-ex="${key}">▲ Riduci scheda</button>${full(u)}</div>`;
   if(k==='x'){const st=(S.ex&&S.ex[u.key])||{},w=u.kind==='Wanderer';return cmp('x',u.key,{model:u.model,bt:st.bt,mfw:u.mfw},{name:u.name,type:w?'Wanderer':'Creatura di '+u.owner,img:st.img,ic:w?'⚔':'🐾',mfw:!!u.mfw})}
   return cmp(k,i,u,{name:u.name||bcProfileLabel(u),type:bcProfileLabel(u)||'—',img:u.img,ic:k==='h'?'⚔':'🛡',mfw:k==='h'})};
- return`${online?'':(window.BCOnline?BCOnline.card():'')+'<button class="btn pri" id="endb">🏁 Concludi battaglia</button>'}
+ return`${online?'':'<button class="btn pri" id="endb">🏁 Concludi battaglia</button>'}
  <div class="vtog"><button class="btn${S.bvc?'':' on'}" data-vw="0">▤ Vista completa</button><button class="btn${S.bvc?' on':''}" data-vw="1">▦ Vista compatta</button></div>
  ${online?'':tmCard()}
  ${online?'':window.BCScenarios?BCScenarios.html()+BCScenarios.rewards(S):''}

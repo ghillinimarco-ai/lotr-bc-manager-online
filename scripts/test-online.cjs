@@ -340,26 +340,32 @@ test('Lobby unit action handlers persist isolated counters and never reach legac
     run("let S=fresh();const OP={};S.bc='Minas_Tirith';S.h[0].model='Warrior of Minas Tirith with Shield';S.h[0].name='Hero Test';S.h[0].rank='Leader';S.h[0].mfw=[1,1,1];S.t[0].model='Warrior of Minas Tirith with Bow';const selected={id:'army-test',name:'Test',data:S};const army=()=>selected;function scoreSec(){return ''};const baseline=JSON.stringify(S)");
     run(fs.readFileSync('www/js/post-battle.js','utf8'));
     const id='a'.repeat(32);
-    let confirmations=0,notices=[],animations=[],closedAnimation=null;ctx.infoBox=lines=>notices.push(lines);
-    ctx.BCDice={showShared:(faces,label,onClose)=>{animations.push({faces,label});closedAnimation=onClose;return onClose;}};
+    let confirmations=0,notices=[],animations=[],scenarioAnimations=[],scenarioWrites=[],closedAnimation=null;ctx.infoBox=lines=>notices.push(lines);
+    ctx.BCDice={showShared:(faces,label,onClose,options)=>{if(options?.scenario){scenarioAnimations.push({faces,label,scenario:options.scenario});return noop;}animations.push({faces,label});closedAnimation=onClose;return onClose;}};
     ctx.mockSDK={inviteQR:async()=> 'data:image/png;base64,TEST',openRoom:async(config,code,action,options)=>{
         const state={role:'host',connected:true,closed:false,guestJoined:true,hostOnline:true,guestOnline:true,hostCompany:options.company,guestCompany:{name:'Opp',faction:'F',rating:options.company.rating+80,hasWanderer:false},setup:{id,locked:true,hostReady:true,guestReady:true,advantage:{kind:'wd',detail:'Wandering Sage'},scenario:{mode:'manual',index:2}},match:{id,clock:{rev:0,turn:1,mode:'up',duration:0,acc:0,start:0,stop:0},hostScore:{rev:0,points:0},guestScore:{rev:0,points:0}},offset:0};
         let notify;ctx.simulatedState=state;ctx.simulate=(changes)=>{Object.assign(state,changes);notify(state)};
         state.match.dice=[];
-        return {code,snapshot:()=>state,subscribe:fn=>{notify=fn;fn(state)},leave:async()=>{},confirmFinish:async()=>{confirmations++;state.match.finish={...state.match.finish,[state.role]:ctx.BCOnlineMatch.confirmation(state.match)};notify(state)},cancelFinish:async()=>{state.match.finish={};notify(state)},scoreCriterion:async(row,value)=>{state.match.hostScore=ctx.BCOnlineMatch.nextCriterion(state.match.hostScore,2,row,value);notify(state)},rollDice:async count=>{state.match.dice=[{role:'host',key:'0001',faces:'6'.repeat(count),at:1234}];notify(state)}};
+        return {code,snapshot:()=>state,subscribe:fn=>{notify=fn;fn(state)},leave:async()=>{},selectScenario:async(id,mode,index,table,roll)=>{scenarioWrites.push({id,mode,index,table,roll});state.setup.scenario={id,mode,index,table,roll};notify(state)},confirmFinish:async()=>{confirmations++;state.match.finish={...state.match.finish,[state.role]:ctx.BCOnlineMatch.confirmation(state.match)};notify(state)},cancelFinish:async()=>{state.match.finish={};notify(state)},scoreCriterion:async(row,value)=>{state.match.hostScore=ctx.BCOnlineMatch.nextCriterion(state.match.hostScore,2,row,value);notify(state)},rollDice:async count=>{state.match.dice=[{role:'host',key:'0001',faces:'6'.repeat(count),at:1234}];notify(state)}};
     }};
     // Only the SDK import is replaced, to supply a deterministic connected test room.
     const source=fs.readFileSync('www/js/online-lobby.js','utf8'),instrumented=source.replace("await import('./online-sdk.mjs')","mockSDK");
     assert.notEqual(source,instrumented);run(instrumented);
-    run('BCLobby.show()');
+    run("tab='sum';BCLobby.openMode('online')");assert.equal(run('tab'),'bat');assert.equal(run('BCLobby.isActive()'),true);
     let consumed=false;
     const event=(dataset,checked=false)=>{const target={dataset,checked,closest:()=>target};return {target,preventDefault:noop,stopImmediatePropagation:()=>{consumed=true;}}};
     docEvents.click.at(-1)(event({bcLobby:'create'}));await new Promise(r=>setImmediate(r));
     assert.match(panel.innerHTML,/Hero Test/);assert.match(panel.innerHTML,/Wandering Sage/);
     // No visible invitation in a connected lobby or match; pending writes do not reveal it.
     assert.doesNotMatch(lobbyPanel.innerHTML,/bc-lobby-invite|bc-lobby-qr|Codice per il rientro/);
-    const originalMatch=ctx.simulatedState.match;
-    ctx.simulate({match:null,guestJoined:false,guestOnline:false});
+    const originalMatch=ctx.simulatedState.match,originalSetup=ctx.simulatedState.setup;
+    ctx.simulate({match:null,setup:{...originalSetup,scenario:null,locked:false}});
+    docEvents.click.at(-1)(event({bcLobby:'scenario:random'}));await new Promise(r=>setImmediate(r));
+    assert.equal(scenarioWrites.length,1);assert.deepEqual([scenarioWrites[0].table,scenarioWrites[0].roll],[4,4]);
+    assert.equal(scenarioAnimations.length,1);assert.equal(scenarioAnimations[0].faces,'44');assert.equal(scenarioAnimations[0].scenario,ctx.BCScenarios.names()[scenarioWrites[0].index-1]);
+    ctx.simulate({setup:{...originalSetup,scenario:null,locked:false}});
+    docEvents.click.at(-1)(event({bcLobby:'scenario:dice'}));await new Promise(r=>setImmediate(r));assert.equal(scenarioWrites.length,2);assert.equal(scenarioAnimations.length,1);
+    ctx.simulate({match:null,setup:originalSetup,guestJoined:false,guestOnline:false});
     assert.match(lobbyPanel.innerHTML,/Codice di invito/);assert.match(lobbyPanel.innerHTML,/bc-lobby-qr/);
     ctx.simulate({guestJoined:true,guestOnline:true});
     assert.doesNotMatch(lobbyPanel.innerHTML,/bc-lobby-invite|bc-lobby-qr/);
@@ -428,6 +434,8 @@ test('Lobby unit action handlers persist isolated counters and never reach legac
     assert.match(panel.innerHTML,/<fieldset[^>]* disabled/);
     const confirmed=records.get(key);change({bx:'t.0.3'},false);assert.equal(records.get(key),confirmed);
     assert.equal(run('JSON.stringify(S)===baseline'),true);
+    run("BCLobby.openMode('offline')");await new Promise(r=>setImmediate(r));
+    assert.equal(run('BCLobby.isActive()'),false);assert.equal(run('tab'),'bat');assert.equal(run('JSON.stringify(S)===baseline'),true);
 
 });
 
@@ -579,4 +587,30 @@ test('Shared 3D presenter uses authoritative faces, waits three seconds and clos
     timers[0].fn();
     assert.match(selectors.get('.bc-dice-total').textContent,/= 42$/);
     dismiss();dismiss();assert.equal(closed,1);assert.equal(overlay,null);
+    selectors.clear();const scenario=context.BCDice.showShared('46','Selezione dello scenario',noop,{scenario:'Test scenario'});
+    frames[1]();timers[1].fn();
+    assert.equal(selectors.get('.bc-dice-total').textContent,'Tabella 4 · Risultato 6');
+    assert.equal(selectors.get('.bc-dice-result').textContent,'Scenario: Test scenario');scenario();
+});
+
+test('Battle navigation submenu chooses exactly one mode and leaves tutorial click unchanged',()=>{
+    const vm=require('node:vm'),events={},nodes=new Map(),chosen=[];
+    function element(label=''){
+        const attrs=new Map(),classes=new Set(),handlers={};
+        return {id:'',textContent:label,style:{},children:[],classList:{contains:k=>classes.has(k),toggle:(k,on)=>on?classes.add(k):classes.delete(k)},setAttribute:(k,v)=>attrs.set(k,v),getAttribute:k=>attrs.get(k),querySelector:s=>s==='span'?{textContent:label}:null,getBoundingClientRect:()=>({left:290,bottom:80}),addEventListener:(k,fn)=>handlers[k]=fn,appendChild(n){this.children.push(n);if(n.id)nodes.set(n.id,n);},remove(){nodes.delete(this.id);},click(){handlers.click?.({stopPropagation(){}});}};
+    }
+    const bat=element('Battaglia'),heroes=element('Eroi'),troops=element('Truppe'),nav=element();
+    nav.querySelectorAll=()=>[heroes,troops,bat];nav.querySelector=s=>s==='[data-tab="bat"]'?bat:null;nav.insertBefore=n=>nodes.set(n.id,n);
+    const context={window:null,innerWidth:360,render(){},BCLobby:{isActive:()=>false,openMode:mode=>chosen.push(mode)},document:{querySelector:s=>s==='header nav'?nav:null,getElementById:id=>nodes.get(id)||null,createElement:()=>element(),body:element(),addEventListener:(k,fn)=>(events[k]??=[]).push(fn)}};
+    context.window=context;
+    const source=fs.readFileSync('www/js/navigation.js','utf8');
+    vm.runInNewContext(source.slice(source.indexOf('/*NAV-GC v41*/'),source.indexOf("}catch(e){console.error('[NAV-GC v41]'")),context);
+    let consumed=false;
+    const click={target:{closest:s=>s==='#nav [data-tab="bat"]'?bat:null},preventDefault(){},stopImmediatePropagation(){consumed=true;}};
+    events.click.forEach(fn=>fn(click));
+    assert.equal(consumed,true);
+    let menu=nodes.get('gcmenu');assert.deepEqual(menu.children.map(n=>n.textContent),['Battaglia offline','Battaglia online']);assert.equal(bat.getAttribute('aria-expanded'),'true');
+    menu.children[1].click();assert.deepEqual(chosen,['online']);assert.equal(nodes.has('gcmenu'),false);
+    events.click.forEach(fn=>fn(click));nodes.get('gcmenu').children[0].click();assert.deepEqual(chosen,['online','offline']);
+    consumed=false;context.__tutOpen=true;events.click.forEach(fn=>fn(click));assert.equal(consumed,false);assert.equal(nodes.has('gcmenu'),false);
 });
