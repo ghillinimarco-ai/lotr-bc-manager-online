@@ -17,9 +17,21 @@ il numero di esecuzione del workflow Build APK.
 
 ## [Unreleased]
 
-Nessuna modifica in attesa di pubblicazione.
+### Multiplayer — prima release stabile completa (in preparazione)
+
+- Battaglia offline e online accessibili dal sottomenu Battaglia.
+- Stanze private 1 contro 1, con inviti tramite link, codice e scanner QR integrato; scelta della compagnia prima dell'ingresso.
+- Preparazione sincronizzata, scelta scenario, vantaggi, punteggi per scenario, turni e cronometro condivisi.
+- Dadi virtuali condivisi con animazioni anche per la selezione scenario; schede personali mantenute sul dispositivo.
+- Riconnessione, recupero della stanza e ritorno alla preparazione online dopo l'uscita.
+- Doppia conferma del risultato e MVP obbligatorio per ciascuna compagnia; chiusura dopo la registrazione di entrambi, protezione dalle registrazioni duplicate.
+- Compatibilità PWA / Android, conservazione locale delle compagnie e modalità offline indipendente.
+- Step 11: 30/30 controlli manuali confermati; 58/58 validazioni, 327/327 test regole, 44/44 test online e zero vulnerabilità npm nei workflow della candidata.
 
 ---
+
+## Storico della base offline (repository precedente)
+
 
 ## [v111 - 1.0.111] - 2026-12-17
 
