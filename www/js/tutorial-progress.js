@@ -1,7 +1,7 @@
 /* Tutorial progress is independent of the army database. Only completed lessons are stored. */
 (function(){
  'use strict';
- const KEY='bc.tutorial.progress.v1';
+ const KEY='bc.online.tutorial.progress.v1';
  function createProgress(storage,chapters){
   const valid=new Map(chapters.map(c=>[c.id,c]));
   function read(){

@@ -1,7 +1,7 @@
 /* Compact storage: explicit opt-in, synchronous durable snapshots. */
 (function(){
     'use strict';
-    const KEY='lotr_bc_v3', FLAG='lotr_bc_v3_active';
+    const KEY='lotr_bc_online_v3', FLAG='lotr_bc_online_v3_active';
     const known=new Map(), failed=new Set();
     let wanted=new Set(), worker=false, initial=null, active=false;
 
@@ -101,7 +101,7 @@
                 (localStorage.getItem(KEY)||'').length,
 
             legacyChars:
-                (localStorage.getItem('lotr_bc_v2')||'').length,
+                (localStorage.getItem('lotr_bc_online_v2')||'').length,
 
             pending:Array.from(wanted).filter(
 

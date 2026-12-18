@@ -1,7 +1,7 @@
 /* Independent, validated local scenario archive. No army database writes. */
 (function(){
  'use strict';
- const C=window.BCCustomScenarios,KEY='bc.custom.scenarios.v1',MAX=200;
+ const C=window.BCCustomScenarios,KEY='bc.online.custom.scenarios.v1',MAX=200;
  function createLibrary(storage){
   function read(){
    const raw=storage.getItem(KEY);if(raw===null)return [];

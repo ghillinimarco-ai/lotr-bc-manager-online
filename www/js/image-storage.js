@@ -7,7 +7,7 @@
 
     'use strict';
 
-    const DB_NAME='lotr-bc-images';
+    const DB_NAME='lotr-bc-online-images';
     const DB_VERSION=1;
     const STORE='images';
 
@@ -1304,7 +1304,7 @@ async function refresh(){
 
     'use strict';
 
-    const KEY='lotr_bc_v3';
+    const KEY='lotr_bc_online_v3';
     let running=null;
 
     async function prepare(){
@@ -1400,7 +1400,7 @@ async function refresh(){
             compactChars:raw.length,
 
             legacyPresent:
-                localStorage.getItem('lotr_bc_v2')!==null
+                localStorage.getItem('lotr_bc_online_v2')!==null
         };
     }
 
@@ -1500,7 +1500,7 @@ async function refresh(){
             );
         }
 
-        const raw=localStorage.getItem('lotr_bc_v3');
+        const raw=localStorage.getItem('lotr_bc_online_v3');
 
         if(!raw){
 
@@ -1539,7 +1539,7 @@ async function refresh(){
         const currentStatus=BCStorageRuntime.status();
 
        const unchanged=
-    localStorage.getItem('lotr_bc_v3')===raw&&
+    localStorage.getItem('lotr_bc_online_v3')===raw&&
     JSON.stringify(DB)===snapshot&&
     !currentStatus.pending&&
     !currentStatus.failed&&
@@ -1565,7 +1565,7 @@ async function refresh(){
             compactChars:raw.length,
 
             legacyChars:(
-                localStorage.getItem('lotr_bc_v2')||''
+                localStorage.getItem('lotr_bc_online_v2')||''
             ).length,
 
             unchanged:unchanged

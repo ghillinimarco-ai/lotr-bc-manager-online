@@ -81,7 +81,7 @@
         }else{
 
             const raw=localStorage.getItem(
-                'lotr_bc_v2'
+                'lotr_bc_online_v2'
             );
 
             if(raw!==JSON.stringify(DB)){

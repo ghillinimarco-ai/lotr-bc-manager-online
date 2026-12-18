@@ -1,4 +1,4 @@
-const K='lotr_bc_v1',TAB0='sum';let tab=TAB0;
+const K='lotr_bc_online_v1',TAB0='sum';let tab=TAB0;
 const HS={bw:['Wargear base',5],aw:['Wargear aggiuntivo',5],eq:['Equipaggiamento / Creature',6],mn:['Regole minori',4],sp:['Regole speciali',5],cu:['Upgrade di compagnia',1],spl:['Incantesimi (Channeling)',6],ha:['Azioni eroiche',5],inj:['Infortuni',2],tk:['Kit (temporaneo)',12]};
 const TS={bw:['Wargear base',6],aw:['Wargear aggiuntivo',6],eq:['Equipaggiamento',6],inj:['Infortuni',2],tk:['Kit (temporaneo)',12]};
 const mk=(S)=>{const g={};for(const k in S)g[k]=Array(S[k][1]).fill('');return g};
@@ -104,7 +104,7 @@ if(window.BCStorageRuntime&&
 }else{
 
     const stored=readStoredJSON(
-        'lotr_bc_v2'
+        'lotr_bc_online_v2'
     );
 
     if(stored!==null){
@@ -113,7 +113,7 @@ if(window.BCStorageRuntime&&
 
     }else{
 
-        if(localStorage.getItem('lotr_bc_v3')!==null){
+        if(localStorage.getItem('lotr_bc_online_v3')!==null){
 
             throw new Error(
                 'Archivio compatto presente ma non attivo. '+
@@ -203,13 +203,13 @@ const save=()=>{
             const serialized=JSON.stringify(DB);
 
             const stored=localStorage.getItem(
-                'lotr_bc_v2'
+                'lotr_bc_online_v2'
             );
 
             if(serialized!==stored){
 
                 localStorage.setItem(
-                    'lotr_bc_v2',
+                    'lotr_bc_online_v2',
                     serialized
                 );
             }

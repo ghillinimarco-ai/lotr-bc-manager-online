@@ -1,4 +1,4 @@
-package com.tuonome.lotrroster;
+package it.ghillinimarco.bcmanager.online;
 
 import android.app.Activity;
 import android.app.AlertDialog;

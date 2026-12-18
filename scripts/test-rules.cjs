@@ -136,7 +136,7 @@ test('Tutorial completion persists separately',()=>{let h=progressHarness();asse
 test('Chapter version update affects only changed chapter',()=>{let h=progressHarness();h.p.complete('one');h.p.complete('two');let p=makeProgress(h.storage,h.catalogue.map(c=>c.id==='one'?{...c,version:2}:c));assert.equal(p.status('one'),'updated');assert.equal(p.status('two'),'completed');eq(p.summary(),{completed:1,updated:1,total:3})});
 test('Updated chapter can be completed again',()=>{let h=progressHarness();h.p.complete('one');let p=makeProgress(h.storage,h.catalogue.map(c=>c.id==='one'?{...c,version:2}:c));assert.equal(p.complete('one'),true);assert.equal(p.status('one'),'completed')});
 test('Locked and unknown chapters cannot be completed',()=>{let h=progressHarness();assert.equal(h.p.complete('locked'),false);assert.equal(h.p.complete('constructor'),false);assert.equal(h.data.size,0)});
-test('Corrupt tutorial progress is safely ignored',()=>{let h=progressHarness();h.data.set('bc.tutorial.progress.v1','{invalid');assert.equal(h.p.status('one'),'new');assert.equal(h.p.complete('one'),true)});
+test('Corrupt tutorial progress is safely ignored',()=>{let h=progressHarness();h.data.set('bc.online.tutorial.progress.v1','{invalid');assert.equal(h.p.status('one'),'new');assert.equal(h.p.complete('one'),true)});
 test('Unavailable storage does not crash tutorial progress',()=>{let p=makeProgress({getItem(){throw Error('blocked')},setItem(){throw Error('blocked')}},[{id:'one',version:1,ready:true}]);assert.equal(p.status('one'),'new');assert.equal(p.complete('one'),false)});
 test('Ready tutorial chapters have lessons',()=>{for(const c of chapters.filter(c=>c.ready)){const l=ctx.BCTutorialLessons[c.id];assert.ok(l.length>=5);assert.equal(l[0].mode,'modal');assert.equal(l.at(-1).mode,'modal');assert.ok(l.some(s=>s.task));}});
 test('Company lesson includes real foundation task',()=>assert.ok(ctx.BCTutorialLessons.company.some(s=>s.task==='command'&&s.sel==='[data-command-open="found"]')));
@@ -236,7 +236,7 @@ test('Scenario library refuses accidental overwrite',()=>{const h=libraryHarness
 test('Scenario library supports explicit edit',()=>{const h=libraryHarness();h.L.save(customSample());h.L.save({...customSample(),name:'Changed'},{replace:true});assert.equal(h.L.list().length,1);assert.equal(h.L.get('bridge-1').name,'Changed')});
 test('Scenario library duplication is independent',()=>{const h=libraryHarness();h.L.save(customSample());const c=h.L.duplicate('bridge-1');assert.notEqual(c.id,'bridge-1');assert.equal(h.L.list().length,2);c.criteria[0].label='changed';assert.equal(h.L.get('bridge-1').criteria[0].label,'Ponte')});
 test('Scenario library removal is explicit',()=>{const h=libraryHarness();h.L.save(customSample());assert.equal(h.L.remove('missing'),false);assert.equal(h.L.remove('bridge-1'),true);assert.equal(h.L.list().length,0)});
-test('Scenario library protects corrupted storage',()=>{const h=libraryHarness();h.data.set('bc.custom.scenarios.v1','{bad');assert.throws(()=>h.L.save(customSample()));assert.equal(h.data.get('bc.custom.scenarios.v1'),'{bad')});
+test('Scenario library protects corrupted storage',()=>{const h=libraryHarness();h.data.set('bc.online.custom.scenarios.v1','{bad');assert.throws(()=>h.L.save(customSample()));assert.equal(h.data.get('bc.online.custom.scenarios.v1'),'{bad')});
 test('Scenario library reports failed storage writes',()=>{const L=ctx.BCScenarioLibraryFactory({getItem:()=>null,setItem:()=>{throw Error('quota')}});assert.throws(()=>L.save(customSample()))});
 test('Scenario library cannot mutate during tutorial',()=>{const h=libraryHarness();ctx.__tutOpen=true;try{assert.throws(()=>h.L.save(customSample()))}finally{ctx.__tutOpen=false}assert.equal(h.L.list().length,0)});
 test('Scenario library imports a single JSON scenario',()=>{const h=libraryHarness();eq(h.L.importText(CS.serialize(customSample())),{added:1,copies:0,skipped:0});eq(h.L.list(),[customSample()])});
@@ -586,12 +586,27 @@ test('Hero submenu selection is confirmed separately and allowed only during her
  assert.ok(st.dialogAllow.includes('[data-hero-menu]'));assert.ok(st.dialogAllow.includes('[data-hero-menu-search]'));
  const tutorial=fs.readFileSync('www/js/tutorial.js','utf8');assert.ok(tutorial.includes('.bc-hero-choice-view:not([hidden]) .bc-hero-options'));
 });
-test('Manager display name changes without changing Android or PWA identity',()=>{
+test('Online uses separate Android and PWA identities',()=>{
  const html=fs.readFileSync('www/index.html','utf8'),manifest=JSON.parse(fs.readFileSync('www/manifest.webmanifest','utf8')),cap=JSON.parse(fs.readFileSync('capacitor.config.json','utf8'));
- assert.ok(html.includes('<title>LOTR Battle Company Manager</title>'));assert.ok(html.includes('<span>Battle Company Manager</span></h1>'));
- assert.equal(cap.appName,'Battle Company Manager');assert.equal(cap.appId,'com.tuonome.lotrroster');assert.equal(cap.webDir,'www');
- assert.equal(manifest.name,'LOTR Battle Company Manager');assert.equal(manifest.short_name,'BC Manager');assert.equal(manifest.start_url,'./');assert.equal(manifest.scope,'./');
- const workflow=fs.readFileSync('.github/workflows/build-apk.yml','utf8');assert.ok(workflow.includes('name: LOTR Battle Company Manager v'));assert.ok(workflow.includes('dist/LOTR-Roster.apk'));
+ assert.ok(html.includes('<title>LOTR Battle Company Manager Online</title>'));assert.ok(html.includes('<span>Battle Company Manager Online</span></h1>'));
+ assert.equal(cap.appName,'Battle Company Manager Online');assert.equal(cap.appId,'it.ghillinimarco.bcmanager.online');assert.equal(cap.webDir,'www');
+ assert.equal(manifest.id,'/lotr-bc-manager-online/');assert.equal(manifest.name,'LOTR Battle Company Manager Online');assert.equal(manifest.short_name,'BC Online');assert.equal(manifest.start_url,'./');assert.equal(manifest.scope,'./');
+ for(const file of ['MainActivity','SaveDocumentPlugin']){
+  assert.ok(fs.readFileSync('native-android/'+file+'.java','utf8').startsWith('package '+cap.appId+';'));
+ }
+ const workflow=fs.readFileSync('.github/workflows/build-apk.yml','utf8');assert.ok(workflow.includes('JAVA_DIR=android/app/src/main/java/'+cap.appId.replaceAll('.','/')));
+ assert.ok(workflow.includes('EXPECTED_APP_ID="'+cap.appId+'"'));
+ assert.ok(workflow.includes('name: LOTR Battle Company Manager Online v'));assert.ok(workflow.includes('dist/LOTR-BC-Online.apk'));
+});
+test('Online storage never addresses stable browser keys or databases',()=>{
+ for(const file of fs.readdirSync('www/js').filter(f=>f.endsWith('.js'))){
+  assert.doesNotMatch(fs.readFileSync('www/js/'+file,'utf8'),/['"](?:lotr_bc_v[123]|lotr-bc-images|roster-fs|bc\.(?:audio|tutorial|custom)\.)/,file);
+ }
+});
+test('Online worker has an independent cache prefix',()=>{
+ const sw=fs.readFileSync('www/sw.js','utf8');
+ assert.ok(sw.includes("const PREFIX='lotr-bc-manager-online-shell-'"));
+ assert.doesNotMatch(sw,/lotr-roster-v3|lotr-bc-manager2-shell-/);
 });
 test('Fantasy masthead is scoped to the app and preserves navigation and tutorial anchors',()=>{
  const html=fs.readFileSync('www/index.html','utf8'),css=fs.readFileSync('www/css/tablet.css','utf8'),render=fs.readFileSync('www/js/render.js','utf8');
