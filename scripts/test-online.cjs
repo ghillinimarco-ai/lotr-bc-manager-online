@@ -343,14 +343,14 @@ test('Lobby unit action handlers persist isolated counters and never reach legac
     let closes=0,joins=[],confirmations=0,notices=[],animations=[],scenarioAnimations=[],scenarioWrites=[],closedAnimation=null;ctx.infoBox=lines=>notices.push(lines);
     ctx.BCDice={showShared:(faces,label,onClose,options)=>{if(options?.scenario){scenarioAnimations.push({faces,label,scenario:options.scenario});return noop;}animations.push({faces,label});closedAnimation=onClose;return onClose;}};
     ctx.mockSDK={inviteQR:async()=> 'data:image/png;base64,TEST',openRoom:async(config,code,action,options)=>{
-        joins.push({code,action});
+        joins.push({code,action,company:options.company.name});
         const state={role:'host',connected:true,closed:false,guestJoined:true,hostOnline:true,guestOnline:true,hostCompany:options.company,guestCompany:{name:'Opp',faction:'F',rating:options.company.rating+80,hasWanderer:false},setup:{id,locked:true,hostReady:true,guestReady:true,advantage:{kind:'wd',detail:'Wandering Sage'},scenario:{mode:'manual',index:2}},match:{id,clock:{rev:0,turn:1,mode:'up',duration:0,acc:0,start:0,stop:0},hostScore:{rev:0,points:0},guestScore:{rev:0,points:0}},offset:0};
         let notify;ctx.simulatedState=state;ctx.simulate=(changes)=>{Object.assign(state,changes);notify(state)};
         state.match.dice=[];
         return {code,snapshot:()=>state,subscribe:fn=>{notify=fn;fn(state)},leave:async()=>{},close:async()=>{closes++;state.closed=true;notify(state)},selectScenario:async(id,mode,index,table,roll)=>{scenarioWrites.push({id,mode,index,table,roll});state.setup.scenario={id,mode,index,table,roll};notify(state)},confirmFinish:async()=>{confirmations++;state.match.finish={...state.match.finish,[state.role]:ctx.BCOnlineMatch.confirmation(state.match)};notify(state)},cancelFinish:async()=>{state.match.finish={};notify(state)},scoreCriterion:async(row,value)=>{state.match.hostScore=ctx.BCOnlineMatch.nextCriterion(state.match.hostScore,2,row,value);notify(state)},rollDice:async count=>{state.match.dice=[{role:'host',key:'0001',faces:'6'.repeat(count),at:1234}];notify(state)}};
     }};
     // Only the SDK import is replaced, to supply a deterministic connected test room.
-    const source=fs.readFileSync('www/js/online-lobby.js','utf8'),instrumented=source.replace("await import('./online-sdk.mjs')","mockSDK");
+    const source=fs.readFileSync('www/js/online-lobby.js','utf8'),instrumented=source.replaceAll("await import('./online-sdk.mjs')","mockSDK");
     assert.notEqual(source,instrumented);run(instrumented);
     run("tab='sum';BCLobby.openMode('online')");assert.equal(run('tab'),'bat');assert.equal(run('BCLobby.isActive()'),true);
     let consumed=false;
@@ -442,11 +442,34 @@ test('Lobby unit action handlers persist isolated counters and never reach legac
     assert.equal(run('BCLobby.isActive()'),true);assert.equal(run('tab'),'bat');
     assert.match(run('BCLobby.html()'),/Crea battaglia online/);
     assert.equal(JSON.parse(records.get('bc.online.recent-rooms.v2')||'[]').length,0);
+    ctx.history={replaceState(){ctx.location.hash='';}};
     ctx.location.hash='#bc-room=0123456789ABCDEF';
+    const beforeInvite=joins.length;
     run("BCLobby.openMode('online')");await new Promise(r=>setImmediate(r));
-    assert.deepEqual(joins.at(-1),{code:'0123456789ABCDEF',action:'join'});
+    assert.equal(joins.length,beforeInvite,'External invitations must not automatically claim the guest slot');
+    assert.match(run('BCLobby.html()'),/Inquadra QR Code/);
+    assert.match(run('BCLobby.html()'),/Unisciti con la compagnia selezionata/);
+    run("selected.id='army-second';selected.name='Seconda armata'");
+    docEvents.click.at(-1)(event({bcLobby:'join'}));await new Promise(r=>setImmediate(r));
+    assert.deepEqual(joins.at(-1),{code:'0123456789ABCDEF',action:'join',company:'Seconda armata'});
     run("BCLobby.openMode('offline')");await new Promise(r=>setImmediate(r));
     assert.equal(run('BCLobby.isActive()'),false);assert.equal(run('tab'),'bat');assert.equal(run('JSON.stringify(S)===baseline'),true);
+
+    // In-app scanner pins the currently selected company and joins without typing.
+    let cameraStopped=0,dialogRemoved=false;
+    const video={srcObject:null,play:async()=>{},readyState:2,videoWidth:100,videoHeight:100};
+    const status={},cancel={addEventListener:noop},dialog={open:false,innerHTML:'',setAttribute:noop,addEventListener:noop,querySelector:s=>s==='video'?video:s==='.bc-scan-status'?status:cancel,showModal(){this.open=true},close(){this.open=false},remove(){dialogRemoved=true}};
+    ctx.document.body={appendChild:noop};
+    ctx.document.createElement=name=>name==='dialog'?dialog:name==='canvas'?{getContext:()=>({drawImage:noop,getImageData:()=>({data:new Uint8ClampedArray(4),width:1,height:1})})}:{};
+    ctx.clearTimeout=clearTimeout;ctx.setTimeout=setTimeout;
+    ctx.navigator.mediaDevices={getUserMedia:async()=>({getTracks:()=>[{stop(){cameraStopped++}}]})};
+    ctx.mockSDK.decodeInviteFrame=()=> 'ABCDEF0123456789';
+    run("BCLobby.openMode('online')");
+    docEvents.click.at(-1)(event({bcLobby:'scan'}));await new Promise(r=>setImmediate(r));
+    assert.deepEqual(joins.at(-1),{code:'ABCDEF0123456789',action:'join',company:'Seconda armata'});
+    assert.equal(cameraStopped,1);assert.equal(dialogRemoved,true);
+    run("BCLobby.openMode('offline')");await new Promise(r=>setImmediate(r));
+
 
 });
 
@@ -638,4 +661,36 @@ test('Invitation accepts raw codes and trusted links; Android intent targets onl
     assert.ok(api.androidInvite(code).includes(encodeURIComponent(link)));
     assert.equal(api.bothApplied({finish:{host:true,guest:true},applied:{host:true}}),false);
     assert.equal(api.bothApplied({finish:{host:true,guest:true},applied:{host:true,guest:true}}),true);
+});
+
+test('Camera scanner stops on valid code, rejects unrelated QR, and releases a late permission result',async()=>{
+    const api=require('../www/js/online-lobby.js');
+    let stopped=0,joined=[],errors=[],statuses=[],frames=0;
+    const stream={getTracks:()=>[{stop(){stopped++}}]},video={srcObject:null,play:async()=>{},readyState:2,videoWidth:100,videoHeight:100};
+    const canvas={getContext:()=>({drawImage(){},getImageData(){return {data:new Uint8ClampedArray(4),width:1,height:1}}})};
+    const expected='0123456789ABCDEF';
+    const scanner=api.createScanner({media:{getUserMedia:async options=>{assert.equal(options.audio,false);assert.equal(options.video.facingMode.ideal,'environment');return stream}},video,canvas,
+        loadDecoder:async()=>()=>++frames===1?'https://unrelated.example/':api.inviteLink(expected),parse:api.inviteFromValue,
+        onCode:code=>joined.push(code),onError:e=>errors.push(e),onStatus:s=>statuses.push(s)});
+    await scanner.start();
+    assert.equal(joined.length,0);assert.match(statuses.at(-1),/QR non valido/);
+    await new Promise(r=>setTimeout(r,240));
+    assert.deepEqual(joined,[expected]);assert.equal(stopped,1);assert.equal(video.srcObject,null);assert.deepEqual(errors,[]);
+    let grant;
+    const canceled=api.createScanner({media:{getUserMedia:()=>new Promise(r=>grant=r)},video,canvas,loadDecoder:async()=>()=>expected,parse:api.inviteFromValue,onCode:code=>joined.push(code),onError:e=>errors.push(e)});
+    const pending=canceled.start();canceled.stop();grant(stream);await pending;
+    assert.equal(stopped,2);assert.deepEqual(joined,[expected]);assert.equal(video.srcObject,null);
+    const denied=api.createScanner({media:{getUserMedia:async()=>{throw Error('Permission denied')}},video,canvas,loadDecoder:async()=>()=>expected,parse:api.inviteFromValue,onCode:code=>joined.push(code),onError:e=>errors.push(e)});
+    await denied.start();assert.match(errors.at(-1).message,/Permission denied/);assert.equal(joined.length,1);
+});
+
+test('Local QR decoding reads the exact generated invitation without a network request',async()=>{
+    const {decodeInviteFrame}=await import('../src/online-sdk.mjs');
+    const QRCode=require('qrcode'),code='0123456789ABCDEF',link=require('../www/js/online-lobby.js').inviteLink(code);
+    const qr=QRCode.create(link,{errorCorrectionLevel:'M'}).modules,scale=5,margin=4,size=(qr.size+margin*2)*scale;
+    const pixels=new Uint8ClampedArray(size*size*4).fill(255);
+    for(let row=0;row<qr.size;row++)for(let col=0;col<qr.size;col++)if(qr.get(row,col))for(let y=0;y<scale;y++)for(let x=0;x<scale;x++){
+        const i=(((row+margin)*scale+y)*size+(col+margin)*scale+x)*4;pixels[i]=pixels[i+1]=pixels[i+2]=0;
+    }
+    assert.equal(decodeInviteFrame(pixels,size,size),link);
 });
