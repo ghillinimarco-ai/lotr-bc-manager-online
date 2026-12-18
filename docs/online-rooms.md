@@ -8,7 +8,7 @@
 - Il secondo giocatore può inserire il codice oppure scansionare il QR con la fotocamera di sistema, che apre la PWA Online con il codice precompilato. Se la PWA non è ancora pubblicata, usare il codice nell'app. Lo scanner interno all'APK non è implementato in questo step.
 - Entrambi vedono la presenza in tempo reale. Il primo accesso del secondo giocatore è possibile entro 24 ore; i due membri possono rientrare fino alla chiusura usando la stessa identità anonima.
 - Uscire dalla stanza interrompe la connessione locale senza liberare il posto già assegnato. Il creatore può chiudere la stanza per entrambi.
-- La battaglia locale e i suoi dati restano indipendenti. Dallo Step 3 si sincronizza il solo riepilogo delle compagnie ([dettagli](online-company-ratings.md)). Cronometri, punteggi e stato della partita non sono ancora sincronizzati.
+- La battaglia locale e i suoi dati restano indipendenti. Dallo Step 3 si sincronizza il riepilogo delle compagnie ([dettagli](online-company-ratings.md)), dallo Step 4 anche la preparazione ([dettagli](online-battle-setup.md)). Cronometri, punteggi e stato della partita non sono ancora sincronizzati.
 
 ## Modello Firebase
 

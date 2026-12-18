@@ -12,7 +12,7 @@
 
 `rooms/<codice>/companies/<uid>` contiene esclusivamente `name`, `faction`, `rating`, `hasWanderer`. Nomi e fazioni sono limitati a 120 caratteri; il rating è un intero non negativo fino a 1.000.000. Ogni membro può scrivere solo il proprio riepilogo in una stanza aperta; non può modificare quello dell'avversario o aggiungere altri campi. I salvataggi completi, fotografie, identificativi locali e storico non vengono inviati. Le regole sono state pubblicate nel Firebase dedicato. Il rating è dichiarato dall'app del giocatore: il server valida formato e permessi, non ricalcola il roster privato.
 
-Il confronto è un'anteprima, senza applicare vantaggi o modificare la compagnia. Scelta condivisa di scenario e vantaggi, stato partita, turni, timer e punti vittoria saranno introdotti nelle fasi successive. La modalità locale e il tutorial restano indipendenti.
+Il confronto è un'anteprima, senza applicare vantaggi o modificare la compagnia. Dallo Step 4 scenario e vantaggi vengono scelti insieme ([dettagli](online-battle-setup.md)); stato partita, turni, timer e punti vittoria seguiranno. La modalità locale e il tutorial restano indipendenti.
 
 ## Verifiche
 

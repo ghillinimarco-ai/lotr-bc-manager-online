@@ -254,7 +254,7 @@ function scenarioHTML(){
  // Specific scenario rewards (including Rescue's extra XP) remain available.
  return '<section class="card"><h3>Scenario · '+esc(a.scenario)+'</h3>'+scenarioScoreHTML(a)+rewardHTML()+'</section>';
 }
-window.BCScenarios=Object.freeze({fromDice:scenarioFromDice,html:scenarioHTML,totals:scenarioTotals,rewards:pendingRewardHTML,battleBadge:battleRewardBadge});
+window.BCScenarios=Object.freeze({names:()=>SCENARIOS.flat(),fromDice:scenarioFromDice,html:scenarioHTML,totals:scenarioTotals,rewards:pendingRewardHTML,battleBadge:battleRewardBadge});
 function startTimer(){
 if(window.BCLegality){var issues=window.BCLegality.violations(S);if(issues.length){infoBox(['⚠ Battaglia non consentita','Correggi la composizione della compagnia prima di iniziare.',...window.BCLegality.explain(issues)]);return}}
 if(S.adv&&!S.adv.scenarioChosen){scenarioDialog();return}

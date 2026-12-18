@@ -203,3 +203,54 @@ test('Online branding is used by both launchers without changing app identity',(
     assert.equal(icon.readUInt32BE(16),1024);
     assert.equal(icon.readUInt32BE(20),1024);
 });
+
+const setupUtils=require('../www/js/online-setup.js');
+const setupId='a'.repeat(32);
+test('Online scenario mapping uses the same 18 official scenarios and dice tables as local play',()=>{
+    const source=fs.readFileSync('www/js/post-battle.js','utf8');
+    const vm=require('node:vm');
+    const context={window:{}};
+    vm.runInNewContext(source.slice(source.indexOf('var SCENARIOS='),source.indexOf('var SCENARIO_GUIDES='))+
+        source.slice(source.indexOf('function scenarioFromDice('),source.indexOf('function rewardState('))+'window.names=SCENARIOS.flat();window.fromDice=scenarioFromDice;',context);
+    assert.equal(context.window.names.length,18);
+    for(let table=1;table<=6;table++)for(let roll=1;roll<=6;roll++){
+        const index=setupUtils.indexFromDice(table,roll);
+        assert.equal(context.window.names[index-1],context.window.fromDice(table,roll));
+        assert.equal(setupUtils.scenario(setupId,'dice',index,table,roll).index,index);
+    }
+    assert.throws(()=>setupUtils.scenario(setupId,'dice',1,5,6));
+    assert.throws(()=>setupUtils.scenario(setupId,'manual',19));
+    assert.equal(setupUtils.scenario(setupId,'none').index,0);
+    const draws=[255,252,11];
+    assert.equal(setupUtils.d6(b=>{b[0]=draws.shift();return b}),6);
+});
+test('Advantage details match the existing toolkit and Wanderer catalogues',()=>{
+    const source=fs.readFileSync('www/js/post-battle.js','utf8');
+    const kits=source.slice(source.indexOf('var KITS='),source.indexOf('var OPTS='));
+    const vm=require('node:vm'), context={};vm.runInNewContext(kits,context);
+    assert.deepEqual(setupUtils.kits,Object.keys(context.KITS));
+    const data=fs.readFileSync('www/js/database.js','utf8');
+    const match=data.match(/"wanderers":(\[[^\]]+\])/);
+    assert.deepEqual(setupUtils.wanderers,JSON.parse(match[1]));
+    for(const kit of setupUtils.kits)assert.equal(setupUtils.advantage(setupId,'tk',kit).detail,kit);
+    assert.throws(()=>setupUtils.advantage(setupId,'wd','Other'));
+    assert.throws(()=>setupUtils.advantage(setupId,'rr','extra'));
+});
+test('Preparation choices are immutable, double acknowledgement is versioned and Ambush follows the beneficiary',()=>{
+    assert.deepEqual(setupUtils.choiceRoles({beneficiary:'guest'},{kind:'amb'}),{advantage:'guest',scenario:'guest'});
+    assert.deepEqual(setupUtils.choiceRoles({beneficiary:'guest'},{kind:'rr'}),{advantage:'guest',scenario:'host'});
+    assert.deepEqual(setupUtils.choiceRoles({beneficiary:null},null),{advantage:'host',scenario:'host'});
+    const raw={version:1,id:setupId,advantage:setupUtils.advantage(setupId,'rr'),scenario:setupUtils.scenario(setupId,'manual',3),ready:{h:setupId,g:'b'.repeat(32)}};
+    assert.equal(setupUtils.readSetup(raw,'h','g').locked,false);
+    raw.ready.g=setupId;
+    assert.equal(setupUtils.readSetup(raw,'h','g').locked,true);
+    raw.scenario.id='b'.repeat(32);
+    assert.equal(setupUtils.readSetup(raw,'h','g').locked,false);
+    const room=JSON.parse(fs.readFileSync('database.rules.json')).rules.rooms.$roomId;
+    assert.match(room.companies.$uid['.write'],/!root.child\('rooms'\).child\(\$roomId\).child\('setup'\).exists\(\)/);
+    assert.match(room.setup.advantage['.write'],/!data.exists\(\)/);
+    assert.match(room.setup.scenario['.write'],/!data.exists\(\)/);
+    assert.match(room.setup.ready.$uid['.write'],/auth.uid === \$uid/);
+    assert.equal(room.setup.$other['.validate'],false);
+    assert.match(fs.readFileSync('www/js/online-lobby.js','utf8'),/state\.setup\)return/);
+});

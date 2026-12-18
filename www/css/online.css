@@ -18,3 +18,12 @@
 .bc-lobby-comparison b {font-size:1.2rem}
 .bc-lobby-advantages {display:flex;flex-wrap:wrap;justify-content:center;gap:6px}
 .bc-lobby-advantages span {border:1px solid var(--bd);border-radius:6px;padding:4px 8px;font-size:.85rem}
+.bc-lobby-plan {display:grid;gap:10px;padding:12px;border:1px solid var(--bd);border-radius:8px}
+.bc-lobby-plan h4,.bc-lobby-plan p {margin:0}
+.bc-lobby-plan h4 {color:var(--ac)}
+.bc-lobby-plan select {width:100%;min-height:44px}
+.bc-lobby-plan details {border:1px solid var(--bd);border-radius:6px;padding:8px}
+.bc-lobby-plan details summary {font-weight:700;cursor:pointer;padding:7px}
+.bc-lobby-plan details button {margin-top:5px}
+.bc-lobby-dice,.bc-lobby-ready {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.bc-lobby-ready span {text-align:center;padding:8px;border:1px solid var(--bd);border-radius:6px}

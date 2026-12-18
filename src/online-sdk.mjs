@@ -3,6 +3,7 @@ import { getAuth, signInAnonymously } from 'firebase/auth';
 import { getDatabase, goOnline, goOffline, ref, onValue, get, set, remove, onDisconnect, serverTimestamp } from 'firebase/database';
 import QRCode from 'qrcode';
 import companyUtils from '../www/js/online-company.js';
+import setupUtils from '../www/js/online-setup.js';
 
 const APP_NAME = 'bc-manager-online';
 const CODE_RE = /^[0-9A-HJKMNP-TV-Z]{16}$/;
@@ -74,6 +75,7 @@ function stateFor(room, uid, connected) {
         guestOnline: hasPresence(room?.guestUid),
         hostCompany: companyUtils.readSummary(room?.companies?.[room?.hostUid]),
         guestCompany: companyUtils.readSummary(room?.companies?.[room?.guestUid]),
+        setup: setupUtils.readSetup(room?.setup,room?.hostUid,room?.guestUid),
         connected
     };
 }
@@ -102,7 +104,7 @@ export async function openRoom(config, code, action, options = {}) {
         if (!room || room.state !== 'open' || (room.hostUid !== uid && room.guestUid !== uid)) {
             throw new Error('Stanza non disponibile o già chiusa.');
         }
-        if (options.company) {
+        if (options.company && !room.setup) {
             const summary=companyUtils.makeSummary(options.company);
             await bounded(set(ref(database,path+'/companies/'+uid),summary));
             // The first state already contains the server-acknowledged summary.
@@ -152,12 +154,36 @@ export async function openRoom(config, code, action, options = {}) {
             await bounded(set(ref(database,path+'/state'),'closed'));
         }
         async function updateCompany(value) {
-            if(!active||!live||current?.state!=='open')throw new Error('Stanza non connessa.');
+            if(!active||!live||current?.state!=='open'||current.setup)throw new Error('Stanza non connessa o rating bloccato.');
             const summary=companyUtils.makeSummary(value);
             await bounded(set(ref(database,path+'/companies/'+uid),summary));
             return summary;
         }
-        return Object.freeze({code, snapshot: () => stateFor(current,uid,live), subscribe, leave, close, updateCompany});
+        function requireOpenSetup(id){
+            if(!active||!live||current?.state!=='open'||current?.setup?.id!==id||!id)throw Error('Preparazione non disponibile.');
+        }
+        async function startSetup(){
+            if(!active||!live||current?.state!=='open'||current.hostUid!==uid||current.setup)throw Error('Preparazione non disponibile.');
+            const id=[...crypto.getRandomValues(new Uint8Array(16))].map(x=>x.toString(16).padStart(2,'0')).join('');
+            await bounded(set(ref(database,path+'/setup'),{version:1,id}));
+        }
+        async function selectAdvantage(id,kind,detail=''){
+            requireOpenSetup(id);
+            await bounded(set(ref(database,path+'/setup/advantage'),setupUtils.advantage(id,kind,detail)));
+        }
+        async function selectScenario(id,mode,index=0,table=0,roll=0){
+            requireOpenSetup(id);
+            await bounded(set(ref(database,path+'/setup/scenario'),setupUtils.scenario(id,mode,index,table,roll)));
+        }
+        async function confirmSetup(id){
+            requireOpenSetup(id);
+            await bounded(set(ref(database,path+'/setup/ready/'+uid),id));
+        }
+        async function resetSetup(id){
+            requireOpenSetup(id);
+            await bounded(remove(ref(database,path+'/setup')));
+        }
+        return Object.freeze({code, snapshot: () => stateFor(current,uid,live), subscribe, leave, close, updateCompany,startSetup,selectAdvantage,selectScenario,confirmSetup,resetSetup});
     } finally {
         if (!joined) goOffline(database);
     }
