@@ -126,6 +126,8 @@ for(const file of [
 
     'package.json',
     'capacitor.config.json',
+    'firebase.json',
+    'database.rules.json',
     'www/manifest.webmanifest'
 
 ]){

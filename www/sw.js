@@ -57,6 +57,11 @@ const SHELL=[
     'js/pdf.js',
     'js/image-storage.js',
     'js/storage-bootstrap.js',
+    'js/online-config.js',
+    'js/online-client.js',
+    'js/online-lobby.js',
+    'css/online.css',
+    'js/online-sdk.mjs',
 
     // Application modules
 

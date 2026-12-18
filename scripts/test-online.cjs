@@ -1,0 +1,130 @@
+'use strict';
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const {createClient,validConfig}=require('../www/js/online-client.js');
+const config={apiKey:'example-test-key',authDomain:'test.firebaseapp.com',projectId:'test',appId:'test-app',databaseURL:'https://test.europe-west1.firebasedatabase.app'};
+const fail=()=>{throw Error('Network operation must not run');};
+
+test('Unconfigured build has no network operations',async()=>{
+    const c=createClient(null,fail,fail);
+    assert.equal(c.snapshot().status,'unconfigured');
+    assert.equal((await c.check()).status,'unconfigured');
+});
+test('Rejects partial and non-Firebase configuration',()=>{
+    assert.ok(validConfig(config));
+    assert.ok(!validConfig({...config,apiKey:''}));
+    assert.ok(!validConfig({...config,databaseURL:'https://unrelated.example'}));
+    assert.ok(!validConfig({...config,databaseURL:'http://test.firebaseio.com'}));
+});
+test('Offline skips SDK and anonymous authentication',async()=>{
+    const c=createClient(config,fail,()=>false);
+    assert.equal((await c.check()).status,'offline');
+});
+test('Configured startup is local, user action runs one shared diagnostic',async()=>{
+    const changes=[];let calls=0;
+    const c=createClient(config,async()=>({testConnection:async value=>{calls++;assert.equal(value,config);}}),()=>true,state=>changes.push(state.status));
+    assert.equal(c.snapshot().status,'idle');
+    assert.equal(calls,0);
+    const first=c.check(),second=c.check();
+    assert.equal(first,second);
+    assert.equal((await first).status,'verified');
+    assert.equal(calls,1);
+    assert.deepEqual(changes,['checking','verified']);
+});
+test('SDK and auth errors do not prevent local play and can be retried',async()=>{
+    let calls=0;
+    const c=createClient(config,async()=>{if(++calls===1)throw Error('SDK unavailable');return {testConnection:async()=>{}};},()=>true);
+    assert.equal((await c.check()).status,'failed');
+    assert.equal((await c.check()).status,'verified');
+});
+test('Rejected Firebase connection is not displayed as verified',async()=>{
+    const c=createClient(config,async()=>({testConnection:async()=>{throw Error('permission denied');}}),()=>true);
+    assert.equal((await c.check()).status,'failed');
+});
+test('Database rules deny generic access and allow diagnostic only for own UID',()=>{
+    const rules=JSON.parse(fs.readFileSync('database.rules.json')).rules;
+    assert.equal(rules['.read'],false);
+    assert.equal(rules['.write'],false);
+    assert.deepEqual(Object.keys(rules),['.read','.write','connectionChecks','rooms']);
+    assert.deepEqual(rules.connectionChecks,{'$uid':{'.read':'auth != null && auth.uid === $uid'}});
+    assert.equal(JSON.parse(fs.readFileSync('firebase.json')).database.rules,'database.rules.json');
+});
+test('SDK uses Firebase auth and connection checks without a gameplay write',()=>{
+    const src=fs.readFileSync('src/online-sdk.mjs','utf8');
+    assert.match(src,/signInAnonymously\(auth\)/);
+    assert.match(src,/\.info\/connected/);
+    assert.match(src,/get\(ref\(database, 'connectionChecks\/' \+ uid\)\)/);
+    assert.match(src,/finally\s*\{\s*goOffline\(database\)/);
+});
+test('PWA and Android build generate the same SDK and cache it in the Online shell',()=>{
+    for(const workflow of ['pages','build-apk']){
+        const yml=fs.readFileSync('.github/workflows/'+workflow+'.yml','utf8');
+        assert.match(yml,/npm run build:online/);
+        assert.match(yml,/npm run test:online/);
+    }
+    const sw=fs.readFileSync('www/sw.js','utf8');
+    for(const asset of ['online-client.js','online-config.js','online-sdk.mjs'])assert.ok(sw.includes("'js/"+asset+"'"));
+});
+
+test('Online build targets only the dedicated Firebase project',()=>{
+    const vm=require('node:vm');
+    const context={window:{}};
+    vm.runInNewContext(fs.readFileSync('www/js/online-config.js','utf8'),context);
+    const config=context.window.BCOnlineConfig;
+    assert.ok(validConfig(config));
+    assert.equal(config.projectId,'lotr-bc-manager-online');
+    assert.equal(config.authDomain,'lotr-bc-manager-online.firebaseapp.com');
+    assert.equal(config.databaseURL,'https://lotr-bc-manager-online-default-rtdb.europe-west1.firebasedatabase.app');
+    assert.equal(Object.keys(config).some(k=>/private|secret|password|token/i.test(k)),false);
+});
+
+
+const lobby=require('../www/js/online-lobby.js');
+test('Invite codes are 16 characters, human-friendly and normalized',()=>{
+    const code=lobby.generateCode(bytes=>{bytes.fill(31);return bytes;});
+    assert.equal(code,'ZZZZZZZZZZZZZZZZ');
+    assert.equal(lobby.normalizeCode('abcd-efgh-jkmn-pqrs'),'ABCDEFGHJKMNPQRS');
+    assert.equal(lobby.normalizeCode('OOOO-LLLL-1111-2222'),'0000111111112222');
+    assert.equal(lobby.normalizeCode('short'),null);
+    assert.equal(lobby.normalizeCode('UUUU-UUUU-UUUU-UUUU'),null);
+    assert.equal(lobby.pretty(code),'ZZZZ-ZZZZ-ZZZZ-ZZZZ');
+});
+test('Invite URLs stay on the Online PWA and prefill only valid codes',()=>{
+    const code='ABCDEFGHJKMNPQRS';
+    const link=new URL(lobby.inviteLink(code));
+    assert.equal(link.origin,'https://ghillinimarco-ai.github.io');
+    assert.equal(link.pathname,'/lotr-bc-manager-online/');
+    assert.equal(lobby.inviteFromHash(link.hash),code);
+    assert.equal(lobby.inviteFromHash('#bc-room=<script>'),null);
+});
+test('Lobby status distinguishes waiting, connected, disconnected and closed',()=>{
+    assert.match(lobby.roomStatus({connected:true,guestJoined:false}),/attesa/i);
+    assert.match(lobby.roomStatus({connected:true,guestJoined:true,hostOnline:true,guestOnline:true}),/Entrambi/);
+    assert.match(lobby.roomStatus({connected:true,guestJoined:true,hostOnline:true,guestOnline:false}),/non è connesso/);
+    assert.match(lobby.roomStatus({connected:false}),/riconnessione/);
+    assert.match(lobby.roomStatus({closed:true}),/chiusa/);
+});
+test('Database rules restrict rooms to members, creation and atomic guest claim',()=>{
+    const rules=JSON.parse(fs.readFileSync('database.rules.json')).rules;
+    const room=rules.rooms.$roomId;
+    assert.equal(rules.rooms['.read'],undefined);
+    assert.match(room['.read'],/hostUid.*auth.uid.*guestUid.*auth.uid/);
+    assert.match(room['.write'],/!data.exists\(\).*hostUid.*!newData.child\('guestUid'\).exists\(\)/);
+    assert.match(room.guestUid['.write'],/!data.exists\(\) && newData.val\(\) === auth.uid/);
+    assert.match(room.guestUid['.write'],/state'\).val\(\) === 'open'/);
+    assert.equal(room.$other['.validate'],false);
+    assert.match(room.state['.write'],/hostUid.*auth.uid.*'closed'/);
+    assert.match(room.presence.$uid.$connection['.write'],/auth.uid === \$uid/);
+    assert.equal(room.presence.$uid.$connection['.validate'],'newData.val() === true');
+});
+test('Lobby code preserves local flow and tutorial and uses protected presence',()=>{
+    const battle=fs.readFileSync('www/js/battle.js','utf8');
+    const ui=fs.readFileSync('www/js/online-lobby.js','utf8');
+    const sdk=fs.readFileSync('src/online-sdk.mjs','utf8');
+    assert.match(battle,/BCLobby\?\.isActive\(\)\)return BCLobby.html\(\)/);
+    assert.match(ui,/isActive:\(\)=>active&&!root.__tutOpen/);
+    assert.match(sdk,/await bounded\(onDisconnect\(presenceRef\).remove\(\)\)/);
+    assert.ok(sdk.indexOf('onDisconnect(presenceRef).remove()')<sdk.indexOf('set(presenceRef, true)'));
+    assert.match(sdk,/QRCode.toDataURL/);
+});
