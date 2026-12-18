@@ -452,6 +452,27 @@ test('Lobby unit action handlers persist isolated counters and never reach legac
     run("selected.id='army-second';selected.name='Seconda armata'");
     docEvents.click.at(-1)(event({bcLobby:'join'}));await new Promise(r=>setImmediate(r));
     assert.deepEqual(joins.at(-1),{code:'0123456789ABCDEF',action:'join',company:'Seconda armata'});
+    assert.match(run('BCLobby.html()'),/Esci e torna alla battaglia online/);
+    let approveExit;
+    ctx.confirmBox=(_,confirm)=>{approveExit=confirm};
+    ctx.simulate({pending:true});
+    docEvents.click.at(-1)(event({bcLobby:'leave-room'}));await new Promise(r=>setImmediate(r));
+    assert.match(run('BCLobby.html()'),/Partita condivisa/);
+    assert.equal(typeof approveExit,'function');approveExit();await new Promise(r=>setImmediate(r));
+    assert.equal(run('BCLobby.isActive()'),true);assert.equal(run('tab'),'bat');
+    assert.match(run('BCLobby.html()'),/Crea battaglia online/);
+    assert.match(run('BCLobby.html()'),/Inquadra QR Code/);
+    assert.match(run('BCLobby.html()'),/Stanze da recuperare/);
+    assert.match(run('BCLobby.html()'),/Stanza lasciata/);
+    assert.equal(closes,1,'Leaving must not close a recoverable room');
+    assert.equal(JSON.parse(records.get('bc.online.recent-rooms.v2'))[0].armyId,'army-second');
+    docEvents.click.at(-1)(event({bcLobby:'resume:0123456789ABCDEF'}));await new Promise(r=>setImmediate(r));
+    assert.deepEqual(joins.at(-1),{code:'0123456789ABCDEF',action:'resume',company:'Seconda armata'});
+    docEvents.click.at(-1)(event({bcLobby:'leave-room'}));await new Promise(r=>setImmediate(r));
+    assert.equal(run('BCLobby.isActive()'),true);
+    assert.match(run('BCLobby.html()'),/Crea battaglia online/);
+    assert.equal(closes,1);
+
     run("BCLobby.openMode('offline')");await new Promise(r=>setImmediate(r));
     assert.equal(run('BCLobby.isActive()'),false);assert.equal(run('tab'),'bat');assert.equal(run('JSON.stringify(S)===baseline'),true);
 
