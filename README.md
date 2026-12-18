@@ -50,7 +50,7 @@ il collegamento all'ultima release.
 - Battle company già avviata: ricostruzione libera di una compagnia esistente, seguita da conferma definitiva e gestione automatica.
 - Parametri permanenti e saldi protetti nelle compagnie confermate; acquisti e scelte di gioco attraverso le procedure previste.
 - Storico della campagna e diario JSON; scenari personalizzati con archivio, criteri PV, ricompense e import/export.
-- Tutorial in sette capitoli, ripetibili separatamente o in sequenza, con ambiente dimostrativo isolato.
+- Tutorial in otto capitoli, ripetibili separatamente o in sequenza, con ambiente dimostrativo isolato. Il capitolo 8 Battaglia online simula l'avversario e le azioni condivise senza collegarsi a Firebase; [collaudo capitolo 8](docs/tutorial-online.md).
 
 - Creazione e gestione di più compagnie di battaglia.
 - Gestione dei membri delle compagnie.

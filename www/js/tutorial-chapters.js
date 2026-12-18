@@ -58,6 +58,14 @@
     "number": 7,
     "version": 2,
     "ready": true
+  },
+  {
+    "id": "online",
+    "title": "Battaglia online",
+    "description": "Inviti, partita condivisa, recupero e conclusione",
+    "number": 8,
+    "version": 1,
+    "ready": true
   }
 ].map(c=>Object.freeze(c));
  const lessons={
@@ -180,6 +188,39 @@
   {"mode":"modal","title":"Diario o backup?","body":"Il diario della campagna serve a un altro scopo: consultare e condividere la tua storia.","dialogueId":"07.10.2"},
   {"mode":"modal","title":"Scenari personalizzati","body":"Anche gli scenari personalizzati hanno un archivio a parte, separato dalle armate: per conservarne una copia, esportali dal menu I miei scenari.\nLe battaglie già registrate mantengono lo scenario con cui sono state giocate.","dialogueId":"07.11"},
   {"mode":"modal","title":"Capitolo completato","body":"Ora sai consultare statistiche, rating, eventi, dettagli e filtri, e distinguere tra diario, backup dell'armata e archivio degli scenari.","dialogueId":"07.12"}
+ ],
+ online:[
+  {"mode":"modal","title":"Battaglia online","body":"Pronto a sfidare un amico? Con la modalità online potete tenere il conto della stessa battaglia sui vostri dispositivi.\nQui giocheremo contro un avversario di prova: non serve Internet e non toccheremo nessuna stanza o armata reale.","onlineView":"menu","dialogueId":"08.01"},
+  {"mode":"spot","advance":"action","title":"Scegli come giocare","body":"Dal menu Battaglia puoi scegliere se giocare da solo con la modalità offline oppure condividere la partita con il tuo avversario. Tocca Battaglia online!","sel":"[data-tut-online-target]","scroll":"center","gap":12,"onlineView":"menu","dialogueId":"08.02","task":"online-menu","onlineAction":"click"},
+  {"mode":"spot","advance":"next","title":"La compagnia giusta","body":"Prima di entrare controlla il nome, la fazione e il rating della compagnia. Se hai più armate, scegli quella giusta dalla Panoramica generale prima di aprire Battaglia online.\nCondividerai solo nome, fazione, rating e presenza di un Wanderer: foto e salvataggi completi restano sul tuo dispositivo.","sel":"[data-tut-online-target]","scroll":"center","gap":12,"onlineView":"company","dialogueId":"08.03"},
+  {"mode":"spot","advance":"action","title":"Entra nella stanza","body":"Se il tuo amico ha già creato la stanza, premi Inquadra QR Code dopo aver scelto l’armata. Puoi anche incollare il link o il codice e premere Unisciti alla battaglia.\nProviamo lo scanner di esempio!","sel":"[data-tut-online-target]","scroll":"center","gap":12,"onlineView":"join","dialogueId":"08.04","task":"online-join","onlineAction":"click"},
+  {"mode":"spot","advance":"action","title":"Una scansione senza errori","body":"Nella partita vera autorizza la fotocamera e inquadra il QR del tuo amico. Funziona anche dalla PWA installata! Se apri un link o un QR dall’esterno, controlla bene la compagnia prima di confermare.\nQui non apriremo la fotocamera: simula la lettura.","sel":"[data-tut-online-target]","scroll":"center","gap":12,"onlineView":"scan","dialogueId":"08.05","task":"online-scan","onlineAction":"click"},
+  {"mode":"spot","advance":"action","title":"Sei entrato!","body":"Eccoti nella sala d’attesa come ospite. Il giocatore che crea la stanza avvia la preparazione. Ora torniamo all’inizio e proviamo a essere noi il creatore.","sel":"[data-tut-online-target]","scroll":"center","gap":12,"onlineView":"guest","dialogueId":"08.06","task":"online-guest","onlineAction":"click"},
+  {"mode":"spot","advance":"action","title":"Crea una battaglia","body":"Se invece sei tu a invitare l’avversario, premi Crea battaglia online. Diamo vita alla nostra stanza di prova!","sel":"[data-tut-online-target]","scroll":"center","gap":12,"onlineView":"create","dialogueId":"08.07","task":"online-create","onlineAction":"click"},
+  {"mode":"spot","advance":"action","title":"Invita il tuo avversario","body":"Condividi il link, fai inquadrare il QR oppure copia il codice. Non c’è bisogno di digitare tutto! Il primo accesso è possibile entro 24 ore.\nIl codice qui sotto è solo dimostrativo. Premi Copia link di invito per simulare l’invito.","sel":"[data-tut-online-target]","scroll":"center","gap":12,"onlineView":"invite","dialogueId":"08.08","task":"online-invite","onlineAction":"click"},
+  {"mode":"spot","advance":"next","title":"Ci siamo tutti e due!","body":"Quando l’avversario entra, vedrai entrambe le compagnie e il confronto dei rating. Il codice e il QR spariscono per lasciare spazio alla partita: torneranno quando serve il rientro.","sel":"[data-tut-online-target]","scroll":"center","gap":12,"onlineView":"connected","dialogueId":"08.09"},
+  {"mode":"spot","advance":"action","title":"Prepariamo la sfida","body":"Il creatore può bloccare i rating e iniziare la preparazione soltanto quando entrambi sono connessi. Premi Prepara battaglia.","sel":"[data-tut-online-target]","scroll":"center","gap":12,"onlineView":"prepare","dialogueId":"08.10","task":"online-prepare","onlineAction":"click"},
+  {"mode":"spot","advance":"action","title":"Vantaggio da rating","body":"Il sistema confronta i rating e propone il vantaggio al giocatore che ne ha diritto. In questo esempio i rating sono uguali: prosegui senza vantaggio!","sel":"[data-tut-online-target]","scroll":"center","gap":12,"onlineView":"advantage","dialogueId":"08.11","task":"online-advantage","onlineAction":"click"},
+  {"mode":"spot","advance":"action","title":"Scegli lo scenario","body":"Puoi scegliere uno scenario ufficiale dal menu, inserire due D6 con Usa i risultati, tirare i Dadi virtuali oppure giocare senza scenario. Gli scenari personalizzati restano nella modalità offline.\nProviamo i dadi virtuali!","sel":"[data-tut-online-target]","scroll":"center","gap":12,"onlineView":"scenario","dialogueId":"08.12","task":"online-scenario","onlineAction":"click"},
+  {"mode":"spot","advance":"next","title":"I dadi hanno parlato!","body":"Hai ottenuto due risultati di prova: lo scenario è Chance Encounter. La selezione è condivisa: il tuo avversario non deve ripetere il tiro.","sel":"[data-tut-online-target]","scroll":"center","gap":12,"onlineView":"scenario-result","dialogueId":"08.13"},
+  {"mode":"spot","advance":"action","title":"Siete pronti?","body":"Controlla vantaggio e scenario e premi Conferma preparazione. La battaglia potrà partire solo dopo la conferma di entrambi.","sel":"[data-tut-online-target]","scroll":"center","gap":12,"onlineView":"ready","dialogueId":"08.14","task":"online-ready","onlineAction":"click"},
+  {"mode":"spot","advance":"action","title":"È ora di combattere!","body":"Il creatore sceglie Cronometro o Timer con conto alla rovescia e avvia la partita quando entrambi hanno confermato. Premi Inizia battaglia online.","sel":"[data-tut-online-target]","scroll":"center","gap":12,"onlineView":"start","dialogueId":"08.15","task":"online-start","onlineAction":"click"},
+  {"mode":"spot","advance":"action","title":"Tempo e turni condivisi","body":"Il creatore gestisce il tempo e il numero del turno per entrambi. Facciamo avanzare il turno: tocca Turno successivo.","sel":"[data-tut-online-target]","scroll":"center","gap":12,"onlineView":"turn","dialogueId":"08.16","task":"online-turn","onlineAction":"click"},
+  {"mode":"spot","advance":"action","title":"Segna i tuoi punti vittoria","body":"Ognuno aggiorna i propri PV nella sezione dello scenario. Il totale dell’avversario si aggiorna automaticamente; per i criteri alternativi scegli solo il valore più alto applicabile.\nPer questa prova scegli 1 PV.","sel":"[data-tut-online-target]","scroll":"center","gap":12,"onlineView":"points","dialogueId":"08.17","task":"online-points","onlineAction":"change"},
+  {"mode":"spot","advance":"action","title":"Lancia i dadi insieme","body":"Scegli quanti D6 lanciare, fino a 12. Il risultato animato è condiviso fra i giocatori e puoi consultare gli ultimi lanci. I dadi non modificano da soli le caratteristiche. Prova a lanciare!","sel":"[data-tut-online-target]","scroll":"center","gap":12,"onlineView":"dice","dialogueId":"08.18","task":"online-dice","onlineAction":"click"},
+  {"mode":"spot","advance":"next","title":"Un solo risultato per tutti","body":"Ecco il nostro lancio dimostrativo! Nella battaglia reale entrambi vedrete le stesse facce e lo stesso totale, senza bisogno di ripetere il tiro.","sel":"[data-tut-online-target]","scroll":"center","gap":12,"onlineView":"dice-result","dialogueId":"08.19"},
+  {"mode":"spot","advance":"action","title":"Le tue schede rimangono tue","body":"Proprio come offline, puoi segnare Might, Will, Fate, ferite, eliminazioni ed esperienza sulle tue schede. L’avversario non può vedere o modificare questi dati.\nProviamo a spendere un punto Might.","sel":"[data-tut-online-target]","scroll":"center","gap":12,"onlineView":"units","dialogueId":"08.20","task":"online-units","onlineAction":"click"},
+  {"mode":"spot","advance":"next","title":"Il tuo amico si è scollegato?","body":"Niente panico! I controlli condivisi sono sospesi e il tempo non si ferma automaticamente. Il creatore può metterlo in pausa; il codice e il QR possono ricomparire per agevolare il rientro.","sel":"[data-tut-online-target]","scroll":"center","gap":12,"onlineView":"disconnect","dialogueId":"08.21"},
+  {"mode":"spot","advance":"action","title":"Esci senza perdere la partita","body":"Se devi uscire, usa Esci e torna alla battaglia online. Non chiude la stanza: puoi recuperarla più tardi. Proviamo!","sel":"[data-tut-online-target]","scroll":"center","gap":12,"onlineView":"leave","dialogueId":"08.22","task":"online-leave","onlineAction":"click"},
+  {"mode":"spot","advance":"action","title":"Ritrova la tua battaglia","body":"Torna su Battaglia online con la compagnia originale sullo stesso dispositivo e premi Rientra nell’ultima stanza. Ritroverai i turni, i punteggi, le schede e i lanci.\nSimuliamo il rientro.","sel":"[data-tut-online-target]","scroll":"center","gap":12,"onlineView":"recover","dialogueId":"08.23","task":"online-recover","onlineAction":"click"},
+  {"mode":"spot","advance":"action","title":"Chi è stato il più valoroso?","body":"Prima di confermare, ogni giocatore deve selezionare un solo MVP nelle proprie schede. Scegli Aldor come MVP della nostra compagnia di prova.","sel":"[data-tut-online-target]","scroll":"center","gap":12,"onlineView":"mvp","dialogueId":"08.24","task":"online-mvp","onlineAction":"click"},
+  {"mode":"spot","advance":"action","title":"Tempo scaduto, o battaglia finita?","body":"Prima di confermare il risultato, il creatore mette in pausa il cronometro. Verifica anche le schede e i punti vittoria. Premi Pausa.","sel":"[data-tut-online-target]","scroll":"center","gap":12,"onlineView":"pause","dialogueId":"08.25","task":"online-pause","onlineAction":"click"},
+  {"mode":"spot","advance":"action","title":"Conferma il risultato","body":"Quando hai scelto l’MVP e tutto è corretto, premi Conferma risultato. Il punteggio e il tempo si bloccano. L’altro giocatore deve ancora confermare il suo risultato.","sel":"[data-tut-online-target]","scroll":"center","gap":12,"onlineView":"finish","dialogueId":"08.26","task":"online-finish","onlineAction":"click"},
+  {"mode":"spot","advance":"next","title":"Aspetta il tuo avversario","body":"Finché manca la seconda conferma, il risultato non è definitivo. Se avete sbagliato, potete usare Annulla conferma prima della doppia conferma.\nAttendiamo ora la conferma simulata dell’avversario.","sel":"[data-tut-online-target]","scroll":"center","gap":12,"onlineView":"waiting","dialogueId":"08.27"},
+  {"mode":"spot","advance":"action","title":"Registra nella tua compagnia","body":"Ora avete confermato entrambi! Premi Registra nella mia compagnia per assegnare XP, influenza, ferite e ricompense in base all’esito. Ogni giocatore deve registrare i dati sul proprio dispositivo.","sel":"[data-tut-online-target]","scroll":"center","gap":12,"onlineView":"apply","dialogueId":"08.28","task":"online-apply","onlineAction":"click"},
+  {"mode":"spot","advance":"next","title":"Ancora un piccolo passo","body":"La tua registrazione è conclusa. L’app aspetta che anche l’avversario registri il suo risultato e non lo assegna due volte. Solo allora la stanza viene chiusa automaticamente.","sel":"[data-tut-online-target]","scroll":"center","gap":12,"onlineView":"applied","dialogueId":"08.29"},
+  {"mode":"spot","advance":"next","title":"Una nuova battaglia ti aspetta","body":"Siete di nuovo nella preparazione online, pronti per un’altra sfida! Per risolvere eventuali ferite e avanzamenti torna nelle schede della compagnia, come hai imparato nei capitoli precedenti.","sel":"[data-tut-online-target]","scroll":"center","gap":12,"onlineView":"done","dialogueId":"08.30"},
+  {"mode":"modal","title":"Capitolo completato","body":"Ottimo lavoro! Ora sai invitare un amico, giocare una battaglia condivisa, ritrovarla dopo una disconnessione e salvare il risultato.\nBuone battaglie, comandante!","onlineView":"done","dialogueId":"08.31"}
  ]
  };
  const fullOverrides={
@@ -193,8 +234,10 @@
   {"mode":"modal","title":"Recluta nuovi guerrieri","body":"È tempo di rinforzi! Aumentiamo abbastanza l'influenza di prova per poter reclutare nuove truppe.","dialogueId":"06.01-C"}
  ],
  "07.12":[
-  {"mode":"modal","title":"Tutorial completo!","body":"Ce l'hai fatta: sette capitoli completati!\nOra puoi iniziare a gestire e preparare la tua prima armata reale.","dialogueId":"07.12-C.1"},
-  {"mode":"modal","title":"Tutorial completo!","body":"Puoi rivedere ogni singolo capitolo usando la voce tutorial del menù. Buone battaglie!","dialogueId":"07.12-C.2"}
+  {"mode":"modal","title":"La tua campagna","body":"Bravo, hai completato anche lo storico! Ora manca solo una cosa: sfidare un altro giocatore nella modalità online.","dialogueId":"07.12-C"}
+ ],
+ "08.31":[
+  {"mode":"modal","title":"Tutorial completo!","body":"Ce l’hai fatta: otto capitoli completati! Ora puoi iniziare a gestire la tua armata reale e affrontare battaglie offline oppure online. Puoi ripetere ogni capitolo dal menu tutorial. Buone battaglie, comandante!","onlineView":"done","dialogueId":"08.FINE-C"}
  ],
  "01.01":[
   {"mode":"modal","title":"Crea la tua compagnia","body":"Benvenuto! Qui puoi fondare un'armata di prova e sperimentare senza pensieri.\nNel tutorial completo useremo Minas Tirith; i tuoi dati reali resteranno esattamente come sono.","dialogueId":"01.01-C"}
@@ -221,6 +264,7 @@
    const i=steps.findIndex(s=>s.task==='battleEnd');
    steps.splice(i,0,...fullCasualties.map(s=>({...s})));
   }
+  if(id==='online')steps[0].prepareFixture='online';
   if(id==='campaign'){
    steps[0].prepareFixture='campaign';
    steps.unshift({...campaignIntro});

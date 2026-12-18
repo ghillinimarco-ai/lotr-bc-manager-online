@@ -47,7 +47,7 @@ const mx=(u,k,j)=>j<3?u.mfw[j]:k==='h'?hero(u).tot[6]:k==='x'?(+D.profiles[u.mod
 const cur=(u,k,j)=>{const m=mx(u,k,j);return u.bt&&u.bt[j]!=null?Math.min(u.bt[j],m):m};
 const bPhoto=(img,ic)=>img?`<img class="bph" src="${img}" alt="" data-zoom="1">`:`<div class="bph ph0">${ic}</div>`;
 const ctr=(u,k,i,j,n)=>`<div class="ctr"><b>${n}</b><div class="cv"><button class="btn" data-bt="${k}.${i}.${j}.-1">−</button><span><em>${cur(u,k,j)}</em>/${mx(u,k,j)}</span><button class="btn" data-bt="${k}.${i}.${j}.1">+</button></div></div>`;
-function battle(){if(window.BCLobby?.isActive())return BCLobby.html();return battleCards();}
+function battle(){if(window.__tutOpen&&window.__tutChapter==="online")return window.BCTutorialOnline.html(window.BCTutorialCurrentStep()?.onlineView);if(window.BCLobby?.isActive())return BCLobby.html();return battleCards();}
 function battleCards(online=null){const hs=S.h.filter(h=>(h.model||h.name)&&!h.miss),ts=S.t.filter(t=>(t.model||t.name)&&!t.miss);
  const stats=a=>`<div class="st bst">${LBL.map(l=>`<b>${l}</b>`).join('')}${a.map(x=>`<span class="t tt">${x}</span>`).join('')}</div>`;
  const xrow=(l,s)=>`<div class="xi"><b>${esc(l)}</b><span>${esc(s)}</span></div>`;
