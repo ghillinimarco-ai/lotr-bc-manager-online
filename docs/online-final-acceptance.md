@@ -8,7 +8,7 @@ Stato: **accettazione manuale completata: 30/30 controlli confermati dall'utente
 - Commit APK: `72aeb82fe03026582358fe7cf5fcdd3f9c3d8ca8` ([Build APK #9](https://github.com/ghillinimarco-ai/lotr-bc-manager-online/actions/runs/50390069565#artifacts), successo, APK 1.0.9). Il confronto tra i commit non mostra differenze nei file: il successivo commit è il merge della PR #19.
 - Validazione codice: 58/58; regole di gioco: 327/327; suite online: 44/44, in entrambi i workflow. Non conteggiare due volte le suite ripetute.
 - Audit npm completo e produzione: 0 vulnerabilità rilevate; firma, Application ID `it.ghillinimarco.bcmanager.online`, versione e checksum APK verificati dal workflow.
-- Alla data del collaudo, l'APK stabile era v5; la candidata v9 è disponibile nell'artifact. La nuova release stabile è in preparazione.
+- Alla data del collaudo, l'APK stabile era v5; la candidata v9 è disponibile nell'artifact. La nuova release stabile v10 è stata pubblicata il 18 dicembre 2026.
 
 ## Preparazione
 
@@ -66,4 +66,21 @@ Usare compagnie di prova, backup JSON e due identità indipendenti (due schede n
 
 ## Chiusura
 
-Accettazione della candidata: 30/30, confermata il 18 dicembre 2026. Changelog in preparazione; eseguire il workflow APK sul main, poi verificare installazione e PWA effettivamente distribuite e registrare l'approvazione finale.  Solo dopo si passerà al progetto delle campagne multiplayer condivise.
+Accettazione della candidata: 30/30, confermata il 18 dicembre 2026. Changelog aggiornato e APK stabile pubblicato.  Solo dopo si passerà al progetto delle campagne multiplayer condivise.
+
+
+## Step 12 — Verifica finale della distribuzione stabile v10
+
+- [Release v10 / 1.0.10](https://github.com/ghillinimarco-ai/lotr-bc-manager-online/releases/tag/v10); [Build APK #10](https://github.com/ghillinimarco-ai/lotr-bc-manager-online/actions/runs/50393661209), entrambi i job conclusi con successo.
+- 58/58 validazioni, 327/327 test regole, 44/44 test online; zero vulnerabilità npm complete e produzione. Firma permanente, identificativo, versione e checksum confermati anche nella release.
+- La PWA #17 resta distribuita: dal commit collaudato sono cambiati solamente documenti, non il codice applicativo. Nessuna nuova distribuzione PWA necessaria.
+- Stato: **release pubblicata, verifica manuale finale in attesa**.
+
+### Controlli finali in produzione (6)
+
+- [ ] Scaricare l'APK dalla release v10 e aggiornare senza disinstallare; verificare versione 1.0.10 e conservazione di armate, foto e storico.
+- [ ] Aprire la PWA ufficiale (aggiornare se necessario) e verificare accesso con i dati preesistenti.
+- [ ] Creare una battaglia PWA/APK e unirsi tramite scanner QR interno con una compagnia diversa dalla prima; verificare scenario e dadi animati.
+- [ ] Verificare sincronizzazione di turni e punteggi, disconnessione e recupero della stanza.
+- [ ] Completare il risultato con entrambi gli MVP, registrarlo su entrambi e verificare chiusura, storico, assenza di doppie ricompense e ritorno alla preparazione online.
+- [ ] Avviare una nuova partita online e una battaglia offline; verificare l'indipendenza delle due modalità.
