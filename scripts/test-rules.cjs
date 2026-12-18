@@ -638,8 +638,8 @@ test('Fantasy battle board is scoped to the battle screen and preserves gameplay
  const css=fs.readFileSync('www/css/tablet.css','utf8'),battle=fs.readFileSync('www/js/battle.js','utf8'),ext=fs.readFileSync('www/js/battle-extensions.js','utf8');
  const block=css.slice(css.indexOf('/* Battle command board'));
  assert.ok(block.includes('--bc-bat-ac:var(--ac'));assert.ok(block.includes('--bc-bat-secondary:var(--s'));
- assert.ok(block.includes('main#app:has(.tm2) #endb.bigstart.running'));
- assert.ok(block.includes('.tm2 .rg.ov{stroke:#f34a56}'));
+ assert.ok(block.includes('main#app:has(:is(.tm2,[data-bc-lobby-panel])) #endb.bigstart.running'));
+ assert.ok(block.includes(':is(.tm2,.bc-match-clock) .rg.ov{stroke:#f34a56}'));
  assert.ok(block.includes('.card :is(.ctr,.cc)>b'));assert.ok(block.includes('.card .bc-scenario-guide'));
  assert.ok(!block.includes('.tut-balloon'));assert.ok(!block.includes('.tut-scene'));
  for(const id of ['tgo','trs','tv','rg','endb'])assert.ok(battle.includes('id="'+id+'"'));

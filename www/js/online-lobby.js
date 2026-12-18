@@ -209,13 +209,30 @@
             (rolls.length>1?'<details data-bc-dice-history'+(showDiceHistory?' open':'')+'><summary>Ultimi lanci ('+Math.min(12,rolls.length)+')</summary>'+rolls.slice(1,12).map(row).join('')+'</details>':'')+
             '<p class="mu">I risultati sono visibili a entrambi. Non modificano automaticamente i contatori.</p></section>';
     }
+    function scenarioScoreHTML(m,available){
+        const index=state.setup?.scenario?.index||0,name=root.BCScenarios.names()[index-1],rows=root.BCScenarios.scoreRows(name);
+        if(!rows)return '';
+        const mine=m[state.role+'Score'],other=m[(state.role==='host'?'guest':'host')+'Score'];
+        const legacy=v=>!v.criteria&&v.points>0;
+        const rowValue=(v,i)=>v.criteria?.['r'+i]||0;
+        const select=(row,i)=>'<select aria-label="'+esc(row[0]+' · Tu')+'" data-bc-online-criterion="'+i+'"'+(!available?' disabled':'')+'>'+row[1][0].map(o=>'<option value="'+o.value+'"'+(o.value===rowValue(mine,i)?' selected':'')+'>'+esc(o.label)+'</option>').join('')+'</select>';
+        return '<section class="card bc-online-scenario"><h3>Scenario · '+esc(name)+'</h3><details class="bc-scenario-guide" data-bc-scenario-guide><summary>Obiettivi, regole e ricompense</summary>'+root.BCScenarios.guide(name)+'</details><h4>Punti vittoria</h4><p class="mu">Seleziona i tuoi PV per ogni criterio. Per criteri alternativi scegli solo il valore più alto applicabile.</p>'+
+            (legacy(mine)?'<p class="warn">Hai '+mine.points+' PV inseriti manualmente. Il primo criterio selezionato sostituirà il totale precedente, dopo conferma.</p>'+ (available?button('match:scenario-zero','Passa ai criteri (0 PV)'):'')+'':'')+
+            (legacy(other)?'<p class="mu">L’avversario ha '+other.points+' PV manuali non ancora ripartiti nei criteri.</p>':'')+
+            '<div class="bc-scenario-score"><div class="bc-scenario-score-row"><b>Criterio</b><b>Tu</b><b>Avv.</b></div>'+rows.map((row,i)=>'<div class="bc-scenario-score-row"><label>'+esc(row[0])+'</label>'+select(row,i)+'<output aria-label="'+esc(row[0]+' · Avversario')+'">'+(legacy(other)?'—':rowValue(other,i))+'</output></div>').join('')+'</div><p class="bc-scenario-totals">Totale sincronizzato: <strong>'+mine.points+' – '+other.points+'</strong></p></section>';
+    }
+    function clockView(c){
+        const api=root.BCOnlineMatch,now=Date.now()+state.offset,elapsed=api.elapsed(c,now),remaining=c.duration-elapsed;
+        return {text:api.format(c,now),fraction:c.mode==='down'?Math.max(0,Math.min(1,remaining/c.duration)):(elapsed%60000)/60000,over:c.mode==='down'&&remaining<=0};
+    }
     function matchHTML(){
         const m=state?.match;if(!m||state.closed)return '';
-        const api=root.BCOnlineMatch,c=m.clock,owner=state.role==='host',available=together(state)&&companyMatches()&&!busy&&!api.locked(m),canPause=ready(state)&&companyMatches()&&!busy&&!api.locked(m)&&api.running(c);
-        const score=(role,value)=>'<div class="bc-lobby-player"><strong>'+esc((role==='host'?state.hostCompany:state.guestCompany)?.name)+(state.role===role?' (tu)':'')+'</strong><b class="bc-match-score">'+value.points+'</b>'+(available&&state.role===role?'<div class="bc-match-controls">'+(value.points>0?button('match:minus','−'):'')+(value.points<999?button('match:plus','+'):'')+'</div>':'')+'</div>';
-        return '<section class="bc-lobby-plan bc-match"><h3>Battaglia online</h3><div class="bc-match-time"><span class="mu">'+(c.mode==='up'?'Cronometro':'Timer')+' · '+(api.running(c)?'In corso':'In pausa')+(!ready(state)?' · ultimo stato ricevuto':'')+'</span><b data-bc-match-time>'+api.format(c,Date.now()+state.offset)+'</b>'+((available||canPause)&&owner?button(api.running(c)?'match:pause':'match:play',api.running(c)?'Pausa':'Avvia','pri'):'')+'</div><div class="bc-match-turn"><strong>Turno '+c.turn+'</strong>'+(available&&owner?'<div class="bc-match-controls">'+(c.turn>1?button('match:prev','Indietro'):'')+(c.turn<999?button('match:next','Turno successivo'):'')+'</div>':'')+'</div><h4>Punti vittoria</h4><div class="bc-lobby-players">'+score('host',m.hostScore)+score('guest',m.guestScore)+'</div><p class="mu">'+(together(state)?'Il creatore gestisce tempo e turni. Ogni giocatore può aggiornare i propri PV.':ready(state)?'Avversario assente: lanci, PV e turni sospesi. Il creatore può mettere in pausa il tempo.':'Connessione o verifica in corso: tempo stimato, controlli sospesi.')+'</p><p class="mu">Le schede della tua compagnia sono qui sotto. I PV sono condivisi; i dati delle singole unità rimangono sul dispositivo.</p>'+diceHTML(m,available)+finishHTML(m)+'</section>';
+        const api=root.BCOnlineMatch,c=m.clock,owner=state.role==='host',available=together(state)&&companyMatches()&&!busy&&!api.locked(m),canPause=ready(state)&&companyMatches()&&!busy&&!api.locked(m)&&api.running(c),v=clockView(c),index=state.setup?.scenario?.index||0;
+        const score=(role,value)=>'<div class="bc-lobby-player"><strong>'+esc((role==='host'?state.hostCompany:state.guestCompany)?.name)+(state.role===role?' (tu)':'')+'</strong><b class="bc-match-score">'+value.points+'</b>'+(!index&&available&&state.role===role?'<div class="bc-match-controls">'+(value.points>0?button('match:minus','−'):'')+(value.points<999?button('match:plus','+'):'')+'</div>':'')+'</div>';
+        const ring='<div class="ringw"><svg viewBox="0 0 100 100" aria-hidden="true"><circle class="trk" cx="50" cy="50" r="45"/><circle data-bc-match-ring class="rg'+(v.over?' ov':'')+'" cx="50" cy="50" r="45" style="stroke-dasharray:282.74;stroke-dashoffset:'+282.74*(1-v.fraction)+'"/></svg><div class="tc"><div class="tv'+(v.over?' ov':'')+'" data-bc-match-time>'+v.text+'</div><small data-bc-match-label>'+(v.over?'Tempo scaduto':c.mode==='up'?'Trascorso':'Rimanente')+'</small></div></div>';
+        return '<section class="card bc-match"><div class="card bc-match-clock'+(api.running(c)?' on':'')+'"><div class="bc-match-time">'+ring+'<span class="mu">'+(api.running(c)?'In corso':'In pausa')+(!ready(state)?' · ultimo stato ricevuto':'')+'</span>'+((available||canPause)&&owner?button(api.running(c)?'match:pause':'match:play',api.running(c)?'❚❚ Pausa':'▶ Avvia','pri'):'')+'</div><div class="bc-match-turn"><strong>Turno '+c.turn+'</strong>'+(available&&owner?'<div class="bc-match-controls">'+(c.turn>1?button('match:prev','Indietro'):'')+(c.turn<999?button('match:next','Turno successivo'):'')+'</div>':'')+'</div></div><h3>Punti vittoria</h3><div class="bc-lobby-players">'+score(state.role,m[state.role+'Score'])+score(state.role==='host'?'guest':'host',m[(state.role==='host'?'guest':'host')+'Score'])+'</div>'+scenarioScoreHTML(m,available)+'<p class="mu">'+(together(state)?'Il creatore gestisce tempo e turni. Ogni giocatore può aggiornare i propri PV.':ready(state)?'Avversario assente: lanci, PV e turni sospesi. Il creatore può mettere in pausa il tempo.':'Connessione o verifica in corso: tempo stimato, controlli sospesi.')+'</p>'+diceHTML(m,available)+finishHTML(m)+'</section>';
     }
-    async function matchAction(action){
+    async function matchAction(action,row,value){
         if(!session||!ready(state)||busy||(!companyMatches()&&!(action==='apply'&&recorded())))return;
         if(!['pause','cancel','apply'].includes(action)&&!together(state))return;
         const target=session;
@@ -245,6 +262,7 @@
                 }
                 await target.markApplied();hint='Battaglia registrata nello storico.';
             }
+            else if(action==='criterion')await target.scoreCriterion(row,value);
             else if(action==='plus'||action==='minus')await target.scoreAction(action==='plus'?1:-1);
             else await target.clockAction(action);
         }catch(_){if(session===target)error=action==='roll'?'Lancio non confermato. Controlla il registro dopo la riconnessione prima di ripetere.':'Operazione non confermata. Controlla la connessione e riprova dopo la sincronizzazione.';}
@@ -252,7 +270,10 @@
     }
     setInterval(()=>{
         const el=document.querySelector('[data-bc-match-time]');
-        if(el&&state?.match)el.textContent=root.BCOnlineMatch.format(state.match.clock,Date.now()+state.offset);
+        if(el&&state?.match){
+            const v=clockView(state.match.clock),ring=document.querySelector('[data-bc-match-ring]'),label=document.querySelector('[data-bc-match-label]');
+            el.textContent=v.text;el.classList.toggle('ov',v.over);if(ring){ring.style.strokeDashoffset=282.74*(1-v.fraction);ring.classList.toggle('ov',v.over);}if(label)label.textContent=v.over?'Tempo scaduto':state.match.clock.mode==='up'?'Trascorso':'Rimanente';
+        }
     },250);
     function contents(){
         const message='<p role="status" class="mu">'+esc(session&&(!ready(state)||!together(state)&&state?.guestJoined)&&!state?.closed?roomStatus(state):error||hint||roomStatus(state))+'</p>';
@@ -361,7 +382,11 @@
     }
     function paint(){
         const section=document.querySelector('[data-bc-lobby-panel]');
-        if(section)section.innerHTML=contents();
+        if(section){
+            const wasOpen=section.querySelector('[data-bc-scenario-guide]')?.open;
+            section.innerHTML=contents();
+            if(wasOpen){const guide=section.querySelector('[data-bc-scenario-guide]');if(guide)guide.open=true;}
+        }
         paintUnits();
     }
     function rerender(){if(typeof root.render==='function')root.render();}
@@ -487,6 +512,15 @@
     document.addEventListener('input',event=>{if(event.target.id==='bcLobbyCode')input=event.target.value;});
     document.addEventListener('change',event=>{
         const el=event.target;
+        if(el.dataset.bcOnlineCriterion!==undefined){
+            const row=Number(el.dataset.bcOnlineCriterion),value=Number(el.value),mine=state?.match?.[state.role+'Score'];
+            if(!mine)return;
+            if(!mine.criteria&&mine.points>0){
+                const id=state.match.id,rev=mine.rev;
+                paint();root.confirmBox('Sostituire tutti i PV manuali precedenti con il totale dei criteri dello scenario?',()=>{if(state?.match?.id===id&&state.match[state.role+'Score'].rev===rev)matchAction('criterion',row,value);});
+            }else matchAction('criterion',row,value);
+            return;
+        }
         if(el.id==='bcSetupScenario')scenarioIndex=Number(el.value);
         if(el.id==='bcSetupTable')tableDie=Number(el.value);
         if(el.id==='bcSetupRoll')resultDie=Number(el.value);
@@ -516,6 +550,10 @@
             if(typeof root.confirmBox==='function')root.confirmBox('Riaprire la preparazione? Le scelte e le eventuali conferme verranno azzerate.',cb);
             else if(root.confirm('Riaprire la preparazione?'))cb();
             return;
+        }
+        if(action==='match:scenario-zero'){
+            const id=state?.match?.id,rev=state?.match?.[state.role+'Score']?.rev;
+            root.confirmBox('Sostituire tutti i PV manuali precedenti con 0 PV da scenario?',()=>{if(state?.match?.id===id&&state.match[state.role+'Score'].rev===rev)matchAction('criterion',0,0);});return;
         }
         if(action.startsWith('match:')){matchAction(action.split(':')[1]);return;}
         if(action==='prepare'||action==='ready'||action.startsWith('adv:')||action.startsWith('scenario:')){planAction(action);return;}
