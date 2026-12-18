@@ -10,3 +10,9 @@ Distribuzione PWA soltanto. APK v5 invariato. Pubblicare le regole del database 
 ## Step 9C — Animazione dei dadi condivisi
 
 I lanci confermati vengono visualizzati su entrambi i dispositivi con lo stesso popup 3D della modalità offline (3 secondi), esteso a 1–12 D6, con facce e totale leggibili. La grafica usa esclusivamente le facce già registrate nella stanza: non esegue un secondo lancio e non richiede una nuova conferma. Chiudi chiude soltanto la visualizzazione. Nuovi eventi simultanei vengono accodati; il caricamento iniziale e il rientro mostrano i risultati nello storico senza riprodurre le animazioni dei lanci precedenti. Nessuna modifica alle regole Firebase. Solo PWA per il collaudo.
+
+## Step 9D — Scenario e navigazione Battaglia
+
+Il pulsante Battaglia apre lo stesso sottomenu di Gestione BC: Battaglia offline e Battaglia online. La prima selezione apre direttamente le schede locali; la seconda apre la preparazione online o la stanza già attiva. Tornare offline usa la procedura di uscita già esistente, senza chiudere la stanza sul server né cancellare le schede. Il tutorial continua a usare il percorso locale diretto. Verifica connessione è disponibile nella schermata online, non più nella battaglia offline.
+
+Il lancio virtuale per lo scenario mostra il popup 3D di tre secondi sul dispositivo che effettua il tiro dopo l'accettazione Firebase, con due facce distinte (Tabella e Risultato, nessuna somma) e il nome dello scenario. Il secondo giocatore riceve lo scenario confermato come prima. I risultati manuali non avviano l'animazione. Le regole Firebase restano invariate; il formato condiviso non distingue la provenienza virtuale o fisica dei due risultati.

@@ -167,7 +167,7 @@
         if(!session||!ready(state)||busy)return;
         if(action!=='reprepare'&&!companyMatches())return;
         const target=session,id=state.setup?.id;
-        let operation;
+        let operation,virtualScenario=null;
         if(action==='prepare')operation=()=>target.startSetup();
         else if(action==='ready')operation=()=>target.confirmSetup(id);
         else if(action==='reprepare')operation=()=>target.resetSetup(id);
@@ -180,12 +180,20 @@
             if(mode==='dice'||mode==='random'){
                 const table=mode==='random'?root.BCOnlineSetup.d6(b=>crypto.getRandomValues(b)):tableDie;
                 const roll=mode==='random'?root.BCOnlineSetup.d6(b=>crypto.getRandomValues(b)):resultDie;
-                operation=()=>target.selectScenario(id,'dice',root.BCOnlineSetup.indexFromDice(table,roll),table,roll);
+                const index=root.BCOnlineSetup.indexFromDice(table,roll);
+                if(mode==='random')virtualScenario={table,roll,index};
+                operation=()=>target.selectScenario(id,'dice',index,table,roll);
             }else operation=()=>target.selectScenario(id,mode,mode==='manual'?scenarioIndex:0);
         }
         if(!operation)return;
         busy=true;error='';hint='';paint();
-        try{await operation();}
+        try{
+            await operation();
+            if(virtualScenario&&session===target&&active&&state?.setup?.id===id&&!state.closed){
+                const {table,roll,index}=virtualScenario;
+                root.BCDice?.showShared(String(table)+String(roll),'Selezione dello scenario',null,{scenario:root.BCScenarios.names()[index-1]});
+            }
+        }
         catch(e){if(session===target)error='Operazione non riuscita. Verifica la connessione e le scelte già confermate.';}
         finally{if(session===target){busy=false;paint();syncCompany();}}
     }
@@ -326,7 +334,7 @@
                 (recentRooms.length?'<section class="bc-lobby-plan"><h3>Stanze da recuperare</h3>'+recentRooms.map((r,i)=>'<div class="bc-lobby-recent"><strong>'+pretty(r.code)+'</strong>'+button('resume:'+r.code,i===0?'Rientra nell’ultima stanza':'Rientra nella stanza')+'</div>').join('')+'<p class="mu">Usa la compagnia originale sullo stesso dispositivo.</p></section>':'')+
                 (busy||error||hint?message:'')+
                 '<p class="mu">I salvataggi completi e le fotografie restano sul dispositivo.</p>'+
-                button('local','← Battaglia locale');
+                (root.BCOnline?.diagnostic?.()||'');
         }
         const closed=state?.closed;
         const status=!closed&&(!ready(state)||!together(state)&&state?.guestJoined)?'<section class="bc-lobby-recovery" role="status"><strong>'+(!ready(state)?'Sincronizzazione sospesa':'Avversario non connesso')+'</strong><p>'+(!ready(state)?'Le modifiche condivise e le schede sono bloccate finché la connessione o la verifica non è completata.':'Il tempo non si ferma automaticamente. Il creatore può metterlo in pausa; attendi il rientro dell’avversario.')+'</p>'+(!ready(state)?button('reconnect','Riprova connessione'):'')+'</section>':'';
@@ -340,7 +348,7 @@
             (showInvite(state)?'<div class="bc-lobby-invite"><label>'+(state?.guestJoined?'Codice per il rientro':'Codice di invito')+'</label><strong class="bc-lobby-code">'+pretty(session.code)+'</strong>'+
              button('copy','Copia codice')+(qr?'<img class="bc-lobby-qr" alt="QR Code per entrare nella stanza" src="'+esc(qr)+'">':'')+
              '<p class="mu">'+(state?.guestJoined?'Usa il codice o il QR per ritornare nella stessa stanza con la compagnia originale.':'L’avversario può scansionare il QR con la fotocamera e aprire la PWA, oppure inserire il codice nell’app. Il primo accesso è possibile entro 24 ore.')+'</p></div>':'')+
-            button('local','← Esci e torna alla battaglia locale')+
+            button('local','← Esci e torna alla battaglia offline')+
             (state?.role==='host'&&ready(state)&&(!root.BCOnlineMatch.locked(state?.match)||(state.match.applied?.host&&state.match.applied?.guest))?button('close','Chiudi stanza','warn'):'');
     }
     function unitContext(){
@@ -478,9 +486,22 @@
     root.BCLobby=Object.freeze({
         isActive:()=>active&&!root.__tutOpen,
         syncCompany,
+        openMode(mode){
+            if(root.__tutOpen)return;
+            if(busy){root.infoBox?.(['Attendi il completamento dell’operazione online.']);return;}
+            if(mode==='online'){
+                if(!root.BCOnline?.snapshot().configured){root.infoBox?.(['Modalità online non configurata.']);return;}
+                if(typeof tab!=='undefined')tab='bat';
+                this.show();root.scrollTo?.(0,0);
+            }else if(mode==='offline'){
+                const leave=()=>{if(typeof tab!=='undefined')tab='bat';if(active)exit();else rerender();root.scrollTo?.(0,0);};
+                if(state?.pending&&typeof root.confirmBox==='function')root.confirmBox('Una modifica online è ancora in verifica. Uscendo, potrebbe arrivare al server più tardi. Rientra per controllarne l’esito. Uscire?',leave);
+                else leave();
+            }
+        },
         html:()=>'<section class="card bc-lobby" data-bc-lobby-panel>'+contents()+'</section><section data-bc-online-units>'+unitHTML()+'</section>',
         show(){
-            if(root.__tutOpen||root.BCOnline?.snapshot().status==='checking'||!root.BCOnline?.snapshot().configured)return;
+            if(root.__tutOpen||!root.BCOnline?.snapshot().configured)return;
             active=true;error='';hint='';input=inviteFromHash(location.hash)?pretty(inviteFromHash(location.hash)):input;
             rerender();
         }

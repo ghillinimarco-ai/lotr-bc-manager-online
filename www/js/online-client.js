@@ -47,10 +47,10 @@
     const client=createClient(root.BCOnlineConfig,()=>import('./online-sdk.mjs'),()=>navigator.onLine!==false,paint);
     root.BCOnline=Object.freeze({
         snapshot:client.snapshot,check:client.check,
-        card(){
+        diagnostic(){
             if(root.__tutOpen)return '';
             const state=client.snapshot();
-            return '<section class="card"><h3>Modalità battaglia</h3><div class="bc-online-modes"><button type="button" class="btn on" disabled>Battaglia locale</button><button type="button" class="btn pri" data-bc-lobby="show"'+(!state.configured||state.status==='checking'?' disabled':'')+'>Battaglia online</button></div>'+
+            return '<section class="bc-lobby-plan">'+
                 '<p class="mut" role="status" data-bc-online-status>'+state.message+'</p>'+
                 '<button type="button" class="btn" data-bc-online-test'+(!state.configured||state.status==='checking'?' disabled':'')+'>Verifica connessione</button></section>';
         }
