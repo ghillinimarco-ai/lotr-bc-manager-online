@@ -586,7 +586,6 @@ if(xb){
   render();return}
  if(e.target.id==='mbtn'){mo=!mo;render();return}
  if(mo&&!(e.target.closest&&e.target.closest('.mn'))){mo=false;render()}
- if(e.target.id==='bres'){S.h.concat(S.t).forEach(u=>{delete u.bt;u.kl=0;u.bx=[]});Object.values(S.ex||{}).forEach(x=>delete x.bt);render();return}
  const bt=e.target.closest&&e.target.closest('[data-bt]');if(bt){
   const[k,i,j,d]=bt.dataset.bt.split('.');let u;
   if(k==='x'){const ex=exFind(i);if(!ex)return;u=exs(i);u.model=ex.model;u.mfw=ex.mfw}else u=(k==='h'?S.h:S.t)[+i];

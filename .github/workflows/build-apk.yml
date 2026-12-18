@@ -98,10 +98,12 @@ jobs:
             IFS=: read dens L F <<< "$d"
             convert icon-only.png -resize ${L}x${L} $RES/mipmap-$dens/ic_launcher.png
             convert icon-only.png -resize ${L}x${L} $RES/mipmap-$dens/ic_launcher_round.png
-            convert icon-only.png -resize ${F}x${F} $RES/mipmap-$dens/ic_launcher_foreground.png
+            # Keep the whole blue ring in the Android adaptive icon safe area.
+            P=$((F * 86 / 100))
+            convert icon-only.png -resize ${P}x${P} -background '#01030a' -gravity center -extent ${F}x${F} $RES/mipmap-$dens/ic_launcher_foreground.png
           done
 
-          echo '<?xml version="1.0" encoding="utf-8"?><resources><color name="ic_launcher_background">#0d1620</color></resources>' > $RES/values/ic_launcher_background.xml
+          echo '<?xml version="1.0" encoding="utf-8"?><resources><color name="ic_launcher_background">#01030a</color></resources>' > $RES/values/ic_launcher_background.xml
 
           npx --no-install cap sync android
 
