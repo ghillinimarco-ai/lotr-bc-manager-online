@@ -137,12 +137,11 @@ jobs:
         env:
           KS_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           KS_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          KS_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           set -euo pipefail
 
-          if [ -z "$KS_BASE64" ] || [ -z "$KS_PASSWORD" ] || [ -z "$KS_ALIAS" ] || [ -z "$KEY_PASSWORD" ]; then
+          if [ -z "$KS_BASE64" ] || [ -z "$KS_PASSWORD" ] || [ -z "$KEY_PASSWORD" ]; then
             echo "Errore: configurazione Secrets incompleta"
             exit 1
           fi
@@ -169,10 +168,11 @@ jobs:
             "$UNSIGNED" \
             "$ALIGNED"
 
+          # A dedicated PKCS12 contains one private key. Let apksigner select it;
+          # multiple key entries fail rather than choosing an ambiguous signer.
           "$BUILD_TOOLS/apksigner" sign \
             --ks "$KS_FILE" \
             --ks-type PKCS12 \
-            --ks-key-alias "$KS_ALIAS" \
             --ks-pass env:KS_PASSWORD \
             --key-pass env:KEY_PASSWORD \
             --out dist/LOTR-BC-Online.apk \
