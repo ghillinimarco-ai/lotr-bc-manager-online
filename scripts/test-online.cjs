@@ -66,3 +66,15 @@ test('PWA and Android build generate the same SDK and cache it in the Online she
     const sw=fs.readFileSync('www/sw.js','utf8');
     for(const asset of ['online-client.js','online-config.js','online-sdk.mjs'])assert.ok(sw.includes("'js/"+asset+"'"));
 });
+
+test('Online build targets only the dedicated Firebase project',()=>{
+    const vm=require('node:vm');
+    const context={window:{}};
+    vm.runInNewContext(fs.readFileSync('www/js/online-config.js','utf8'),context);
+    const config=context.window.BCOnlineConfig;
+    assert.ok(validConfig(config));
+    assert.equal(config.projectId,'lotr-bc-manager-online');
+    assert.equal(config.authDomain,'lotr-bc-manager-online.firebaseapp.com');
+    assert.equal(config.databaseURL,'https://lotr-bc-manager-online-default-rtdb.europe-west1.firebasedatabase.app');
+    assert.equal(Object.keys(config).some(k=>/private|secret|password|token/i.test(k)),false);
+});

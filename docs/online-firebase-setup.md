@@ -5,7 +5,25 @@ Android e PWA usano lo stesso SDK JavaScript, incluso nelle rispettive compilazi
 L’app locale non inizializza Firebase e non invia armate o fotografie al server.
 Il pulsante **Verifica connessione** nella scheda Battaglia attiva una diagnostica su richiesta.
 
-## Configurazione iniziale dalla console
+## Stato del progetto
+
+Progetto Firebase: `lotr-bc-manager-online`. Piano Spark (gratuito).
+App Web: Battle Company Manager Online; servizio Analytics e Firebase Hosting non attivati.
+Realtime Database: `europe-west1` (Belgio), regole pubblicate da `database.rules.json`.
+Provider Anonymous abilitato; pulizia automatica degli account disattivata.
+La configurazione pubblica del progetto è già in `www/js/online-config.js`.
+
+Verifiche reali eseguite su Firebase:
+- accesso anonimo riuscito;
+- lettura diagnostica del proprio UID riuscita;
+- lettura senza autenticazione negata;
+- lettura del percorso di un UID diverso negata;
+- scrittura sul percorso diagnostico negata;
+- account anonimi temporanei di collaudo rimossi.
+
+Il collaudo utente su APK e PWA resta da eseguire dopo la compilazione.
+
+## Configurazione iniziale dalla console (riferimento per eventuale ricreazione)
 
 1. Aprire https://console.firebase.google.com/ e creare un progetto dedicato (piano Spark gratuito; nessun account di fatturazione).
 2. Disattivare Google Analytics se proposto: non serve al collegamento.
