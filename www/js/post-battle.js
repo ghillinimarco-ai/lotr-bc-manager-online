@@ -750,18 +750,23 @@ return r};
  }
  window.BCBattleTransaction=transaction;
  const previous=window.endBattle;
- let closing=false;
+ let closing=false,onlineCandidate=null;
+ window.BCCommitOnlineBattle=function(candidate){
+  if(closing||window.__tutOpen||!candidate?.adv?.historyId?.startsWith('online-'))return false;
+  onlineCandidate=candidate;
+  try{return window.endBattle()}finally{onlineCandidate=null}
+ };
  window.endBattle=function(){
   if(window.__tutOpen&&(!window.__tutFull||!window.BCTutorialSandbox?.active))return previous.apply(this,arguments);
   if(closing)return;
-  const a=S;
+  const original=S,a=onlineCandidate||S;
   if(!a.adv&&!a.tm?.run&&tmNow()<=0)return toast('Nessuna battaglia in corso.');
   if(a.adv?.historyId&&history(a).some(x=>x.id===a.adv.historyId))return toast('Battaglia già registrata.');
   closing=true;
   try{
-   const b=snapshot(a);
    // Individual/full tutorials retain their validated in-memory progression.
    if(window.__tutOpen){
+    const b=snapshot(a);
     if(a.adv)a.adv.historyId=b.id;
     const result=previous.apply(this,arguments);
     if(S===a)complete(a,b);
@@ -770,9 +775,11 @@ return r};
    const originalRender=window.render,originalToast=window.toast,context=this,args=arguments;
    const tx={deferSave:true,notices:new Set()},messages=[];
    const result=transaction({
-    snapshot:()=>JSON.parse(JSON.stringify(a)),
+    snapshot:()=>JSON.parse(JSON.stringify(original)),
     begin:()=>{window.BCBattleTransactionActive=tx;window.render=()=>{};window.toast=m=>messages.push(m)},
     apply:()=>{
+     if(onlineCandidate)army().data=S=a;
+     const b=snapshot(a);
      if(a.adv)a.adv.historyId=b.id;
      const value=previous.apply(context,args);
      if(S!==a||a.adv||a.tm?.run||tmNow()>0)throw Error('Conclusione della battaglia incompleta');
@@ -792,7 +799,7 @@ return r};
    }
    messages.forEach(m=>toast(m));
    if(tx.notices.size)BCAdvancement.showLevelUpNotice([...tx.notices]);
-   return result.value;
+   return onlineCandidate?true:result.value;
   }finally{closing=false}
  };
  function date(v){const d=new Date(v);return Number.isFinite(d.getTime())?d.toLocaleDateString('it-IT'):'—'}

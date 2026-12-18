@@ -272,7 +272,7 @@ test('Shared clock uses authoritative timestamps and preserves elapsed time acro
 });
 test('Shared match validates configuration, scores and generation',()=>{
     const m=require('../www/js/online-match.js'),id='b'.repeat(32),b=m.initial(id,'up',0);
-    assert.deepEqual(m.read(b,id),b);
+    assert.deepEqual(m.read(b,id),{...b,finish:{},applied:{}});
     assert.equal(m.read(b,'a'.repeat(32)),null);
     assert.equal(m.read({...b,hostScore:{rev:1,points:-1}},id),null);
     assert.throws(()=>m.initial(id,'down',12345));
@@ -355,4 +355,63 @@ test('Lobby unit action handlers persist isolated counters and never reach legac
     assert.equal(saved.h[0].bt[0],0);assert.equal(saved.t[0].bt[3],0);assert.ok(Array.isArray(saved.ex.aw));assert.equal(saved.h[0].bx[3],true);assert.equal(saved.h[0].kl,1);assert.equal(saved.compact,true);
     assert.equal(run('JSON.stringify(S)===baseline'),true);
     assert.match(panel.innerHTML,/data-cmp="h.0"/);
+});
+
+test('Final result is immutable by revision and mirrored for each role',()=>{
+    const api=require('../www/js/online-match.js'),id='c'.repeat(32),b=api.initial(id,'up',0);
+    b.clock=api.nextClock(b.clock,'play',1000);
+    assert.throws(()=>api.confirmation(b));
+    b.clock=api.nextClock(b.clock,'pause',12000);
+    b.hostScore=api.nextScore(b.hostScore,1);
+    const ack=api.confirmation(b);
+    b.finish={host:ack};
+    assert.equal(api.locked(api.read(b,id)),true);assert.equal(api.final(api.read(b,id)),false);
+    assert.throws(()=>api.result(api.read(b,id),'host'));
+    assert.equal(api.read({...b,guestScore:{rev:1,points:1}},id),null);
+    b.finish.guest=ack;
+    assert.deepEqual(api.result(api.read(b,id),'host'),{id:'online-'+id,score:[1,0],duration:11000});
+    assert.deepEqual(api.result(api.read(b,id),'guest'),{id:'online-'+id,score:[0,1],duration:11000});
+    b.applied={host:true};assert.equal(api.read(b,id).applied.host,true);
+    assert.equal(api.read({...b,finish:{host:ack}},id),null);
+});
+test('Commit candidate preserves base and transfers private reward facts and final score',()=>{
+    const api=require('../www/js/online-units.js');
+    const base={bc:'Test',h:[{model:'Hero',g:{},xp:4}],t:[],tm:{run:false,acc:0},campaignHistory:[]};
+    const draft=api.initial('army',base);draft.h[0].bx=[true];draft.rewardFacts={survived:true};
+    const id='online-'+'c'.repeat(32),res={id,score:[2,1],duration:1234};
+    const p=api.forCommit(base,draft,{scenario:'Rescue'},res);
+    assert.deepEqual(p.sc,[2,1]);assert.equal(p.tm.acc,1234);assert.equal(p.adv.historyId,id);assert.equal(p.adv.rewardFacts.survived,true);
+    assert.equal(p.h[0].id,undefined);assert.equal(base.h[0].bx,undefined);assert.equal(base.adv,undefined);
+    assert.throws(()=>api.forCommit({...base,adv:{}},draft,{},res));
+    assert.throws(()=>api.forCommit({...base,campaignHistory:[{id}]},draft,{},res));
+});
+
+test('Real post-battle pipeline persists XP, injuries, scenario reward and history atomically; retries do not duplicate',()=>{
+    const vm=require('node:vm'),noop=()=>{},ctx=vm.createContext({console:{...console,error:noop},document:{createElement:()=>({}),head:{appendChild:noop},addEventListener:noop},addEventListener:noop});
+    ctx.window=ctx;ctx.render=noop;ctx.toast=noop;ctx.infoBox=noop;
+    const run=s=>vm.runInContext(s,ctx);
+    for(const f of ['database','advancement-data','rating','cards','battle','online-units','advancement'])run(fs.readFileSync('www/js/'+f+'.js','utf8'));
+    const storage=fs.readFileSync('www/js/state-storage.js','utf8');run(storage.slice(0,storage.indexOf('/* SAFE DATABASE INITIALIZATION */')));
+    run("let S=fresh();const OP={};S.bc='Minas_Tirith';S.infl=5;S.h[0].model='Warrior of Minas Tirith';S.h[0].name='Hero Test';S.h[0].rank='Leader';S.h[0].mfw=[1,1,1];S.h[0].xp=0;S.t[0].model='Warrior of Minas Tirith';S.t[0].name='Troop Test';const selected={id:'army-test',name:'Test',data:S};const army=()=>selected;function scoreSec(){return ''};let failWrite=true,writes=0;function save(){if(window.BCBattleTransactionActive?.deferSave)return true;if(failWrite)return false;writes++;return true}");
+    const ext=fs.readFileSync('www/js/battle-extensions.js','utf8').replace(/\r/g,'');
+    // Load the actual influence wrapper in isolation from unrelated layout patches.
+    const influence=ext.slice(ext.indexOf('window.BCBattleInfluence='),ext.indexOf('/* ----- [16/36]'));
+    const begin=ext.indexOf('var _eb=window.endBattle;',ext.indexOf('/* ----- [16/36]')),end=ext.indexOf('render();\n})();',begin);
+    assert.ok(begin>=0&&end>begin);
+    run(influence+'\n(function(){'+ext.slice(begin,end)+'})();');
+    run(fs.readFileSync('www/js/post-battle.js','utf8'));
+    run("BCAdvancement.showLevelUpNotice;const id='online-'+'e'.repeat(32),original=JSON.stringify(S),draft=BCOnlineUnits.initial('army-test',S);draft.h[0].bx=[true];draft.t[0].bt=[0,0,0,0];draft.rewardFacts={cargo:true};const result={id,score:[3,1],duration:1234};const candidate=()=>BCOnlineUnits.forCommit(S,draft,{kind:'infl',mineLow:true,mine:70,opp:100,scenario:'Baggage Train',scenarioChosen:true},result)");
+    assert.equal(run('BCCommitOnlineBattle(candidate())'),false);
+    assert.equal(run('JSON.stringify(S)===original'),true);
+    assert.equal(run('writes'),0);
+    run('failWrite=false');
+    assert.equal(run('BCCommitOnlineBattle(candidate())'),true);
+    assert.equal(run('S.h[0].xp'),2);
+    assert.equal(run('S.t[0].inj'),1);
+    assert.equal(run('S.infl'),12); // 4 win + 2 rating bonus + 1 scenario
+    assert.equal(run('S.campaignHistory[0].id'), 'online-'+'e'.repeat(32));
+    assert.equal(run('S.campaignHistory[0].duration'),1234);
+    assert.equal(run('S.campaignHistory.length'),1);
+    assert.equal(run('writes'),1);
+    assert.throws(()=>run('candidate()'));
 });
