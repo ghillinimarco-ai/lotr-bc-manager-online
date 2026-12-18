@@ -72,3 +72,5 @@
 .bc-shared-dice-latest .bc-shared-die{font-size:3rem;min-width:44px}
 
 #bcDiceModal .bc-scenario-die-caption{position:absolute;bottom:-4px;left:0;right:0;color:#e3c787;font-size:12px;text-align:center;z-index:2}
+
+.bc-lobby-plan a.btn{display:block;text-align:center;text-decoration:none;box-sizing:border-box;margin:8px 0}

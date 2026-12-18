@@ -195,7 +195,9 @@ export async function openRoom(config, code, action, options = {}) {
             } finally {goOffline(database);}
         }
         async function close() {
-            if (!active || !live || current?.hostUid !== uid) throw new Error('Solo il creatore connesso può chiudere la stanza.');
+            const m=matchUtils.read(current?.battle,current?.setup?.id,current?.setup?.scenario?.index);
+            const completed=matchUtils.final(m)&&m.applied?.host&&m.applied?.guest;
+            if (!active || !live || (current?.hostUid!==uid&&!(current?.guestUid===uid&&completed))) throw new Error('Chiusura non consentita.');
             await mutate(()=>set(ref(database,path+'/state'),'closed'));
         }
         async function updateCompany(value) {
