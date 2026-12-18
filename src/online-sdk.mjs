@@ -1,9 +1,10 @@
 import { getApps, initializeApp } from 'firebase/app';
 import { getAuth, signInAnonymously } from 'firebase/auth';
-import { getDatabase, goOnline, goOffline, ref, onValue, get } from 'firebase/database';
+import { getDatabase, goOnline, goOffline, ref, onValue, get, set, remove, onDisconnect, serverTimestamp } from 'firebase/database';
+import QRCode from 'qrcode';
 
-// Use a named app so its authentication persistence is independent of other projects.
 const APP_NAME = 'bc-manager-online';
+const CODE_RE = /^[0-9A-HJKMNP-TV-Z]{16}$/;
 
 function within(promise, deadline) {
     return new Promise((resolve, reject) => {
@@ -28,23 +29,125 @@ async function waitForConnection(database, deadline) {
     }
 }
 
-export async function testConnection(config) {
-    const deadline = Date.now() + 15000;
-    const app = getApps().find(item => item.name === APP_NAME) || initializeApp(config, APP_NAME);
+async function connect(config, name = APP_NAME) {
+    const deadline = Date.now() + 20000;
+    const app = getApps().find(item => item.name === name) || initializeApp(config, name);
     const auth = getAuth(app);
     await within(auth.authStateReady(), deadline);
     const user = auth.currentUser || (await within(signInAnonymously(auth), deadline)).user;
     if (!user.isAnonymous) throw new Error('Identità online non valida.');
     const database = getDatabase(app);
+    goOnline(database);
     try {
-        goOnline(database);
         await waitForConnection(database, deadline);
-        // The rules permit this read only for the authenticated UID.
-        // No roster data or user-provided content is uploaded.
-        await within(get(ref(database, 'connectionChecks/' + user.uid)), deadline);
+        return {database, uid: user.uid};
+    } catch (error) {
+        goOffline(database);
+        throw error;
+    }
+}
+
+export async function testConnection(config) {
+    const {database, uid} = await connect(config);
+    try {
+        await within(get(ref(database, 'connectionChecks/' + uid)), Date.now() + 15000);
         return true;
     } finally {
-        // This is a diagnostic only, not an active multiplayer session.
         goOffline(database);
     }
+}
+
+const roomPath = code => {
+    if (!CODE_RE.test(code)) throw new Error('Codice di invito non valido.');
+    return 'rooms/' + code;
+};
+const bounded = promise => within(promise, Date.now() + 15000);
+
+function stateFor(room, uid, connected) {
+    const hasPresence = member => !!member && Object.values(room?.presence?.[member] || {}).some(value => value === true);
+    return {
+        closed: !room || room.state !== 'open',
+        role: room?.hostUid === uid ? 'host' : room?.guestUid === uid ? 'guest' : null,
+        guestJoined: !!room?.guestUid,
+        hostOnline: hasPresence(room?.hostUid),
+        guestOnline: hasPresence(room?.guestUid),
+        connected
+    };
+}
+
+export async function openRoom(config, code, action, options = {}) {
+    const path = roomPath(code);
+    const {database, uid} = await connect(config, options.appName || APP_NAME);
+    const roomRef = ref(database, path);
+    let joined = false;
+    try {
+        if (action === 'create') {
+            await bounded(set(roomRef, {version: 1, hostUid: uid, state: 'open', createdAt: serverTimestamp()}));
+        } else if (action === 'join') {
+            // A database rule atomically allows only the first guest to claim the empty slot.
+            // If already a member, the subsequent authorized read permits re-entry.
+            try { await bounded(set(ref(database, path + '/guestUid'), uid)); }
+            catch (error) {
+                if (!/permission.denied|permission_denied/i.test(String(error.code) + ' ' + error.message)) throw error;
+            }
+        } else {
+            throw new Error('Operazione non valida.');
+        }
+        let room;
+        try {room = (await bounded(get(roomRef))).val();}
+        catch (error) {throw new Error('Stanza non disponibile: verifica il codice o chiedi un nuovo invito.');}
+        if (!room || room.state !== 'open' || (room.hostUid !== uid && room.guestUid !== uid)) {
+            throw new Error('Stanza non disponibile o già chiusa.');
+        }
+        joined = true;
+        const connectionId = [...crypto.getRandomValues(new Uint8Array(16))].map(byte => byte.toString(16).padStart(2,'0')).join('');
+        const presenceRef = ref(database, path + '/presence/' + uid + '/' + connectionId);
+        let active = true, live = false, epoch = 0, current = room, notify = () => {}, fail = () => {};
+        let listening = false, stopRoom = () => {}, stopConnected = () => {};
+        const emit = () => {if (active) notify(stateFor(current, uid, live));};
+        function subscribe(onState, onError) {
+            if (!active || listening) throw new Error('Sessione non disponibile.');
+            listening = true;
+            notify = onState;
+            fail = onError;
+            stopRoom = onValue(roomRef, snap => {
+                current = snap.val();
+                emit();
+            }, error => {if(active){live=false;fail(error);}});
+            stopConnected = onValue(ref(database,'.info/connected'), async snap => {
+                const generation = ++epoch;
+                live = false; emit();
+                if (!active || snap.val() !== true || current?.state !== 'open') return;
+                try {
+                    // Register cleanup before advertising presence on every reconnect.
+                    await bounded(onDisconnect(presenceRef).remove());
+                    if (!active || generation !== epoch) return;
+                    await bounded(set(presenceRef, true));
+                    if (active && generation === epoch) {live = true; emit();}
+                } catch (error) {if(active && generation===epoch){live=false;emit();fail(error);}}
+            }, error => {if(active){live=false;fail(error);}});
+            emit();
+        }
+        async function leave() {
+            if (!active) return;
+            active = false; ++epoch;
+            stopRoom(); stopConnected();
+            try {
+                if (live) await within(remove(presenceRef),Date.now()+4000);
+            } catch (_) {
+                // Server onDisconnect handles abrupt departures.
+            } finally {goOffline(database);}
+        }
+        async function close() {
+            if (!active || !live || current?.hostUid !== uid) throw new Error('Solo il creatore connesso può chiudere la stanza.');
+            await bounded(set(ref(database,path+'/state'),'closed'));
+        }
+        return Object.freeze({code, snapshot: () => stateFor(current,uid,live), subscribe, leave, close});
+    } finally {
+        if (!joined) goOffline(database);
+    }
+}
+
+export function inviteQR(url) {
+    return QRCode.toDataURL(url, {width: 240, margin: 3, errorCorrectionLevel: 'M'});
 }

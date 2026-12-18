@@ -42,7 +42,7 @@
     }
     function paint(state){
         document.querySelectorAll('[data-bc-online-status]').forEach(node=>{node.textContent=state.message;});
-        document.querySelectorAll('[data-bc-online-test]').forEach(node=>{node.disabled=!state.configured||state.status==='checking';});
+        document.querySelectorAll('[data-bc-online-test],[data-bc-lobby=show]').forEach(node=>{node.disabled=!state.configured||state.status==='checking';});
     }
     const client=createClient(root.BCOnlineConfig,()=>import('./online-sdk.mjs'),()=>navigator.onLine!==false,paint);
     root.BCOnline=Object.freeze({
@@ -50,7 +50,7 @@
         card(){
             if(root.__tutOpen)return '';
             const state=client.snapshot();
-            return '<section class="card"><h3>Connessione online</h3>'+
+            return '<section class="card"><h3>Modalità battaglia</h3><div class="bc-online-modes"><button type="button" class="btn on" disabled>Battaglia locale</button><button type="button" class="btn pri" data-bc-lobby="show"'+(!state.configured||state.status==='checking'?' disabled':'')+'>Battaglia online</button></div>'+
                 '<p class="mut" role="status" data-bc-online-status>'+state.message+'</p>'+
                 '<button type="button" class="btn" data-bc-online-test'+(!state.configured||state.status==='checking'?' disabled':'')+'>Verifica connessione</button></section>';
         }

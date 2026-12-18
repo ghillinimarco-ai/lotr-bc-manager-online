@@ -59,6 +59,8 @@ const SHELL=[
     'js/storage-bootstrap.js',
     'js/online-config.js',
     'js/online-client.js',
+    'js/online-lobby.js',
+    'css/online.css',
     'js/online-sdk.mjs',
 
     // Application modules

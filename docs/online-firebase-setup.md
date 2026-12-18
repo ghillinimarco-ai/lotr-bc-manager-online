@@ -9,7 +9,7 @@ Il pulsante **Verifica connessione** nella scheda Battaglia attiva una diagnosti
 
 Progetto Firebase: `lotr-bc-manager-online`. Piano Spark (gratuito).
 App Web: Battle Company Manager Online; servizio Analytics e Firebase Hosting non attivati.
-Realtime Database: `europe-west1` (Belgio), regole pubblicate da `database.rules.json`.
+Realtime Database: `europe-west1` (Belgio), regole pubblicate da `database.rules.json`. Dal secondo step il file include le regole per le stanze private, oltre alla diagnostica protetta.
 Provider Anonymous abilitato; pulizia automatica degli account disattivata.
 La configurazione pubblica del progetto è già in `www/js/online-config.js`.
 
@@ -29,7 +29,7 @@ Il collaudo utente su APK e PWA resta da eseguire dopo la compilazione.
 2. Disattivare Google Analytics se proposto: non serve al collegamento.
 3. In Authentication, attivare il provider Anonymous.
 4. In Realtime Database, creare il database in europe-west1 (Belgio), in modalità bloccata.
-5. Nel tab Rules, pubblicare il contenuto di `database.rules.json`. Le regole negano ogni scrittura, permettendo solo la lettura diagnostica del proprio UID autenticato.
+5. Nel tab Rules, pubblicare il contenuto di `database.rules.json`. Le regole negano letture e scritture generiche; consentono la diagnostica per il proprio UID e, dal secondo step, le operazioni strettamente autorizzate sulle stanze private.
 6. Registrare un'app Web nel progetto e copiare il relativo oggetto di configurazione. Aggiungere `databaseURL` copiandolo dalla pagina Realtime Database se non è già presente.
 7. Sostituire `null` in `www/js/online-config.js` con l'oggetto pubblico Firebase Web (apiKey, authDomain, projectId, appId, databaseURL e gli eventuali altri campi forniti dalla console). Non inserire chiavi private, password, token amministrativi o file service account.
 8. Se necessario, in Authentication > Settings > Authorized domains aggiungere `ghillinimarco-ai.github.io`. L'app Android usa il web runtime di Capacitor. Non è richiesta la registrazione di un'app Android Firebase per il solo SDK Web usato qui.
@@ -45,5 +45,5 @@ Per una prova locale servire www tramite HTTP dopo la generazione del bundle.
 - La diagnostica non scrive nel database e chiude la connessione dopo la prova. L'identità anonima può essere riutilizzata dalla stessa installazione.
 - Ripetere la prova da PWA e APK reali, con e senza connessione Internet. Controllare che la modalità locale continui a funzionare.
 
-La sincronizzazione di partite, punteggi, cronometro e campagne sarà implementata negli step successivi con regole dedicate all'accesso dei membri.
+Le stanze private sono state aggiunte nello step 2. La sincronizzazione di armate, punteggi, cronometro e campagne sarà implementata negli step successivi con regole dedicate all'accesso dei membri.
 Non attivare le regole pubbliche di test.

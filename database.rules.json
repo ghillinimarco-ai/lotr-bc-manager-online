@@ -6,6 +6,41 @@
       "$uid": {
         ".read": "auth != null && auth.uid === $uid"
       }
+    },
+    "rooms": {
+      "$roomId": {
+        ".read": "auth != null && (data.child('hostUid').val() === auth.uid || data.child('guestUid').val() === auth.uid)",
+        ".write": "(auth != null && !data.exists() && newData.exists() && $roomId.matches(/^[0-9A-HJKMNP-TV-Z]{16}$/) && newData.child('hostUid').val() === auth.uid && newData.child('state').val() === 'open' && !newData.child('guestUid').exists() && !newData.child('presence').exists()) || (auth != null && data.child('hostUid').val() === auth.uid && data.child('state').val() === 'closed' && !newData.exists())",
+        ".validate": "newData.hasChildren(['version','hostUid','state','createdAt'])",
+        "version": {
+          ".validate": "newData.val() === 1"
+        },
+        "hostUid": {
+          ".validate": "newData.isString() && newData.val() === auth.uid"
+        },
+        "createdAt": {
+          ".validate": "newData.isNumber() && newData.val() === now"
+        },
+        "state": {
+          ".write": "auth != null && root.child('rooms').child($roomId).child('hostUid').val() === auth.uid && data.val() === 'open' && newData.val() === 'closed'",
+          ".validate": "newData.val() === 'open' || newData.val() === 'closed'"
+        },
+        "guestUid": {
+          ".write": "auth != null && root.child('rooms').child($roomId).child('hostUid').val() != null && root.child('rooms').child($roomId).child('hostUid').val() !== auth.uid && root.child('rooms').child($roomId).child('state').val() === 'open' && root.child('rooms').child($roomId).child('createdAt').val() + 86400000 >= now && !data.exists() && newData.val() === auth.uid",
+          ".validate": "newData.isString()"
+        },
+        "presence": {
+          "$uid": {
+            "$connection": {
+              ".write": "auth != null && auth.uid === $uid && (root.child('rooms').child($roomId).child('hostUid').val() === auth.uid || root.child('rooms').child($roomId).child('guestUid').val() === auth.uid) && $connection.matches(/^[a-f0-9]{32}$/) && (!newData.exists() || (root.child('rooms').child($roomId).child('state').val() === 'open' && newData.val() === true))",
+              ".validate": "newData.val() === true"
+            }
+          }
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
     }
   }
 }
