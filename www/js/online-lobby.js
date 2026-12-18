@@ -418,7 +418,7 @@
             (showInvite(state)?'<div class="bc-lobby-invite"><label>'+(state?.guestJoined?'Codice per il rientro':'Codice di invito')+'</label><strong class="bc-lobby-code">'+pretty(session.code)+'</strong>'+
              button('copy','Copia codice')+button('copy-link','Copia link di invito')+button('share','Condividi invito','pri')+(qr?'<img class="bc-lobby-qr" alt="QR Code per entrare nella stanza" src="'+esc(qr)+'">':'')+
              '<p class="mu">'+(state?.guestJoined?'Usa il link o il QR per ritornare nella stessa stanza con la compagnia originale.':'Condividi il link o fai scansionare il QR con la fotocamera. Non è necessario digitare il codice. Il primo accesso è possibile entro 24 ore.')+'</p></div>':'')+
-            button('local','← Esci e torna alla battaglia offline')+
+            button('leave-room','← Esci e torna alla battaglia online')+
             (state?.role==='host'&&ready(state)&&(!root.BCOnlineMatch.locked(state?.match))?button('close','Chiudi stanza','warn'):'');
     }
     function unitContext(){
@@ -513,7 +513,7 @@
         Promise.resolve().then(async()=>{
             autoScheduled=false;
             if(!active||!session||busy||state?.pending||!bothApplied(state?.match))return;
-            if(state.closed){remember(session.code,pinnedArmy,true);await exit(true);return;}
+            if(state.closed){remember(session.code,pinnedArmy,true);await exit("completed");return;}
             if(!ready(state)||state.role==='guest'&&state.hostOnline)return;
             if(!force&&autoAttempt===state.match.id)return;
             autoAttempt=state.match.id;
@@ -651,12 +651,12 @@
         }catch(e){if(opened){await opened.leave();session=null;}if(e?.code==='ROOM_CLOSED')remember(code,pinnedArmy,true);error='Impossibile accedere alla stanza. Controlla la rete e il codice: la stanza potrebbe essere piena, chiusa o scaduta.';hint='';}
         finally{busy=false;paint();}
     }
-    async function exit(keepOnline=false){
+    async function exit(destination="offline"){
         if(busy)return;
         closeScanner();busy=true;paint();
-        const previous=session;
-        resetDicePresentation();session=null;state=null;qr='';error='';hint='';active=keepOnline===true;input='';incomingInvite=null;autoAttempt='';unitKey='';unitDraft=null;unitIssue='';diceCount=1;showDiceHistory=false;diceSending=false;pinnedArmy=null;publishedCompany=null;publishing=false;failedCompany=null;companyError='';selectionWarning='';
-        try{if(previous)await previous.leave();}finally{busy=false;if(keepOnline===true){hint='Battaglia registrata. Pronto per una nuova battaglia online.';if(typeof tab!=='undefined')tab='bat';}rerender();root.scrollTo?.(0,0);}
+        const previous=session,wasClosed=state?.closed,keepOnline=destination!=="offline";
+        resetDicePresentation();session=null;state=null;qr='';error='';hint='';active=keepOnline;input='';incomingInvite=null;autoAttempt='';unitKey='';unitDraft=null;unitIssue='';diceCount=1;showDiceHistory=false;diceSending=false;pinnedArmy=null;publishedCompany=null;publishing=false;failedCompany=null;companyError='';selectionWarning='';
+        try{if(previous)await previous.leave();}finally{busy=false;if(keepOnline){hint=destination==='completed'?'Battaglia registrata. Pronto per una nuova battaglia online.':wasClosed?'Stanza chiusa.': 'Stanza lasciata. Puoi recuperarla o iniziare un’altra battaglia online.';if(typeof tab!=='undefined')tab='bat';}rerender();root.scrollTo?.(0,0);}
     }
     function closeRoom(){
         if(busy||!session||state?.role!=='host'||!ready(state))return;
@@ -793,9 +793,10 @@
         if(action==='complete'){scheduleCompletion(true);return;}
         if(action==='resume'||action.startsWith('resume:')){enter('resume',action==='resume'?lastRoom:normalizeCode(action.slice(7)));return;}
         if(action==='reconnect'){if(session&&navigator.onLine!==false){error='';hint='Riconnessione in corso…';session.reconnect();paint();}else{error='Connessione Internet assente.';paint();}return;}
-        if(action==='local'){
-            if(state?.pending&&typeof root.confirmBox==='function')root.confirmBox('Una modifica è ancora in verifica. Uscendo, potrebbe arrivare al server più tardi. Rientra per controllarne l’esito. Uscire?',exit);
-            else exit();return;
+        if(action==='leave-room'){
+            const leave=()=>exit('online');
+            if(state?.pending&&typeof root.confirmBox==='function')root.confirmBox('Una modifica è ancora in verifica. Uscendo, potrebbe arrivare al server più tardi. Rientra per controllarne l’esito. Uscire?',leave);
+            else leave();return;
         }
         if(action==='close'){closeRoom();return;}
         if(action==='sync'){syncCompany(true);return;}
