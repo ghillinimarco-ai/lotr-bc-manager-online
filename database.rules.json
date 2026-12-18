@@ -120,7 +120,7 @@
         },
         "battle": {
           ".write": "auth != null && root.child('rooms').child($roomId).child('state').val() === 'open' && auth.uid === root.child('rooms').child($roomId).child('hostUid').val() && !data.exists() && newData.exists() && root.child('rooms').child($roomId).child('setup').child('scenario').exists() && root.child('rooms').child($roomId).child('setup').child('ready').child(root.child('rooms').child($roomId).child('hostUid').val()).val() === root.child('rooms').child($roomId).child('setup').child('id').val() && root.child('rooms').child($roomId).child('setup').child('ready').child(root.child('rooms').child($roomId).child('guestUid').val()).val() === root.child('rooms').child($roomId).child('setup').child('id').val() && newData.child('id').val() === root.child('rooms').child($roomId).child('setup').child('id').val() && newData.child('clock').child('rev').val() === 0 && newData.child('clock').child('turn').val() === 1 && newData.child('clock').child('acc').val() === 0 && newData.child('clock').child('start').val() === 0 && newData.child('clock').child('stop').val() === 0 && newData.child('hostScore').child('rev').val() === 0 && newData.child('hostScore').child('points').val() === 0 && newData.child('guestScore').child('rev').val() === 0 && newData.child('guestScore').child('points').val() === 0",
-          ".validate": "newData.hasChildren(['id','clock','hostScore','guestScore']) && (data.exists() || (!newData.child('finish').exists() && !newData.child('applied').exists()))",
+          ".validate": "newData.hasChildren(['id','clock','hostScore','guestScore']) && (data.exists() || (!newData.child('finish').exists() && !newData.child('applied').exists() && !newData.child('dice').exists()))",
           "id": {
             ".validate": "newData.isString() && newData.val() === root.child('rooms').child($roomId).child('setup').child('id').val()"
           },
@@ -230,6 +230,41 @@
             "guest": {
               ".write": "auth != null && root.child('rooms').child($roomId).child('state').val() === 'open' && auth.uid === root.child('rooms').child($roomId).child('guestUid').val() && (root.child('rooms').child($roomId).child('battle').child('finish').child('host').exists() && root.child('rooms').child($roomId).child('battle').child('finish').child('guest').exists()) && newData.val() === true",
               ".validate": "newData.val() === true"
+            }
+          },
+          "dice": {
+            "$other": {
+              ".validate": false
+            },
+            "host": {
+              "$rollId": {
+                ".write": "auth != null && root.child('rooms').child($roomId).child('state').val() === 'open' && auth.uid === root.child('rooms').child($roomId).child('hostUid').val() && root.child('rooms').child($roomId).child('battle').exists() && !root.child('rooms').child($roomId).child('battle').child('finish').exists() && !data.exists() && newData.exists() && $rollId.matches(/^[0-9]{4}$/) && $rollId !== '0000'",
+                ".validate": "newData.hasChildren(['faces','at']) && !newData.parent().parent().parent().child('finish').exists()",
+                "faces": {
+                  ".validate": "newData.isString() && newData.val().matches(/^[1-6]{1,12}$/)"
+                },
+                "at": {
+                  ".validate": "newData.isNumber() && newData.val() === now"
+                },
+                "$other": {
+                  ".validate": false
+                }
+              }
+            },
+            "guest": {
+              "$rollId": {
+                ".write": "auth != null && root.child('rooms').child($roomId).child('state').val() === 'open' && auth.uid === root.child('rooms').child($roomId).child('guestUid').val() && root.child('rooms').child($roomId).child('battle').exists() && !root.child('rooms').child($roomId).child('battle').child('finish').exists() && !data.exists() && newData.exists() && $rollId.matches(/^[0-9]{4}$/) && $rollId !== '0000'",
+                ".validate": "newData.hasChildren(['faces','at']) && !newData.parent().parent().parent().child('finish').exists()",
+                "faces": {
+                  ".validate": "newData.isString() && newData.val().matches(/^[1-6]{1,12}$/)"
+                },
+                "at": {
+                  ".validate": "newData.isNumber() && newData.val() === now"
+                },
+                "$other": {
+                  ".validate": false
+                }
+              }
             }
           }
         }

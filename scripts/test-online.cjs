@@ -272,7 +272,7 @@ test('Shared clock uses authoritative timestamps and preserves elapsed time acro
 });
 test('Shared match validates configuration, scores and generation',()=>{
     const m=require('../www/js/online-match.js'),id='b'.repeat(32),b=m.initial(id,'up',0);
-    assert.deepEqual(m.read(b,id),{...b,finish:{},applied:{}});
+    assert.deepEqual(m.read(b,id),{...b,finish:{},applied:{},dice:[]});
     assert.equal(m.read(b,'a'.repeat(32)),null);
     assert.equal(m.read({...b,hostScore:{rev:1,points:-1}},id),null);
     assert.throws(()=>m.initial(id,'down',12345));
@@ -337,7 +337,9 @@ test('Lobby unit action handlers persist isolated counters and never reach legac
     const id='a'.repeat(32);
     ctx.mockSDK={inviteQR:async()=>'',openRoom:async(config,code,action,options)=>{
         const state={role:'host',connected:true,closed:false,guestJoined:true,hostOnline:true,guestOnline:true,hostCompany:options.company,guestCompany:{name:'Opp',faction:'F',rating:options.company.rating+80,hasWanderer:false},setup:{id,locked:true,hostReady:true,guestReady:true,advantage:{kind:'wd',detail:'Wandering Sage'},scenario:{mode:'manual',index:2}},match:{id,clock:{rev:0,turn:1,mode:'up',duration:0,acc:0,start:0,stop:0},hostScore:{rev:0,points:0},guestScore:{rev:0,points:0}},offset:0};
-        return {code,snapshot:()=>state,subscribe:fn=>fn(state),leave:async()=>{}};
+        let notify;
+        state.match.dice=[];
+        return {code,snapshot:()=>state,subscribe:fn=>{notify=fn;fn(state)},leave:async()=>{},rollDice:async count=>{state.match.dice=[{role:'host',key:'0001',faces:'6'.repeat(count),at:1234}];notify(state)}};
     }};
     // Only the SDK import is replaced, to supply a deterministic connected test room.
     const source=fs.readFileSync('www/js/online-lobby.js','utf8'),instrumented=source.replace("await import('./online-sdk.mjs')","mockSDK");
@@ -355,6 +357,10 @@ test('Lobby unit action handlers persist isolated counters and never reach legac
     assert.equal(saved.h[0].bt[0],0);assert.equal(saved.t[0].bt[3],0);assert.ok(Array.isArray(saved.ex.aw));assert.equal(saved.h[0].bx[3],true);assert.equal(saved.h[0].kl,1);assert.equal(saved.compact,true);
     assert.equal(run('JSON.stringify(S)===baseline'),true);
     assert.match(panel.innerHTML,/data-cmp="h.0"/);
+    assert.match(lobbyPanel.innerHTML,/Dadi virtuali condivisi/);
+    docEvents.click.at(-1)(event({bcLobby:'match:roll'}));await new Promise(r=>setImmediate(r));
+    assert.match(lobbyPanel.innerHTML,/Ultimo lancio condiviso/);assert.match(lobbyPanel.innerHTML,/aria-label="Dado: 6"/);
+    assert.equal(run('JSON.stringify(S)===baseline'),true);
 });
 
 test('Final result is immutable by revision and mirrored for each role',()=>{
@@ -414,4 +420,28 @@ test('Real post-battle pipeline persists XP, injuries, scenario reward and histo
     assert.equal(run('S.campaignHistory.length'),1);
     assert.equal(run('writes'),1);
     assert.throws(()=>run('candidate()'));
+});
+
+test('Shared D6 rolls use unbiased random bytes and enforce 1–12 dice',()=>{
+    const api=require('../www/js/online-match.js');
+    const bytes=[252,0,1,2,3,4,5,255,251];
+    assert.equal(api.rollFaces(7,b=>{b[0]=bytes.shift();return b}),'1234566');
+    assert.throws(()=>api.rollFaces(0,b=>b));
+    assert.throws(()=>api.rollFaces(13,b=>b));
+    assert.throws(()=>api.rollFaces(1.5,b=>b));
+});
+test('Shared roll journal validates faces, timestamp, keys, ownership and orders concurrent rolls',()=>{
+    const api=require('../www/js/online-match.js');
+    const raw={host:{'0001':{faces:'116',at:10},'0002':{faces:'5',at:30}},guest:{'0001':{faces:'2',at:20}}};
+    const rolls=api.readDice(raw);
+    assert.deepEqual(rolls.map(r=>[r.role,r.key,r.faces]),[['host','0002','5'],['guest','0001','2'],['host','0001','116']]);
+    assert.equal(api.nextRollKey(rolls,'host'),'0003');
+    assert.equal(api.nextRollKey(rolls,'guest'),'0002');
+    assert.throws(()=>api.nextRollKey([{role:'host',key:'9999'}],'host'));
+    for(const invalid of [{faces:'0',at:10},{faces:'7',at:10},{faces:'1'.repeat(13),at:10},{faces:'2',at:0},{faces:'2',at:10,fake:true}])assert.equal(api.readDice({host:{'0001':invalid}}),null);
+    assert.equal(api.readDice({outsider:{'0001':{faces:'1',at:10}}}),null);
+    assert.equal(api.readDice({host:{'0000':{faces:'1',at:10}}}),null);
+    assert.deepEqual(api.readDice(undefined),[]);
+    const id='a'.repeat(32),b=api.initial(id,'up',0);
+    assert.deepEqual(api.read({...b,dice:raw},id).dice,rolls);
 });
