@@ -19,9 +19,9 @@ const SHELL=[
 
     // PWA icons
 
-    'icon-180.png',
-    'icon-192.png',
-    'icon-512.png',
+    'icon-online-180.png',
+    'icon-online-192.png',
+    'icon-online-512.png',
 
     // Stylesheets
 

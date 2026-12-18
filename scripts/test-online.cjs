@@ -180,3 +180,26 @@ test('Local persistence and pinned identity protect against unintended summary r
     assert.match(save,/save.lastError='';[\s\S]{1,250}BCLobby\?\.syncCompany/);
     assert.match(fs.readFileSync('www/sw.js','utf8'),/js\/online-company.js/);
 });
+
+test('Online branding is used by both launchers without changing app identity',()=>{
+    const manifest=JSON.parse(fs.readFileSync('www/manifest.webmanifest','utf8'));
+    const capacitor=JSON.parse(fs.readFileSync('capacitor.config.json','utf8'));
+    const sw=fs.readFileSync('www/sw.js','utf8');
+    const page=fs.readFileSync('.github/workflows/pages.yml','utf8');
+    const apk=fs.readFileSync('.github/workflows/build-apk.yml','utf8');
+    const html=fs.readFileSync('www/index.html','utf8');
+    assert.equal(manifest.id,'/lotr-bc-manager-online/');
+    assert.equal(capacitor.appId,'it.ghillinimarco.bcmanager.online');
+    assert.deepEqual(manifest.icons.map(i=>i.src),['icon-online-192.png','icon-online-512.png']);
+    for(const size of [180,192,512]){
+        assert.ok(sw.includes("'icon-online-"+size+".png'"));
+        assert.ok(page.includes('icon-online-'+size+'.png'));
+    }
+    assert.ok(page.includes('site/icon-online-$s.png'));
+    assert.ok(html.includes('rel="icon" type="image/png" sizes="192x192" href="icon-online-192.png"'));
+    assert.ok(apk.includes('P=$((F * 86 / 100))'));
+    assert.ok(apk.includes('ic_launcher_foreground.png'));
+    const icon=fs.readFileSync('icon-only.png');
+    assert.equal(icon.readUInt32BE(16),1024);
+    assert.equal(icon.readUInt32BE(20),1024);
+});

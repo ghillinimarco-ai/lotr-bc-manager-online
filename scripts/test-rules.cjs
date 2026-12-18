@@ -642,7 +642,10 @@ test('Fantasy battle board is scoped to the battle screen and preserves gameplay
  assert.ok(block.includes('.tm2 .rg.ov{stroke:#f34a56}'));
  assert.ok(block.includes('.card :is(.ctr,.cc)>b'));assert.ok(block.includes('.card .bc-scenario-guide'));
  assert.ok(!block.includes('.tut-balloon'));assert.ok(!block.includes('.tut-scene'));
- for(const id of ['tgo','trs','tv','rg','endb','bres'])assert.ok(battle.includes('id="'+id+'"'));
+ for(const id of ['tgo','trs','tv','rg','endb'])assert.ok(battle.includes('id="'+id+'"'));
+ assert.ok(!battle.includes('id="bres"'));assert.ok(!battle.includes('Ripristina contatori'));
+ assert.ok(!fs.readFileSync('www/js/app.js','utf8').includes("e.target.id==='bres'"));
+ assert.ok(battle.includes('all.forEach(u=>{delete u.bt;u.bx=[];u.kl=0})'));
  for(const attr of ['data-bt','data-tm','data-vw','data-bx','data-kl'])assert.ok(battle.includes(attr));
  assert.ok(ext.includes('data-sc="0.-1"'));assert.ok(ext.includes('data-p="sc.1"'));
 });
