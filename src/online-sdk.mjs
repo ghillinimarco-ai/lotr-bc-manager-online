@@ -4,6 +4,7 @@ import { getDatabase, goOnline, goOffline, ref, onValue, get, set, remove, onDis
 import QRCode from 'qrcode';
 import companyUtils from '../www/js/online-company.js';
 import setupUtils from '../www/js/online-setup.js';
+import matchUtils from '../www/js/online-match.js';
 
 const APP_NAME = 'bc-manager-online';
 const CODE_RE = /^[0-9A-HJKMNP-TV-Z]{16}$/;
@@ -65,7 +66,7 @@ const roomPath = code => {
 };
 const bounded = promise => within(promise, Date.now() + 15000);
 
-function stateFor(room, uid, connected) {
+function stateFor(room, uid, connected, offset=0) {
     const hasPresence = member => !!member && Object.values(room?.presence?.[member] || {}).some(value => value === true);
     return {
         closed: !room || room.state !== 'open',
@@ -76,7 +77,8 @@ function stateFor(room, uid, connected) {
         hostCompany: companyUtils.readSummary(room?.companies?.[room?.hostUid]),
         guestCompany: companyUtils.readSummary(room?.companies?.[room?.guestUid]),
         setup: setupUtils.readSetup(room?.setup,room?.hostUid,room?.guestUid),
-        connected
+        match: matchUtils.read(room?.battle,room?.setup?.id),
+        offset, connected
     };
 }
 
@@ -114,13 +116,14 @@ export async function openRoom(config, code, action, options = {}) {
         const connectionId = [...crypto.getRandomValues(new Uint8Array(16))].map(byte => byte.toString(16).padStart(2,'0')).join('');
         const presenceRef = ref(database, path + '/presence/' + uid + '/' + connectionId);
         let active = true, live = false, epoch = 0, current = room, notify = () => {}, fail = () => {};
-        let listening = false, stopRoom = () => {}, stopConnected = () => {};
-        const emit = () => {if (active) notify(stateFor(current, uid, live));};
+        let listening = false, offset=0, stopOffset=()=>{}, stopRoom = () => {}, stopConnected = () => {};
+        const emit = () => {if (active) notify(stateFor(current, uid, live, offset));};
         function subscribe(onState, onError) {
             if (!active || listening) throw new Error('Sessione non disponibile.');
             listening = true;
             notify = onState;
             fail = onError;
+            stopOffset=onValue(ref(database,'.info/serverTimeOffset'),snap=>{offset=Number(snap.val())||0;emit();});
             stopRoom = onValue(roomRef, snap => {
                 current = snap.val();
                 emit();
@@ -142,7 +145,7 @@ export async function openRoom(config, code, action, options = {}) {
         async function leave() {
             if (!active) return;
             active = false; ++epoch;
-            stopRoom(); stopConnected();
+            stopRoom(); stopConnected(); stopOffset();
             try {
                 if (live) await within(remove(presenceRef),Date.now()+4000);
             } catch (_) {
@@ -183,7 +186,23 @@ export async function openRoom(config, code, action, options = {}) {
             requireOpenSetup(id);
             await bounded(remove(ref(database,path+'/setup')));
         }
-        return Object.freeze({code, snapshot: () => stateFor(current,uid,live), subscribe, leave, close, updateCompany,startSetup,selectAdvantage,selectScenario,confirmSetup,resetSetup});
+        async function startMatch(id,mode,duration){
+            requireOpenSetup(id);
+            if(current.hostUid!==uid||current.battle||!setupUtils.readSetup(current.setup,current.hostUid,current.guestUid)?.locked)throw Error('Battaglia non disponibile.');
+            await bounded(set(ref(database,path+'/battle'),matchUtils.initial(id,mode,duration)));
+        }
+        async function clockAction(action){
+            requireOpenSetup(current?.setup?.id);
+            if(current.hostUid!==uid||!current.battle)throw Error('Cronometro non disponibile.');
+            await bounded(set(ref(database,path+'/battle/clock'),matchUtils.nextClock(current.battle.clock,action,serverTimestamp())));
+        }
+        async function scoreAction(delta){
+            requireOpenSetup(current?.setup?.id);
+            if(!current.battle)throw Error('Battaglia non disponibile.');
+            const key=current.hostUid===uid?'hostScore':'guestScore';
+            await bounded(set(ref(database,path+'/battle/'+key),matchUtils.nextScore(current.battle[key],delta)));
+        }
+        return Object.freeze({code, snapshot: () => stateFor(current,uid,live,offset), subscribe, leave, close, updateCompany,startSetup,selectAdvantage,selectScenario,confirmSetup,resetSetup,startMatch,clockAction,scoreAction});
     } finally {
         if (!joined) goOffline(database);
     }

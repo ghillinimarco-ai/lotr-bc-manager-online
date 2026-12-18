@@ -1,9 +1,9 @@
 
-# ⚔️ LOTR Battle Company Manager
+# ⚔️ LOTR Battle Company Manager Online
 
-[![Latest Release](https://img.shields.io/github/v/release/ghillinimarco-ai/lotr-bc-manager2)](https://github.com/ghillinimarco-ai/lotr-bc-manager2/releases/latest)
+[![Latest Release](https://img.shields.io/github/v/release/ghillinimarco-ai/lotr-bc-manager-online)](https://github.com/ghillinimarco-ai/lotr-bc-manager-online/releases/latest)
 ![Capacitor](https://img.shields.io/badge/Capacitor-8.6.3-blue)
-![Node.js](https://img.shields.io/badge/Node.js-22-green)
+![Node.js](https://img.shields.io/badge/Node.js-24-green)
 ![Java](https://img.shields.io/badge/Java-21-orange)
 ![Android SDK](https://img.shields.io/badge/Android%20SDK-36-green)
 ![PWA](https://img.shields.io/badge/PWA-Offline-purple)
@@ -17,26 +17,20 @@ sia attraverso un'applicazione Android sia mediante una Progressive
 Web App (PWA).
 
 
-## Accesso all'applicazione
+## Accesso all'applicazione Online
 
-- [Versione Web / PWA](https://ghillinimarco-ai.github.io/lotr-bc-manager2/)
-- [Download ultima versione APK Android](https://github.com/ghillinimarco-ai/lotr-bc-manager2/releases/latest)
-- [Repository GitHub](https://github.com/ghillinimarco-ai/lotr-bc-manager2)
-- [GitHub Actions](https://github.com/ghillinimarco-ai/lotr-bc-manager2/actions)
-- [Changelog](CHANGELOG.md)
+- [Versione Web / PWA](https://ghillinimarco-ai.github.io/lotr-bc-manager-online/)
+- [Download ultima versione APK Android](https://github.com/ghillinimarco-ai/lotr-bc-manager-online/releases/latest)
+- [Repository GitHub](https://github.com/ghillinimarco-ai/lotr-bc-manager-online)
+- [GitHub Actions](https://github.com/ghillinimarco-ai/lotr-bc-manager-online/actions)
+- [Versione offline indipendente](https://github.com/ghillinimarco-ai/lotr-bc-manager2)
+- [Changelog della base offline](CHANGELOG.md)
 
-### Release stabile corrente — v111
+### Android: v5 (1.0.5)
 
-- Versione Android: **1.0.111** (Version Code 111).
-- [Release GitHub v111](https://github.com/ghillinimarco-ai/lotr-bc-manager2/releases/tag/v111).
-- Data di pubblicazione: 17 dicembre 2026.
-- Branch di produzione: main.
-- Commit di produzione: `d504c9088c7ffbc2a1e7c0d9d0cd91f844de3d1c`.
-- [Download APK](https://github.com/ghillinimarco-ai/lotr-bc-manager2/releases/download/v111/LOTR-Roster.apk) · [Checksum SHA-256](https://github.com/ghillinimarco-ai/lotr-bc-manager2/releases/download/v111/LOTR-Roster.apk.sha256).
-- Stato: pubblicata, verificata tecnicamente e definitivamente approvata in produzione (5/5 controlli confermati dall'utente).
-- Novità: iscrizione Tengwar, PDF fantasy con fotografie e menu compatto per smartphone.
-
-Versioni precedenti: v108 (collaudata e approvata in produzione il 17 dicembre 2026), v99 (5 dicembre 2026), v97 (4 dicembre 2026).
+- [Release Android v5](https://github.com/ghillinimarco-ai/lotr-bc-manager-online/releases/tag/v5), Step 4 collaudato dall'utente.
+- La PWA riceve anticipatamente i passaggi intermedi, a partire dallo [Step 5A](docs/online-match.md).
+- L'APK sarà pubblicato manualmente solo a una milestone approvata; le due app possono quindi avere temporaneamente funzionalità online differenti.
 
 Per scaricare la versione più recente utilizzare sempre
 il collegamento all'ultima release.
@@ -176,8 +170,8 @@ Workflow principali:
 
 | Workflow | Funzione |
 |---|---|
-| Build APK | Compilazione, firma e verifica APK |
-| Deploy PWA | Preparazione e pubblicazione GitHub Pages |
+| Build APK | Compilazione e firma manuale, solo a milestone approvata |
+| Deploy PWA | Pubblicazione automatica su main per i collaudi intermedi |
 | Dependency Audit | Analisi diagnostica delle dipendenze npm |
 
 Il workflow Android utilizza:

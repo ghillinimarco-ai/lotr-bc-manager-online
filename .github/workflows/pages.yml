@@ -92,6 +92,7 @@ jobs:
             js/online-lobby.js \
             js/online-company.js \
             js/online-setup.js \
+            js/online-match.js \
             css/online.css \
             js/online-sdk.mjs \
             js/storage-bootstrap.js
