@@ -40,6 +40,7 @@
     let active=false, busy=false, session=null, state=null, input='', error='', qr='', hint='';
     let draftId='',scenarioIndex=0,tableDie=1,resultDie=1,matchMode='up',matchMinutes=60;
     let unitKey='',unitDraft=null,unitIssue='',diceCount=1,showDiceHistory=false,diceSending=false;
+    let diceMatch='',diceSeen=new Set(),diceQueue=[],diceDismiss=null;
     let lastRoom=null,lastArmy=null,recentRooms=[],pinnedArmy=null,publishedCompany=null,publishing=false,failedCompany=null,companyError='',selectionWarning='';
     try{
         lastRoom=normalizeCode(localStorage.getItem(LAST_ROOM));lastArmy=localStorage.getItem(LAST_ARMY);
@@ -200,6 +201,29 @@
         const mvpStatus='<p class="'+(mvp?'mu':'warn')+'" data-bc-mvp-status>'+(mvp?'✓ MVP: '+esc(mvp.name||mvp.model):'Seleziona un solo MVP nelle schede della tua compagnia prima di confermare.')+'</p>';
         return '<section class="card"><h3>Conclusione battaglia</h3>'+(locked?'<div class="bc-lobby-players">'+status('host')+status('guest')+'</div><p class="mu">Punteggio e timer bloccati. Ogni giocatore può completare le proprie schede fino alla sua conferma.</p>':'<p class="mu">Completa le schede e metti in pausa il cronometro prima di confermare il risultato.</p>')+mvpStatus+(canConfirm&&together(state)&&!api.running(m.clock)&&!mine?button('match:finish','Conferma risultato','pri'):'')+(canConfirm&&locked?button('match:cancel','Annulla conferma'):'')+'</section>';
     }
+    function resetDicePresentation(){
+        diceMatch='';diceSeen.clear();diceQueue=[];
+        const dismiss=diceDismiss;diceDismiss=null;dismiss?.();
+    }
+    function pumpDice(){
+        if(diceDismiss||!diceQueue.length||!root.BCDice?.showShared)return;
+        const r=diceQueue[0],label=(r.role==='host'?state?.hostCompany:state?.guestCompany)?.name||'Giocatore';
+        const dismiss=root.BCDice.showShared(r.faces,label+(r.role===state?.role?' (tu)':''),()=>{diceDismiss=null;pumpDice();});
+        if(dismiss){diceQueue.shift();diceDismiss=dismiss;}
+    }
+    function syncDicePresentation(){
+        if(!active||!session||!state?.connected||state.closed||!state.match||root.__tutOpen){resetDicePresentation();return;}
+        if(state.pending)return;
+        const id=state.match.id,rolls=(state.match.dice||[]).filter(r=>!diceSending||r.role!==state.role||r.key<=diceSending);
+        const key=r=>r.role+':'+r.key;
+        // Initial room load/reconnection shows history without replaying it.
+        if(diceMatch!==id){resetDicePresentation();diceMatch=id;diceSeen=new Set(rolls.map(key));return;}
+        for(const r of [...rolls].reverse()){
+            if(diceSeen.has(key(r)))continue;
+            diceSeen.add(key(r));diceQueue.push(r);
+        }
+        pumpDice();
+    }
     function diceHTML(m,available){
         const rolls=(m.dice||[]).filter(r=>!diceSending||r.role!==state.role||r.key<=diceSending);
         const label=r=>esc((r.role==='host'?state.hostCompany:state.guestCompany)?.name)+(r.role===state.role?' (tu)':'');
@@ -281,6 +305,7 @@
         finally{if(session===target){diceSending=false;busy=false;paint();}}
     }
     setInterval(()=>{
+        if(diceQueue.length)pumpDice();
         const el=document.querySelector('[data-bc-match-time]');
         if(el&&state?.match){
             const v=clockView(state.match.clock),ring=document.querySelector('[data-bc-match-ring]'),label=document.querySelector('[data-bc-match-label]');
@@ -399,7 +424,7 @@
             section.innerHTML=contents();
             if(wasOpen){const guide=section.querySelector('[data-bc-scenario-guide]');if(guide)guide.open=true;}
         }
-        paintUnits();
+        paintUnits();syncDicePresentation();
     }
     function rerender(){if(typeof root.render==='function')root.render();}
     async function enter(action,code){
@@ -434,7 +459,7 @@
         if(busy)return;
         busy=true;paint();
         const previous=session;
-        session=null;state=null;qr='';error='';hint='';active=false;unitKey='';unitDraft=null;unitIssue='';diceCount=1;showDiceHistory=false;diceSending=false;pinnedArmy=null;publishedCompany=null;publishing=false;failedCompany=null;companyError='';selectionWarning='';
+        resetDicePresentation();session=null;state=null;qr='';error='';hint='';active=false;unitKey='';unitDraft=null;unitIssue='';diceCount=1;showDiceHistory=false;diceSending=false;pinnedArmy=null;publishedCompany=null;publishing=false;failedCompany=null;companyError='';selectionWarning='';
         try{if(previous)await previous.leave();}finally{busy=false;rerender();}
     }
     function closeRoom(){

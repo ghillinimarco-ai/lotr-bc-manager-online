@@ -6,3 +6,7 @@ La generazione usa Web Crypto con campionamento senza bias; il server verifica f
 Durante una disconnessione o l'invio del tiro non è possibile lanciare nuovamente; in caso di esito incerto verificare il registro dopo la riconnessione. Dalla prima conferma del risultato non si possono aggiungere tiri; annullando la conferma prima della conclusione definitiva i lanci tornano disponibili. Il dado virtuale locale e quello della scelta scenario restano invariati.
 
 Distribuzione PWA soltanto. APK v5 invariato. Pubblicare le regole del database specifiche sul progetto Firebase Online prima del deploy. Collaudare i lanci e la riconnessione su due profili indipendenti.
+
+## Step 9C — Animazione dei dadi condivisi
+
+I lanci confermati vengono visualizzati su entrambi i dispositivi con lo stesso popup 3D della modalità offline (3 secondi), esteso a 1–12 D6, con facce e totale leggibili. La grafica usa esclusivamente le facce già registrate nella stanza: non esegue un secondo lancio e non richiede una nuova conferma. Chiudi chiude soltanto la visualizzazione. Nuovi eventi simultanei vengono accodati; il caricamento iniziale e il rientro mostrano i risultati nello storico senza riprodurre le animazioni dei lanci precedenti. Nessuna modifica alle regole Firebase. Solo PWA per il collaudo.
