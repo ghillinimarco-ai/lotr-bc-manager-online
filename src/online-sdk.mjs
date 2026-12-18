@@ -65,8 +65,24 @@ const roomPath = code => {
     return 'rooms/' + code;
 };
 const bounded = promise => within(promise, Date.now() + 15000);
+// A client-side deadline does not cancel a Firebase set(). Keep the gate
+// closed until Firebase actually acknowledges/rejects the original write.
+export function createWriteGate(changed=()=>{},limit=bounded){
+    let pending=null;
+    return Object.freeze({
+        get pending(){return pending;},
+        async run(operation){
+            if(pending)throw Error('Operazione precedente ancora in verifica.');
+            const actual=Promise.resolve().then(operation);
+            pending=actual;changed();
+            const settled=actual.then(value=>{pending=null;changed();return value;},error=>{pending=null;changed();throw error;});
+            return limit(settled);
+        }
+    });
+}
+const outstanding=new WeakMap();
 
-function stateFor(room, uid, connected, offset=0) {
+function stateFor(room, uid, connected, offset=0, pending=false) {
     const hasPresence = member => !!member && Object.values(room?.presence?.[member] || {}).some(value => value === true);
     return {
         closed: !room || room.state !== 'open',
@@ -78,7 +94,7 @@ function stateFor(room, uid, connected, offset=0) {
         guestCompany: companyUtils.readSummary(room?.companies?.[room?.guestUid]),
         setup: setupUtils.readSetup(room?.setup,room?.hostUid,room?.guestUid),
         match: matchUtils.read(room?.battle,room?.setup?.id),
-        offset, connected
+        offset, connected, pending
     };
 }
 
@@ -88,6 +104,9 @@ export async function openRoom(config, code, action, options = {}) {
     const roomRef = ref(database, path);
     let joined = false;
     try {
+        // A previous session may have exited after an uncertain write. Do
+        // not begin a new session until its original request has settled.
+        if(outstanding.has(database))await bounded(outstanding.get(database).catch(()=>{}));
         if (action === 'create') {
             await bounded(set(roomRef, {version: 1, hostUid: uid, state: 'open', createdAt: serverTimestamp()}));
         } else if (action === 'join') {
@@ -97,14 +116,14 @@ export async function openRoom(config, code, action, options = {}) {
             catch (error) {
                 if (!/permission.denied|permission_denied/i.test(String(error.code) + ' ' + error.message)) throw error;
             }
-        } else {
+        } else if(action!=='resume') {
             throw new Error('Operazione non valida.');
         }
         let room;
         try {room = (await bounded(get(roomRef))).val();}
         catch (error) {throw new Error('Stanza non disponibile: verifica il codice o chiedi un nuovo invito.');}
         if (!room || room.state !== 'open' || (room.hostUid !== uid && room.guestUid !== uid)) {
-            throw new Error('Stanza non disponibile o già chiusa.');
+            const error=new Error('Stanza non disponibile o già chiusa.');if(room?.state==='closed')error.code='ROOM_CLOSED';throw error;
         }
         if (options.company && !room.setup) {
             const summary=companyUtils.makeSummary(options.company);
@@ -116,8 +135,19 @@ export async function openRoom(config, code, action, options = {}) {
         const connectionId = [...crypto.getRandomValues(new Uint8Array(16))].map(byte => byte.toString(16).padStart(2,'0')).join('');
         const presenceRef = ref(database, path + '/presence/' + uid + '/' + connectionId);
         let active = true, live = false, epoch = 0, current = room, notify = () => {}, fail = () => {};
-        let listening = false, offset=0, stopOffset=()=>{}, stopRoom = () => {}, stopConnected = () => {};
-        const emit = () => {if (active) notify(stateFor(current, uid, live, offset));};
+        let listening = false, offset=0, roomVersion=0, beforeWrite=null, stopOffset=()=>{}, stopRoom = () => {}, stopConnected = () => {};
+        const snapshot=()=>stateFor(beforeWrite||current,uid,live,offset,!!gate.pending);
+        const emit = () => {if (active) notify(snapshot());};
+        const gate=createWriteGate(()=>{
+            if(gate.pending)outstanding.set(database,gate.pending);
+            else {outstanding.delete(database);beforeWrite=null;}
+            emit();
+        });
+        function mutate(operation){
+            if(!active||!live||gate.pending)throw Error('Connessione non pronta o operazione in verifica.');
+            beforeWrite=current;
+            return gate.run(operation);
+        }
         function subscribe(onState, onError) {
             if (!active || listening) throw new Error('Sessione non disponibile.');
             listening = true;
@@ -125,22 +155,34 @@ export async function openRoom(config, code, action, options = {}) {
             fail = onError;
             stopOffset=onValue(ref(database,'.info/serverTimeOffset'),snap=>{offset=Number(snap.val())||0;emit();});
             stopRoom = onValue(roomRef, snap => {
-                current = snap.val();
+                roomVersion++;current = snap.val();
                 emit();
-            }, error => {if(active){live=false;fail(error);}});
+            }, error => {if(active){++epoch;live=false;emit();fail(error);}});
             stopConnected = onValue(ref(database,'.info/connected'), async snap => {
                 const generation = ++epoch;
                 live = false; emit();
-                if (!active || snap.val() !== true || current?.state !== 'open') return;
+                if (!active || snap.val() !== true) return;
                 try {
+                    // Read the room again before restoring controls. Never
+                    // overwrite a more recent subscription event with an older read.
+                    const version=roomVersion;
+                    const fresh=(await bounded(get(roomRef))).val();
+                    if(!active||generation!==epoch)return;
+                    if(roomVersion===version)current=fresh;
+                    if(current?.state!=='open'){emit();return;}
                     // Register cleanup before advertising presence on every reconnect.
                     await bounded(onDisconnect(presenceRef).remove());
                     if (!active || generation !== epoch) return;
                     await bounded(set(presenceRef, true));
+                    if(gate.pending)await bounded(gate.pending.catch(()=>{}));
                     if (active && generation === epoch) {live = true; emit();}
                 } catch (error) {if(active && generation===epoch){live=false;emit();fail(error);}}
             }, error => {if(active){live=false;fail(error);}});
             emit();
+        }
+        function reconnect(){
+            if(!active)throw Error('Sessione non disponibile.');
+            live=false;++epoch;emit();goOffline(database);goOnline(database);
         }
         async function leave() {
             if (!active) return;
@@ -154,53 +196,53 @@ export async function openRoom(config, code, action, options = {}) {
         }
         async function close() {
             if (!active || !live || current?.hostUid !== uid) throw new Error('Solo il creatore connesso può chiudere la stanza.');
-            await bounded(set(ref(database,path+'/state'),'closed'));
+            await mutate(()=>set(ref(database,path+'/state'),'closed'));
         }
         async function updateCompany(value) {
-            if(!active||!live||current?.state!=='open'||current.setup)throw new Error('Stanza non connessa o rating bloccato.');
+            if(!active||!live||gate.pending||current?.state!=='open'||current.setup)throw new Error('Stanza non connessa o rating bloccato.');
             const summary=companyUtils.makeSummary(value);
-            await bounded(set(ref(database,path+'/companies/'+uid),summary));
+            await mutate(()=>set(ref(database,path+'/companies/'+uid),summary));
             return summary;
         }
         function requireOpenSetup(id){
-            if(!active||!live||current?.state!=='open'||current?.setup?.id!==id||!id)throw Error('Preparazione non disponibile.');
+            if(!active||!live||gate.pending||current?.state!=='open'||current?.setup?.id!==id||!id)throw Error('Preparazione non disponibile.');
         }
         async function startSetup(){
-            if(!active||!live||current?.state!=='open'||current.hostUid!==uid||current.setup)throw Error('Preparazione non disponibile.');
+            if(!active||!live||gate.pending||current?.state!=='open'||current.hostUid!==uid||current.setup)throw Error('Preparazione non disponibile.');
             const id=[...crypto.getRandomValues(new Uint8Array(16))].map(x=>x.toString(16).padStart(2,'0')).join('');
-            await bounded(set(ref(database,path+'/setup'),{version:1,id}));
+            await mutate(()=>set(ref(database,path+'/setup'),{version:1,id}));
         }
         async function selectAdvantage(id,kind,detail=''){
             requireOpenSetup(id);
-            await bounded(set(ref(database,path+'/setup/advantage'),setupUtils.advantage(id,kind,detail)));
+            await mutate(()=>set(ref(database,path+'/setup/advantage'),setupUtils.advantage(id,kind,detail)));
         }
         async function selectScenario(id,mode,index=0,table=0,roll=0){
             requireOpenSetup(id);
-            await bounded(set(ref(database,path+'/setup/scenario'),setupUtils.scenario(id,mode,index,table,roll)));
+            await mutate(()=>set(ref(database,path+'/setup/scenario'),setupUtils.scenario(id,mode,index,table,roll)));
         }
         async function confirmSetup(id){
             requireOpenSetup(id);
-            await bounded(set(ref(database,path+'/setup/ready/'+uid),id));
+            await mutate(()=>set(ref(database,path+'/setup/ready/'+uid),id));
         }
         async function resetSetup(id){
             requireOpenSetup(id);
-            await bounded(remove(ref(database,path+'/setup')));
+            await mutate(()=>remove(ref(database,path+'/setup')));
         }
         async function startMatch(id,mode,duration){
             requireOpenSetup(id);
             if(current.hostUid!==uid||current.battle||!setupUtils.readSetup(current.setup,current.hostUid,current.guestUid)?.locked)throw Error('Battaglia non disponibile.');
-            await bounded(set(ref(database,path+'/battle'),matchUtils.initial(id,mode,duration)));
+            await mutate(()=>set(ref(database,path+'/battle'),matchUtils.initial(id,mode,duration)));
         }
         async function clockAction(action){
             requireOpenSetup(current?.setup?.id);
             if(current.hostUid!==uid||!current.battle||current.battle.finish)throw Error('Cronometro non disponibile.');
-            await bounded(set(ref(database,path+'/battle/clock'),matchUtils.nextClock(current.battle.clock,action,serverTimestamp())));
+            await mutate(()=>set(ref(database,path+'/battle/clock'),matchUtils.nextClock(current.battle.clock,action,serverTimestamp())));
         }
         async function scoreAction(delta){
             requireOpenSetup(current?.setup?.id);
             if(!current.battle||current.battle.finish)throw Error('Battaglia non disponibile.');
             const key=current.hostUid===uid?'hostScore':'guestScore';
-            await bounded(set(ref(database,path+'/battle/'+key),matchUtils.nextScore(current.battle[key],delta)));
+            await mutate(()=>set(ref(database,path+'/battle/'+key),matchUtils.nextScore(current.battle[key],delta)));
         }
         function currentMatch(){
             requireOpenSetup(current?.setup?.id);
@@ -216,32 +258,32 @@ export async function openRoom(config, code, action, options = {}) {
             const key=matchUtils.nextRollKey(m.dice,role()),faces=matchUtils.rollFaces(count,b=>crypto.getRandomValues(b));
             dicePending=true;
             try{
-                await bounded(set(ref(database,path+'/battle/dice/'+role()+'/'+key),{faces,at:serverTimestamp()}));
+                await mutate(()=>set(ref(database,path+'/battle/dice/'+role()+'/'+key),{faces,at:serverTimestamp()}));
                 return {key,faces};
             }finally{dicePending=false;}
         }
         async function confirmFinish(){
             const m=currentMatch();
-            await bounded(set(ref(database,path+'/battle/finish/'+role()),matchUtils.confirmation(m)));
+            await mutate(()=>set(ref(database,path+'/battle/finish/'+role()),matchUtils.confirmation(m)));
         }
         async function cancelFinish(){
             const m=currentMatch();
             if(!matchUtils.locked(m)||matchUtils.final(m))throw Error('Conferma non annullabile.');
-            await bounded(remove(ref(database,path+'/battle/finish')));
+            await mutate(()=>remove(ref(database,path+'/battle/finish')));
         }
         async function verifiedResult(){
             const m=currentMatch();
             if(!matchUtils.final(m))throw Error('Risultato non confermato.');
             // Reaffirm an immutable confirmation and wait for server acknowledgement.
             await confirmFinish();
-            if(!live)throw Error('Connessione non disponibile.');
+            if(!live||gate.pending)throw Error('Connessione non disponibile.');
             return matchUtils.result(m,role());
         }
         async function markApplied(){
             if(!matchUtils.final(currentMatch()))throw Error('Risultato non confermato.');
-            await bounded(set(ref(database,path+'/battle/applied/'+role()),true));
+            await mutate(()=>set(ref(database,path+'/battle/applied/'+role()),true));
         }
-        return Object.freeze({rollDice,confirmFinish,cancelFinish,verifiedResult,markApplied,code, snapshot: () => stateFor(current,uid,live,offset), subscribe, leave, close, updateCompany,startSetup,selectAdvantage,selectScenario,confirmSetup,resetSetup,startMatch,clockAction,scoreAction});
+        return Object.freeze({rollDice,confirmFinish,cancelFinish,verifiedResult,markApplied,code, snapshot, subscribe, reconnect, leave, close, updateCompany,startSetup,selectAdvantage,selectScenario,confirmSetup,resetSetup,startMatch,clockAction,scoreAction});
     } finally {
         if (!joined) goOffline(database);
     }
