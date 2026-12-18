@@ -32,3 +32,6 @@
 .bc-match-score{font-size:2rem;color:#e3c787;font-variant-numeric:tabular-nums}
 .bc-match-controls{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
 .bc-match-controls button{min-width:44px;min-height:44px}
+[data-bc-online-units]{margin-top:16px}
+.bc-online-kit{display:grid;gap:8px;margin:12px 0}
+.bc-online-kit-row{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}

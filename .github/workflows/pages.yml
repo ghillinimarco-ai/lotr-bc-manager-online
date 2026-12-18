@@ -93,6 +93,7 @@ jobs:
             js/online-company.js \
             js/online-setup.js \
             js/online-match.js \
+            js/online-units.js \
             css/online.css \
             js/online-sdk.mjs \
             js/storage-bootstrap.js

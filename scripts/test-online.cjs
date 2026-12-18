@@ -281,3 +281,78 @@ test('Shared match validates configuration, scores and generation',()=>{
     assert.throws(()=>m.nextClock(b.clock,'prev',0));
     assert.throws(()=>m.nextClock(b.clock,'pause',0));
 });
+
+test('Online unit drafts start clean, preserve the original roster and persist only battle data',()=>{
+    const api=require('../www/js/online-units.js');
+    const base={bc:'Test',bvc:true,h:[{id:'one',model:'Hero',img:'data:large-image',bt:[0,0,0,0],bx:[true],kl:8,g:{tk:['old'],eq:[]}}],t:[{model:'Troop',g:{tk:[]}}],ex:{w:{bt:[0,0,0,0],img:'private-photo'}}};
+    const before=JSON.stringify(base),d=api.initial('army',base);
+    assert.ok(api.compatible(d,'army',base));assert.ok(!api.compatible(d,'another',base));
+    assert.deepEqual(d.h[0].bt,[]);assert.ok(!JSON.stringify(d).includes('large-image'));assert.ok(!JSON.stringify(d).includes('private-photo'));
+    const p=api.projection(base,d,{kind:'wd',wd:'Wandering Sage'});
+    p.h[0].bt=[0,1,1,0];p.h[0].bx=[true,false,false,true];p.h[0].kl=2;p.ex.aw={bt:[1,1,1,0]};
+    api.collect(p,d);const restored=api.projection(base,JSON.parse(JSON.stringify(d)),{kind:'wd',wd:'Wandering Sage'});
+    assert.deepEqual(restored.h[0].bt,[0,1,1,0]);assert.equal(restored.h[0].kl,2);assert.equal(restored.ex.aw.bt[3],0);
+    assert.equal(JSON.stringify(base),before);
+    assert.ok(!api.compatible(d,'army',{...base,h:[{...base.h[0],model:'Different'}]}));
+});
+test('MVP and toolkit allocation are isolated, bounded and role-aware',()=>{
+    const api=require('../www/js/online-units.js'),base={bc:'Test',h:[{model:'Hero',g:{tk:[]}}],t:[{model:'Troop',g:{tk:[]}},{model:'Absent',miss:true,g:{tk:[]}}]};
+    const d=api.initial('army',base);
+    assert.ok(api.mvp(d,base,'h',0,true));assert.ok(api.mvp(d,base,'t',0,true));assert.equal(d.h[0].bx[3],false);assert.equal(d.t[0].bx[3],true);
+    assert.equal(api.mvp(d,base,'t',1,true),false);
+    const def=[['Herbs (Hero Only)',1],['Weapon (Evil Only)',2]];
+    assert.equal(api.assignKit(d,base,def,def[0][0],'t',0,true),false);
+    assert.ok(api.assignKit(d,base,def,def[0][0],'h',0,true));assert.equal(api.assignKit(d,base,def,def[0][0],'h',0,true),false);
+    assert.equal(api.assignKit(d,base,def,def[1][0],'t',0,false),false);assert.ok(api.assignKit(d,base,def,def[1][0],'t',0,true));
+    const p=api.projection(base,d,{kind:'tk'});assert.deepEqual(p.h[0].g.tk,[def[0][0]]);assert.deepEqual(base.h[0].g.tk,[]);
+});
+
+test('Real battle card renderer supports online draft without local timer, score or end controls',()=>{
+    const vm=require('node:vm'),noop=()=>{},ctx=vm.createContext({console,document:{createElement:()=>({}),head:{appendChild:noop},addEventListener:noop},addEventListener:noop});
+    ctx.window=ctx;ctx.render=noop;ctx.save=noop;
+    const run=s=>vm.runInContext(s,ctx);
+    for(const f of ['database','advancement-data','rating','cards','battle','online-units'])run(fs.readFileSync('www/js/'+f+'.js','utf8'));
+    const storage=fs.readFileSync('www/js/state-storage.js','utf8');
+    run(storage.slice(0,storage.indexOf('/* SAFE DATABASE INITIALIZATION */')));
+    run("let S=fresh();const OP={};S.bc='Minas_Tirith';S.h[0].model='Warrior of Minas Tirith with Shield';S.h[0].name='Hero Test';S.h[0].rank='Leader';S.h[0].mfw=[1,1,1];S.t[0].model='Warrior of Minas Tirith with Bow';S.t[0].name='Troop Test';function scoreSec(){return '<div id=local-score></div>'};");
+    run(fs.readFileSync('www/js/post-battle.js','utf8'));
+    const local=run("battleCards()");
+    assert.match(local,/id="endb"/);assert.match(local,/id="tgo"/);assert.match(local,/local-score/);
+    const online=run("const original=S,draft=BCOnlineUnits.initial('test',S);const before=JSON.stringify(S);S=BCOnlineUnits.projection(S,draft,{kind:'wd',wd:'Wandering Sage',scenario:'Show of Strength'});const online=battleCards(draft);S=original;online");
+    assert.match(online,/Hero Test/);assert.match(online,/Troop Test/);assert.match(online,/data-bt="h\.0\.0\.-1"/);assert.match(online,/data-bt="x\.aw\.0\.-1"/);assert.match(online,/data-bc-online-detail="bx.h.0"/);assert.match(online,/data-scenario-might/);
+    assert.doesNotMatch(online,/id="endb"|id="tgo"|local-score/);
+    assert.equal(run("JSON.stringify(S)===before"),true);
+});
+
+test('Lobby unit action handlers persist isolated counters and never reach legacy actions',async()=>{
+    const vm=require('node:vm'),noop=()=>{},records=new Map(),docEvents={},winEvents={};
+    const panel={innerHTML:'',_bcUnitStamp:''},lobbyPanel={innerHTML:''};
+    const ctx=vm.createContext({console,document:{createElement:()=>({}),head:{appendChild:noop},addEventListener:(name,fn)=>(docEvents[name]??=[]).push(fn),querySelector:s=>s==='[data-bc-online-units]'?panel:s==='[data-bc-lobby-panel]'?lobbyPanel:null},addEventListener:(name,fn)=>(winEvents[name]??=[]).push(fn),setInterval:noop,localStorage:{getItem:k=>records.get(k)||null,setItem:(k,v)=>records.set(k,v),removeItem:k=>records.delete(k)},location:{hash:''},navigator:{onLine:true},crypto:{getRandomValues:b=>{b.fill(3);return b;}}});
+    ctx.window=ctx;ctx.render=noop;ctx.save=noop;ctx.BCOnline={snapshot:()=>({configured:true})};ctx.BCOnlineConfig={};
+    const run=s=>vm.runInContext(s,ctx);
+    for(const f of ['database','advancement-data','rating','cards','battle','online-units','online-company','online-setup','online-match'])run(fs.readFileSync('www/js/'+f+'.js','utf8'));
+    const storage=fs.readFileSync('www/js/state-storage.js','utf8');run(storage.slice(0,storage.indexOf('/* SAFE DATABASE INITIALIZATION */')));
+    run("let S=fresh();const OP={};S.bc='Minas_Tirith';S.h[0].model='Warrior of Minas Tirith with Shield';S.h[0].name='Hero Test';S.h[0].rank='Leader';S.h[0].mfw=[1,1,1];S.t[0].model='Warrior of Minas Tirith with Bow';const selected={id:'army-test',name:'Test',data:S};const army=()=>selected;function scoreSec(){return ''};const baseline=JSON.stringify(S)");
+    run(fs.readFileSync('www/js/post-battle.js','utf8'));
+    const id='a'.repeat(32);
+    ctx.mockSDK={inviteQR:async()=>'',openRoom:async(config,code,action,options)=>{
+        const state={role:'host',connected:true,closed:false,guestJoined:true,hostOnline:true,guestOnline:true,hostCompany:options.company,guestCompany:{name:'Opp',faction:'F',rating:options.company.rating+80,hasWanderer:false},setup:{id,locked:true,hostReady:true,guestReady:true,advantage:{kind:'wd',detail:'Wandering Sage'},scenario:{mode:'manual',index:2}},match:{id,clock:{rev:0,turn:1,mode:'up',duration:0,acc:0,start:0,stop:0},hostScore:{rev:0,points:0},guestScore:{rev:0,points:0}},offset:0};
+        return {code,snapshot:()=>state,subscribe:fn=>fn(state),leave:async()=>{}};
+    }};
+    // Only the SDK import is replaced, to supply a deterministic connected test room.
+    const source=fs.readFileSync('www/js/online-lobby.js','utf8'),instrumented=source.replace("await import('./online-sdk.mjs')","mockSDK");
+    assert.notEqual(source,instrumented);run(instrumented);
+    run('BCLobby.show()');
+    let consumed=false;
+    const event=(dataset,checked=false)=>{const target={dataset,checked,closest:()=>target};return {target,preventDefault:noop,stopImmediatePropagation:()=>{consumed=true;}}};
+    docEvents.click.at(-1)(event({bcLobby:'create'}));await new Promise(r=>setImmediate(r));
+    assert.match(panel.innerHTML,/Hero Test/);assert.match(panel.innerHTML,/Wandering Sage/);
+    const key='bc.online.units.v1.'+id;
+    const click=dataset=>{consumed=false;winEvents.click.at(-1)(event(dataset));assert.equal(consumed,true);};
+    const change=(dataset,checked)=>{consumed=false;winEvents.change.at(-1)(event(dataset,checked));assert.equal(consumed,true);};
+    click({bt:'h.0.0.-1'});click({bt:'t.0.3.-1'});click({bt:'x.aw.0.-1'});change({bx:'h.0.3'},true);click({kl:'h.0.1'});click({vw:'1'});
+    const saved=JSON.parse(records.get(key));
+    assert.equal(saved.h[0].bt[0],0);assert.equal(saved.t[0].bt[3],0);assert.ok(Array.isArray(saved.ex.aw));assert.equal(saved.h[0].bx[3],true);assert.equal(saved.h[0].kl,1);assert.equal(saved.compact,true);
+    assert.equal(run('JSON.stringify(S)===baseline'),true);
+    assert.match(panel.innerHTML,/data-cmp="h.0"/);
+});

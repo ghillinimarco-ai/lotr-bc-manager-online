@@ -62,6 +62,7 @@ const SHELL=[
     'js/online-company.js',
     'js/online-setup.js',
     'js/online-match.js',
+    'js/online-units.js',
     'js/online-lobby.js',
     'css/online.css',
     'js/online-sdk.mjs',
