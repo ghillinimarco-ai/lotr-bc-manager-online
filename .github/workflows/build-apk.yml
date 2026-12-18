@@ -55,6 +55,12 @@ jobs:
       - name: Installa dipendenze bloccate
         run: npm ci --no-audit --engine-strict
 
+      - name: Test connessione online
+        run: npm run test:online
+
+      - name: Genera modulo Firebase
+        run: npm run build:online
+
       - name: Verifica dipendenze installate
         run: npm ls --depth=0
 

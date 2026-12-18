@@ -40,6 +40,15 @@ jobs:
       - name: Test game rules
         run: node scripts/test-rules.cjs
 
+      - name: Installa dipendenze bloccate
+        run: npm ci --no-audit --engine-strict
+
+      - name: Test connessione online
+        run: npm run test:online
+
+      - name: Genera modulo Firebase
+        run: npm run build:online
+
       - name: Prepara il sito
         shell: bash
         run: |
@@ -78,6 +87,9 @@ jobs:
             icon-192.png \
             icon-512.png \
             js/pwa-update.js \
+            js/online-config.js \
+            js/online-client.js \
+            js/online-sdk.mjs \
             js/storage-bootstrap.js
           do
             if [ ! -s "site/$file" ]; then
