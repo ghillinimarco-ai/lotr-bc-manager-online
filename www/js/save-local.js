@@ -8,7 +8,7 @@ var memHandle=null;
 function idbOpen(){
     return new Promise(function(res){
         try{
-            var r=indexedDB.open('roster-fs',1);
+            var r=indexedDB.open('bc-online-roster-fs',1);
 
             r.onupgradeneeded=function(){
                 if(!r.result.objectStoreNames.contains('h')){

@@ -55,6 +55,12 @@ jobs:
       - name: Installa dipendenze bloccate
         run: npm ci --no-audit --engine-strict
 
+      - name: Test connessione online
+        run: npm run test:online
+
+      - name: Genera modulo Firebase
+        run: npm run build:online
+
       - name: Verifica dipendenze installate
         run: npm ls --depth=0
 
@@ -78,7 +84,7 @@ jobs:
           set -euo pipefail
           npx --no-install cap add android
 
-          JAVA_DIR=android/app/src/main/java/com/tuonome/lotrroster
+          JAVA_DIR=android/app/src/main/java/it/ghillinimarco/bcmanager/online
           mkdir -p "$JAVA_DIR"
           cp native-android/SaveDocumentPlugin.java "$JAVA_DIR/"
           cp native-android/MainActivity.java "$JAVA_DIR/"
@@ -169,13 +175,13 @@ jobs:
             --ks-key-alias "$KS_ALIAS" \
             --ks-pass env:KS_PASSWORD \
             --key-pass env:KEY_PASSWORD \
-            --out dist/LOTR-Roster.apk \
+            --out dist/LOTR-BC-Online.apk \
             "$ALIGNED"
 
           "$BUILD_TOOLS/apksigner" verify \
             --verbose \
             --print-certs \
-            dist/LOTR-Roster.apk
+            dist/LOTR-BC-Online.apk
 
       - name: Verifica integrita APK finale
         env:
@@ -183,7 +189,7 @@ jobs:
         run: |
           set -euo pipefail
 
-          APK=dist/LOTR-Roster.apk
+          APK=dist/LOTR-BC-Online.apk
 
           test -s "$APK"
 
@@ -191,7 +197,7 @@ jobs:
 
           BUILD_TOOLS=$(find "$SDK_ROOT/build-tools" -name apksigner -type f | sort -V | tail -n 1 | xargs dirname)
 
-          EXPECTED_APP_ID="com.tuonome.lotrroster"
+          EXPECTED_APP_ID="it.ghillinimarco.bcmanager.online"
           EXPECTED_VERSION_CODE="$GITHUB_RUN_NUMBER"
           EXPECTED_VERSION_NAME="1.0.$GITHUB_RUN_NUMBER"
 
@@ -284,8 +290,8 @@ jobs:
 
           (
             cd dist
-            sha256sum LOTR-Roster.apk > LOTR-Roster.apk.sha256
-            sha256sum -c LOTR-Roster.apk.sha256
+            sha256sum LOTR-BC-Online.apk > LOTR-BC-Online.apk.sha256
+            sha256sum -c LOTR-BC-Online.apk.sha256
           )
 
           echo "=== APK VALIDATION PASSED ==="
@@ -293,10 +299,10 @@ jobs:
       - name: Salva APK come artifact
         uses: actions/upload-artifact@v6
         with:
-          name: LOTR-Roster-APK
+          name: LOTR-BC-Online-APK
           path: |
-            dist/LOTR-Roster.apk
-            dist/LOTR-Roster.apk.sha256
+            dist/LOTR-BC-Online.apk
+            dist/LOTR-BC-Online.apk.sha256
           if-no-files-found: error
 
       
@@ -313,7 +319,7 @@ jobs:
       - name: Recupera APK validato
         uses: actions/download-artifact@v5
         with:
-          name: LOTR-Roster-APK
+          name: LOTR-BC-Online-APK
           path: dist
 
       - name: Verifica integrita prima della pubblicazione
@@ -323,10 +329,10 @@ jobs:
 
           cd dist
 
-          test -s LOTR-Roster.apk
-          test -s LOTR-Roster.apk.sha256
+          test -s LOTR-BC-Online.apk
+          test -s LOTR-BC-Online.apk.sha256
 
-          sha256sum -c LOTR-Roster.apk.sha256
+          sha256sum -c LOTR-BC-Online.apk.sha256
 
           echo "[OK] Integrita APK confermata"
           echo "=== RELEASE VALIDATION PASSED ==="
@@ -335,8 +341,8 @@ jobs:
         uses: softprops/action-gh-release@v3
         with:
           tag_name: v${{ github.run_number }}
-          name: LOTR Battle Company Manager v${{ github.run_number }}
+          name: LOTR Battle Company Manager Online v${{ github.run_number }}
           files: |
-            dist/LOTR-Roster.apk
-            dist/LOTR-Roster.apk.sha256
+            dist/LOTR-BC-Online.apk
+            dist/LOTR-BC-Online.apk.sha256
           fail_on_unmatched_files: true

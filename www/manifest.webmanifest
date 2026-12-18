@@ -1,6 +1,7 @@
 {
-  "name": "LOTR Battle Company Manager",
-  "short_name": "BC Manager",
+  "name": "LOTR Battle Company Manager Online",
+  "short_name": "BC Online",
+  "id": "/lotr-bc-manager-online/",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

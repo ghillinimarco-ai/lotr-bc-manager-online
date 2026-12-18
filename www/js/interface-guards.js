@@ -2,7 +2,7 @@
     try{
     (function(){
     if(window.__bcAudioGate){return;} window.__bcAudioGate=1;
-    var LS_CHOICE='bc.audio.choice', LS_MUTE='bc.audio.muted', LS_VOL='bc.audio.vol';
+    var LS_CHOICE='bc.online.audio.choice', LS_MUTE='bc.online.audio.muted', LS_VOL='bc.online.audio.vol';
     var Z_GATE=2147483640;
     var GOLD_A='#f2d488', GOLD_B='#d9a31e', TRACK='rgba(127,127,127,.30)';
     var ctxs=[], unlocked=false, block=null, mo=null, injecting=false, scheduled=false, menuTimer=null;

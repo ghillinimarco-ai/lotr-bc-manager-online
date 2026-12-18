@@ -404,7 +404,7 @@
                 }
 
                 localStorage.removeItem(
-                    'lotr_bc_v2'
+                    'lotr_bc_online_v2'
                 );
 
                 const finalReport=

@@ -5,7 +5,7 @@
 
 'use strict';
 
-const PREFIX='lotr-bc-manager2-shell-';
+const PREFIX='lotr-bc-manager-online-shell-';
 
 const VERSION='__BUILD_VERSION__';
 
@@ -57,6 +57,11 @@ const SHELL=[
     'js/pdf.js',
     'js/image-storage.js',
     'js/storage-bootstrap.js',
+    'js/online-config.js',
+    'js/online-client.js',
+    'js/online-lobby.js',
+    'css/online.css',
+    'js/online-sdk.mjs',
 
     // Application modules
 
@@ -148,10 +153,7 @@ self.addEventListener('activate',event=>{
 
                     key!==CACHE&&
 
-                    (
-                        key.startsWith(PREFIX)||
-                        key==='lotr-roster-v3'
-                    )
+                    key.startsWith(PREFIX)
 
                 ).map(key=>caches.delete(key))
 

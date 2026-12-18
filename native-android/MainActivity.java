@@ -1,4 +1,4 @@
-package com.tuonome.lotrroster;
+package it.ghillinimarco.bcmanager.online;
 
 import android.os.Bundle;
 import com.getcapacitor.BridgeActivity;
