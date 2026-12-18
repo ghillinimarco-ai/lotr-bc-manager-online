@@ -2,6 +2,11 @@ import { getApps, initializeApp } from 'firebase/app';
 import { getAuth, signInAnonymously } from 'firebase/auth';
 import { getDatabase, goOnline, goOffline, ref, onValue, get, set, remove, onDisconnect, serverTimestamp } from 'firebase/database';
 import QRCode from 'qrcode';
+import jsQR from 'jsqr';
+
+export function decodeInviteFrame(data,width,height){
+    return jsQR(data,width,height,{inversionAttempts:'attemptBoth'})?.data||null;
+}
 import companyUtils from '../www/js/online-company.js';
 import setupUtils from '../www/js/online-setup.js';
 import matchUtils from '../www/js/online-match.js';
@@ -300,3 +305,4 @@ export async function openRoom(config, code, action, options = {}) {
 export function inviteQR(url) {
     return QRCode.toDataURL(url, {width: 240, margin: 3, errorCorrectionLevel: 'M'});
 }
+

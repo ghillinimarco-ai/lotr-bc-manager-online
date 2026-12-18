@@ -50,13 +50,61 @@
         if(!state.guestJoined)return 'In attesa del secondo giocatore.';
         return state.hostOnline&&state.guestOnline?'Entrambi i giocatori sono connessi.':'Un giocatore non è connesso.';
     }
+    // Camera frames stay on this device. Stop even if permission resolves after cancellation.
+    function createScanner({media,video,canvas,loadDecoder,parse,onCode,onError,onStatus=()=>{}}){
+        let running=false,stream=null,timer=null,started=false;
+        const release=source=>source?.getTracks?.().forEach(track=>track.stop());
+        function stop(){
+            running=false;clearTimeout(timer);timer=null;
+            release(stream);stream=null;video.srcObject=null;
+        }
+        async function start(){
+            if(started)return;started=true;running=true;
+            try{
+                if(!media?.getUserMedia)throw Error('Camera unavailable');
+                const decoder=Promise.resolve().then(loadDecoder);
+                // Attach a rejection handler while waiting for the camera permission prompt.
+                decoder.catch(()=>{});
+                const captured=await media.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false});
+                if(!running){release(captured);return;}
+                stream=captured;video.srcObject=stream;
+                await video.play();
+                const decode=await decoder;
+                if(!running)return;
+                const ctx=canvas.getContext('2d',{willReadFrequently:true});
+                if(!ctx)throw Error('Camera decoder unavailable');
+                onStatus('Inquadra il QR di invito.');
+                function tick(){
+                    if(!running)return;
+                    try{
+                        if(video.readyState>=2&&video.videoWidth&&video.videoHeight){
+                            const scale=Math.min(1,720/Math.max(video.videoWidth,video.videoHeight));
+                            canvas.width=Math.max(1,Math.round(video.videoWidth*scale));
+                            canvas.height=Math.max(1,Math.round(video.videoHeight*scale));
+                            ctx.drawImage(video,0,0,canvas.width,canvas.height);
+                            const frame=ctx.getImageData(0,0,canvas.width,canvas.height);
+                            const raw=decode(frame.data,frame.width,frame.height);
+                            if(raw){
+                                const code=parse(raw);
+                                if(code){stop();onCode(code);return;}
+                                onStatus('QR non valido. Inquadra un invito di Battle Company Manager Online.');
+                            }
+                        }
+                    }catch(e){stop();onError(e);return;}
+                    if(running)timer=setTimeout(tick,180);
+                }
+                tick();
+            }catch(e){if(running){stop();onError(e);}}
+        }
+        return Object.freeze({start,stop});
+    }
     // The exported utilities are also exercised by the Node tests.
     if(typeof module==='object'&&module.exports){
-        module.exports={normalizeCode,generateCode,pretty,inviteLink,inviteFromHash,inviteFromValue,androidInvite,bothApplied,roomStatus,ready,together};return;
+        module.exports={normalizeCode,generateCode,pretty,inviteLink,inviteFromHash,inviteFromValue,androidInvite,bothApplied,roomStatus,ready,together,createScanner};return;
     }
 
     let active=false, busy=false, session=null, state=null, input='', error='', qr='', hint='';
-    let incomingInvite=null,autoAttempt='',autoScheduled=false;
+    let incomingInvite=null,autoAttempt='',autoScheduled=false,scanner=null;
     let draftId='',scenarioIndex=0,tableDie=1,resultDie=1,matchMode='up',matchMinutes=60;
     let unitKey='',unitDraft=null,unitIssue='',diceCount=1,showDiceHistory=false,diceSending=false;
     let diceMatch='',diceSeen=new Set(),diceQueue=[],diceDismiss=null;
@@ -95,6 +143,7 @@
         return !!local&&local.armyId===pinnedArmy&&root.BCOnlineCompany.sameSummary(local.summary,ownCompany());
     }
     function syncCompany(force=false){
+        if(scanner&&(!active||localCompany()?.armyId!==scanner.armyId||root.__tutOpen))closeScanner();
         if(!active||!session||state?.closed||root.__tutOpen||root.BCTutorialSandbox?.active||root.BCBattleTransactionActive?.deferSave)return;
         const local=localCompany();
         const warning=!local||local.armyId!==pinnedArmy?'La stanza è associata alla compagnia scelta all’ingresso. Torna a quella compagnia per aggiornare i dati.':state?.setup&&!companyMatches()&&!recorded()?'La compagnia locale è cambiata dopo il blocco dei rating. Ripristina la compagnia o chiedi al creatore di riaprire la preparazione.':'';
@@ -347,7 +396,8 @@
             return '<h3>✦ Battaglia online</h3>'+
                 (local?'<div class="bc-lobby-comparison"><strong>'+esc(local.summary.name)+'</strong><span class="mu">'+esc(local.summary.faction)+'</span><b>'+local.summary.rating+' pt</b></div>':'<p class="mu">Seleziona e salva una compagnia confermata.</p>')+
                 '<p class="mu">Crea una stanza privata o inserisci il codice ricevuto dal tuo avversario. Condividerai nome, fazione, rating e presenza di un Wanderer.</p>'+
-                (invite?'<section class="bc-lobby-plan"><h3>Invito alla battaglia online</h3><p class="mu">Controlla la compagnia selezionata e unisciti alla stanza.</p>'+button('join','Unisciti con la compagnia selezionata','pri')+(android?'<a class="btn" href="'+esc(androidInvite(invite))+'">Apri nell’app Android</a>':'')+button('clear-invite','Annulla invito')+'</section>':button('create','Crea battaglia online','pri'))+
+                (invite?'<section class="bc-lobby-plan"><h3>Invito alla battaglia online</h3><p class="mu">Controlla l’armata indicata sopra. Se non è quella giusta, selezionala dalla Panoramica generale e torna a Battaglia online prima di unirti.</p>'+button('join','Unisciti con la compagnia selezionata','pri')+(android?'<a class="btn" href="'+esc(androidInvite(invite))+'">Apri nell’app Android</a>':'')+button('clear-invite','Annulla invito')+'</section>':button('create','Crea battaglia online','pri'))+
+                button('scan','Inquadra QR Code','pri')+
                 '<label class="bc-lobby-label" for="bcLobbyCode">Codice o link di invito</label>'+
                 '<input id="bcLobbyCode" class="bc-lobby-code-input" maxlength="300" autocomplete="off" autocapitalize="characters" spellcheck="false" value="'+esc(input)+'"'+disabled()+'>'+
                 '<div class="bc-lobby-ready">'+button('paste','Incolla invito')+(invite?'':button('join','Unisciti alla battaglia','pri'))+'</div>'+
@@ -480,11 +530,9 @@
             if(session?.code===code){active=true;if(typeof tab!=='undefined')tab='bat';rerender();return;}
             root.infoBox?.(['Hai già una stanza o un’operazione online in corso. Esci prima di aprire un altro invito.']);return;
         }
-        incomingInvite=code;input=pretty(code);error='';hint='';
+        closeScanner();incomingInvite=code;input=pretty(code);error='';hint='';
         active=true;if(typeof tab!=='undefined')tab='bat';rerender();root.scrollTo?.(0,0);
-        // Browser on Android must allow choosing APK instead of claiming the room with a separate PWA identity.
-        const androidBrowser=/Android/i.test(navigator.userAgent||'')&&!root.Capacitor?.isNativePlatform?.()&&!root.matchMedia?.('(display-mode: standalone)').matches;
-        if(!androidBrowser&&localCompany()&&!S.adv&&!S.tm?.run)enter('join',code);
+        // A cold launch may restore a different company. Always ask before claiming the guest slot.
     }
     function readInviteHash(){
         const code=inviteFromHash(location.hash);
@@ -504,6 +552,50 @@
                 if(launch?.url)receiveInvite(inviteFromValue(launch.url));
             }catch(_){}
         }
+    }
+    function closeScanner(){
+        if(!scanner)return;
+        const old=scanner;scanner=null;old.controller?.stop();
+        if(old.dialog.open)old.dialog.close();
+        old.dialog.remove();
+    }
+    function startScanner(){
+        if(scanner||session||busy||!active||root.__tutOpen)return;
+        const local=localCompany();
+        if(!local||S.adv||S.tm?.run||S.tm?.acc){
+            error='Seleziona una compagnia confermata e termina eventuali battaglie o avanzamenti locali prima di scansionare.';paint();return;
+        }
+        if(!navigator.mediaDevices?.getUserMedia){error='Fotocamera non disponibile. Usa Incolla invito o il codice.';paint();return;}
+        const dialog=document.createElement('dialog');dialog.className='bc-qr-scanner';
+        dialog.setAttribute('aria-labelledby','bcScanHeading');
+        dialog.innerHTML='<h3 id="bcScanHeading">Inquadra QR Code</h3><p class="bc-scan-company">'+esc(local.summary.name)+' · '+esc(local.summary.faction)+'</p><div class="bc-scan-frame"><video autoplay muted playsinline aria-label="Anteprima fotocamera"></video><div class="bc-scan-target" aria-hidden="true"></div></div><p role="status" class="bc-scan-status">Attivazione fotocamera…</p><button class="btn" type="button" data-bc-scan-cancel>Annulla</button>';
+        const video=dialog.querySelector('video'),status=dialog.querySelector('.bc-scan-status');
+        const current={dialog,armyId:local.armyId,controller:null};
+        scanner=current;
+        document.body.appendChild(dialog);
+        dialog.addEventListener('cancel',e=>{e.preventDefault();closeScanner();});
+        dialog.addEventListener('close',()=>{if(scanner===current)closeScanner();});
+        dialog.querySelector('[data-bc-scan-cancel]').addEventListener('click',()=>closeScanner());
+        try{dialog.showModal();}catch(_){closeScanner();error='Scanner non disponibile. Usa Incolla invito.';paint();return;}
+        current.controller=createScanner({
+            media:navigator.mediaDevices,video,canvas:document.createElement('canvas'),
+            loadDecoder:async()=>{const sdk=await import('./online-sdk.mjs');return sdk.decodeInviteFrame;},
+            parse:inviteFromValue,
+            onStatus:value=>{status.textContent=value;},
+            onCode:code=>{
+                if(scanner!==current)return;
+                closeScanner();
+                if(!active||session||busy||localCompany()?.armyId!==local.armyId||root.__tutOpen||S.adv||S.tm?.run||S.tm?.acc){
+                    error='Compagnia cambiata o non disponibile. Ripeti la scansione.';paint();return;
+                }
+                incomingInvite=code;input=pretty(code);enter('join',code);
+            },
+            onError:()=>{
+                if(scanner!==current)return;
+                closeScanner();error='Fotocamera non utilizzabile. Controlla i permessi o usa Incolla invito.';paint();
+            }
+        });
+        current.controller.start();
     }
     async function pasteInvite(){
         try{
@@ -535,6 +627,7 @@
         if(!code){error='Inserisci un codice di invito valido.';paint();return;}
         const local=localCompany();
         if(!local){error='Seleziona e salva una compagnia confermata prima di entrare.';paint();return;}
+        if(action==='join'&&(S.adv||S.tm?.run||S.tm?.acc)){error='Completa la battaglia o gli avanzamenti locali prima di entrare.';paint();return;}
         const savedRoom=recentRooms.find(r=>r.code===code);
         if(action!=='create'&&savedRoom&&local.armyId!==savedRoom.armyId){error='Per rientrare, seleziona la compagnia associata a questa stanza.';paint();return;}
         pinnedArmy=local.armyId;publishedCompany=null;publishing=false;failedCompany=null;companyError='';selectionWarning='';
@@ -560,7 +653,7 @@
     }
     async function exit(keepOnline=false){
         if(busy)return;
-        busy=true;paint();
+        closeScanner();busy=true;paint();
         const previous=session;
         resetDicePresentation();session=null;state=null;qr='';error='';hint='';active=keepOnline===true;input='';incomingInvite=null;autoAttempt='';unitKey='';unitDraft=null;unitIssue='';diceCount=1;showDiceHistory=false;diceSending=false;pinnedArmy=null;publishedCompany=null;publishing=false;failedCompany=null;companyError='';selectionWarning='';
         try{if(previous)await previous.leave();}finally{busy=false;if(keepOnline===true){hint='Battaglia registrata. Pronto per una nuova battaglia online.';if(typeof tab!=='undefined')tab='bat';}rerender();root.scrollTo?.(0,0);}
@@ -583,6 +676,7 @@
         syncCompany,
         openMode(mode){
             if(root.__tutOpen)return;
+            closeScanner();
             if(busy){root.infoBox?.(['Attendi il completamento dell’operazione online.']);return;}
             if(mode==='online'){
                 if(!root.BCOnline?.snapshot().configured){root.infoBox?.(['Modalità online non configurata.']);return;}
@@ -601,6 +695,8 @@
             rerender();readInviteHash();
         }
     });
+    root.addEventListener('pagehide',closeScanner);
+    document.addEventListener('visibilitychange',()=>{if(document.hidden)closeScanner();});
     root.addEventListener('load',()=>{Promise.resolve(root.BCBootReady).then(initInvites).catch(()=>{});});
     // Capture before the legacy battle handlers. Never pass online unit actions to local S.
     const withinUnits=el=>el?.closest?.('[data-bc-online-units]');
@@ -691,6 +787,7 @@
         if(!active||busy||root.__tutOpen)return;
         if(action==='create'){enter('create',generateCode(array=>crypto.getRandomValues(array)));return;}
         if(action==='join'){enter('join',inviteFromValue(input));return;}
+        if(action==='scan'){startScanner();return;}
         if(action==='paste'){pasteInvite();return;}
         if(action==='clear-invite'){incomingInvite=null;input='';error='';hint='';paint();return;}
         if(action==='complete'){scheduleCompletion(true);return;}
