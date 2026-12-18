@@ -82,6 +82,8 @@ jobs:
           mkdir -p "$JAVA_DIR"
           cp native-android/SaveDocumentPlugin.java "$JAVA_DIR/"
           cp native-android/MainActivity.java "$JAVA_DIR/"
+          cp native-android/BattleInvitePlugin.java "$JAVA_DIR/"
+          python3 scripts/configure-android-invite.py android/app/src/main/AndroidManifest.xml
 
           sudo apt-get update -qq
           sudo apt-get install -y imagemagick

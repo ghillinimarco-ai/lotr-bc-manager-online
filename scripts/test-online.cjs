@@ -340,13 +340,14 @@ test('Lobby unit action handlers persist isolated counters and never reach legac
     run("let S=fresh();const OP={};S.bc='Minas_Tirith';S.h[0].model='Warrior of Minas Tirith with Shield';S.h[0].name='Hero Test';S.h[0].rank='Leader';S.h[0].mfw=[1,1,1];S.t[0].model='Warrior of Minas Tirith with Bow';const selected={id:'army-test',name:'Test',data:S};const army=()=>selected;function scoreSec(){return ''};const baseline=JSON.stringify(S)");
     run(fs.readFileSync('www/js/post-battle.js','utf8'));
     const id='a'.repeat(32);
-    let confirmations=0,notices=[],animations=[],scenarioAnimations=[],scenarioWrites=[],closedAnimation=null;ctx.infoBox=lines=>notices.push(lines);
+    let closes=0,joins=[],confirmations=0,notices=[],animations=[],scenarioAnimations=[],scenarioWrites=[],closedAnimation=null;ctx.infoBox=lines=>notices.push(lines);
     ctx.BCDice={showShared:(faces,label,onClose,options)=>{if(options?.scenario){scenarioAnimations.push({faces,label,scenario:options.scenario});return noop;}animations.push({faces,label});closedAnimation=onClose;return onClose;}};
     ctx.mockSDK={inviteQR:async()=> 'data:image/png;base64,TEST',openRoom:async(config,code,action,options)=>{
+        joins.push({code,action});
         const state={role:'host',connected:true,closed:false,guestJoined:true,hostOnline:true,guestOnline:true,hostCompany:options.company,guestCompany:{name:'Opp',faction:'F',rating:options.company.rating+80,hasWanderer:false},setup:{id,locked:true,hostReady:true,guestReady:true,advantage:{kind:'wd',detail:'Wandering Sage'},scenario:{mode:'manual',index:2}},match:{id,clock:{rev:0,turn:1,mode:'up',duration:0,acc:0,start:0,stop:0},hostScore:{rev:0,points:0},guestScore:{rev:0,points:0}},offset:0};
         let notify;ctx.simulatedState=state;ctx.simulate=(changes)=>{Object.assign(state,changes);notify(state)};
         state.match.dice=[];
-        return {code,snapshot:()=>state,subscribe:fn=>{notify=fn;fn(state)},leave:async()=>{},selectScenario:async(id,mode,index,table,roll)=>{scenarioWrites.push({id,mode,index,table,roll});state.setup.scenario={id,mode,index,table,roll};notify(state)},confirmFinish:async()=>{confirmations++;state.match.finish={...state.match.finish,[state.role]:ctx.BCOnlineMatch.confirmation(state.match)};notify(state)},cancelFinish:async()=>{state.match.finish={};notify(state)},scoreCriterion:async(row,value)=>{state.match.hostScore=ctx.BCOnlineMatch.nextCriterion(state.match.hostScore,2,row,value);notify(state)},rollDice:async count=>{state.match.dice=[{role:'host',key:'0001',faces:'6'.repeat(count),at:1234}];notify(state)}};
+        return {code,snapshot:()=>state,subscribe:fn=>{notify=fn;fn(state)},leave:async()=>{},close:async()=>{closes++;state.closed=true;notify(state)},selectScenario:async(id,mode,index,table,roll)=>{scenarioWrites.push({id,mode,index,table,roll});state.setup.scenario={id,mode,index,table,roll};notify(state)},confirmFinish:async()=>{confirmations++;state.match.finish={...state.match.finish,[state.role]:ctx.BCOnlineMatch.confirmation(state.match)};notify(state)},cancelFinish:async()=>{state.match.finish={};notify(state)},scoreCriterion:async(row,value)=>{state.match.hostScore=ctx.BCOnlineMatch.nextCriterion(state.match.hostScore,2,row,value);notify(state)},rollDice:async count=>{state.match.dice=[{role:'host',key:'0001',faces:'6'.repeat(count),at:1234}];notify(state)}};
     }};
     // Only the SDK import is replaced, to supply a deterministic connected test room.
     const source=fs.readFileSync('www/js/online-lobby.js','utf8'),instrumented=source.replace("await import('./online-sdk.mjs')","mockSDK");
@@ -434,6 +435,16 @@ test('Lobby unit action handlers persist isolated counters and never reach legac
     assert.match(panel.innerHTML,/<fieldset[^>]* disabled/);
     const confirmed=records.get(key);change({bx:'t.0.3'},false);assert.equal(records.get(key),confirmed);
     assert.equal(run('JSON.stringify(S)===baseline'),true);
+    originalMatch.applied={host:true};ctx.simulate({match:originalMatch});
+    await new Promise(r=>setImmediate(r));assert.equal(closes,0);
+    originalMatch.applied.guest=true;ctx.simulate({match:originalMatch});
+    await new Promise(r=>setImmediate(r));assert.equal(closes,1);
+    assert.equal(run('BCLobby.isActive()'),true);assert.equal(run('tab'),'bat');
+    assert.match(run('BCLobby.html()'),/Crea battaglia online/);
+    assert.equal(JSON.parse(records.get('bc.online.recent-rooms.v2')||'[]').length,0);
+    ctx.location.hash='#bc-room=0123456789ABCDEF';
+    run("BCLobby.openMode('online')");await new Promise(r=>setImmediate(r));
+    assert.deepEqual(joins.at(-1),{code:'0123456789ABCDEF',action:'join'});
     run("BCLobby.openMode('offline')");await new Promise(r=>setImmediate(r));
     assert.equal(run('BCLobby.isActive()'),false);assert.equal(run('tab'),'bat');assert.equal(run('JSON.stringify(S)===baseline'),true);
 
@@ -613,4 +624,18 @@ test('Battle navigation submenu chooses exactly one mode and leaves tutorial cli
     menu.children[1].click();assert.deepEqual(chosen,['online']);assert.equal(nodes.has('gcmenu'),false);
     events.click.forEach(fn=>fn(click));nodes.get('gcmenu').children[0].click();assert.deepEqual(chosen,['online','offline']);
     consumed=false;context.__tutOpen=true;events.click.forEach(fn=>fn(click));assert.equal(consumed,false);assert.equal(nodes.has('gcmenu'),false);
+});
+
+
+test('Invitation accepts raw codes and trusted links; Android intent targets only the online APK',()=>{
+    const api=require('../www/js/online-lobby.js'),code='0123456789ABCDEF',link=api.inviteLink(code);
+    assert.equal(api.inviteFromValue('0123-4567-89AB-CDEF'),code);
+    assert.equal(api.inviteFromValue(link),code);
+    assert.equal(api.inviteFromValue('bcmanageronline://join/'+code),code);
+    assert.equal(api.inviteFromValue('https://unrelated.example/#bc-room='+code),null);
+    assert.equal(api.inviteFromValue('invalid'),null);
+    assert.match(api.androidInvite(code),/package=it\.ghillinimarco\.bcmanager\.online/);
+    assert.ok(api.androidInvite(code).includes(encodeURIComponent(link)));
+    assert.equal(api.bothApplied({finish:{host:true,guest:true},applied:{host:true}}),false);
+    assert.equal(api.bothApplied({finish:{host:true,guest:true},applied:{host:true,guest:true}}),true);
 });
