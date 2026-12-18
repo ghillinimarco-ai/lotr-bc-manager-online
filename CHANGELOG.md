@@ -17,7 +17,13 @@ il numero di esecuzione del workflow Build APK.
 
 ## [Unreleased]
 
-### Multiplayer — prima release stabile completa (in preparazione)
+Nessuna modifica in attesa di pubblicazione.
+
+---
+
+## [Online v10 - 1.0.10] - 2026-12-18
+
+Prima release stabile multiplayer completa. [Release Android v10](https://github.com/ghillinimarco-ai/lotr-bc-manager-online/releases/tag/v10) · [Build APK #10](https://github.com/ghillinimarco-ai/lotr-bc-manager-online/actions/runs/50393661209) · [PWA #17](https://github.com/ghillinimarco-ai/lotr-bc-manager-online/actions/runs/50389961149).
 
 - Battaglia offline e online accessibili dal sottomenu Battaglia.
 - Stanze private 1 contro 1, con inviti tramite link, codice e scanner QR integrato; scelta della compagnia prima dell'ingresso.
@@ -26,7 +32,7 @@ il numero di esecuzione del workflow Build APK.
 - Riconnessione, recupero della stanza e ritorno alla preparazione online dopo l'uscita.
 - Doppia conferma del risultato e MVP obbligatorio per ciascuna compagnia; chiusura dopo la registrazione di entrambi, protezione dalle registrazioni duplicate.
 - Compatibilità PWA / Android, conservazione locale delle compagnie e modalità offline indipendente.
-- Step 11: 30/30 controlli manuali confermati; 58/58 validazioni, 327/327 test regole, 44/44 test online e zero vulnerabilità npm nei workflow della candidata.
+- Step 11: 30/30 controlli manuali confermati; 58/58 validazioni, 327/327 test regole, 44/44 test online e zero vulnerabilità npm nei workflow della candidata e della release. Firma permanente, Application ID, versione e checksum verificati; APK e SHA-256 pubblicati. Verifica finale manuale della distribuzione in attesa.
 
 ---
 
