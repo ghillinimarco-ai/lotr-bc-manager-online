@@ -193,16 +193,44 @@ export async function openRoom(config, code, action, options = {}) {
         }
         async function clockAction(action){
             requireOpenSetup(current?.setup?.id);
-            if(current.hostUid!==uid||!current.battle)throw Error('Cronometro non disponibile.');
+            if(current.hostUid!==uid||!current.battle||current.battle.finish)throw Error('Cronometro non disponibile.');
             await bounded(set(ref(database,path+'/battle/clock'),matchUtils.nextClock(current.battle.clock,action,serverTimestamp())));
         }
         async function scoreAction(delta){
             requireOpenSetup(current?.setup?.id);
-            if(!current.battle)throw Error('Battaglia non disponibile.');
+            if(!current.battle||current.battle.finish)throw Error('Battaglia non disponibile.');
             const key=current.hostUid===uid?'hostScore':'guestScore';
             await bounded(set(ref(database,path+'/battle/'+key),matchUtils.nextScore(current.battle[key],delta)));
         }
-        return Object.freeze({code, snapshot: () => stateFor(current,uid,live,offset), subscribe, leave, close, updateCompany,startSetup,selectAdvantage,selectScenario,confirmSetup,resetSetup,startMatch,clockAction,scoreAction});
+        function currentMatch(){
+            requireOpenSetup(current?.setup?.id);
+            const m=matchUtils.read(current.battle,current.setup.id);
+            if(!m)throw Error('Battaglia non disponibile.');
+            return m;
+        }
+        const role=()=>current.hostUid===uid?'host':'guest';
+        async function confirmFinish(){
+            const m=currentMatch();
+            await bounded(set(ref(database,path+'/battle/finish/'+role()),matchUtils.confirmation(m)));
+        }
+        async function cancelFinish(){
+            const m=currentMatch();
+            if(!matchUtils.locked(m)||matchUtils.final(m))throw Error('Conferma non annullabile.');
+            await bounded(remove(ref(database,path+'/battle/finish')));
+        }
+        async function verifiedResult(){
+            const m=currentMatch();
+            if(!matchUtils.final(m))throw Error('Risultato non confermato.');
+            // Reaffirm an immutable confirmation and wait for server acknowledgement.
+            await confirmFinish();
+            if(!live)throw Error('Connessione non disponibile.');
+            return matchUtils.result(m,role());
+        }
+        async function markApplied(){
+            if(!matchUtils.final(currentMatch()))throw Error('Risultato non confermato.');
+            await bounded(set(ref(database,path+'/battle/applied/'+role()),true));
+        }
+        return Object.freeze({confirmFinish,cancelFinish,verifiedResult,markApplied,code, snapshot: () => stateFor(current,uid,live,offset), subscribe, leave, close, updateCompany,startSetup,selectAdvantage,selectScenario,confirmSetup,resetSetup,startMatch,clockAction,scoreAction});
     } finally {
         if (!joined) goOffline(database);
     }

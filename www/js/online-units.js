@@ -24,7 +24,7 @@
             const u=copy[entry.kind]?.[entry.index];
             if(validUnit(u))u.g.tk.push(entry.item);
         }
-        copy.adv={...adv,rr:[...d.rr]};
+        copy.adv={...adv,rr:[...d.rr],rewardFacts:{...d.rewardFacts}};
         copy.bvc=d.compact;
         return copy;
     }
@@ -45,6 +45,18 @@
         if(!['h','t'].includes(kind)||!validUnit(base[kind][index])||!kitAllowed(item,kind,evil)||d.kits.filter(x=>x.item===item).length>=max)return false;
         d.kits.push({kind,index,item});return true;
     }
-    const api=Object.freeze({signature,initial,compatible,projection,collect,mvp,kitAllowed,assignKit,validUnit});
+    function forCommit(base,d,adv,result){
+        if(!result||!/^online-[a-f0-9]{32}$/.test(result.id)||!Array.isArray(result.score)||result.score.length!==2||!result.score.every(n=>Number.isSafeInteger(n)&&n>=0&&n<=999)||!Number.isSafeInteger(result.duration)||result.duration<0)throw Error('Risultato non valido.');
+        if(base.adv||base.tm?.run||base.tm?.acc)throw Error('Battaglia locale in corso.');
+        if(base.campaignHistory?.some(x=>x.id===result.id))throw Error('Battaglia già registrata.');
+        const p=projection(base,d,adv);
+        // Temporary display IDs must not leak into the permanent company.
+        p.h.forEach((u,i)=>{if(!base.h[i].id)delete u.id;});
+        p.sc=[...result.score];p.tm={mode:'up',dur:0,run:false,t0:0,acc:result.duration,fired:false};
+        p.adv.historyId=result.id;
+        p.adv.blessingActive=base.scenarioRewards?.bc===base.bc?base.scenarioRewards.blessing||'':'';
+        return p;
+    }
+    const api=Object.freeze({forCommit,signature,initial,compatible,projection,collect,mvp,kitAllowed,assignKit,validUnit});
     if(typeof module==='object'&&module.exports)module.exports=api;else root.BCOnlineUnits=api;
 })(typeof window==='undefined'?globalThis:window);

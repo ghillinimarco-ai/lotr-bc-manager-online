@@ -16,7 +16,15 @@
             const score=s=>s&&integer(s.rev,0,CAP)&&integer(s.points,0,999)?{rev:s.rev,points:s.points}:null;
             const hostScore=score(raw.hostScore),guestScore=score(raw.guestScore);
             if(!hostScore||!guestScore)return null;
-            return {id,clock:{rev:c.rev,turn:c.turn,mode:c.mode,duration:c.duration,acc:c.acc,start:c.start,stop:c.stop},hostScore,guestScore};
+            const revisions={clockRev:c.rev,hostRev:hostScore.rev,guestRev:guestScore.rev};
+            const finish={},applied={};
+            for(const role of ['host','guest']){
+                const ack=raw.finish?.[role];
+                if(ack){if(running(c)||Object.keys(ack).length!==3||!Object.keys(revisions).every(k=>ack[k]===revisions[k]))return null;finish[role]=revisions;}
+                if(raw.applied?.[role]===true)applied[role]=true;
+            }
+            if(Object.keys(applied).length&&!(finish.host&&finish.guest))return null;
+            return {id,finish,applied,clock:{rev:c.rev,turn:c.turn,mode:c.mode,duration:c.duration,acc:c.acc,start:c.start,stop:c.stop},hostScore,guestScore};
         }catch(_){return null;}
     }
     const running=c=>c.start>0&&c.stop===0;
@@ -41,6 +49,13 @@
         const p=n=>String(n).padStart(2,'0');
         return (ms<0?'-':'')+p(Math.floor(sec/3600))+':'+p(Math.floor(sec%3600/60))+':'+p(sec%60);
     }
-    const api=Object.freeze({initial,read,running,elapsed,nextClock,nextScore,format});
+    const locked=m=>!!(m?.finish?.host||m?.finish?.guest);
+    const final=m=>!!(m?.finish?.host&&m?.finish?.guest);
+    const confirmation=m=>{if(!m||running(m.clock))throw Error('Metti in pausa il cronometro.');return {clockRev:m.clock.rev,hostRev:m.hostScore.rev,guestRev:m.guestScore.rev};};
+    const result=(m,role)=>{
+        if(!final(m)||!['host','guest'].includes(role))throw Error('Risultato non confermato.');
+        return {id:'online-'+m.id,score:role==='host'?[m.hostScore.points,m.guestScore.points]:[m.guestScore.points,m.hostScore.points],duration:elapsed(m.clock,0)};
+    };
+    const api=Object.freeze({locked,final,confirmation,result,initial,read,running,elapsed,nextClock,nextScore,format});
     if(typeof module==='object'&&module.exports)module.exports=api;else root.BCOnlineMatch=api;
 })(typeof window==='undefined'?globalThis:window);

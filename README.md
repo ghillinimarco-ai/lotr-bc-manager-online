@@ -29,7 +29,7 @@ Web App (PWA).
 ### Android: v5 (1.0.5)
 
 - [Release Android v5](https://github.com/ghillinimarco-ai/lotr-bc-manager-online/releases/tag/v5), Step 4 collaudato dall'utente.
-- La PWA riceve anticipatamente i passaggi intermedi, a partire dallo [Step 5A](docs/online-match.md), ora con [schede di battaglia Online (Step 5B)](docs/online-units.md).
+- La PWA riceve anticipatamente i passaggi intermedi, a partire dallo [Step 5A](docs/online-match.md), con [schede di battaglia Online (Step 5B)](docs/online-units.md) e [conclusione condivisa (Step 5C)](docs/online-aftermath.md).
 - L'APK sarà pubblicato manualmente solo a una milestone approvata; le due app possono quindi avere temporaneamente funzionalità online differenti.
 
 Per scaricare la versione più recente utilizzare sempre
