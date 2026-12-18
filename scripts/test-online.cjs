@@ -128,3 +128,55 @@ test('Lobby code preserves local flow and tutorial and uses protected presence',
     assert.ok(sdk.indexOf('onDisconnect(presenceRef).remove()')<sdk.indexOf('set(presenceRef, true)'));
     assert.match(sdk,/QRCode.toDataURL/);
 });
+
+const company=require('../www/js/online-company.js');
+const sample={name:'Company A',faction:'Faction A',rating:100,hasWanderer:false};
+test('Company projection shares only the four permitted summary fields',()=>{
+    const result=company.makeSummary({...sample,name:'  Company A  ',roster:[{}],photos:['private'],armyId:'private',gold:10});
+    assert.deepEqual(result,sample);
+    assert.ok(Object.isFrozen(result));
+    assert.equal(company.makeSummary({...sample,name:'a'.repeat(121)}).name.length,120);
+    assert.equal(company.readSummary({...sample,roster:[]}),null);
+    assert.deepEqual(company.readSummary(sample),sample);
+});
+test('Invalid ratings, fields and missing summaries are rejected',()=>{
+    for(const value of [-1,1.5,NaN,Infinity,'100',1000001])assert.throws(()=>company.makeSummary({...sample,rating:value}));
+    for(const patch of [{name:''},{faction:' '},{hasWanderer:1}])assert.throws(()=>company.makeSummary({...sample,...patch}));
+    assert.equal(company.readSummary(null),null);
+    assert.equal(company.readSummary({...sample,name:' padded '}),null);
+    assert.ok(company.sameSummary(sample,{...sample}));
+    assert.ok(!company.sameSummary(sample,{...sample,rating:101}));
+});
+test('Shared battle rating policy drives live summary comparison',()=>{
+    const vm=require('node:vm');
+    const source=fs.readFileSync('www/js/post-battle.js','utf8');
+    const context={window:{}};
+    vm.runInNewContext(source.slice(source.indexOf('var OPTS='),source.indexOf('var short=')),context);
+    const policy=context.window.BCBattleRating;
+    const compare=(rating,hasWanderer=false)=>company.compare({...sample,hasWanderer},{...sample,rating},policy);
+    for(const [rating,count] of [[100,0],[114,0],[115,2],[129,2],[130,5],[169,5],[170,6]])assert.equal(compare(rating).options.length,count);
+    assert.equal(compare(170,true).options.length,5);
+    assert.equal(compare(80).beneficiary,'guest');
+    assert.equal(compare(115).beneficiary,'host');
+    assert.equal(compare(114).beneficiary,null);
+    assert.equal(company.compare(sample,null,policy),null);
+});
+test('Rules require own membership and validate exactly the four summary fields',()=>{
+    const room=JSON.parse(fs.readFileSync('database.rules.json')).rules.rooms.$roomId;
+    assert.match(room['.write'],/!newData.child\('companies'\).exists\(\)/);
+    const member=room.companies.$uid;
+    assert.match(member['.write'],/auth.uid === \$uid.*hostUid.*guestUid.*'open'.*newData.exists/);
+    assert.deepEqual(Object.keys(member).filter(k=>!k.startsWith('.')&&!k.startsWith('$')).sort(),['faction','hasWanderer','name','rating']);
+    assert.equal(member.$other['.validate'],false);
+    assert.match(member.rating['.validate'],/% 1 === 0/);
+});
+test('Local persistence and pinned identity protect against unintended summary replacement',()=>{
+    const ui=fs.readFileSync('www/js/online-lobby.js','utf8');
+    const save=fs.readFileSync('www/js/state-storage.js','utf8');
+    assert.match(ui,/local.armyId!==pinnedArmy/);
+    assert.match(ui,/code===lastRoom&&lastArmy&&local.armyId!==lastArmy/);
+    assert.match(ui,/__tutOpen\|\|root.BCTutorialSandbox\?\.active/);
+    assert.match(ui,/rating:rH\(\)\+rT\(\)\+rW\(\)/);
+    assert.match(save,/save.lastError='';[\s\S]{1,250}BCLobby\?\.syncCompany/);
+    assert.match(fs.readFileSync('www/sw.js','utf8'),/js\/online-company.js/);
+});
