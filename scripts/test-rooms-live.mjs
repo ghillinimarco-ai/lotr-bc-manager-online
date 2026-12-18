@@ -138,6 +138,17 @@ try{
     await guest.scoreAction(-1);
     await waitFor('Score correction synchronized',()=>hostState?.match?.guestScore.points===0);
     await deny('Negative scores rejected',()=>set(ref(gdb,battlePath+'/guestScore'),{rev:3,points:-1}));
+    await host.scoreCriterion(0,4);
+    await guest.scoreCriterion(1,2);
+    await waitFor('Scenario criterion values independently synchronized',()=>hostState?.match?.guestScore.criteria?.r1===2&&guestState?.match?.hostScore.criteria?.r0===4);
+    await deny('Invalid scenario criterion rejected',()=>set(ref(hdb,battlePath+'/hostScore'),{...match.nextCriterion(hostState.match.hostScore,12,0,2),criteria:{...hostState.match.hostScore.criteria,r0:999},points:999}));
+    await deny('Scenario total cannot be forged',()=>set(ref(hdb,battlePath+'/hostScore'),{...match.nextCriterion(hostState.match.hostScore,12,0,2),points:99}));
+    await deny('Opponent scenario criteria protected',()=>set(ref(hdb,battlePath+'/guestScore'),match.nextCriterion(hostState.match.guestScore,12,1,3)));
+    await host.scoreCriterion(0,0);
+    await host.scoreCriterion(1,1);
+    await guest.scoreCriterion(1,0);
+    await waitFor('Scenario totals restored for final result test',()=>hostState?.match?.hostScore.points===1&&hostState?.match?.guestScore.points===0&&guestState?.match?.hostScore.points===1&&guestState?.match?.guestScore.points===0);
+
     await deny('Clock cannot be reset via deletion',()=>remove(ref(hdb,battlePath+'/clock')));
     goOffline(db(guestName));
     await waitFor('Abrupt guest disconnection reflected on host',()=>hostState?.connected&&hostState.guestJoined&&!hostState.guestOnline&&!guestState?.connected);
@@ -192,7 +203,7 @@ try{
     await host.confirmFinish();
     await waitFor('First confirmation synchronizes lock',()=>guestState?.match?.finish?.host);
     await deny('First confirmation locks roll writes',()=>set(ref(hdb,dicePath+'/host/0003'),validRoll));
-    await deny('First confirmation locks own scores',()=>set(ref(hdb,battlePath+'/hostScore'),match.nextScore(hostState.match.hostScore,1)));
+    await deny('First confirmation locks own scores',()=>set(ref(hdb,battlePath+'/hostScore'),match.nextCriterion(hostState.match.hostScore,12,1,2)));
     await deny('First confirmation locks timer',()=>set(ref(hdb,battlePath+'/clock'),match.nextClock(hostState.match.clock,'next',0)));
     await deny('Cannot close pending result',()=>host.close());
     await guest.cancelFinish();

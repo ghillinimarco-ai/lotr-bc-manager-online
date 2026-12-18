@@ -326,7 +326,7 @@ test('Real battle card renderer supports online draft without local timer, score
 
 test('Lobby unit action handlers persist isolated counters and never reach legacy actions',async()=>{
     const vm=require('node:vm'),noop=()=>{},records=new Map(),docEvents={},winEvents={};
-    const panel={innerHTML:'',_bcUnitStamp:''},lobbyPanel={innerHTML:''};
+    const panel={innerHTML:'',_bcUnitStamp:''},lobbyPanel={innerHTML:'',querySelector:()=>null};
     const ctx=vm.createContext({console,document:{createElement:()=>({}),head:{appendChild:noop},addEventListener:(name,fn)=>(docEvents[name]??=[]).push(fn),querySelector:s=>s==='[data-bc-online-units]'?panel:s==='[data-bc-lobby-panel]'?lobbyPanel:null},addEventListener:(name,fn)=>(winEvents[name]??=[]).push(fn),setInterval:noop,localStorage:{getItem:k=>records.get(k)||null,setItem:(k,v)=>records.set(k,v),removeItem:k=>records.delete(k)},location:{hash:''},navigator:{onLine:true},crypto:{getRandomValues:b=>{b.fill(3);return b;}}});
     ctx.window=ctx;ctx.render=noop;ctx.save=noop;ctx.BCOnline={snapshot:()=>({configured:true})};ctx.BCOnlineConfig={};
     const run=s=>vm.runInContext(s,ctx);
@@ -339,7 +339,7 @@ test('Lobby unit action handlers persist isolated counters and never reach legac
         const state={role:'host',connected:true,closed:false,guestJoined:true,hostOnline:true,guestOnline:true,hostCompany:options.company,guestCompany:{name:'Opp',faction:'F',rating:options.company.rating+80,hasWanderer:false},setup:{id,locked:true,hostReady:true,guestReady:true,advantage:{kind:'wd',detail:'Wandering Sage'},scenario:{mode:'manual',index:2}},match:{id,clock:{rev:0,turn:1,mode:'up',duration:0,acc:0,start:0,stop:0},hostScore:{rev:0,points:0},guestScore:{rev:0,points:0}},offset:0};
         let notify;ctx.simulatedState=state;ctx.simulate=(changes)=>{Object.assign(state,changes);notify(state)};
         state.match.dice=[];
-        return {code,snapshot:()=>state,subscribe:fn=>{notify=fn;fn(state)},leave:async()=>{},rollDice:async count=>{state.match.dice=[{role:'host',key:'0001',faces:'6'.repeat(count),at:1234}];notify(state)}};
+        return {code,snapshot:()=>state,subscribe:fn=>{notify=fn;fn(state)},leave:async()=>{},scoreCriterion:async(row,value)=>{state.match.hostScore=ctx.BCOnlineMatch.nextCriterion(state.match.hostScore,2,row,value);notify(state)},rollDice:async count=>{state.match.dice=[{role:'host',key:'0001',faces:'6'.repeat(count),at:1234}];notify(state)}};
     }};
     // Only the SDK import is replaced, to supply a deterministic connected test room.
     const source=fs.readFileSync('www/js/online-lobby.js','utf8'),instrumented=source.replace("await import('./online-sdk.mjs')","mockSDK");
@@ -358,6 +358,13 @@ test('Lobby unit action handlers persist isolated counters and never reach legac
     assert.equal(run('JSON.stringify(S)===baseline'),true);
     assert.match(panel.innerHTML,/data-cmp="h.0"/);
     assert.match(lobbyPanel.innerHTML,/Dadi virtuali condivisi/);
+    assert.match(lobbyPanel.innerHTML,/Scenario · Show of Strength/);
+    assert.match(lobbyPanel.innerHTML,/data-bc-online-criterion="0"/);
+    assert.doesNotMatch(lobbyPanel.innerHTML,/match:plus/);
+    docEvents.change.at(-1)({target:{dataset:{bcOnlineCriterion:'0'},value:'4'}});await new Promise(r=>setImmediate(r));
+    assert.equal(ctx.simulatedState.match.hostScore.points,4);
+    assert.match(lobbyPanel.innerHTML,/4 – 0/);
+    assert.equal(run('JSON.stringify(S)===baseline'),true);
     docEvents.click.at(-1)(event({bcLobby:'match:roll'}));await new Promise(r=>setImmediate(r));
     assert.match(lobbyPanel.innerHTML,/Ultimo lancio condiviso/);assert.match(lobbyPanel.innerHTML,/aria-label="Dado: 6"/);
     assert.equal(run('JSON.stringify(S)===baseline'),true);
@@ -482,4 +489,23 @@ test('Recovery UI distinguishes local connection, pending write and absent oppon
     assert.equal(lobby.together({connected:true,pending:false,hostOnline:true,guestOnline:false}),false);
     assert.equal(lobby.together({connected:true,hostOnline:true,guestOnline:true}),true);
     assert.equal(lobby.ready({connected:true,closed:true}),false);
+});
+
+test('All 18 online scenario score options match the offline guide; totals and invalid values are checked',()=>{
+    const vm=require('node:vm'),source=fs.readFileSync('www/js/post-battle.js','utf8'),ctx={};
+    vm.runInNewContext(source.slice(source.indexOf('var SCENARIOS='),source.indexOf('function scenarioGuide')),ctx);
+    const api=require('../www/js/online-match.js'),id='e'.repeat(32);
+    ctx.SCENARIOS.flat().forEach((name,i)=>{
+        const rows=ctx.SCENARIO_GUIDES[name][1],index=i+1,m=api.initial(id,'up',0);
+        rows.forEach((row,j)=>{
+            assert.deepEqual(api.options(index,j),Array.from(row[1]));
+            m.hostScore=api.nextCriterion(m.hostScore,index,j,Math.max(...row[1]));
+        });
+        assert.equal(m.hostScore.points,rows.reduce((n,r)=>n+Math.max(...r[1]),0));
+        assert.deepEqual(api.read(m,id,index).hostScore,m.hostScore);
+        assert.equal(api.read({...m,hostScore:{...m.hostScore,points:m.hostScore.points+1}},id,index),null);
+        assert.throws(()=>api.nextCriterion(m.hostScore,index,0,999));
+        assert.throws(()=>api.nextScore(m.hostScore,1));
+        assert.equal(api.read(m,id,0),null);
+    });
 });

@@ -93,7 +93,7 @@ function stateFor(room, uid, connected, offset=0, pending=false) {
         hostCompany: companyUtils.readSummary(room?.companies?.[room?.hostUid]),
         guestCompany: companyUtils.readSummary(room?.companies?.[room?.guestUid]),
         setup: setupUtils.readSetup(room?.setup,room?.hostUid,room?.guestUid),
-        match: matchUtils.read(room?.battle,room?.setup?.id),
+        match: matchUtils.read(room?.battle,room?.setup?.id,room?.setup?.scenario?.index),
         offset, connected, pending
     };
 }
@@ -244,9 +244,15 @@ export async function openRoom(config, code, action, options = {}) {
             const key=current.hostUid===uid?'hostScore':'guestScore';
             await mutate(()=>set(ref(database,path+'/battle/'+key),matchUtils.nextScore(current.battle[key],delta)));
         }
+        async function scoreCriterion(row,value){
+            const m=currentMatch();
+            if(matchUtils.locked(m))throw Error('Battaglia non disponibile.');
+            const key=role()+'Score';
+            await mutate(()=>set(ref(database,path+'/battle/'+key),matchUtils.nextCriterion(m[key],current.setup.scenario.index,row,value)));
+        }
         function currentMatch(){
             requireOpenSetup(current?.setup?.id);
-            const m=matchUtils.read(current.battle,current.setup.id);
+            const m=matchUtils.read(current.battle,current.setup.id,current.setup.scenario?.index);
             if(!m)throw Error('Battaglia non disponibile.');
             return m;
         }
@@ -283,7 +289,7 @@ export async function openRoom(config, code, action, options = {}) {
             if(!matchUtils.final(currentMatch()))throw Error('Risultato non confermato.');
             await mutate(()=>set(ref(database,path+'/battle/applied/'+role()),true));
         }
-        return Object.freeze({rollDice,confirmFinish,cancelFinish,verifiedResult,markApplied,code, snapshot, subscribe, reconnect, leave, close, updateCompany,startSetup,selectAdvantage,selectScenario,confirmSetup,resetSetup,startMatch,clockAction,scoreAction});
+        return Object.freeze({rollDice,confirmFinish,cancelFinish,verifiedResult,markApplied,code, snapshot, subscribe, reconnect, leave, close, updateCompany,startSetup,selectAdvantage,selectScenario,confirmSetup,resetSetup,startMatch,clockAction,scoreAction,scoreCriterion});
     } finally {
         if (!joined) goOffline(database);
     }

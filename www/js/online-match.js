@@ -3,17 +3,37 @@
     const integer=(n,min,max)=>Number.isSafeInteger(n)&&n>=min&&n<=max;
     const validID=id=>typeof id==='string'&&/^[a-f0-9]{32}$/.test(id);
     const MAX=86400000*7, CAP=1000000;
+    // Numeric scoring options from the offline scenario guide (checked by regression tests).
+    const scenarios=[[[0,1,3,5],[0,3,5],[0,2],[0,1,2],[0,3],[0,1,2,3]],[[0,4,8,12],[0,1,3,5],[0,1,3]],[[0,2,4,6],[0,2,4,6],[0,1,3,5],[0,1,3]],[[0,1,3,5],[0,1,3,5],[0,1,3,5],[0,1,2],[0,1,3]],[[0,4,8,12],[0,1,3],[0,1,3],[0,2]],[[0,1,3,5],[0,3,5],[0,2],[0,1,2],[0,3],[0,1,2,3]],[[0,4,8],[0,1,2,3,4,5],[0,1,3],[0,1,2],[0,1,2]],[[0,1,2,3],[0,1,2,3],[0,1,2,3],[0,1,2,3],[0,1,2,3],[0,1,2],[0,1,3]],[[0,1,2,3],[0,1,2,3],[0,1,2,3],[0,1,2,3],[0,1,3],[0,1,3],[0,1,2]],[[0,3,6,9],[0,1,2,3],[0,1],[0,1,3],[0,1,3],[0,2],[0,1,2]],[[0,2,4,6,8,10,12],[0,1,3],[0,1,3],[0,1,2]],[[0,2,4,6,8,10,12],[0,1,2,3,4,5,6],[0,1,3],[0,1,3],[0,1,2]],[[0,4,8,12],[0,1,3],[0,1,3],[0,2]],[[0,1,2],[0,1,2],[0,1,2],[0,1,2],[0,1,2],[0,1,2],[0,1,2],[0,1,2],[0,1,2],[0,2]],[[0,4,8,12],[0,2,4,6],[0,1,3],[0,3,6]],[[0,4,8,12],[0,1,3],[0,1,3],[0,2]],[[0,4,8,12],[0,1,3],[0,1,3],[0,2]],[[0,1,2,3,4,5],[0,3,6,9,12,15],[0,1,2,3,4,5],[0,3,6,9,12,15],[0,1,2],[0,1,3]]];
+    const ROWS=10;
+    function options(index,row){return scenarios[index-1]?.[row]||[0];}
+    function criteriaScore(criteria,index){
+        if(!integer(index,1,18)||!criteria||Object.keys(criteria).length!==ROWS)return null;
+        let total=0;
+        for(let i=0;i<ROWS;i++){const value=criteria["r"+i];if(!options(index,i).includes(value))return null;total+=value;}
+        return total;
+    }
+    function nextCriterion(s,index,row,value){
+        if(!integer(index,1,18)||!integer(row,0,scenarios[index-1].length-1)||!options(index,row).includes(value))throw Error("Criterio non valido.");
+        const criteria=s.criteria?{...s.criteria}:Object.fromEntries(Array.from({length:ROWS},(_,i)=>["r"+i,0]));
+        criteria["r"+row]=value;
+        return {rev:s.rev+1,points:criteriaScore(criteria,index),criteria};
+    }
     function initial(id,mode,duration){
         if(!validID(id)||!(mode==='up'&&duration===0||mode==='down'&&integer(duration,60000,14400000)&&duration%60000===0))throw Error('Configurazione tempo non valida.');
         return {id,clock:{rev:0,turn:1,mode,duration,acc:0,start:0,stop:0},hostScore:{rev:0,points:0},guestScore:{rev:0,points:0}};
     }
-    function read(raw,id){
+    function read(raw,id,index=0){
         if(!raw||raw.id!==id)return null;
         try{
             initial(id,raw.clock.mode,raw.clock.duration);
             const c=raw.clock;
             if(!integer(c.rev,0,CAP)||!integer(c.turn,1,999)||!integer(c.acc,0,MAX)||!integer(c.start,0,Number.MAX_SAFE_INTEGER)||!integer(c.stop,0,Number.MAX_SAFE_INTEGER)||(c.stop!==0&&(!c.start||c.stop<c.start)))return null;
-            const score=s=>s&&integer(s.rev,0,CAP)&&integer(s.points,0,999)?{rev:s.rev,points:s.points}:null;
+            const score=s=>{
+                if(!s||!integer(s.rev,0,CAP)||!integer(s.points,0,999))return null;
+                if(s.criteria!=null){if(criteriaScore(s.criteria,index)!==s.points)return null;return {rev:s.rev,points:s.points,criteria:{...s.criteria}};}
+                return {rev:s.rev,points:s.points};
+            };
             const hostScore=score(raw.hostScore),guestScore=score(raw.guestScore);
             if(!hostScore||!guestScore)return null;
             const revisions={clockRev:c.rev,hostRev:hostScore.rev,guestRev:guestScore.rev};
@@ -42,7 +62,7 @@
         return n;
     }
     function nextScore(s,delta){
-        if(![-1,1].includes(delta)||!integer(s.points+delta,0,999))throw Error('Punteggio non valido.');
+        if(s.criteria||![-1,1].includes(delta)||!integer(s.points+delta,0,999))throw Error('Punteggio non valido.');
         return {rev:s.rev+1,points:s.points+delta};
     }
     function format(c,now){
@@ -88,6 +108,6 @@
         }
         return faces;
     }
-    const api=Object.freeze({readDice,nextRollKey,rollFaces,locked,final,confirmation,result,initial,read,running,elapsed,nextClock,nextScore,format});
+    const api=Object.freeze({readDice,nextRollKey,rollFaces,locked,final,confirmation,result,initial,read,running,elapsed,nextClock,nextScore,nextCriterion,criteriaScore,options,format});
     if(typeof module==='object'&&module.exports)module.exports=api;else root.BCOnlineMatch=api;
 })(typeof window==='undefined'?globalThis:window);
