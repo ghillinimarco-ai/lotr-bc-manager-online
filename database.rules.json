@@ -10,7 +10,7 @@
     "rooms": {
       "$roomId": {
         ".read": "auth != null && (data.child('hostUid').val() === auth.uid || data.child('guestUid').val() === auth.uid)",
-        ".write": "(auth != null && !data.exists() && newData.exists() && $roomId.matches(/^[0-9A-HJKMNP-TV-Z]{16}$/) && newData.child('hostUid').val() === auth.uid && newData.child('state').val() === 'open' && !newData.child('guestUid').exists() && !newData.child('presence').exists() && !newData.child('companies').exists()) || (auth != null && data.child('hostUid').val() === auth.uid && data.child('state').val() === 'closed' && !newData.exists())",
+        ".write": "(auth != null && !data.exists() && newData.exists() && $roomId.matches(/^[0-9A-HJKMNP-TV-Z]{16}$/) && newData.child('hostUid').val() === auth.uid && newData.child('state').val() === 'open' && !newData.child('guestUid').exists() && !newData.child('presence').exists() && !newData.child('companies').exists() && !newData.child('setup').exists()) || (auth != null && data.child('hostUid').val() === auth.uid && data.child('state').val() === 'closed' && !newData.exists())",
         ".validate": "newData.hasChildren(['version','hostUid','state','createdAt'])",
         "version": {
           ".validate": "newData.val() === 1"
@@ -42,7 +42,7 @@
         },
         "companies": {
           "$uid": {
-            ".write": "auth != null && auth.uid === $uid && (root.child('rooms').child($roomId).child('hostUid').val() === auth.uid || root.child('rooms').child($roomId).child('guestUid').val() === auth.uid) && root.child('rooms').child($roomId).child('state').val() === 'open' && newData.exists()",
+            ".write": "auth != null && auth.uid === $uid && (root.child('rooms').child($roomId).child('hostUid').val() === auth.uid || root.child('rooms').child($roomId).child('guestUid').val() === auth.uid) && root.child('rooms').child($roomId).child('state').val() === 'open' && newData.exists() && !root.child('rooms').child($roomId).child('setup').exists()",
             ".validate": "newData.hasChildren(['name','faction','rating','hasWanderer'])",
             "name": {
               ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 120"
@@ -59,6 +59,63 @@
             "$other": {
               ".validate": false
             }
+          }
+        },
+        "setup": {
+          ".write": "auth != null && root.child('rooms').child($roomId).child('state').val() === 'open' && auth.uid === root.child('rooms').child($roomId).child('hostUid').val() && ((!data.exists() && newData.exists() && root.child('rooms').child($roomId).child('companies').child(root.child('rooms').child($roomId).child('hostUid').val()).exists() && root.child('rooms').child($roomId).child('companies').child(root.child('rooms').child($roomId).child('guestUid').val()).exists() && !newData.child('advantage').exists() && !newData.child('scenario').exists() && !newData.child('ready').exists()) || (data.exists() && !newData.exists() && !(data.child('ready').child(root.child('rooms').child($roomId).child('hostUid').val()).exists() && data.child('ready').child(root.child('rooms').child($roomId).child('guestUid').val()).exists())))",
+          ".validate": "newData.hasChildren(['version','id'])",
+          "version": {
+            ".validate": "newData.val() === 1"
+          },
+          "id": {
+            ".validate": "newData.isString() && newData.val().matches(/^[a-f0-9]{32}$/)"
+          },
+          "advantage": {
+            ".write": "auth != null && root.child('rooms').child($roomId).child('state').val() === 'open' && root.child('rooms').child($roomId).child('setup').exists() && !data.exists() && newData.exists() && (((!((root.child('rooms').child($roomId).child('companies').child(root.child('rooms').child($roomId).child('hostUid').val()).child('rating').val() + 15 <= root.child('rooms').child($roomId).child('companies').child(root.child('rooms').child($roomId).child('guestUid').val()).child('rating').val()) || (root.child('rooms').child($roomId).child('companies').child(root.child('rooms').child($roomId).child('guestUid').val()).child('rating').val() + 15 <= root.child('rooms').child($roomId).child('companies').child(root.child('rooms').child($roomId).child('hostUid').val()).child('rating').val()))) && auth.uid === root.child('rooms').child($roomId).child('hostUid').val()) || ((auth.uid === root.child('rooms').child($roomId).child('hostUid').val() && root.child('rooms').child($roomId).child('companies').child(root.child('rooms').child($roomId).child('hostUid').val()).child('rating').val() + 15 <= root.child('rooms').child($roomId).child('companies').child(root.child('rooms').child($roomId).child('guestUid').val()).child('rating').val()) || (auth.uid === root.child('rooms').child($roomId).child('guestUid').val() && root.child('rooms').child($roomId).child('companies').child(root.child('rooms').child($roomId).child('guestUid').val()).child('rating').val() + 15 <= root.child('rooms').child($roomId).child('companies').child(root.child('rooms').child($roomId).child('hostUid').val()).child('rating').val())))",
+            ".validate": "newData.hasChildren(['id','kind','detail']) && newData.child('id').val() === root.child('rooms').child($roomId).child('setup').child('id').val() && newData.child('detail').isString() && ((newData.child('kind').val() === 'none' && (!((root.child('rooms').child($roomId).child('companies').child(root.child('rooms').child($roomId).child('hostUid').val()).child('rating').val() + 15 <= root.child('rooms').child($roomId).child('companies').child(root.child('rooms').child($roomId).child('guestUid').val()).child('rating').val()) || (root.child('rooms').child($roomId).child('companies').child(root.child('rooms').child($roomId).child('guestUid').val()).child('rating').val() + 15 <= root.child('rooms').child($roomId).child('companies').child(root.child('rooms').child($roomId).child('hostUid').val()).child('rating').val()))) && newData.child('detail').val() === '') || ((newData.child('kind').val() === 'infl' || newData.child('kind').val() === 'rr') && ((root.child('rooms').child($roomId).child('companies').child(root.child('rooms').child($roomId).child('hostUid').val()).child('rating').val() + 15 <= root.child('rooms').child($roomId).child('companies').child(root.child('rooms').child($roomId).child('guestUid').val()).child('rating').val()) || (root.child('rooms').child($roomId).child('companies').child(root.child('rooms').child($roomId).child('guestUid').val()).child('rating').val() + 15 <= root.child('rooms').child($roomId).child('companies').child(root.child('rooms').child($roomId).child('hostUid').val()).child('rating').val())) && newData.child('detail').val() === '') || ((newData.child('kind').val() === 'xp' || newData.child('kind').val() === 'amb') && ((root.child('rooms').child($roomId).child('companies').child(root.child('rooms').child($roomId).child('hostUid').val()).child('rating').val() + 30 <= root.child('rooms').child($roomId).child('companies').child(root.child('rooms').child($roomId).child('guestUid').val()).child('rating').val()) || (root.child('rooms').child($roomId).child('companies').child(root.child('rooms').child($roomId).child('guestUid').val()).child('rating').val() + 30 <= root.child('rooms').child($roomId).child('companies').child(root.child('rooms').child($roomId).child('hostUid').val()).child('rating').val())) && newData.child('detail').val() === '') || (newData.child('kind').val() === 'tk' && ((root.child('rooms').child($roomId).child('companies').child(root.child('rooms').child($roomId).child('hostUid').val()).child('rating').val() + 30 <= root.child('rooms').child($roomId).child('companies').child(root.child('rooms').child($roomId).child('guestUid').val()).child('rating').val()) || (root.child('rooms').child($roomId).child('companies').child(root.child('rooms').child($roomId).child('guestUid').val()).child('rating').val() + 30 <= root.child('rooms').child($roomId).child('companies').child(root.child('rooms').child($roomId).child('hostUid').val()).child('rating').val())) && newData.child('detail').val().matches(/^(Healer's Kit|Explorer's Kit|Scholar's Kit|Hunter's Kit|Raider's Kit)$/)) || (newData.child('kind').val() === 'wd' && ((root.child('rooms').child($roomId).child('companies').child(root.child('rooms').child($roomId).child('hostUid').val()).child('rating').val() + 70 <= root.child('rooms').child($roomId).child('companies').child(root.child('rooms').child($roomId).child('guestUid').val()).child('rating').val()) || (root.child('rooms').child($roomId).child('companies').child(root.child('rooms').child($roomId).child('guestUid').val()).child('rating').val() + 70 <= root.child('rooms').child($roomId).child('companies').child(root.child('rooms').child($roomId).child('hostUid').val()).child('rating').val())) && ((auth.uid === root.child('rooms').child($roomId).child('hostUid').val() && root.child('rooms').child($roomId).child('companies').child(root.child('rooms').child($roomId).child('hostUid').val()).child('hasWanderer').val() === false) || (auth.uid === root.child('rooms').child($roomId).child('guestUid').val() && root.child('rooms').child($roomId).child('companies').child(root.child('rooms').child($roomId).child('guestUid').val()).child('hasWanderer').val() === false)) && newData.child('detail').val().matches(/^Wandering (Swordsman|Marksman|Scavenger|Sage)$/)))",
+            "id": {
+              ".validate": true
+            },
+            "kind": {
+              ".validate": true
+            },
+            "detail": {
+              ".validate": true
+            },
+            "$other": {
+              ".validate": false
+            }
+          },
+          "scenario": {
+            ".write": "auth != null && root.child('rooms').child($roomId).child('state').val() === 'open' && root.child('rooms').child($roomId).child('setup').child('advantage').exists() && !data.exists() && newData.exists() && ((root.child('rooms').child($roomId).child('setup').child('advantage').child('kind').val() === 'amb' && ((auth.uid === root.child('rooms').child($roomId).child('hostUid').val() && root.child('rooms').child($roomId).child('companies').child(root.child('rooms').child($roomId).child('hostUid').val()).child('rating').val() + 15 <= root.child('rooms').child($roomId).child('companies').child(root.child('rooms').child($roomId).child('guestUid').val()).child('rating').val()) || (auth.uid === root.child('rooms').child($roomId).child('guestUid').val() && root.child('rooms').child($roomId).child('companies').child(root.child('rooms').child($roomId).child('guestUid').val()).child('rating').val() + 15 <= root.child('rooms').child($roomId).child('companies').child(root.child('rooms').child($roomId).child('hostUid').val()).child('rating').val()))) || (root.child('rooms').child($roomId).child('setup').child('advantage').child('kind').val() !== 'amb' && auth.uid === root.child('rooms').child($roomId).child('hostUid').val()))",
+            ".validate": "newData.hasChildren(['id','mode','index','table','roll']) && newData.child('id').val() === root.child('rooms').child($roomId).child('setup').child('id').val() && (newData.child('index').isNumber() && newData.child('index').val() >= 0 && newData.child('index').val() <= 18 && newData.child('index').val() % 1 === 0) && (newData.child('table').isNumber() && newData.child('table').val() >= 0 && newData.child('table').val() <= 6 && newData.child('table').val() % 1 === 0) && (newData.child('roll').isNumber() && newData.child('roll').val() >= 0 && newData.child('roll').val() <= 6 && newData.child('roll').val() % 1 === 0) && ((newData.child('mode').val() === 'none' && newData.child('index').val() === 0 && newData.child('table').val() === 0 && newData.child('roll').val() === 0) || (newData.child('mode').val() === 'manual' && newData.child('index').val() >= 1 && newData.child('table').val() === 0 && newData.child('roll').val() === 0) || (newData.child('mode').val() === 'dice' && newData.child('table').val() >= 1 && newData.child('roll').val() >= 1 && newData.child('index').val() === (((newData.child('table').val() - 1) - (newData.child('table').val() - 1) % 2) / 2) * 6 + newData.child('roll').val()))",
+            "id": {
+              ".validate": true
+            },
+            "mode": {
+              ".validate": true
+            },
+            "index": {
+              ".validate": true
+            },
+            "table": {
+              ".validate": true
+            },
+            "roll": {
+              ".validate": true
+            },
+            "$other": {
+              ".validate": false
+            }
+          },
+          "ready": {
+            "$uid": {
+              ".write": "auth != null && root.child('rooms').child($roomId).child('state').val() === 'open' && auth.uid === $uid && (auth.uid === root.child('rooms').child($roomId).child('hostUid').val() || auth.uid === root.child('rooms').child($roomId).child('guestUid').val()) && root.child('rooms').child($roomId).child('setup').child('advantage').exists() && root.child('rooms').child($roomId).child('setup').child('scenario').exists() && !data.exists() && newData.val() === root.child('rooms').child($roomId).child('setup').child('id').val()",
+              ".validate": "newData.isString() && newData.val() === root.child('rooms').child($roomId).child('setup').child('id').val()"
+            }
+          },
+          "$other": {
+            ".validate": false
           }
         }
       }
