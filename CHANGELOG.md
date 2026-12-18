@@ -32,7 +32,7 @@ Prima release stabile multiplayer completa. [Release Android v10](https://github
 - Riconnessione, recupero della stanza e ritorno alla preparazione online dopo l'uscita.
 - Doppia conferma del risultato e MVP obbligatorio per ciascuna compagnia; chiusura dopo la registrazione di entrambi, protezione dalle registrazioni duplicate.
 - Compatibilità PWA / Android, conservazione locale delle compagnie e modalità offline indipendente.
-- Step 11: 30/30 controlli manuali confermati; 58/58 validazioni, 327/327 test regole, 44/44 test online e zero vulnerabilità npm nei workflow della candidata e della release. Firma permanente, Application ID, versione e checksum verificati; APK e SHA-256 pubblicati. Verifica finale manuale della distribuzione in attesa.
+- Step 11: 30/30 controlli manuali confermati; 58/58 validazioni, 327/327 test regole, 44/44 test online e zero vulnerabilità npm nei workflow della candidata e della release. Firma permanente, Application ID, versione e checksum verificati; APK e SHA-256 pubblicati. Step 12: 6/6 controlli in produzione confermati dall'utente il 18 dicembre 2026. Release v10 definitivamente approvata: 429/429 controlli automatici e 36/36 controlli manuali.
 
 ---
 

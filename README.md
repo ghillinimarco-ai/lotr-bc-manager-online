@@ -31,7 +31,7 @@ Web App (PWA).
 - [Release Android v10](https://github.com/ghillinimarco-ai/lotr-bc-manager-online/releases/tag/v10), pubblicata il 18 dicembre 2026; [Build APK #10](https://github.com/ghillinimarco-ai/lotr-bc-manager-online/actions/runs/50393661209) e PWA #17 con lo stesso codice applicativo collaudato.
 - [Collaudo generale multiplayer Step 11](docs/online-final-acceptance.md): 30/30 controlli manuali confermati dall'utente il 18 dicembre 2026, 327/327 test regole e 44/44 test online automatici superati.
 - [Inviti e scanner QR](docs/online-invitations.md); [APK candidato v9](https://github.com/ghillinimarco-ai/lotr-bc-manager-online/actions/runs/50390069565#artifacts).
-- Release pubblicata: 58/58 validazioni, 327/327 test regole, 44/44 test online, zero vulnerabilità npm; firma e checksum verificati. Collaudo finale della distribuzione in attesa. Lo sviluppo delle campagne multiplayer seguirà il collaudo della modalità 1 contro 1.
+- Release pubblicata: 58/58 validazioni, 327/327 test regole, 44/44 test online, zero vulnerabilità npm; firma e checksum verificati. Collaudo finale della distribuzione Step 12: 6/6 controlli confermati dall'utente il 18 dicembre 2026. **Release v10 definitivamente approvata** (36/36 controlli manuali nei due step; 429/429 controlli automatici). Prossima fase: campagne multiplayer.
 
 ### Android: v5 (1.0.5), release precedente
 
