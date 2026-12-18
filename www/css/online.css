@@ -35,3 +35,9 @@
 [data-bc-online-units]{margin-top:16px}
 .bc-online-kit{display:grid;gap:8px;margin:12px 0}
 .bc-online-kit-row{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+
+.bc-shared-dice-latest{display:grid;gap:6px;border:1px solid var(--ac);border-radius:8px;padding:10px;text-align:center}
+.bc-shared-dice-row{display:grid;gap:5px;text-align:center;padding:8px;border-bottom:1px solid var(--bd)}
+.bc-shared-dice-row:last-child{border-bottom:0}
+.bc-shared-dice-faces{display:flex;flex-wrap:wrap;justify-content:center;gap:5px}
+.bc-shared-die{display:grid;place-items:center;min-width:36px;font-size:2.5rem;line-height:1;color:#e3c787;font-family:system-ui,sans-serif}

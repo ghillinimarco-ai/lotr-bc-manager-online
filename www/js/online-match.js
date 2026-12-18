@@ -24,7 +24,9 @@
                 if(raw.applied?.[role]===true)applied[role]=true;
             }
             if(Object.keys(applied).length&&!(finish.host&&finish.guest))return null;
-            return {id,finish,applied,clock:{rev:c.rev,turn:c.turn,mode:c.mode,duration:c.duration,acc:c.acc,start:c.start,stop:c.stop},hostScore,guestScore};
+            const dice=readDice(raw.dice);
+            if(!dice)return null;
+            return {id,finish,applied,dice,clock:{rev:c.rev,turn:c.turn,mode:c.mode,duration:c.duration,acc:c.acc,start:c.start,stop:c.stop},hostScore,guestScore};
         }catch(_){return null;}
     }
     const running=c=>c.start>0&&c.stop===0;
@@ -56,6 +58,36 @@
         if(!final(m)||!['host','guest'].includes(role))throw Error('Risultato non confermato.');
         return {id:'online-'+m.id,score:role==='host'?[m.hostScore.points,m.guestScore.points]:[m.guestScore.points,m.hostScore.points],duration:elapsed(m.clock,0)};
     };
-    const api=Object.freeze({locked,final,confirmation,result,initial,read,running,elapsed,nextClock,nextScore,format});
+    const rollKey=n=>String(n).padStart(4,'0');
+    function readDice(raw){
+        const rolls=[];
+        if(raw==null)return rolls;
+        if(typeof raw!=='object'||Array.isArray(raw)||Object.keys(raw).some(k=>!['host','guest'].includes(k)))return null;
+        for(const role of ['host','guest']){
+            if(raw[role]==null)continue;
+            if(typeof raw[role]!=='object'||Array.isArray(raw[role]))return null;
+            for(const [key,r] of Object.entries(raw[role])){
+                if(!/^[0-9]{4}$/.test(key)||key==='0000'||!r||Object.keys(r).length!==2||typeof r.faces!=='string'||!/^[1-6]{1,12}$/.test(r.faces)||!integer(r.at,1,Number.MAX_SAFE_INTEGER))return null;
+                rolls.push({key,role,faces:r.faces,at:r.at});
+            }
+        }
+        return rolls.sort((a,b)=>b.at-a.at||a.role.localeCompare(b.role)||b.key.localeCompare(a.key));
+    }
+    function nextRollKey(rolls,role){
+        if(!['host','guest'].includes(role))throw Error('Giocatore non valido.');
+        const n=1+rolls.reduce((max,r)=>r.role===role?Math.max(max,Number(r.key)):max,0);
+        if(n>9999)throw Error('Limite dei lanci raggiunto.');
+        return rollKey(n);
+    }
+    function rollFaces(count,random){
+        if(!integer(count,1,12))throw Error('Scegli da 1 a 12 dadi.');
+        let faces='';
+        for(let i=0;i<count;i++){
+            let n;do{n=random(new Uint8Array(1))[0]}while(n>=252);
+            faces+=n%6+1;
+        }
+        return faces;
+    }
+    const api=Object.freeze({readDice,nextRollKey,rollFaces,locked,final,confirmation,result,initial,read,running,elapsed,nextClock,nextScore,format});
     if(typeof module==='object'&&module.exports)module.exports=api;else root.BCOnlineMatch=api;
 })(typeof window==='undefined'?globalThis:window);

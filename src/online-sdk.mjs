@@ -209,6 +209,17 @@ export async function openRoom(config, code, action, options = {}) {
             return m;
         }
         const role=()=>current.hostUid===uid?'host':'guest';
+        let dicePending=false;
+        async function rollDice(count){
+            const m=currentMatch();
+            if(matchUtils.locked(m)||dicePending)throw Error('Lancio non disponibile.');
+            const key=matchUtils.nextRollKey(m.dice,role()),faces=matchUtils.rollFaces(count,b=>crypto.getRandomValues(b));
+            dicePending=true;
+            try{
+                await bounded(set(ref(database,path+'/battle/dice/'+role()+'/'+key),{faces,at:serverTimestamp()}));
+                return {key,faces};
+            }finally{dicePending=false;}
+        }
         async function confirmFinish(){
             const m=currentMatch();
             await bounded(set(ref(database,path+'/battle/finish/'+role()),matchUtils.confirmation(m)));
@@ -230,7 +241,7 @@ export async function openRoom(config, code, action, options = {}) {
             if(!matchUtils.final(currentMatch()))throw Error('Risultato non confermato.');
             await bounded(set(ref(database,path+'/battle/applied/'+role()),true));
         }
-        return Object.freeze({confirmFinish,cancelFinish,verifiedResult,markApplied,code, snapshot: () => stateFor(current,uid,live,offset), subscribe, leave, close, updateCompany,startSetup,selectAdvantage,selectScenario,confirmSetup,resetSetup,startMatch,clockAction,scoreAction});
+        return Object.freeze({rollDice,confirmFinish,cancelFinish,verifiedResult,markApplied,code, snapshot: () => stateFor(current,uid,live,offset), subscribe, leave, close, updateCompany,startSetup,selectAdvantage,selectScenario,confirmSetup,resetSetup,startMatch,clockAction,scoreAction});
     } finally {
         if (!joined) goOffline(database);
     }
