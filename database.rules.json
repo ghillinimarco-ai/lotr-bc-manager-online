@@ -2,6 +2,28 @@
   "rules": {
     ".read": false,
     ".write": false,
+    "accountBackups": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid && auth.token.email_verified === true && auth.token.firebase.sign_in_provider === 'password'",
+        ".write": "auth != null && auth.uid === $uid && auth.token.email_verified === true && auth.token.firebase.sign_in_provider === 'password' && newData.exists()",
+        ".validate": "newData.hasChildren(['version','revision','updatedAt','payload']) && ((!data.exists() && newData.child('revision').val() === 1) || (data.exists() && newData.child('revision').val() === data.child('revision').val() + 1))",
+        "version": {
+          ".validate": "newData.val() === 1"
+        },
+        "revision": {
+          ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 2147483647"
+        },
+        "updatedAt": {
+          ".validate": "newData.isNumber() && newData.val() === now"
+        },
+        "payload": {
+          ".validate": "newData.isString() && newData.val().length <= 262144"
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
+    },
     "connectionChecks": {
       "$uid": {
         ".read": "auth != null && auth.uid === $uid"
@@ -344,3 +366,4 @@
     }
   }
 }
+

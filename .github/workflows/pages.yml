@@ -46,6 +46,14 @@ jobs:
       - name: Test connessione online
         run: npm run test:online
 
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Test sicurezza backup su emulatore Firebase
+        run: npx --yes firebase-tools@14.19.1 emulators:exec --only database --project demo-bc-backup "node scripts/test-backup-rules.mjs"
+
       - name: Genera modulo Firebase
         run: npm run build:online
 

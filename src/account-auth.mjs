@@ -1,3 +1,4 @@
+import { createBackupTransport } from './account-backup.mjs';
 import { getApps, initializeApp } from 'firebase/app';
 import { getAuth, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword, sendPasswordResetEmail, sendEmailVerification, signOut, reload, updateProfile } from 'firebase/auth';
 
@@ -9,7 +10,7 @@ export function normalizeProfileName(value){
     if(name.length<2||name.length>40||/[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/.test(name))throw Object.assign(new Error('Nome profilo non valido'),{code:'auth/invalid-display-name'});
     return name;
 }
-export function createAccountAuth(config, api = {getApps, initializeApp, getAuth, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword, sendPasswordResetEmail, sendEmailVerification, signOut, reload, updateProfile}) {
+export function createAccountAuth(config, api = {getApps, initializeApp, getAuth, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword, sendPasswordResetEmail, sendEmailVerification, signOut, reload, updateProfile}, transport = createBackupTransport(config)) {
     const app = api.getApps().find(item => item.name === ACCOUNT_APP_NAME) || api.initializeApp(config, ACCOUNT_APP_NAME);
     const auth = api.getAuth(app);
     auth.languageCode = 'it';
@@ -17,6 +18,11 @@ export function createAccountAuth(config, api = {getApps, initializeApp, getAuth
     const requireUser = () => {
         if (!auth.currentUser || auth.currentUser.isAnonymous) throw Object.assign(new Error('Account non disponibile'), {code:'auth/no-current-user'});
         return auth.currentUser;
+    };
+    const requireVerified = uid => {
+        const user=requireUser();
+        if(user.uid!==uid||!user.emailVerified)throw Object.assign(Error('Identità non verificata'),{code:'auth/profile-unavailable'});
+        return user;
     };
     let pending = null;
     function run(action) {
@@ -52,6 +58,8 @@ export function createAccountAuth(config, api = {getApps, initializeApp, getAuth
             if(auth.currentUser?.uid!==expectedUid)throw Object.assign(new Error('Identità modificata'),{code:'auth/profile-unavailable'});
             return view(auth.currentUser);
         }); },
+        backupRead(uid){return run(async()=>{const result=await transport.read(requireVerified(uid));requireVerified(uid);return result;});},
+        backupWrite(uid,payload,revision){return run(async()=>{const result=await transport.write(requireVerified(uid),payload,revision);requireVerified(uid);return result;});},
         logout(){ return run(() => api.signOut(auth)); }
     });
 }

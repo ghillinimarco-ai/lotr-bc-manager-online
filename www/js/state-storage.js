@@ -861,3 +861,18 @@ validateCampaignData(nd);
         return -1;
     }
 }
+
+
+// Cloud restores reuse the portable import validator and always append new copies.
+function restoreCloudBackup(payload){
+    if(window.__tutOpen||window.BCTutorialSandbox?.active||window.BCBattleTransactionActive?.deferSave||window.BCLobby?.isActive()||S.adv)throw Error('Archivio occupato');
+    const oldList=DB.list,oldCur=DB.cur,oldS=S;
+    const count=importText(window.BCAccountBackup.portable(payload));
+    if(count<1)throw Error('Backup non valido');
+    if(!save()){
+        DB.list=oldList;DB.cur=oldCur;S=oldS;
+        throw Error('Ripristino non salvato');
+    }
+    tab='sum';render();
+    return count;
+}

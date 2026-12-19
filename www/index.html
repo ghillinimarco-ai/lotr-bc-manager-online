@@ -81,7 +81,7 @@ var iv=setInterval(function(){
 <header id="bcAppHeader"><h1 class="bc-app-title"><span>Battle Company Manager Online</span></h1><button type="button" class="btn" id="bcAccountOpen" aria-haspopup="dialog">Account</button><nav id="nav"></nav><span class="tot" id="tot"></span><div id="ar"></div></header><main id="app"></main>
 <dialog id="bcAccountDialog" aria-labelledby="bcAccountTitle">
 <h2 id="bcAccountTitle">Account personale</h2>
-<p>Facoltativo. Per ora le armate e le foto rimangono sul dispositivo.</p>
+<p>Facoltativo. Le fotografie rimangono sul dispositivo; i backup online sono manuali.</p>
 <form id="bcAccountForm">
 <label>Email<input id="bcAccountEmail" type="email" autocomplete="email" required maxlength="254" autocapitalize="none" spellcheck="false"></label>
 <label id="bcAccountPassRow">Password<input id="bcAccountPassword" type="password" autocomplete="current-password" required></label>
@@ -106,6 +106,15 @@ var iv=setInterval(function(){
 <div id="bcAccountArmyList"></div>
 <div class="bc-account-selection-actions"><button class="btn" id="bcAccountSelectAll" type="button">Seleziona tutte</button><button class="btn" id="bcAccountSelectNone" type="button">Deseleziona tutte</button></div>
 <button class="btn pri" id="bcAccountSelectionSave" type="button">Salva selezione locale</button>
+<section id="bcAccountCloud">
+<h3>Backup online</h3>
+<p class="bc-account-hint">Una copia delle armate selezionate e salvate, senza fotografie. Limite iniziale: 30 armate e 256 KiB. Il ripristino aggiunge nuove copie senza sovrascrivere le armate locali.</p>
+<p id="bcAccountCloudStatus" role="status" aria-live="polite">Aggiorna per verificare il backup disponibile.</p>
+<button class="btn" id="bcAccountCloudRead" type="button">Controlla backup online</button>
+<button class="btn pri" id="bcAccountCloudWrite" type="button">Salva armate nel cloud</button>
+<button class="btn" id="bcAccountCloudRestore" type="button" disabled>Ripristina come nuove armate</button>
+<button class="btn" id="bcAccountCloudDelete" type="button" disabled>Elimina backup online</button>
+</section>
 </section>
 <button class="btn" id="bcAccountLogout" type="button">Disconnetti account</button>
 </section>
@@ -122,6 +131,7 @@ var iv=setInterval(function(){
 <script src="js/online-config.js"></script>
 <script src="js/online-client.js"></script>
 <script src="js/account-profile.js"></script>
+<script src="js/account-backup.js"></script>
 <script src="js/account.js"></script>
 <script src="js/online-company.js"></script>
 <script src="js/online-setup.js"></script>
