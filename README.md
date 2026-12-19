@@ -26,6 +26,11 @@ Web App (PWA).
 - [Versione offline indipendente](https://github.com/ghillinimarco-ai/lotr-bc-manager2)
 - [Changelog multiplayer e storico della base offline](CHANGELOG.md)
 
+### Tutorial online — Step 13 approvato
+
+- [Capitolo 8 Battaglia online](docs/tutorial-online.md): 31 fumetti e 21 esercitazioni simulate; 12/12 controlli manuali confermati il 19 dicembre 2026.
+- PWA #19 e APK candidato 1.0.12: 437/437 controlli automatici, nessuna differenza nel codice applicativo. Aggiornamento stabile in preparazione.
+
 ### Release stabile multiplayer v10 (1.0.10)
 
 - [Release Android v10](https://github.com/ghillinimarco-ai/lotr-bc-manager-online/releases/tag/v10), pubblicata il 18 dicembre 2026; [Build APK #10](https://github.com/ghillinimarco-ai/lotr-bc-manager-online/actions/runs/50393661209) e PWA #17 con lo stesso codice applicativo collaudato.

@@ -1,6 +1,6 @@
 # Step 13 — Tutorial capitolo 8: Battaglia online
 
-Stato: candidata compilata, collaudo manuale dell'utente in attesa. La release v10 rimane approvata; il nuovo capitolo è una modifica separata.
+Stato: Step 13 approvato: 12/12 controlli confermati dall'utente il 19 dicembre 2026. La release v10 rimane approvata; aggiornamento stabile in preparazione.
 
 ## Design
 
@@ -10,19 +10,19 @@ Il capitolo è disponibile singolarmente e come ultimo capitolo del tutorial com
 
 - [PWA #19](https://github.com/ghillinimarco-ai/lotr-bc-manager-online/actions/runs/50397837437) pubblicata; [APK #12 (1.0.12)](https://github.com/ghillinimarco-ai/lotr-bc-manager-online/actions/runs/50397904716#artifacts) compilato e firmato, pubblicazione release stabile saltata per il ramo candidato.
 - 59/59 validazioni, 334/334 test regole e 44/44 test online in entrambi i workflow; 0 vulnerabilità npm nell'APK, firma e integrità confermate. Nessuna differenza nei file tra i commit PWA e APK.
-- Collaudo browser della PWA #18: attraversati tutti i 31 passaggi, selezione PV e completamento, ripristino dell'armata originale e progresso 1/8 verificati. La correzione #25 allinea il valore e il nome della compagnia dimostrativa; non modifica il flusso. PWA #19 ripete le suite automatiche; verifica finale reale PWA/APK e navigazione Indietro da parte dell'utente in attesa.
+- Collaudo browser della PWA #18: attraversati tutti i 31 passaggi, selezione PV e completamento, ripristino dell'armata originale e progresso 1/8 verificati. La correzione #25 allinea il valore e il nome della compagnia dimostrativa; non modifica il flusso. PWA #19 ripete le suite automatiche; verifica finale reale PWA/APK e navigazione Indietro confermate dall'utente il 19 dicembre 2026.
 
 ## Checklist manuale (12)
 
-- [ ] Aprire il menu tutorial con e senza un'armata selezionata: compare 08 Battaglia online, totale 8 capitoli, progressi precedenti invariati.
-- [ ] Avviare il capitolo 8 singolarmente anche senza connessione: verificare i fumetti e la compagnia di prova.
-- [ ] Scegliere Battaglia online; controllare che la spiegazione inviti, scansione QR e compagnia selezionata sia chiara; non deve aprirsi la fotocamera.
-- [ ] Simulare ingresso ospite, creazione, invito e connessione avversaria senza copiare un link reale né creare una stanza Firebase.
-- [ ] Preparare la partita, scegliere vantaggio e lanciare i dadi di scenario; verificare la doppia conferma e l'avvio.
-- [ ] Provare turno successivo, 1 PV e dadi condivisi; verificare le animazioni dimostrative e il risultato.
-- [ ] Provare la modifica di Might nella scheda privata; nessun dato della compagnia reale deve cambiare.
-- [ ] Simulare disconnessione, uscita e rientro; verificare il flusso di recupero.
-- [ ] Selezionare MVP, mettere in pausa, confermare e registrare il risultato; attendere l'avversario e ritorno alla preparazione online simulata.
-- [ ] Provare Indietro, Mostra/Nascondi ed Esci durante le azioni; altri controlli devono rimanere bloccati, la compagnia reale invariata.
-- [ ] Completare il capitolo: appare Completato; ripeterlo e verificare che parta da zero. Nel tutorial completo, dopo il capitolo 7 si apre l'8 e il messaggio finale indica otto capitoli.
-- [ ] Provare PWA e APK su smartphone/tablet: fumetti leggibili, pulsanti raggiungibili, battaglia reale offline e online ancora funzionanti dopo l'uscita.
+- [x] Aprire il menu tutorial con e senza un'armata selezionata: compare 08 Battaglia online, totale 8 capitoli, progressi precedenti invariati.
+- [x] Avviare il capitolo 8 singolarmente anche senza connessione: verificare i fumetti e la compagnia di prova.
+- [x] Scegliere Battaglia online; controllare che la spiegazione inviti, scansione QR e compagnia selezionata sia chiara; non deve aprirsi la fotocamera.
+- [x] Simulare ingresso ospite, creazione, invito e connessione avversaria senza copiare un link reale né creare una stanza Firebase.
+- [x] Preparare la partita, scegliere vantaggio e lanciare i dadi di scenario; verificare la doppia conferma e l'avvio.
+- [x] Provare turno successivo, 1 PV e dadi condivisi; verificare le animazioni dimostrative e il risultato.
+- [x] Provare la modifica di Might nella scheda privata; nessun dato della compagnia reale deve cambiare.
+- [x] Simulare disconnessione, uscita e rientro; verificare il flusso di recupero.
+- [x] Selezionare MVP, mettere in pausa, confermare e registrare il risultato; attendere l'avversario e ritorno alla preparazione online simulata.
+- [x] Provare Indietro, Mostra/Nascondi ed Esci durante le azioni; altri controlli devono rimanere bloccati, la compagnia reale invariata.
+- [x] Completare il capitolo: appare Completato; ripeterlo e verificare che parta da zero. Nel tutorial completo, dopo il capitolo 7 si apre l'8 e il messaggio finale indica otto capitoli.
+- [x] Provare PWA e APK su smartphone/tablet: fumetti leggibili, pulsanti raggiungibili, battaglia reale offline e online ancora funzionanti dopo l'uscita.

@@ -17,7 +17,7 @@ il numero di esecuzione del workflow Build APK.
 
 ## [Unreleased]
 
-- Tutorial capitolo 8 — Battaglia online: 31 fumetti e 21 esercitazioni simulate, inviti QR/link, preparazione, scenario, turni, PV, dadi, schede, recupero, MVP, doppia conferma, salvataggio e ritorno alla preparazione. Il tutorial completo ora termina dopo otto capitoli. Nessuna richiesta a Firebase o alla fotocamera e nessuna modifica alle compagnie reali. Collaudo manuale in attesa.
+- Tutorial capitolo 8 — Battaglia online: 31 fumetti e 21 esercitazioni simulate, inviti QR/link, preparazione, scenario, turni, PV, dadi, schede, recupero, MVP, doppia conferma, salvataggio e ritorno alla preparazione. Il tutorial completo ora termina dopo otto capitoli. Nessuna richiesta a Firebase o alla fotocamera e nessuna modifica alle compagnie reali. Step 13: 12/12 controlli manuali confermati il 19 dicembre 2026; 437/437 controlli automatici superati. Aggiornamento stabile in preparazione.
 
 ---
 
