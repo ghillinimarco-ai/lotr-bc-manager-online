@@ -114,6 +114,12 @@ var iv=setInterval(function(){
 <button class="btn pri" id="bcAccountCloudWrite" type="button">Salva armate nel cloud</button>
 <button class="btn" id="bcAccountCloudRestore" type="button" disabled>Ripristina come nuove armate</button>
 <button class="btn" id="bcAccountCloudDelete" type="button" disabled>Elimina backup online</button>
+<h3>Sincronizzazione automatica</h3>
+<p class="bc-account-hint">Facoltativa su questo dispositivo. Aggiorna il backup delle armate selezionate quando giochi; se il cloud cambia su un altro dispositivo, sospende gli invii fino alla tua scelta. Non scarica né sovrascrive automaticamente armate locali.</p>
+<p id="bcAccountSyncStatus" role="status" aria-live="polite">Disattivata.</p>
+<button class="btn" id="bcAccountSyncEnable" type="button">Attiva sincronizzazione</button>
+<button class="btn" id="bcAccountSyncNow" type="button" disabled>Verifica sincronizzazione</button>
+<button class="btn" id="bcAccountSyncDisable" type="button" disabled>Disattiva sincronizzazione</button>
 </section>
 </section>
 <button class="btn" id="bcAccountLogout" type="button">Disconnetti account</button>
@@ -132,6 +138,7 @@ var iv=setInterval(function(){
 <script src="js/online-client.js"></script>
 <script src="js/account-profile.js"></script>
 <script src="js/account-backup.js"></script>
+<script src="js/account-sync.js"></script>
 <script src="js/account.js"></script>
 <script src="js/online-company.js"></script>
 <script src="js/online-setup.js"></script>
