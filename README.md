@@ -29,7 +29,7 @@ Web App (PWA).
 ### Release stabile multiplayer v13 (1.0.13)
 
 - [Capitolo 8 Battaglia online](docs/tutorial-online.md): 31 fumetti e 21 esercitazioni simulate; 12/12 controlli manuali confermati il 19 dicembre 2026.
-- PWA #19 e APK candidato 1.0.12: 437/437 controlli automatici, nessuna differenza nel codice applicativo. [Release Android v13](https://github.com/ghillinimarco-ai/lotr-bc-manager-online/releases/tag/v13) e [Build APK #13](https://github.com/ghillinimarco-ai/lotr-bc-manager-online/actions/runs/50501782143), pubblicati il 19 dicembre 2026. APK ufficiale e SHA-256 disponibili; PWA #19 invariata (stesso codice applicativo). 437/437 controlli automatici della build stabile superati; breve verifica in produzione ancora da confermare.
+- PWA #19 e APK candidato 1.0.12: 437/437 controlli automatici, nessuna differenza nel codice applicativo. [Release Android v13](https://github.com/ghillinimarco-ai/lotr-bc-manager-online/releases/tag/v13) e [Build APK #13](https://github.com/ghillinimarco-ai/lotr-bc-manager-online/actions/runs/50501782143), pubblicati il 19 dicembre 2026. APK ufficiale e SHA-256 disponibili; PWA #19 invariata (stesso codice applicativo). 437/437 controlli automatici della build stabile superati; Step 14: 4/4 controlli in produzione confermati dall'utente il 19 dicembre 2026. Release definitivamente approvata: 437/437 controlli automatici e 16/16 controlli manuali (453/453 complessivi).
 
 ### Release precedente multiplayer v10 (1.0.10)
 

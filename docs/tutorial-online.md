@@ -1,6 +1,6 @@
 # Step 13 — Tutorial capitolo 8: Battaglia online
 
-Stato: Step 13 approvato: 12/12 controlli confermati dall'utente il 19 dicembre 2026. Release stabile multiplayer v13 pubblicata; breve verifica in produzione da confermare.
+Stato: Step 13 approvato: 12/12 controlli confermati dall'utente il 19 dicembre 2026. Step 14 approvato: 4/4 controlli in produzione confermati dall'utente il 19 dicembre 2026. Release stabile multiplayer v13 definitivamente approvata.
 
 ## Design
 
@@ -33,9 +33,13 @@ Il capitolo è disponibile singolarmente e come ultimo capitolo del tutorial com
 - [Release Android v13 (1.0.13)](https://github.com/ghillinimarco-ai/lotr-bc-manager-online/releases/tag/v13) · [Build APK #13](https://github.com/ghillinimarco-ai/lotr-bc-manager-online/actions/runs/50501782143): 437/437 controlli automatici, APK firmato e checksum SHA-256 pubblicati.
 - [PWA #19](https://github.com/ghillinimarco-ai/lotr-bc-manager-online/actions/runs/50397837437) già pubblicata, con lo stesso codice applicativo della release; nessun nuovo deploy richiesto. Solo documentazione modificata dopo la candidata approvata.
 
-### Verifica finale in produzione (4)
+### Step 14 — Verifica finale in produzione (4/4)
 
-- [ ] Installare APK 1.0.13 sopra la versione precedente senza disinstallarla; verificare versione e conservazione delle armate.
-- [ ] Aprire il capitolo 8 nell'APK, completarlo e verificare la conservazione del progresso e dei dati reali.
-- [ ] Aprire il capitolo 8 nella PWA e verificare la conservazione dei dati reali.
-- [ ] Dopo il tutorial, verificare rapidamente che la battaglia offline e quella online reale siano ancora accessibili e funzionanti.
+Tutti e quattro i controlli confermati dall'utente il 19 dicembre 2026.
+
+- [x] Installare APK 1.0.13 sopra la versione precedente senza disinstallarla; verificare versione e conservazione delle armate.
+- [x] Aprire il capitolo 8 nell'APK, completarlo e verificare la conservazione del progresso e dei dati reali.
+- [x] Aprire il capitolo 8 nella PWA e verificare la conservazione dei dati reali.
+- [x] Dopo il tutorial, verificare rapidamente che la battaglia offline e quella online reale siano ancora accessibili e funzionanti.
+
+**Esito finale:** 437/437 controlli automatici, 12/12 controlli Step 13 e 4/4 controlli Step 14; 453/453 verifiche complessive. Nessuna modifica applicativa, nessuna nuova compilazione o pubblicazione necessaria.
