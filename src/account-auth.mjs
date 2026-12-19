@@ -1,0 +1,44 @@
+import { getApps, initializeApp } from 'firebase/app';
+import { getAuth, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword, sendPasswordResetEmail, sendEmailVerification, signOut, reload } from 'firebase/auth';
+
+// Keep the personal identity completely separate from the existing anonymous
+// multiplayer identity. Never link, delete or sign out the room user here.
+export const ACCOUNT_APP_NAME = 'bc-manager-personal-account';
+export function createAccountAuth(config, api = {getApps, initializeApp, getAuth, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword, sendPasswordResetEmail, sendEmailVerification, signOut, reload}) {
+    const app = api.getApps().find(item => item.name === ACCOUNT_APP_NAME) || api.initializeApp(config, ACCOUNT_APP_NAME);
+    const auth = api.getAuth(app);
+    auth.languageCode = 'it';
+    const view = user => user && !user.isAnonymous ? {email: user.email || '', verified: !!user.emailVerified} : null;
+    const requireUser = () => {
+        if (!auth.currentUser || auth.currentUser.isAnonymous) throw Object.assign(new Error('Account non disponibile'), {code:'auth/no-current-user'});
+        return auth.currentUser;
+    };
+    let pending = null;
+    function run(action) {
+        if (pending) return Promise.reject(Object.assign(new Error('Operazione in corso'), {code:'auth/busy'}));
+        pending = Promise.resolve().then(() => auth.authStateReady()).then(action).finally(() => {pending = null;});
+        return pending;
+    }
+    return Object.freeze({
+        async ready(){ await auth.authStateReady(); return view(auth.currentUser); },
+        subscribe(listener){ return api.onAuthStateChanged(auth, user => listener(view(user))); },
+        register(email,password){ return run(async () => {
+            if(auth.currentUser) throw Object.assign(new Error('Account già connesso'),{code:'auth/already-signed-in'});
+            const {user} = await api.createUserWithEmailAndPassword(auth,email,password);
+            let verificationSent = false;
+            try { await api.sendEmailVerification(user); verificationSent = true; } catch (_) { /* Account exists; offer resend. */ }
+            return {user:view(user), verificationSent};
+        }); },
+        login(email,password){ return run(async () => {
+            if(auth.currentUser) throw Object.assign(new Error('Account già connesso'),{code:'auth/already-signed-in'});
+            return view((await api.signInWithEmailAndPassword(auth,email,password)).user);
+        }); },
+        reset(email){ return run(async () => {
+            try { await api.sendPasswordResetEmail(auth,email); }
+            catch(error){ if(error.code !== 'auth/user-not-found') throw error; }
+        }); },
+        verify(){ return run(() => api.sendEmailVerification(requireUser())); },
+        refresh(){ return run(async () => { const user=requireUser(); await api.reload(user); return view(auth.currentUser); }); },
+        logout(){ return run(() => api.signOut(auth)); }
+    });
+}
