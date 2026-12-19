@@ -17,7 +17,15 @@ il numero di esecuzione del workflow Build APK.
 
 ## [Unreleased]
 
-- Tutorial capitolo 8 — Battaglia online: 31 fumetti e 21 esercitazioni simulate, inviti QR/link, preparazione, scenario, turni, PV, dadi, schede, recupero, MVP, doppia conferma, salvataggio e ritorno alla preparazione. Il tutorial completo ora termina dopo otto capitoli. Nessuna richiesta a Firebase o alla fotocamera e nessuna modifica alle compagnie reali. Step 13: 12/12 controlli manuali confermati il 19 dicembre 2026; 437/437 controlli automatici superati. Aggiornamento stabile in preparazione.
+Nessuna modifica in attesa di pubblicazione.
+
+---
+
+## [Online v13 - 1.0.13] - 2026-12-19
+
+[Release Android v13](https://github.com/ghillinimarco-ai/lotr-bc-manager-online/releases/tag/v13) · [Build APK #13](https://github.com/ghillinimarco-ai/lotr-bc-manager-online/actions/runs/50501782143) · [PWA #19](https://github.com/ghillinimarco-ai/lotr-bc-manager-online/actions/runs/50397837437).
+
+- Tutorial capitolo 8 — Battaglia online: 31 fumetti e 21 esercitazioni simulate, inviti QR/link, preparazione, scenario, turni, PV, dadi, schede, recupero, MVP, doppia conferma, salvataggio e ritorno alla preparazione. Il tutorial completo ora termina dopo otto capitoli. Nessuna richiesta a Firebase o alla fotocamera e nessuna modifica alle compagnie reali. Step 13: 12/12 controlli manuali confermati il 19 dicembre 2026; 437/437 controlli automatici superati. Release stabile pubblicata dal ramo main; 437/437 controlli automatici confermati anche nella build ufficiale, nessuna modifica applicativa rispetto alla candidata approvata. Breve verifica in produzione da confermare.
 
 ---
 
