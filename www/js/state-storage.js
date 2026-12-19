@@ -219,6 +219,7 @@ const save=()=>{
         save.lastError='';
         // Online shares only the selected company's confirmed summary, after local persistence.
         try{window.BCLobby?.syncCompany?.()}catch(_){}
+        try{window.BCAccountSyncNotify?.()}catch(_){}
 
         return true;
 

@@ -29,3 +29,5 @@ Stessa istanza Realtime Database del multiplayer, nuovo nodo /accountBackups/$ui
 
 ## Stato
 Controlli unitari locali passati relativi al backup; le verifiche di emulatore e build complete devono essere confermate tramite GitHub Actions. La PWA ufficiale resta Step 16 e le regole Firebase di produzione non sono modificate.
+
+**Approvazione:** 19 dicembre 2026, 12/12 APK e 10/10 PWA #25. Step 17 definitivamente approvato (508 verifiche su 508). Regole Firebase di produzione pubblicate e verificate.

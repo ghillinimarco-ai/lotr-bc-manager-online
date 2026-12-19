@@ -896,3 +896,80 @@ test('Cloud UI is cached, requires saved selection, explicit confirmation and us
     assert.ok(html.includes('js/account-backup.js')&&sw.includes('js/account-backup.js'));assert.match(ui,/JSON.stringify\(saved.ids\)!==JSON.stringify\(selection\)/);
     assert.match(ui,/root.confirm\(/);assert.match(storage,/importText\(window.BCAccountBackup.portable\(payload\)\)/);assert.match(storage,/DB.list=oldList;DB.cur=oldCur;S=oldS/);
 });
+
+// Step 18: opt-in automatic upload, acknowledged baseline and explicit conflicts.
+const accountSync=require('../www/js/account-sync.js');
+const syncBasePayload=cloudBackup.prepare(cloudArchive,['one']);
+const syncChangedPayload=cloudBackup.prepare({list:[{...cloudArchive.list[0],name:'Modificata'}]},['one']);
+const syncOtherPayload=cloudBackup.prepare({list:[{...cloudArchive.list[0],name:'Altra versione'}]},['one']);
+const syncRemote=(payload=syncBasePayload,revision=1)=>({payload,revision,updatedAt:123,armies:payload?cloudBackup.decode(payload).armies:[]});
+function syncMemory(){const values=new Map();return {getItem:k=>values.has(k)?values.get(k):null,setItem:(k,v)=>values.set(k,v),removeItem:k=>values.delete(k),values};}
+test('Sync opt-in requires matching acknowledged cloud and saves no army content',async()=>{
+    await assert.rejects(accountSync.baseline(['one'],syncRemote('',0),syncBasePayload));
+    const state=await accountSync.baseline(['one'],syncRemote(),syncBasePayload);
+    const memory=syncMemory(),store=accountSync.createStore(memory);
+    assert.equal(store.activeUid(),null);store.enable('alice',state);assert.equal(store.activeUid(),'alice');assert.deepEqual(store.read('alice'),state);assert.equal(store.read('bob'),null);
+    assert.doesNotMatch(JSON.stringify([...memory.values]),/Hero|Sword|Prima|notes/);
+    store.disable('alice');assert.equal(store.activeUid(),null);assert.equal(store.read('alice'),null);
+});
+test('Sync metadata is strictly isolated per account and rejects corrupt baseline',async()=>{
+    const store=accountSync.createStore(syncMemory()),state=await accountSync.baseline(['one'],syncRemote(),syncBasePayload);
+    store.enable('alice',state);store.enable('bob',state);store.disable('alice');assert.equal(store.activeUid(),'bob');assert.deepEqual(store.read('bob'),state);
+    assert.throws(()=>store.enable('bob',{...state,hash:'invalid'}));assert.throws(()=>store.read('../alice'));
+});
+test('Sync uploads local changes only when cloud revision and fingerprint match',async()=>{
+    const state=await accountSync.baseline(['one'],syncRemote(),syncBasePayload);
+    assert.equal((await accountSync.plan(state,['one'],syncChangedPayload,syncRemote())).kind,'upload');
+    assert.equal((await accountSync.plan(state,['one'],syncBasePayload,syncRemote())).kind,'current');
+    assert.equal((await accountSync.plan(state,['one'],syncChangedPayload,syncRemote(syncOtherPayload,1))).kind,'conflict');
+});
+test('Sync treats remote updates or deletion as conflicts and never resurrects backup',async()=>{
+    const state=await accountSync.baseline(['one'],syncRemote(),syncBasePayload);
+    for(const remote of [syncRemote(syncOtherPayload,2),syncRemote('',2),syncRemote('',0)]){
+        assert.equal((await accountSync.plan(state,['one'],syncChangedPayload,remote)).kind,'conflict');
+        assert.equal((await accountSync.plan(state,['one'],syncBasePayload,remote)).kind,'conflict');
+    }
+    const match=await accountSync.plan(state,['one'],syncChangedPayload,syncRemote(syncChangedPayload,2));assert.equal(match.kind,'current');assert.equal(match.revision,2);
+});
+test('Sync pauses changed selection and persisted conflict without network request',async()=>{
+    const state=await accountSync.baseline(['one'],syncRemote(),syncBasePayload),auth={backupRead:async()=>{throw Error('unexpected network')}};
+    assert.equal((await accountSync.tick({uid:'alice',state,ids:['two'],payload:syncChangedPayload,auth,stillCurrent:()=>true})).kind,'selection');
+    assert.equal((await accountSync.tick({uid:'alice',state:{...state,state:'conflict'},ids:['one'],payload:syncChangedPayload,auth,stillCurrent:()=>true})).kind,'conflict');
+});
+test('Sync tick uploads once and advances only on exact server confirmation',async()=>{
+    const state=await accountSync.baseline(['one'],syncRemote(),syncBasePayload),calls=[];
+    const auth={backupRead:async uid=>{calls.push(['read',uid]);return syncRemote()},backupWrite:async(uid,payload,rev)=>{calls.push(['write',uid,payload,rev]);return syncRemote(payload,rev+1)}};
+    const result=await accountSync.tick({uid:'alice',state,ids:['one'],payload:syncChangedPayload,auth,stillCurrent:()=>true});
+    assert.equal(result.kind,'synced');assert.equal(result.revision,2);assert.equal(result.hash,await accountSync.hash(syncChangedPayload));assert.equal(calls.length,2);assert.deepEqual(calls[1],['write','alice',syncChangedPayload,1]);
+});
+test('Sync tick refuses overwrite after remote change and stale server revision',async()=>{
+    const state=await accountSync.baseline(['one'],syncRemote(),syncBasePayload);let writes=0;
+    const run=auth=>accountSync.tick({uid:'alice',state,ids:['one'],payload:syncChangedPayload,auth,stillCurrent:()=>true});
+    const result=await run({backupRead:async()=>syncRemote(syncOtherPayload,2),backupWrite:async()=>{writes++;}});assert.equal(result.kind,'conflict');assert.equal(writes,0);
+    const race=await run({backupRead:async()=>syncRemote(),backupWrite:async()=>{writes++;throw {code:'backup/denied'};}});assert.equal(race.kind,'conflict');assert.equal(writes,1);
+});
+test('Sync timeout or unconfirmed write never advances local baseline',async()=>{
+    const state=await accountSync.baseline(['one'],syncRemote(),syncBasePayload);let writes=0;
+    const run=auth=>accountSync.tick({uid:'alice',state,ids:['one'],payload:syncChangedPayload,auth,stillCurrent:()=>true});
+    assert.equal((await run({backupRead:async()=>syncRemote(),backupWrite:async()=>{writes++;throw Error('timeout')}})).kind,'uncertain');
+    assert.equal((await run({backupRead:async()=>syncRemote(),backupWrite:async()=>{writes++;return syncRemote(syncOtherPayload,2)}})).kind,'uncertain');assert.equal(writes,2);
+    assert.equal(state.revision,1);
+});
+test('Sync rechecks identity, selection, visibility and payload before writing',async()=>{
+    const state=await accountSync.baseline(['one'],syncRemote(),syncBasePayload);let current=true,writes=0;
+    const result=await accountSync.tick({uid:'alice',state,ids:['one'],payload:syncChangedPayload,auth:{backupRead:async()=>{current=false;return syncRemote()},backupWrite:async()=>{writes++;}},stillCurrent:()=>current});
+    assert.equal(result.kind,'deferred');assert.equal(writes,0);
+});
+test('Sync compares with durable archive in both storage formats and ignores photos',()=>{
+    const m=syncMemory();m.setItem('lotr_bc_online_v2',JSON.stringify(cloudArchive));const compact=structuredClone(cloudArchive);compact.list[0].data.h[0].img='img:compact-private';m.setItem('lotr_bc_online_v3',JSON.stringify(compact));
+    assert.equal(accountSync.persistedPayload(['one'],false,cloudBackup.prepare,m),syncBasePayload);
+    assert.equal(accountSync.persistedPayload(['one'],true,cloudBackup.prepare,m),syncBasePayload);
+    assert.throws(()=>accountSync.persistedPayload(['one'],false,cloudBackup.prepare,syncMemory()));
+});
+test('Sync UI is optional, cached and wakes after durable saves and network recovery; manual restore and deletion stop sync',()=>{
+    const html=fs.readFileSync('www/index.html','utf8'),sw=fs.readFileSync('www/sw.js','utf8'),ui=fs.readFileSync('www/js/account.js','utf8'),storage=fs.readFileSync('www/js/state-storage.js','utf8');
+    assert.ok(html.includes('js/account-sync.js')&&sw.includes('js/account-sync.js'));assert.match(ui,/syncStore\(\).activeUid\(\)/);
+    assert.match(ui,/MIN_SYNC_INTERVAL=60000, SYNC_POLL=300000/);assert.match(ui,/addEventListener\('online'/);assert.match(ui,/persistedPayload/);
+    assert.match(ui,/stopSync\(uid\);const count=restoreCloudBackup/);assert.match(ui,/stopSync\(uid\);clearCloud\(\);const result=await auth.backupWrite\(uid,''/);
+    assert.match(storage,/BCAccountSyncNotify\?\.\(\)/);
+});
