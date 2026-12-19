@@ -1,14 +1,19 @@
 import { getApps, initializeApp } from 'firebase/app';
-import { getAuth, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword, sendPasswordResetEmail, sendEmailVerification, signOut, reload } from 'firebase/auth';
+import { getAuth, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword, sendPasswordResetEmail, sendEmailVerification, signOut, reload, updateProfile } from 'firebase/auth';
 
 // Keep the personal identity completely separate from the existing anonymous
 // multiplayer identity. Never link, delete or sign out the room user here.
 export const ACCOUNT_APP_NAME = 'bc-manager-personal-account';
-export function createAccountAuth(config, api = {getApps, initializeApp, getAuth, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword, sendPasswordResetEmail, sendEmailVerification, signOut, reload}) {
+export function normalizeProfileName(value){
+    const name=typeof value==='string'?value.trim():'';
+    if(name.length<2||name.length>40||/[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/.test(name))throw Object.assign(new Error('Nome profilo non valido'),{code:'auth/invalid-display-name'});
+    return name;
+}
+export function createAccountAuth(config, api = {getApps, initializeApp, getAuth, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword, sendPasswordResetEmail, sendEmailVerification, signOut, reload, updateProfile}) {
     const app = api.getApps().find(item => item.name === ACCOUNT_APP_NAME) || api.initializeApp(config, ACCOUNT_APP_NAME);
     const auth = api.getAuth(app);
     auth.languageCode = 'it';
-    const view = user => user && !user.isAnonymous ? {email: user.email || '', verified: !!user.emailVerified} : null;
+    const view = user => user && !user.isAnonymous ? {uid:user.uid, email: user.email || '', verified: !!user.emailVerified, displayName:user.displayName||''} : null;
     const requireUser = () => {
         if (!auth.currentUser || auth.currentUser.isAnonymous) throw Object.assign(new Error('Account non disponibile'), {code:'auth/no-current-user'});
         return auth.currentUser;
@@ -39,6 +44,14 @@ export function createAccountAuth(config, api = {getApps, initializeApp, getAuth
         }); },
         verify(){ return run(() => api.sendEmailVerification(requireUser())); },
         refresh(){ return run(async () => { const user=requireUser(); await api.reload(user); return view(auth.currentUser); }); },
+        profileName(value,expectedUid){ return run(async () => {
+            const user=requireUser();
+            if(user.uid!==expectedUid||!user.emailVerified)throw Object.assign(new Error('Identità non verificata'),{code:'auth/profile-unavailable'});
+            const displayName=normalizeProfileName(value);
+            await api.updateProfile(user,{displayName});
+            if(auth.currentUser?.uid!==expectedUid)throw Object.assign(new Error('Identità modificata'),{code:'auth/profile-unavailable'});
+            return view(auth.currentUser);
+        }); },
         logout(){ return run(() => api.signOut(auth)); }
     });
 }

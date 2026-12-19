@@ -726,10 +726,10 @@ async function accountFixture(){
         getApps:()=>apps,initializeApp:(config,name)=>{const a={name};apps.push(a);return a;},
         getAuth:a=>{assert.equal(a.name,ACCOUNT_APP_NAME);return auth;},
         onAuthStateChanged:(a,fn)=>{fn(a.currentUser);return ()=>{};},
-        createUserWithEmailAndPassword:async(a,email)=>{calls.push('register');return {user:a.currentUser={email,emailVerified:false}};},
-        signInWithEmailAndPassword:async(a,email)=>{calls.push('login');return {user:a.currentUser={email,emailVerified:true}};},
+        createUserWithEmailAndPassword:async(a,email)=>{calls.push('register');return {user:a.currentUser={uid:'personal',email,emailVerified:false}};},
+        signInWithEmailAndPassword:async(a,email)=>{calls.push('login');return {user:a.currentUser={uid:'personal',email,emailVerified:true}};},
         sendEmailVerification:async()=>{calls.push('verify');},sendPasswordResetEmail:async()=>{calls.push('reset');},
-        signOut:async a=>{calls.push('logout');a.currentUser=null;},reload:async u=>{calls.push('reload');u.emailVerified=true;}
+        signOut:async a=>{calls.push('logout');a.currentUser=null;},reload:async u=>{calls.push('reload');u.emailVerified=true;},updateProfile:async(u,patch)=>{calls.push('profile');Object.assign(u,patch);}
     };
     return {account:createAccountAuth(config,adapter),auth,adapter,roomAuth,calls,apps,createAccountAuth,ACCOUNT_APP_NAME};
 }
@@ -739,7 +739,7 @@ test('Account app is separate from the room and reuses its own Firebase app',asy
 });
 test('Registration sends verification and never changes multiplayer identity',async()=>{
     const f=await accountFixture();const v=await f.account.register('example@example.test','test-password');
-    assert.deepEqual(v,{user:{email:'example@example.test',verified:false},verificationSent:true});assert.deepEqual(f.calls,['register','verify']);assert.equal(f.roomAuth.currentUser.isAnonymous,true);
+    assert.deepEqual(v,{user:{uid:'personal',email:'example@example.test',verified:false,displayName:''},verificationSent:true});assert.deepEqual(f.calls,['register','verify']);assert.equal(f.roomAuth.currentUser.isAnonymous,true);
 });
 test('Verification delivery failure leaves a usable account and allows resend',async()=>{
     const f=await accountFixture();f.adapter.sendEmailVerification=async()=>{throw Error('offline');};
@@ -771,4 +771,56 @@ test('Account UI is optional, cached for PWA, and does not invoke local army sto
     assert.match(html,/id="bcAccountOpen"/);assert.match(html,/id="bcAccountDialog"/);assert.match(html,/type="password"/);
     for(const file of ['js/account.js','css/account.css']){assert.ok(html.includes(file));assert.ok(sw.includes(file));}
     assert.doesNotMatch(ui,/localStorage|indexedDB|sessionStorage|signInAnonymously/);assert.match(ui,/if\(root\.__tutOpen\|\|dialog\.open\)return/);
+});
+
+// Step 16: authenticated nickname and a local-only, per-UID import plan.
+const personalProfile=require('../www/js/account-profile.js');
+const profileArchive={list:[{id:'one',name:'Prima armata',data:{bc:'mordor',h:[],t:[],img:'PRIVATE_IMAGE',notes:'PRIVATE_NOTE'}},{id:'two',name:'Seconda armata',data:{bc:'gondor',h:[],t:[]}},{id:'empty',name:'Vuota',data:{bc:'',h:[],t:[]}},{id:'draft',name:'Bozza',data:{bc:'gondor',customCompanyDraft:true,h:[],t:[]}}]};
+function memoryStore(){const values=new Map();return {values,getItem:k=>values.has(k)?values.get(k):null,setItem:(k,v)=>values.set(k,v)};}
+test('Profile nickname is validated and persisted only through the verified personal Auth user',async()=>{
+    const f=await accountFixture();await f.account.login('example@example.test','test-password');
+    const result=await f.account.profileName('  Marco  ','personal');assert.equal(result.displayName,'Marco');assert.equal((await f.account.ready()).displayName,'Marco');assert.equal(f.roomAuth.currentUser.uid,'room');assert.deepEqual(f.calls,['login','profile']);
+    await assert.rejects(f.account.profileName('X','personal'),{code:'auth/invalid-display-name'});await assert.rejects(f.account.profileName('a'.repeat(41),'personal'),{code:'auth/invalid-display-name'});await assert.rejects(f.account.profileName('ab\ncd','personal'),{code:'auth/invalid-display-name'});
+});
+test('Profile changes reject unverified, signed-out or mismatched identities',async()=>{
+    const f=await accountFixture();await assert.rejects(f.account.profileName('Player','personal'),{code:'auth/no-current-user'});
+    await f.account.register('example@example.test','test-password');await assert.rejects(f.account.profileName('Player','personal'),{code:'auth/profile-unavailable'});
+    await f.account.refresh();await assert.rejects(f.account.profileName('Player','other'),{code:'auth/profile-unavailable'});assert.ok(!f.calls.includes('profile'));
+});
+test('Failed nickname update does not report a saved new nickname',async()=>{
+    const f=await accountFixture();await f.account.login('example@example.test','test-password');f.adapter.updateProfile=async()=>{throw {code:'auth/network-request-failed'};};
+    await assert.rejects(f.account.profileName('Player','personal'),{code:'auth/network-request-failed'});assert.equal((await f.account.ready()).displayName,'');
+});
+test('Local army projection excludes personal details and does not mutate archive',()=>{
+    const before=JSON.stringify(profileArchive);const list=personalProfile.listArmies(profileArchive);
+    assert.deepEqual(list.map(a=>[a.id,a.eligible]),[['one',true],['two',true],['empty',false],['draft',false]]);
+    assert.ok(!JSON.stringify(list).includes('PRIVATE'));assert.equal(JSON.stringify(profileArchive),before);
+    assert.deepEqual(personalProfile.listArmies(null),[]);assert.equal(personalProfile.listArmies({list:[profileArchive.list[0],profileArchive.list[0]]}).length,1);
+});
+test('Local selection stores only unique eligible IDs, without copying army data',()=>{
+    const storage=memoryStore(), store=personalProfile.createStore(storage), armies=personalProfile.listArmies(profileArchive);
+    assert.deepEqual(store.read('uidA',armies),{ids:[],missing:0});assert.deepEqual(store.save('uidA',['one','one','two'],armies),['one','two']);
+    assert.deepEqual([...storage.values.values()],['["one","two"]']);assert.deepEqual(store.read('uidA',armies),{ids:['one','two'],missing:0});
+    assert.deepEqual(personalProfile.reconcile(['one','empty','draft','missing'],armies),['one']);assert.throws(()=>store.save('uidA',['draft'],armies));assert.throws(()=>store.save('uidA',['missing'],armies));
+});
+test('Local import plans remain separate between personal accounts',()=>{
+    const store=personalProfile.createStore(memoryStore()), armies=personalProfile.listArmies(profileArchive);
+    store.save('uidA',['one'],armies);assert.deepEqual(store.read('uidB',armies),{ids:[],missing:0});store.save('uidB',['two'],armies);assert.deepEqual(store.read('uidA',armies).ids,['one']);
+    store.save('uidB',[],armies);assert.deepEqual(store.read('uidB',armies).ids,[]);assert.deepEqual(store.read('uidA',armies).ids,['one']);assert.throws(()=>store.read('',armies));
+});
+test('Deleted or unconfirmed armies are reported without resaving or overwriting local archive',()=>{
+    const storage=memoryStore(),store=personalProfile.createStore(storage), armies=personalProfile.listArmies(profileArchive);
+    store.save('uidA',['one','two'],armies);assert.deepEqual(store.read('uidA',armies.filter(a=>a.id!=='two')),{ids:['one'],missing:1});
+    assert.deepEqual([...storage.values.values()],['["one","two"]']);assert.throws(()=>store.save('uidA',['two'],[]));
+});
+test('Corrupt selection and blocked or silent storage failures are not treated as successful saves',()=>{
+    const s=memoryStore(),store=personalProfile.createStore(s),armies=personalProfile.listArmies(profileArchive);
+    store.save('uidA',['one'],armies);const k=[...s.values.keys()][0];s.values.set(k,'broken');assert.throws(()=>store.read('uidA',armies));assert.equal(s.values.get(k),'broken');
+    assert.throws(()=>personalProfile.createStore({getItem:()=>null,setItem:()=>{throw Error('quota');}}).save('uidA',['one'],armies));
+    assert.throws(()=>personalProfile.createStore({getItem:()=>null,setItem:()=>{}}).save('uidA',['one'],armies));
+});
+test('Profile and selection UI are in PWA shell, use textContent and guard tutorial/sandbox',()=>{
+    const html=fs.readFileSync('www/index.html','utf8'),sw=fs.readFileSync('www/sw.js','utf8'),ui=fs.readFileSync('www/js/account.js','utf8');
+    assert.ok(html.includes('js/account-profile.js')&&sw.includes('js/account-profile.js'));assert.ok(html.includes('bcAccountSelectionSave'));
+    assert.match(ui,/BCTutorialSandbox\?\.active/);assert.match(ui,/name\.textContent=a\.name/);assert.match(ui,/current\?\.uid!==expected/);assert.doesNotMatch(ui,/DB\s*=(?!=)|DB\.list\s*=(?!=)|save\(\)|innerHTML/);
 });

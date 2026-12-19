@@ -10,3 +10,13 @@
 #bcAccountDialog .btn{width:100%;min-height:44px;white-space:normal}
 #bcAccountStatus{color:#f2d89c;min-height:1.4em}
 #bcAccountAddress{font-weight:bold}
+
+#bcAccountProfilePanel{display:grid;gap:8px;border-top:1px solid #977b50;padding-top:10px}
+#bcAccountProfilePanel h3{margin:6px 0 0;color:#e8d1a0;font-size:1.04rem}
+#bcAccountProfilePanel .bc-account-hint{font-size:.87rem;color:#d4cbd0;margin:3px 0}
+#bcAccountArmyList{display:grid;gap:6px}
+#bcAccountDialog .bc-account-army{display:flex;align-items:center;gap:10px;min-height:44px;background:#111b23;border:1px solid #77626a;border-radius:8px;padding:8px 10px;overflow-wrap:anywhere}
+#bcAccountDialog .bc-account-army input{width:20px;min-height:20px;height:20px;flex:0 0 20px;accent-color:#e8d1a0}
+#bcAccountDialog .bc-account-army span{min-width:0;flex:1}
+.bc-account-selection-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+#bcAccountSelectionStatus{color:#f2d89c;font-size:.88rem}
