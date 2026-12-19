@@ -13,6 +13,8 @@
         'auth/network-request-failed':'Connessione Internet non disponibile. Riprova.',
         'auth/operation-not-allowed':'Accesso con email e password non ancora attivato.',
         'auth/busy':'Operazione già in corso.',
+        'auth/invalid-display-name':'Inserisci un nome da 2 a 40 caratteri, senza caratteri di controllo.',
+        'auth/profile-unavailable':'Verifica l’email e controlla di essere connesso all’account corretto.',
         'auth/already-signed-in':'Account già connesso. Disconnettiti prima di accedere con un altro account.'
     };
     const message = error => messages[error?.code] || 'Operazione non riuscita. Riprova.';
@@ -30,6 +32,43 @@
     const field=$('bcAccountEmail'), password=$('bcAccountPassword'), confirm=$('bcAccountConfirm');
     const status=$('bcAccountStatus'), submit=$('bcAccountSubmit');
     let service=null, loading=null, user=null, busy=false, mode='login', initialized=false;
+    let profileUid=null, selection=[], armies=[], selectionReady=false;
+    const profileName=$('bcAccountName'), roster=$('bcAccountArmyList'), selectionStatus=$('bcAccountSelectionStatus');
+    const profileAPI=root.BCAccountProfile;
+    function localArmies(){
+        if(root.__tutOpen||root.BCTutorialSandbox?.active||root.BCBattleTransactionActive?.deferSave||typeof DB==='undefined')throw Error('Archivio non disponibile');
+        return profileAPI.listArmies(DB);
+    }
+    function selectionMessage(text){selectionStatus.textContent=text;}
+    function renderArmies(){
+        roster.replaceChildren();
+        if(!armies.length){const p=document.createElement('p');p.textContent='Nessuna armata locale disponibile.';roster.append(p);return;}
+        for(const a of armies){
+            const label=document.createElement('label');label.className='bc-account-army';
+            const checkbox=document.createElement('input');checkbox.type='checkbox';checkbox.checked=selection.includes(a.id);checkbox.disabled=busy||!selectionReady||!a.eligible;
+            const name=document.createElement('span');name.textContent=a.name+(a.eligible?'':a.faction?' — configurazione da confermare':' — compagnia non selezionata');
+            checkbox.addEventListener('change',()=>{
+                if(busy||!selectionReady||profileUid!==user?.uid)return;
+                selection=profileAPI.reconcile(checkbox.checked?[...selection,a.id]:selection.filter(id=>id!==a.id),armies);
+                selectionMessage(selection.length+' armate selezionate · modifiche non salvate.');
+            });
+            label.append(checkbox,name);roster.append(label);
+        }
+    }
+    function loadSelection(){
+        profileUid=user?.verified?user.uid:null;selection=[];armies=[];selectionReady=false;
+        if(!profileUid){renderArmies();selectionMessage('');return;}
+        try{
+            armies=localArmies();const saved=profileAPI.deviceStore().read(profileUid,armies);selection=saved.ids;selectionReady=true;
+            selectionMessage(selection.length+' armate preparate su questo dispositivo.'+(saved.missing?' Alcune armate non sono più disponibili; salva per aggiornare la selezione.':''));
+        }catch(_){selectionMessage('Selezione locale non disponibile. Riapri Account dopo il caricamento o verifica l’archivio.');}
+        renderArmies();
+    }
+    function selectMany(all){
+        if(busy||!selectionReady||profileUid!==user?.uid)return;
+        selection=all?armies.filter(a=>a.eligible).map(a=>a.id):[];
+        renderArmies();selectionMessage(selection.length+' armate selezionate · modifiche non salvate.');
+    }
     const network=()=>navigator.onLine!==false;
     function tell(text){status.textContent=text;}
     function clearSecrets(){password.value='';confirm.value='';}
@@ -38,17 +77,31 @@
         $('bcAccountUser').hidden=!user;
         form.hidden=!!user;
         $('bcAccountAddress').textContent=user?.email||'';
-        $('bcAccountVerification').textContent=user?.verified?'Email verificata.':'Email da verificare.';
+        $('bcAccountVerification').textContent=user?.verified?'Email verificata.':'Email da verificare per accedere al profilo e preparare le armate.';
         $('bcAccountVerify').hidden=!!user?.verified;
-        $('bcAccountRefresh').hidden=!!user?.verified;
+        $('bcAccountRefresh').hidden=!user;
+        $('bcAccountRefresh').textContent=user?.verified?'Aggiorna profilo':'Ho verificato l’email';
+        $('bcAccountProfilePanel').hidden=!(user?.verified&&user.uid);
+        $('bcAccountProfileHint').textContent='Il nome giocatore viene salvato nell’account Firebase. La selezione delle armate resta locale.';
         $('bcAccountPassRow').hidden=mode==='reset';password.required=mode!=='reset';
         $('bcAccountConfirmRow').hidden=mode!=='register';confirm.required=mode==='register';
         password.autocomplete=mode==='register'?'new-password':'current-password';
         submit.textContent=mode==='register'?'Crea account':mode==='reset'?'Invia email di recupero':'Accedi';
         $('bcAccountRegister').hidden=mode==='register';$('bcAccountLogin').hidden=mode==='login';$('bcAccountReset').hidden=mode==='reset';
         dialog.querySelectorAll('button:not([data-account-close]),input').forEach(el=>{el.disabled=busy;});
+        $('bcAccountSelectionSave').disabled=busy||!selectionReady;
+        $('bcAccountSelectAll').disabled=busy||!selectionReady||!armies.some(a=>a.eligible);
+        $('bcAccountSelectNone').disabled=busy||!selectionReady;
+        // Recreate only the checkboxes, preserving the user's current selection.
+        renderArmies();
     }
-    function setUser(value){user=value;paint();}
+    function setUser(value){
+        const changed=user?.uid!==value?.uid||user?.verified!==value?.verified;
+        if(changed||user?.displayName!==value?.displayName)profileName.value=value?.displayName||'';
+        user=value;
+        if(changed)loadSelection();
+        paint();
+    }
     async function init(){
         if(initialized)return service;
         if(loading)return loading;
@@ -71,7 +124,7 @@
     entry.addEventListener('click',()=>{
         if(root.__tutOpen||dialog.open)return;
         if(!busy)switchMode('login');
-        dialog.showModal();paint();
+        dialog.showModal();if(!busy){profileName.value=user?.displayName||'';loadSelection();}paint();
         if(!initialized&&!busy)perform(async()=>{tell(network()?'':'Connessione assente. Puoi continuare a giocare senza account.');},{offline:true});
     });
     dialog.addEventListener('close',()=>{clearSecrets();field.value='';});
@@ -94,7 +147,26 @@
         });
     });
     $('bcAccountVerify').addEventListener('click',()=>perform(async auth=>{await auth.verify();tell('Email di verifica inviata.');}));
-    $('bcAccountRefresh').addEventListener('click',()=>perform(async auth=>{setUser(await auth.refresh());tell(user?.verified?'Email verificata.':'Verifica ancora in attesa.');}));
+    $('bcAccountRefresh').addEventListener('click',()=>perform(async auth=>{setUser(await auth.refresh());profileName.value=user?.displayName||'';tell(user?.verified?'Profilo aggiornato.':'Verifica ancora in attesa.');}));
+    $('bcAccountNameSave').addEventListener('click',()=>{
+        const uid=user?.uid,name=profileName.value;
+        if(!user?.verified||!uid)return;
+        perform(async auth=>{setUser(await auth.profileName(name,uid));profileName.value=user?.displayName||'';tell('Nome giocatore salvato.');});
+    });
+    $('bcAccountSelectAll').addEventListener('click',()=>selectMany(true));
+    $('bcAccountSelectNone').addEventListener('click',()=>selectMany(false));
+    $('bcAccountSelectionSave').addEventListener('click',()=>{
+        if(!selectionReady||!user?.verified||profileUid!==user.uid)return;
+        const expected=user.uid, ids=selection.slice();
+        perform(async auth=>{
+            const current=await auth.ready();
+            if(current?.uid!==expected||!current.verified||current.uid!==profileUid){setUser(current);throw {code:'auth/profile-unavailable'};}
+            try{
+                const fresh=localArmies();selection=profileAPI.deviceStore().save(expected,ids,fresh);armies=fresh;
+                selectionMessage(selection.length+' armate preparate su questo dispositivo.');tell('Selezione salvata. Nessuna armata caricata nel cloud.');
+            }catch(_){loadSelection();tell('Selezione non salvata. Controlla l’archivio e riprova.');}
+        },{offline:true});
+    });
     $('bcAccountLogout').addEventListener('click',()=>perform(async auth=>{await auth.logout();setUser(null);switchMode('login');tell('Account disconnesso. Le armate locali restano sul dispositivo.');},{offline:true}));
     // Lazy initialization on opening Account; no new network dependency at app startup.
     paint();
