@@ -26,3 +26,5 @@ L'utente sceglie in modo esplicito, individualmente o tramite Seleziona tutte, l
 ## Verifica PWA dopo l'approvazione APK
 
 Profilo con stesso account (nome condiviso dopo Aggiorna profilo), selezione locale distinta tra APK/PWA, salvataggi preesistenti invariati, aggiornamento, interfaccia e funzionamento offline/multiplayer. Il deploy della candidata pubblica richiede approvazione separata; niente release Android stabile in questa fase.
+
+**Approvazione:** 19 dicembre 2026, 12/12 APK e 8/8 PWA ufficiale #23. Step 16 definitivamente approvato (476 verifiche su 476).

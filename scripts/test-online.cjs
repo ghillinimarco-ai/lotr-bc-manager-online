@@ -46,7 +46,7 @@ test('Database rules deny generic access and allow diagnostic only for own UID',
     const rules=JSON.parse(fs.readFileSync('database.rules.json')).rules;
     assert.equal(rules['.read'],false);
     assert.equal(rules['.write'],false);
-    assert.deepEqual(Object.keys(rules),['.read','.write','connectionChecks','rooms']);
+    assert.deepEqual(Object.keys(rules),['.read','.write','accountBackups','connectionChecks','rooms']);
     assert.deepEqual(rules.connectionChecks,{'$uid':{'.read':'auth != null && auth.uid === $uid'}});
     assert.equal(JSON.parse(fs.readFileSync('firebase.json')).database.rules,'database.rules.json');
 });
@@ -823,4 +823,76 @@ test('Profile and selection UI are in PWA shell, use textContent and guard tutor
     const html=fs.readFileSync('www/index.html','utf8'),sw=fs.readFileSync('www/sw.js','utf8'),ui=fs.readFileSync('www/js/account.js','utf8');
     assert.ok(html.includes('js/account-profile.js')&&sw.includes('js/account-profile.js'));assert.ok(html.includes('bcAccountSelectionSave'));
     assert.match(ui,/BCTutorialSandbox\?\.active/);assert.match(ui,/name\.textContent=a\.name/);assert.match(ui,/current\?\.uid!==expected/);assert.doesNotMatch(ui,/DB\s*=(?!=)|DB\.list\s*=(?!=)|save\(\)|innerHTML/);
+});
+
+// Step 17: bounded manual cloud backup, authenticated account only.
+const cloudBackup=require('../www/js/account-backup.js');
+const cloudArchive={list:[{id:'one',name:'Prima',data:{bc:'mordor',h:[{name:'Hero',g:{bw:['Sword']},img:'data:image/png;base64,SECRET'}],t:[],logo:'img:secret',bg:'blob:secret',ex:{a:{img:'SECRET_EXTRA'}},notes:'note',campaignHistory:[]}}, {id:'two',name:'Seconda',data:{bc:'gondor',h:[],t:[]}}, {id:'draft',name:'Bozza',data:{bc:'gondor',customCompanyDraft:true,h:[],t:[]}}]};
+test('Cloud backup round trip includes selected game data only and strips all media without mutating source',()=>{
+    const original=JSON.stringify(cloudArchive),payload=cloudBackup.prepare(cloudArchive,['one']);
+    const result=cloudBackup.decode(payload);
+    assert.equal(result.armies.length,1);assert.equal(result.armies[0].data.h[0].g.bw[0],'Sword');
+    assert.equal(result.armies[0].data.notes,'note');assert.deepEqual(result.armies[0].data.campaignHistory,[]);
+    assert.doesNotMatch(payload,/SECRET|img:|blob:|data:image/);assert.equal(JSON.stringify(cloudArchive),original);
+    assert.equal(JSON.parse(cloudBackup.portable(payload)).app,'lotr-bc-roster');
+});
+test('Cloud backup rejects empty, duplicated, stale, draft and ongoing battle selections',()=>{
+    for(const ids of [[],['one','one'],['missing'],['draft']])assert.throws(()=>cloudBackup.prepare(cloudArchive,ids),{code:'backup/selection'});
+    const active=structuredClone(cloudArchive);active.list[0].data.adv={scenario:'Battle'};
+    assert.throws(()=>cloudBackup.prepare(active,['one']),{code:'backup/selection'});
+});
+test('Cloud backup enforces UTF-8 size and army count',()=>{
+    const archive=structuredClone(cloudArchive);archive.list[0].data.notes='é'.repeat(140000);
+    assert.throws(()=>cloudBackup.prepare(archive,['one']),{code:'backup/size'});
+    assert.throws(()=>cloudBackup.prepare(archive,Array.from({length:31},(_,i)=>String(i))),{code:'backup/selection'});
+});
+test('Cloud restore rejects malformed, unsafe, versioned and media-bearing payloads',()=>{
+    const payload=cloudBackup.prepare(cloudArchive,['one']);
+    for(const value of ['broken',payload.replace('"version":1','"version":2'),payload.replace('"notes":"note"','"__proto__":{}'),payload.replace('"notes":"note"','"img":"PRIVATE"'),payload.replace('"notes":"note"','"notes":"data:image/png;base64,PRIVATE"')])assert.throws(()=>cloudBackup.decode(value),{code:'backup/invalid'});
+});
+test('Remote schema recognizes no backup and deleted snapshot while preserving revision',()=>{
+    assert.equal(cloudBackup.parseRemote(null).revision,0);
+    const value=cloudBackup.parseRemote({version:1,revision:2,updatedAt:123,payload:''});assert.equal(value.revision,2);assert.deepEqual(value.armies,[]);
+    assert.throws(()=>cloudBackup.parseRemote({version:2,revision:2,updatedAt:123,payload:''}));
+});
+test('Backup transport uses personal token and UID, never queues requests, and increments revision',async()=>{
+    const {createBackupTransport}=await import('../src/account-backup.mjs');
+    const requests=[],payload=cloudBackup.prepare(cloudArchive,['one']);
+    const api=createBackupTransport(config,async(url,options)=>{
+        requests.push({url,options});return {ok:true,json:async()=>options.method==='GET'?null:{...JSON.parse(options.body),updatedAt:123}};
+    });
+    const user={uid:'personal',getIdToken:async force=>{assert.equal(force,true);return 'test-token';}};
+    assert.equal((await api.read(user)).revision,0);
+    assert.equal((await api.write(user,payload,0)).payload,payload);
+    assert.equal((await api.write(user,'',1)).revision,2);
+    for(const r of requests){const u=new URL(r.url);assert.equal(u.pathname,'/accountBackups/personal.json');assert.equal(u.searchParams.get('auth'),'test-token');assert.equal(r.options.cache,'no-store');assert.equal(r.options.redirect,'error');}
+    assert.deepEqual(JSON.parse(requests[1].options.body),{version:1,revision:1,updatedAt:{'.sv':'timestamp'},payload});
+});
+test('Backup transport rejects invalid host, UID and stale or denied write without retry',async()=>{
+    const {createBackupTransport}=await import('../src/account-backup.mjs');
+    let calls=0;const user={uid:'personal',getIdToken:async()=> 'test-token'};
+    const api=createBackupTransport(config,async()=>{calls++;return {ok:false,status:403};});
+    await assert.rejects(api.write(user,'',1),{code:'backup/denied'});assert.equal(calls,1);
+    await assert.rejects(api.read({...user,uid:'../other'}),{code:'backup/auth'});assert.equal(calls,1);
+    await assert.rejects(createBackupTransport({...config,databaseURL:'https://evil.example.com'},()=>{throw Error('must not fetch')}).read(user),{code:'backup/config'});
+});
+test('Backup operations cannot use anonymous, unverified or mismatched identity',async()=>{
+    const f=await accountFixture(),calls=[];
+    const account=f.createAccountAuth(config,f.adapter,{read:async u=>{calls.push(u.uid);return {}},write:async u=>{calls.push(u.uid);return {}}});
+    await assert.rejects(account.backupRead('personal'),{code:'auth/no-current-user'});
+    await account.register('a@example.test','test-password');await assert.rejects(account.backupWrite('personal','',0),{code:'auth/profile-unavailable'});
+    await account.refresh();await assert.rejects(account.backupRead('other'),{code:'auth/profile-unavailable'});
+    await account.backupRead('personal');assert.deepEqual(calls,['personal']);assert.equal(f.roomAuth.currentUser.uid,'room');
+});
+test('Cloud rules are closed by default, require verified password UID, monotonic revisions and capped payload',()=>{
+    const rules=JSON.parse(fs.readFileSync('database.rules.json')).rules,owner=rules.accountBackups.$uid;
+    assert.equal(rules.accountBackups['.read'],undefined);assert.equal(rules.accountBackups['.write'],undefined);
+    for(const key of ['.read','.write']){assert.match(owner[key],/auth.uid === \$uid/);assert.match(owner[key],/auth.token.email_verified === true/);assert.match(owner[key],/auth.token.firebase.sign_in_provider === 'password'/);}
+    assert.match(owner['.validate'],/data.child\('revision'\).val\(\) \+ 1/);assert.match(owner.payload['.validate'],/length <= 262144/);
+    assert.equal(owner.$other['.validate'],false);assert.match(owner.updatedAt['.validate'],/=== now/);
+});
+test('Cloud UI is cached, requires saved selection, explicit confirmation and uses portable restore',()=>{
+    const html=fs.readFileSync('www/index.html','utf8'),sw=fs.readFileSync('www/sw.js','utf8'),ui=fs.readFileSync('www/js/account.js','utf8'),storage=fs.readFileSync('www/js/state-storage.js','utf8');
+    assert.ok(html.includes('js/account-backup.js')&&sw.includes('js/account-backup.js'));assert.match(ui,/JSON.stringify\(saved.ids\)!==JSON.stringify\(selection\)/);
+    assert.match(ui,/root.confirm\(/);assert.match(storage,/importText\(window.BCAccountBackup.portable\(payload\)\)/);assert.match(storage,/DB.list=oldList;DB.cur=oldCur;S=oldS/);
 });

@@ -68,6 +68,7 @@ const SHELL=[
     'css/account.css',
     'js/account.js',
     'js/account-profile.js',
+    'js/account-backup.js',
     'js/online-sdk.mjs',
 
     // Application modules

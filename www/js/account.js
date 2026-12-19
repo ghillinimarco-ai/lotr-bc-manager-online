@@ -1,6 +1,11 @@
 (function(root){
     'use strict';
     const messages = {
+         'backup/denied':'Backup non autorizzato o aggiornato da un altro dispositivo. Controlla di nuovo il backup prima di riprovare.',
+        'backup/network':'Connessione interrotta o esito non confermato. Controlla il backup online prima di riprovare.',
+        'backup/invalid':'Backup non valido o versione non supportata.',
+        'backup/selection':'Salva una selezione di 1–30 armate confermate, senza battaglie in corso.',
+        'backup/size':'Backup troppo grande: seleziona meno armate (massimo 256 KiB).',
         'auth/invalid-email':'Indirizzo email non valido.',
         'auth/weak-password':'Scegli una password più sicura.',
         'auth/email-already-in-use':'Impossibile creare l’account. Prova ad accedere o a recuperare la password.',
@@ -32,12 +37,24 @@
     const field=$('bcAccountEmail'), password=$('bcAccountPassword'), confirm=$('bcAccountConfirm');
     const status=$('bcAccountStatus'), submit=$('bcAccountSubmit');
     let service=null, loading=null, user=null, busy=false, mode='login', initialized=false;
+    let cloud=null, cloudUid=null;
     let profileUid=null, selection=[], armies=[], selectionReady=false;
     const profileName=$('bcAccountName'), roster=$('bcAccountArmyList'), selectionStatus=$('bcAccountSelectionStatus');
-    const profileAPI=root.BCAccountProfile;
+    const profileAPI=root.BCAccountProfile, backupAPI=root.BCAccountBackup;
     function localArmies(){
         if(root.__tutOpen||root.BCTutorialSandbox?.active||root.BCBattleTransactionActive?.deferSave||typeof DB==='undefined')throw Error('Archivio non disponibile');
         return profileAPI.listArmies(DB);
+    }
+    function clearCloud(){cloud=null;cloudUid=null;$('bcAccountCloudStatus').textContent='Controlla il backup disponibile.';}
+    function showCloud(value,uid){
+        if(user?.uid!==uid||!user.verified)throw {code:'auth/profile-unavailable'};
+        cloud=value;cloudUid=uid;
+        $('bcAccountCloudStatus').textContent=value.armies.length?
+            value.armies.length+' armate · '+new Date(value.updatedAt).toLocaleString('it-IT')+' · '+value.armies.map(a=>a.name).join(', '):
+            'Nessun backup online disponibile.';
+    }
+    function cloudAllowed(){
+        return !root.__tutOpen&&!root.BCTutorialSandbox?.active&&!root.BCBattleTransactionActive?.deferSave&&!root.BCLobby?.isActive()&&typeof DB!=='undefined'&&typeof S!=='undefined'&&!S.adv;
     }
     function selectionMessage(text){selectionStatus.textContent=text;}
     function renderArmies(){
@@ -82,7 +99,7 @@
         $('bcAccountRefresh').hidden=!user;
         $('bcAccountRefresh').textContent=user?.verified?'Aggiorna profilo':'Ho verificato l’email';
         $('bcAccountProfilePanel').hidden=!(user?.verified&&user.uid);
-        $('bcAccountProfileHint').textContent='Il nome giocatore viene salvato nell’account Firebase. La selezione delle armate resta locale.';
+        $('bcAccountProfileHint').textContent='Il nome giocatore viene salvato nell’account Firebase. La selezione resta locale finché non avvii un backup.';
         $('bcAccountPassRow').hidden=mode==='reset';password.required=mode!=='reset';
         $('bcAccountConfirmRow').hidden=mode!=='register';confirm.required=mode==='register';
         password.autocomplete=mode==='register'?'new-password':'current-password';
@@ -92,6 +109,11 @@
         $('bcAccountSelectionSave').disabled=busy||!selectionReady;
         $('bcAccountSelectAll').disabled=busy||!selectionReady||!armies.some(a=>a.eligible);
         $('bcAccountSelectNone').disabled=busy||!selectionReady;
+        $('bcAccountCloudRead').disabled=busy||!user?.verified;
+        $('bcAccountCloudWrite').disabled=busy||!user?.verified||!selectionReady;
+        $('bcAccountCloudRestore').disabled=busy||!cloud?.payload||cloudUid!==user?.uid;
+        $('bcAccountCloudDelete').disabled=busy||!cloud?.payload||cloudUid!==user?.uid;
+        $('bcAccountClose').disabled=busy;
         // Recreate only the checkboxes, preserving the user's current selection.
         renderArmies();
     }
@@ -99,7 +121,7 @@
         const changed=user?.uid!==value?.uid||user?.verified!==value?.verified;
         if(changed||user?.displayName!==value?.displayName)profileName.value=value?.displayName||'';
         user=value;
-        if(changed)loadSelection();
+        if(changed){clearCloud();loadSelection();}
         paint();
     }
     async function init(){
@@ -124,9 +146,10 @@
     entry.addEventListener('click',()=>{
         if(root.__tutOpen||dialog.open)return;
         if(!busy)switchMode('login');
-        dialog.showModal();if(!busy){profileName.value=user?.displayName||'';loadSelection();}paint();
+        dialog.showModal();if(!busy){clearCloud();profileName.value=user?.displayName||'';loadSelection();}paint();
         if(!initialized&&!busy)perform(async()=>{tell(network()?'':'Connessione assente. Puoi continuare a giocare senza account.');},{offline:true});
     });
+    dialog.addEventListener('cancel',e=>{if(busy)e.preventDefault();});
     dialog.addEventListener('close',()=>{clearSecrets();field.value='';});
     $('bcAccountClose').addEventListener('click',()=>dialog.close());
     $('bcAccountRegister').addEventListener('click',()=>switchMode('register'));
@@ -163,9 +186,49 @@
             if(current?.uid!==expected||!current.verified||current.uid!==profileUid){setUser(current);throw {code:'auth/profile-unavailable'};}
             try{
                 const fresh=localArmies();selection=profileAPI.deviceStore().save(expected,ids,fresh);armies=fresh;
-                selectionMessage(selection.length+' armate preparate su questo dispositivo.');tell('Selezione salvata. Nessuna armata caricata nel cloud.');
+                selectionMessage(selection.length+' armate preparate su questo dispositivo.');tell('Selezione salvata. Pronta per il backup manuale.');
             }catch(_){loadSelection();tell('Selezione non salvata. Controlla l’archivio e riprova.');}
         },{offline:true});
+    });
+    $('bcAccountCloudRead').addEventListener('click',()=>{
+        const uid=user?.uid;if(!user?.verified)return;
+        perform(async auth=>{clearCloud();showCloud(await auth.backupRead(uid),uid);tell('Backup verificato.');});
+    });
+    $('bcAccountCloudWrite').addEventListener('click',()=>{
+        const uid=user?.uid;if(!user?.verified)return;
+        perform(async auth=>{
+            if(!cloudAllowed())throw {code:'backup/selection'};
+            const saved=profileAPI.deviceStore().read(uid,localArmies());
+            if(saved.missing||JSON.stringify(saved.ids)!==JSON.stringify(selection))throw {code:'backup/selection'};
+            const payload=backupAPI.prepare(DB,saved.ids);
+            clearCloud();const previous=await auth.backupRead(uid);showCloud(previous,uid);
+            if(!root.confirm('Salvare '+saved.ids.length+' armate senza fotografie? '+(previous.payload?'Sostituirà l’intero backup precedente di '+previous.armies.length+' armate.':'Verrà creata una copia online.')))return;
+            if(!cloudAllowed()||user?.uid!==uid)throw {code:'backup/selection'};
+            clearCloud();const result=await auth.backupWrite(uid,payload,previous.revision);
+            if(result.revision!==previous.revision+1||result.payload!==payload)throw {code:'backup/network'};
+            showCloud(result,uid);tell('Backup online salvato e confermato.');
+        });
+    });
+    $('bcAccountCloudRestore').addEventListener('click',()=>{
+        const uid=user?.uid;if(!user?.verified||!cloud?.payload||cloudUid!==uid)return;
+        perform(async auth=>{
+            if(!cloudAllowed())throw {code:'backup/selection'};
+            clearCloud();const value=await auth.backupRead(uid);showCloud(value,uid);
+            if(!value.payload){tell('Nessun backup disponibile.');return;}
+            if(!root.confirm('Ripristinare '+value.armies.length+' armate come nuove copie senza fotografie? Le armate esistenti non vengono sovrascritte. Ripetendo il ripristino verranno create altre copie.'))return;
+            if(!cloudAllowed()||user?.uid!==uid)throw {code:'backup/selection'};
+            const count=restoreCloudBackup(value.payload);loadSelection();tell(count+' armate ripristinate come nuove copie.');
+        });
+    });
+    $('bcAccountCloudDelete').addEventListener('click',()=>{
+        const uid=user?.uid;if(!user?.verified||!cloud?.payload||cloudUid!==uid)return;
+        perform(async auth=>{
+            clearCloud();const value=await auth.backupRead(uid);showCloud(value,uid);
+            if(!value.payload||!root.confirm('Eliminare tutte le armate dal backup online? Le armate e le fotografie locali rimangono sul dispositivo.'))return;
+            clearCloud();const result=await auth.backupWrite(uid,'',value.revision);
+            if(result.payload!==''||result.revision!==value.revision+1)throw {code:'backup/network'};
+            showCloud(result,uid);tell('Backup online eliminato. Armate locali inalterate.');
+        });
     });
     $('bcAccountLogout').addEventListener('click',()=>perform(async auth=>{await auth.logout();setUser(null);switchMode('login');tell('Account disconnesso. Le armate locali restano sul dispositivo.');},{offline:true}));
     // Lazy initialization on opening Account; no new network dependency at app startup.
