@@ -1,6 +1,6 @@
 # Step 13 — Tutorial capitolo 8: Battaglia online
 
-Stato: Step 13 approvato: 12/12 controlli confermati dall'utente il 19 dicembre 2026. La release v10 rimane approvata; aggiornamento stabile in preparazione.
+Stato: Step 13 approvato: 12/12 controlli confermati dall'utente il 19 dicembre 2026. Release stabile multiplayer v13 pubblicata; breve verifica in produzione da confermare.
 
 ## Design
 
@@ -26,3 +26,16 @@ Il capitolo è disponibile singolarmente e come ultimo capitolo del tutorial com
 - [x] Provare Indietro, Mostra/Nascondi ed Esci durante le azioni; altri controlli devono rimanere bloccati, la compagnia reale invariata.
 - [x] Completare il capitolo: appare Completato; ripeterlo e verificare che parta da zero. Nel tutorial completo, dopo il capitolo 7 si apre l'8 e il messaggio finale indica otto capitoli.
 - [x] Provare PWA e APK su smartphone/tablet: fumetti leggibili, pulsanti raggiungibili, battaglia reale offline e online ancora funzionanti dopo l'uscita.
+
+
+## Aggiornamento stabile — 19 dicembre 2026
+
+- [Release Android v13 (1.0.13)](https://github.com/ghillinimarco-ai/lotr-bc-manager-online/releases/tag/v13) · [Build APK #13](https://github.com/ghillinimarco-ai/lotr-bc-manager-online/actions/runs/50501782143): 437/437 controlli automatici, APK firmato e checksum SHA-256 pubblicati.
+- [PWA #19](https://github.com/ghillinimarco-ai/lotr-bc-manager-online/actions/runs/50397837437) già pubblicata, con lo stesso codice applicativo della release; nessun nuovo deploy richiesto. Solo documentazione modificata dopo la candidata approvata.
+
+### Verifica finale in produzione (4)
+
+- [ ] Installare APK 1.0.13 sopra la versione precedente senza disinstallarla; verificare versione e conservazione delle armate.
+- [ ] Aprire il capitolo 8 nell'APK, completarlo e verificare la conservazione del progresso e dei dati reali.
+- [ ] Aprire il capitolo 8 nella PWA e verificare la conservazione dei dati reali.
+- [ ] Dopo il tutorial, verificare rapidamente che la battaglia offline e quella online reale siano ancora accessibili e funzionanti.
