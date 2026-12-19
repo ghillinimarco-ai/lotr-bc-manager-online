@@ -306,3 +306,5 @@ export function inviteQR(url) {
     return QRCode.toDataURL(url, {width: 240, margin: 3, errorCorrectionLevel: 'M'});
 }
 
+
+export { createAccountAuth } from "./account-auth.mjs";

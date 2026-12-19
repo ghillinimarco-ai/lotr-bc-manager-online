@@ -715,3 +715,60 @@ test('Local QR decoding reads the exact generated invitation without a network r
     }
     assert.equal(decodeInviteFrame(pixels,size,size),link);
 });
+
+// Step 15: the injected Auth adapter exercises the account lifecycle without
+// network requests, real credentials or changes to the multiplayer session.
+const {validate:validateAccount,message:accountMessage}=require('../www/js/account.js');
+async function accountFixture(){
+    const {createAccountAuth,ACCOUNT_APP_NAME}=await import('../src/account-auth.mjs');
+    const room={name:'bc-manager-online'}, roomAuth={currentUser:{uid:'room',isAnonymous:true}};
+    const calls=[],apps=[room],auth={currentUser:null,authStateReady:async()=>{}},adapter={
+        getApps:()=>apps,initializeApp:(config,name)=>{const a={name};apps.push(a);return a;},
+        getAuth:a=>{assert.equal(a.name,ACCOUNT_APP_NAME);return auth;},
+        onAuthStateChanged:(a,fn)=>{fn(a.currentUser);return ()=>{};},
+        createUserWithEmailAndPassword:async(a,email)=>{calls.push('register');return {user:a.currentUser={email,emailVerified:false}};},
+        signInWithEmailAndPassword:async(a,email)=>{calls.push('login');return {user:a.currentUser={email,emailVerified:true}};},
+        sendEmailVerification:async()=>{calls.push('verify');},sendPasswordResetEmail:async()=>{calls.push('reset');},
+        signOut:async a=>{calls.push('logout');a.currentUser=null;},reload:async u=>{calls.push('reload');u.emailVerified=true;}
+    };
+    return {account:createAccountAuth(config,adapter),auth,adapter,roomAuth,calls,apps,createAccountAuth,ACCOUNT_APP_NAME};
+}
+test('Account app is separate from the room and reuses its own Firebase app',async()=>{
+    const f=await accountFixture();assert.equal(f.apps.length,2);f.createAccountAuth(config,f.adapter);assert.equal(f.apps.length,2);
+    assert.equal(await f.account.ready(),null);assert.equal(f.roomAuth.currentUser.uid,'room');assert.deepEqual(f.calls,[]);
+});
+test('Registration sends verification and never changes multiplayer identity',async()=>{
+    const f=await accountFixture();const v=await f.account.register('example@example.test','test-password');
+    assert.deepEqual(v,{user:{email:'example@example.test',verified:false},verificationSent:true});assert.deepEqual(f.calls,['register','verify']);assert.equal(f.roomAuth.currentUser.isAnonymous,true);
+});
+test('Verification delivery failure leaves a usable account and allows resend',async()=>{
+    const f=await accountFixture();f.adapter.sendEmailVerification=async()=>{throw Error('offline');};
+    assert.equal((await f.account.register('example@example.test','test-password')).verificationSent,false);
+    f.adapter.sendEmailVerification=async()=>{f.calls.push('resend');};await f.account.verify();assert.equal(f.calls.at(-1),'resend');
+    assert.equal((await f.account.refresh()).verified,true);
+});
+test('Account sign-in, session restoration and logout are independent of room identity',async()=>{
+    const f=await accountFixture();await f.account.login('example@example.test','test-password');assert.equal((await f.account.ready()).verified,true);
+    assert.equal((await f.createAccountAuth(config,f.adapter).ready()).email,'example@example.test');
+    await f.account.logout();assert.equal(await f.account.ready(),null);assert.equal(f.roomAuth.currentUser.uid,'room');
+});
+test('Account reset treats unknown email like a successful request',async()=>{
+    const f=await accountFixture();await f.account.reset('example@example.test');f.adapter.sendPasswordResetEmail=async()=>{throw {code:'auth/user-not-found'};};await f.account.reset('missing@example.test');
+    f.adapter.sendPasswordResetEmail=async()=>{throw {code:'auth/network-request-failed'};};await assert.rejects(f.account.reset('example@example.test'),{code:'auth/network-request-failed'});
+});
+test('Account operations reject concurrent requests and never overwrite a signed-in identity',async()=>{
+    const f=await accountFixture();let release;f.adapter.signInWithEmailAndPassword=async a=>new Promise(resolve=>{release=()=>resolve({user:a.currentUser={email:'a@example.test'}});});
+    const pending=f.account.login('a@example.test','test-password');await assert.rejects(f.account.logout(),{code:'auth/busy'});await new Promise(setImmediate);release();await pending;
+    await assert.rejects(f.account.register('b@example.test','test-password'),{code:'auth/already-signed-in'});
+});
+test('Account form validates registration, login and password recovery',()=>{
+    assert.ok(validateAccount('register','bad','abcdefgh','abcdefgh'));assert.ok(validateAccount('register','a@example.test','abc','abc'));assert.ok(validateAccount('register','a@example.test','abcdefgh','abcdefgi'));
+    assert.equal(validateAccount('register','a@example.test','abcdefgh','abcdefgh'),'');assert.equal(validateAccount('login','a@example.test','legacy',''),'');assert.equal(validateAccount('reset','a@example.test','',''),'');
+    assert.equal(accountMessage({code:'auth/user-not-found'}),accountMessage({code:'auth/wrong-password'}));assert.ok(!accountMessage({message:'secret password'}).includes('secret'));
+});
+test('Account UI is optional, cached for PWA, and does not invoke local army storage',()=>{
+    const html=fs.readFileSync('www/index.html','utf8'),sw=fs.readFileSync('www/sw.js','utf8'),ui=fs.readFileSync('www/js/account.js','utf8');
+    assert.match(html,/id="bcAccountOpen"/);assert.match(html,/id="bcAccountDialog"/);assert.match(html,/type="password"/);
+    for(const file of ['js/account.js','css/account.css']){assert.ok(html.includes(file));assert.ok(sw.includes(file));}
+    assert.doesNotMatch(ui,/localStorage|indexedDB|sessionStorage|signInAnonymously/);assert.match(ui,/if\(root\.__tutOpen\|\|dialog\.open\)return/);
+});

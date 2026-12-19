@@ -65,6 +65,8 @@ const SHELL=[
     'js/online-units.js',
     'js/online-lobby.js',
     'css/online.css',
+    'css/account.css',
+    'js/account.js',
     'js/online-sdk.mjs',
 
     // Application modules

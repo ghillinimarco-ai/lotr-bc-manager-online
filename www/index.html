@@ -30,6 +30,7 @@
 <link rel="stylesheet" href="css/company.css">
 <link rel="stylesheet" href="css/tablet.css">
 <link rel="stylesheet" href="css/online.css">
+<link rel="stylesheet" href="css/account.css">
 </head><body>
 <div id="intro" style="position:fixed;inset:0;z-index:99999;background:#fff;display:flex;align-items:center;justify-content:center;transition:opacity .6s">
 <video id="introVid" src="intro.mp4" data-bc-ignore="1" muted playsinline preload="auto" style="width:100%;height:100%;object-fit:contain"></video>
@@ -77,7 +78,28 @@ var iv=setInterval(function(){
 },150);
 })();
 </script>
-<header id="bcAppHeader"><h1 class="bc-app-title"><span>Battle Company Manager Online</span></h1><nav id="nav"></nav><span class="tot" id="tot"></span><div id="ar"></div></header><main id="app"></main>
+<header id="bcAppHeader"><h1 class="bc-app-title"><span>Battle Company Manager Online</span></h1><button type="button" class="btn" id="bcAccountOpen" aria-haspopup="dialog">Account</button><nav id="nav"></nav><span class="tot" id="tot"></span><div id="ar"></div></header><main id="app"></main>
+<dialog id="bcAccountDialog" aria-labelledby="bcAccountTitle">
+<h2 id="bcAccountTitle">Account personale</h2>
+<p>Facoltativo. Per ora le armate e le foto rimangono sul dispositivo.</p>
+<form id="bcAccountForm">
+<label>Email<input id="bcAccountEmail" type="email" autocomplete="email" required maxlength="254" autocapitalize="none" spellcheck="false"></label>
+<label id="bcAccountPassRow">Password<input id="bcAccountPassword" type="password" autocomplete="current-password" required></label>
+<label id="bcAccountConfirmRow" hidden>Ripeti password<input id="bcAccountConfirm" type="password" autocomplete="new-password"></label>
+<button class="btn pri" id="bcAccountSubmit" type="submit">Accedi</button>
+<button class="btn" id="bcAccountRegister" type="button">Crea un account</button>
+<button class="btn" id="bcAccountLogin" type="button" hidden>Torna all’accesso</button>
+<button class="btn" id="bcAccountReset" type="button">Password dimenticata?</button>
+</form>
+<section id="bcAccountUser" hidden>
+<p id="bcAccountAddress"></p><p id="bcAccountVerification"></p>
+<button class="btn" id="bcAccountVerify" type="button">Invia email di verifica</button>
+<button class="btn" id="bcAccountRefresh" type="button">Ho verificato l’email</button>
+<button class="btn" id="bcAccountLogout" type="button">Disconnetti account</button>
+</section>
+<p id="bcAccountStatus" role="status" aria-live="polite"></p>
+<button class="btn" id="bcAccountClose" type="button" data-account-close>Chiudi e continua</button>
+</dialog>
 <script src="js/images-bene.js"></script>
 <script src="js/images-male.js"></script>
 <script src="js/images-lupo.js"></script>
@@ -87,6 +109,7 @@ var iv=setInterval(function(){
 <script src="js/image-storage.js"></script>
 <script src="js/online-config.js"></script>
 <script src="js/online-client.js"></script>
+<script src="js/account.js"></script>
 <script src="js/online-company.js"></script>
 <script src="js/online-setup.js"></script>
 <script src="js/online-match.js"></script>
