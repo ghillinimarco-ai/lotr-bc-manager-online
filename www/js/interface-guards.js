@@ -144,6 +144,9 @@
     }
 
     function menuBox(){
+      // The audio setting belongs to the explicit settings group, not the army actions.
+      var side=document.getElementById('bcSideMenu');
+      if(side)return side.querySelector('#bcSideSettings > .bc-side-actions');
       var bs=document.querySelectorAll('button,a,summary,[role="button"],.btn,[data-act]');
       for(var i=0;i<bs.length;i++){
         var el=bs[i];
@@ -175,6 +178,7 @@
         if(tg){ tg.style.setProperty('width','100%','important'); tg.style.setProperty('box-sizing','border-box','important'); }
         if(vl){ vl.style.setProperty('width','100%','important'); vl.style.setProperty('box-sizing','border-box','important'); }
         if(!sl)return;
+        if(box.closest('#bcSideSettings')){sl.style.setProperty('width','100%','important');return;}
         var inner=0;
         try{
           var bcs=getComputedStyle(block);
@@ -301,7 +305,7 @@
         +'<button type="button" class="bc-gate-btn bc-gate-primary" id="bcGateGo">\ud83d\udd0a Tocca per attivare l\'audio</button>'
         +'<button type="button" class="bc-gate-btn bc-gate-secondary" id="bcGateSkip">Salta \u25b8</button>'
         +'</div>'
-        +'<p class="bc-gate-foot">Trovi interruttore e volume della musica nel menu con i tre puntini in alto.</p>'
+        +'<p class="bc-gate-foot">Trovi interruttore e volume della musica in Personalizzazione e impostazioni, nel menu con i tre puntini.</p>'
         +'</div>';
       quiet(function(){ document.body.appendChild(g); });
       var go=g.querySelector('#bcGateGo'), sk=g.querySelector('#bcGateSkip');

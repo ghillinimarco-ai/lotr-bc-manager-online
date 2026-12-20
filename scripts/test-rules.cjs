@@ -1106,5 +1106,18 @@ test('Side menu has a single account entry and preserves the army and settings a
  assert.match(tutorial,/var side=document\.querySelector\('#bcSideMenu'\);if\(side\)return side/);
  assert.ok(ctx.BCTutorialLessons.account.find(s=>s.task==='account-open').body.includes('tre puntini'));
 });
+test('Audio controls target settings even when collapsed, never army management',()=>{
+ const source=fs.readFileSync('www/js/interface-guards.js','utf8');
+ const start=source.indexOf('function menuBox(){'), end=source.indexOf('/* BC_AUDIO_FULLWIDTH',start);
+ assert.ok(start>=0&&end>start);
+ const settings={id:'settings'}, side={querySelector(selector){assert.equal(selector,'#bcSideSettings > .bc-side-actions');return settings;}};
+ const doc={getElementById(id){assert.equal(id,'bcSideMenu');return side;},querySelectorAll(){throw Error('Legacy army search must not run');}};
+ const select=vm.runInNewContext('('+source.slice(start,end).trim()+')',{document:doc});
+ assert.equal(select(),settings);
+ side.querySelector=()=>null;
+ assert.equal(select(),null,'do not inject elsewhere if settings group is missing');
+ assert.ok(source.includes("if(box.closest('#bcSideSettings')){sl.style.setProperty('width','100%','important');return;}"));
+ assert.ok(source.includes('volume della musica in Personalizzazione e impostazioni'));
+});
 console.log('RULE TESTS: '+passed+' passed, '+failed+' failed');
 if(failed)process.exitCode=1;
