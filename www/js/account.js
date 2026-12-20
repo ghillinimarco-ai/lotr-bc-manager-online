@@ -197,6 +197,7 @@
         const changed=user?.uid!==value?.uid||user?.verified!==value?.verified;
         if(changed||user?.displayName!==value?.displayName)profileName.value=value?.displayName||'';
         user=value;
+        root.BCLobby?.accountChanged?.(value);
         if(changed){closeDeletePanel();clearCloud();loadSelection();syncNote='';if(syncTimer){clearTimeout(syncTimer);syncTimer=null;}lastSyncCheck=0;scheduleSync();}
         paint();
     }
@@ -345,6 +346,7 @@
                     profileAPI.deviceStore().remove(uid);
                     clearCloud();loadSelection();
                 });
+                root.BCLobby?.forgetAccount?.(uid);
                 setUser(null);closeDeletePanel();switchMode('login');
                 tell('Account personale eliminato. Armate e fotografie locali conservate.');
             }catch(error){
@@ -353,6 +355,7 @@
             }
         });
     });
+    root.BCAccountMultiplayer=Object.freeze({async identity(){if(busy)throw Error('Account occupato');const auth=await init();const value=await auth.ready();return value?{uid:value.uid,verified:value.verified,displayName:value.displayName}:null;}});
     root.BCAccountSyncNotify=()=>scheduleSync();
     root.addEventListener('online',()=>{if(syncState())scheduleSync(0);else resumeSync();});
     root.addEventListener('offline',()=>{if(syncState())syncMessage('Offline: le modifiche rimangono sul dispositivo.');});
@@ -365,7 +368,7 @@
         init().then(()=>scheduleSync(0)).catch(()=>{});
     }
     root.addEventListener('load',()=>Promise.resolve(root.BCBootReady).then(resumeSync).catch(()=>{}));
-    $('bcAccountLogout').addEventListener('click',()=>perform(async auth=>{stopSync(user?.uid);await auth.logout();setUser(null);switchMode('login');tell('Account disconnesso. Le armate locali restano sul dispositivo.');},{offline:true}));
+    $('bcAccountLogout').addEventListener('click',()=>perform(async auth=>{if(root.BCLobby?.usesPersonalAccount?.()){tell('Esci dalla stanza online prima di disconnettere l’account.');return;}stopSync(user?.uid);await auth.logout();setUser(null);switchMode('login');tell('Account disconnesso. Le armate locali restano sul dispositivo.');},{offline:true}));
     // Lazy initialization on opening Account; no new network dependency at app startup.
     paint();
 })(typeof window==='undefined'?globalThis:window);
