@@ -38,12 +38,15 @@
         const match=/^#bc-room=([0-9A-HJKMNP-TV-Z]{16})$/i.exec(hash||'');
         return match?normalizeCode(match[1]):null;
     }
-    const ready=state=>!!state?.connected&&!state.pending&&!state.closed;
+    const roomOwner=r=>typeof r?.personalUid==='string'&&r.personalUid?r.personalUid:null;
+    const sameOwner=(record,identity)=>roomOwner(record)===(identity?.uid||null);
+    const ready=state=>!!state?.connected&&!state.pending&&!state.closed&&!state.identityLost;
     const together=state=>ready(state)&&state.hostOnline&&state.guestOnline;
     const showInvite=state=>!state?.closed&&(!state?.connected||!state.hostOnline||!state.guestOnline);
     const ownConfirmed=state=>!!state?.match?.finish?.[state.role];
     function roomStatus(state){
         if(!state)return 'Collegamento alla stanza…';
+        if(state.identityLost)return 'Account personale non più disponibile. Esci e accedi nuovamente con lo stesso account.';
         if(state.closed)return 'Stanza chiusa.';
         if(state.pending)return 'Operazione in verifica: attendi la conferma del server. Non ripeterla.';
         if(!state.connected)return 'Connessione in corso o interrotta. Attendi la riconnessione.';
@@ -100,9 +103,10 @@
     }
     // The exported utilities are also exercised by the Node tests.
     if(typeof module==='object'&&module.exports){
-        module.exports={normalizeCode,generateCode,pretty,inviteLink,inviteFromHash,inviteFromValue,androidInvite,bothApplied,roomStatus,ready,together,createScanner};return;
+        module.exports={normalizeCode,generateCode,pretty,inviteLink,inviteFromHash,inviteFromValue,androidInvite,bothApplied,roomStatus,ready,together,createScanner,sameOwner};return;
     }
 
+    let personalIdentity=null, identitySwitch=false;
     let active=false, busy=false, session=null, state=null, input='', error='', qr='', hint='';
     let incomingInvite=null,autoAttempt='',autoScheduled=false,scanner=null;
     let draftId='',scenarioIndex=0,tableDie=1,resultDie=1,matchMode='up',matchMinutes=60;
@@ -118,12 +122,15 @@
     }catch(_){}
     function remember(code,armyId=pinnedArmy,remove=false){
         recentRooms=recentRooms.filter(x=>x.code!==code);
-        if(!remove&&code&&armyId)recentRooms.unshift({code,armyId});
+        if(!remove&&code&&armyId)recentRooms.unshift({code,armyId,...(personalIdentity?{personalUid:personalIdentity.uid}:{})});
+        persistRecentRooms();
+    }
+    function persistRecentRooms(){
         recentRooms=recentRooms.slice(0,8);
         lastRoom=recentRooms[0]?.code||null;lastArmy=recentRooms[0]?.armyId||null;
         try{
             localStorage.setItem(RECENT_ROOMS,JSON.stringify(recentRooms));
-            if(lastRoom){localStorage.setItem(LAST_ROOM,lastRoom);localStorage.setItem(LAST_ARMY,lastArmy);}
+            if(lastRoom&&!roomOwner(recentRooms[0])){localStorage.setItem(LAST_ROOM,lastRoom);localStorage.setItem(LAST_ARMY,lastArmy);}
             else{localStorage.removeItem(LAST_ROOM);localStorage.removeItem(LAST_ARMY);}
         }catch(_){}
     }
@@ -391,24 +398,25 @@
     function contents(){
         const message='<p role="status" class="mu">'+esc(session&&(!ready(state)||!together(state)&&state?.guestJoined)&&!state?.closed?roomStatus(state):error||hint||roomStatus(state))+'</p>';
         if(!session){
-            const local=localCompany(),invite=incomingInvite;
+            const local=localCompany(),invite=incomingInvite,visibleRooms=recentRooms.filter(r=>sameOwner(r,personalIdentity));
             const android=!root.Capacitor?.isNativePlatform?.()&&/Android/i.test(navigator.userAgent||'');
             return '<h3>✦ Battaglia online</h3>'+
                 (local?'<div class="bc-lobby-comparison"><strong>'+esc(local.summary.name)+'</strong><span class="mu">'+esc(local.summary.faction)+'</span><b>'+local.summary.rating+' pt</b></div>':'<p class="mu">Seleziona e salva una compagnia confermata.</p>')+
+                '<section class="bc-lobby-plan"><p>Modalità: <strong>'+ (personalIdentity?'Account personale'+(personalIdentity.displayName?' · '+esc(personalIdentity.displayName):''):'Ospite')+'</strong></p>'+button(personalIdentity?'identity-guest':'identity-personal',personalIdentity?'Gioca come ospite':'Usa account personale')+'</section>'+
                 '<p class="mu">Crea una stanza privata o inserisci il codice ricevuto dal tuo avversario. Condividerai nome, fazione, rating e presenza di un Wanderer.</p>'+
                 (invite?'<section class="bc-lobby-plan"><h3>Invito alla battaglia online</h3><p class="mu">Controlla l’armata indicata sopra. Se non è quella giusta, selezionala dalla Panoramica generale e torna a Battaglia online prima di unirti.</p>'+button('join','Unisciti con la compagnia selezionata','pri')+(android?'<a class="btn" href="'+esc(androidInvite(invite))+'">Apri nell’app Android</a>':'')+button('clear-invite','Annulla invito')+'</section>':button('create','Crea battaglia online','pri'))+
                 button('scan','Inquadra QR Code','pri')+
                 '<label class="bc-lobby-label" for="bcLobbyCode">Codice o link di invito</label>'+
                 '<input id="bcLobbyCode" class="bc-lobby-code-input" maxlength="300" autocomplete="off" autocapitalize="characters" spellcheck="false" value="'+esc(input)+'"'+disabled()+'>'+
                 '<div class="bc-lobby-ready">'+button('paste','Incolla invito')+(invite?'':button('join','Unisciti alla battaglia','pri'))+'</div>'+
-                (recentRooms.length?'<section class="bc-lobby-plan"><h3>Stanze da recuperare</h3>'+recentRooms.map((r,i)=>'<div class="bc-lobby-recent"><strong>'+pretty(r.code)+'</strong>'+button('resume:'+r.code,i===0?'Rientra nell’ultima stanza':'Rientra nella stanza')+'</div>').join('')+'<p class="mu">Usa la compagnia originale sullo stesso dispositivo.</p></section>':'')+
+                (visibleRooms.length?'<section class="bc-lobby-plan"><h3>Stanze da recuperare</h3>'+visibleRooms.map((r,i)=>'<div class="bc-lobby-recent"><strong>'+pretty(r.code)+'</strong>'+button('resume:'+r.code,i===0?'Rientra nell’ultima stanza':'Rientra nella stanza')+'</div>').join('')+'<p class="mu">Usa la compagnia originale sullo stesso dispositivo.</p></section>':'')+
                 (busy||error||hint?message:'')+
                 '<p class="mu">I salvataggi completi e le fotografie restano sul dispositivo.</p>'+
                 (root.BCOnline?.diagnostic?.()||'');
         }
         const closed=state?.closed;
-        const status=!closed&&(!ready(state)||!together(state)&&state?.guestJoined)?'<section class="bc-lobby-recovery" role="status"><strong>'+(!ready(state)?'Sincronizzazione sospesa':'Avversario non connesso')+'</strong><p>'+(!ready(state)?'Le modifiche condivise e le schede sono bloccate finché la connessione o la verifica non è completata.':'Il tempo non si ferma automaticamente. Il creatore può metterlo in pausa; attendi il rientro dell’avversario.')+'</p>'+(!ready(state)?button('reconnect','Riprova connessione'):'')+'</section>':'';
-        return '<h3>✦ '+(state?.match&&!closed?'Partita condivisa':'Sala d’attesa')+'</h3>'+message+status+
+        const status=!closed&&(!ready(state)||!together(state)&&state?.guestJoined)?'<section class="bc-lobby-recovery" role="status"><strong>'+(!ready(state)?'Sincronizzazione sospesa':'Avversario non connesso')+'</strong><p>'+(!ready(state)?'Le modifiche condivise e le schede sono bloccate finché la connessione o la verifica non è completata.':'Il tempo non si ferma automaticamente. Il creatore può metterlo in pausa; attendi il rientro dell’avversario.')+'</p>'+(!ready(state)&&!state?.identityLost?button('reconnect','Riprova connessione'):'')+'</section>':'';
+        return '<h3>✦ '+(state?.match&&!closed?'Partita condivisa':'Sala d’attesa')+'</h3><p class="mu">Accesso: '+(personalIdentity?'Account personale':'Ospite')+'</p>'+message+status+
             '<div class="bc-lobby-players">'+player('Giocatore 1',true,!!state?.hostOnline,state?.role==='host',state?.hostCompany)+
             player('Giocatore 2',!!state?.guestJoined,!!state?.guestOnline,state?.role==='guest',state?.guestCompany)+'</div>'+
             (state?.match&&!closed?matchHTML()+'<details class="bc-lobby-plan"><summary>Scenario e vantaggio confermati</summary>'+planHTML()+'</details>':comparison()+planHTML())+
@@ -629,6 +637,7 @@
         if(!local){error='Seleziona e salva una compagnia confermata prima di entrare.';paint();return;}
         if(action==='join'&&(S.adv||S.tm?.run||S.tm?.acc)){error='Completa la battaglia o gli avanzamenti locali prima di entrare.';paint();return;}
         const savedRoom=recentRooms.find(r=>r.code===code);
+        if(action!=='create'&&savedRoom&&!sameOwner(savedRoom,personalIdentity)){error='Questa stanza è associata a un’altra modalità o account. Seleziona l’identità originale.';paint();return;}
         if(action!=='create'&&savedRoom&&local.armyId!==savedRoom.armyId){error='Per rientrare, seleziona la compagnia associata a questa stanza.';paint();return;}
         pinnedArmy=local.armyId;publishedCompany=null;publishing=false;failedCompany=null;companyError='';selectionWarning='';
         busy=true;error='';hint='Connessione alla stanza…';input=pretty(code);paint();
@@ -636,19 +645,19 @@
         try{
             const sdk=await import('./online-sdk.mjs');
             if(!active)return;
-            opened=await sdk.openRoom(root.BCOnlineConfig,code,action==='join'&&savedRoom?'resume':action,{company:local.summary});
+            opened=await sdk.openRoom(root.BCOnlineConfig,code,action==='join'&&savedRoom?'resume':action,{company:local.summary,...(personalIdentity?{personalUid:personalIdentity.uid}:{})});
             if(!active){await opened.leave();return;}
             session=opened;incomingInvite=null;autoAttempt='';state=session.snapshot();publishedCompany=ownCompany();remember(code,pinnedArmy);hint='';error='';qr='';
             session.subscribe(next=>{
                 if(session!==opened)return;
                 const recovered=ready(next)&&!ready(state),wasPending=state?.pending;state=next;
                 if(!next.connected)autoAttempt='';
-                if(next.closed)remember(code,pinnedArmy,true);
+                if(next.closed&&!next.identityLost)remember(code,pinnedArmy,true);
                 if(recovered){failedCompany=null;if(!busy){error='';hint=wasPending?'Operazione verificata. Dati aggiornati.':'Connessione ripristinata. Dati sincronizzati.';}}
                 paint();syncCompany();
             },()=>{if(session===opened){error='Connessione alla stanza interrotta. Attendi, premi Riprova connessione o esci e rientra.';paint();}});
             try{const image=await sdk.inviteQR(inviteLink(code));if(session===opened)qr=image;}catch(_){hint='QR non disponibile: utilizza il codice.';}
-        }catch(e){if(opened){await opened.leave();session=null;}if(e?.code==='ROOM_CLOSED')remember(code,pinnedArmy,true);error='Impossibile accedere alla stanza. Controlla la rete e il codice: la stanza potrebbe essere piena, chiusa o scaduta.';hint='';}
+        }catch(e){if(opened){await opened.leave();session=null;}if(e?.code==='ROOM_CLOSED')remember(code,pinnedArmy,true);error=e?.code==='ROOM_IDENTITY'?'Account personale non disponibile. Accedi nuovamente e riprova.':'Impossibile accedere alla stanza. Controlla la rete e il codice: la stanza potrebbe essere piena, chiusa o scaduta.';hint='';}
         finally{busy=false;paint();}
     }
     async function exit(destination="offline"){
@@ -671,7 +680,23 @@
         catch(_){error='Chiusura non riuscita. Riprova quando sei connesso.';}
         finally{busy=false;paint();}
     }
+    async function choosePersonal(){
+        if(session||busy||identitySwitch)return;
+        busy=true;identitySwitch=true;error='';paint();
+        try{
+            const identity=await root.BCAccountMultiplayer?.identity();
+            if(!identity?.verified){error='Accedi a un account personale con email verificata dal menu Account, poi riprova.';return;}
+            personalIdentity=identity;hint='Account personale selezionato.';
+        }catch(_){error='Account non disponibile. Controlla la connessione e riprova.';}
+        finally{busy=false;identitySwitch=false;paint();}
+    }
     root.BCLobby=Object.freeze({
+        usesPersonalAccount:()=>!!personalIdentity&&(!!session||busy),
+        forgetAccount(uid){if(typeof uid!=='string'||!uid)return;recentRooms=recentRooms.filter(r=>roomOwner(r)!==uid);persistRecentRooms();},
+        accountChanged(value){
+            if(!personalIdentity||session||busy)return;
+            if(value?.uid!==personalIdentity.uid||!value.verified){personalIdentity=null;error='Account non più disponibile. Modalità ospite selezionata.';if(active)paint();}
+        },
         isActive:()=>active&&!root.__tutOpen,
         syncCompany,
         openMode(mode){
@@ -785,14 +810,16 @@
         const action=el.dataset.bcLobby;
         if(action==='show'){root.BCLobby.show();return;}
         if(!active||busy||root.__tutOpen)return;
+        if(action==='identity-personal'){choosePersonal();return;}
+        if(action==='identity-guest'&&!session){personalIdentity=null;hint='Modalità ospite selezionata.';error='';paint();return;}
         if(action==='create'){enter('create',generateCode(array=>crypto.getRandomValues(array)));return;}
         if(action==='join'){enter('join',inviteFromValue(input));return;}
         if(action==='scan'){startScanner();return;}
         if(action==='paste'){pasteInvite();return;}
         if(action==='clear-invite'){incomingInvite=null;input='';error='';hint='';paint();return;}
         if(action==='complete'){scheduleCompletion(true);return;}
-        if(action==='resume'||action.startsWith('resume:')){enter('resume',action==='resume'?lastRoom:normalizeCode(action.slice(7)));return;}
-        if(action==='reconnect'){if(session&&navigator.onLine!==false){error='';hint='Riconnessione in corso…';session.reconnect();paint();}else{error='Connessione Internet assente.';paint();}return;}
+        if(action==='resume'||action.startsWith('resume:')){enter('resume',action==='resume'?recentRooms.find(r=>sameOwner(r,personalIdentity))?.code:normalizeCode(action.slice(7)));return;}
+        if(action==='reconnect'){if(session&&navigator.onLine!==false){error='';hint='Riconnessione in corso…';try{session.reconnect();}catch(_){error='Account non disponibile. Esci dalla stanza e accedi nuovamente.';}paint();}else{error='Connessione Internet assente.';paint();}return;}
         if(action==='leave-room'){
             const leave=()=>exit('online');
             if(state?.pending&&typeof root.confirmBox==='function')root.confirmBox('Una modifica è ancora in verifica. Uscendo, potrebbe arrivare al server più tardi. Rientra per controllarne l’esito. Uscire?',leave);

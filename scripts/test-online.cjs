@@ -343,7 +343,7 @@ test('Lobby unit action handlers persist isolated counters and never reach legac
     let closes=0,joins=[],confirmations=0,notices=[],animations=[],scenarioAnimations=[],scenarioWrites=[],closedAnimation=null;ctx.infoBox=lines=>notices.push(lines);
     ctx.BCDice={showShared:(faces,label,onClose,options)=>{if(options?.scenario){scenarioAnimations.push({faces,label,scenario:options.scenario});return noop;}animations.push({faces,label});closedAnimation=onClose;return onClose;}};
     ctx.mockSDK={inviteQR:async()=> 'data:image/png;base64,TEST',openRoom:async(config,code,action,options)=>{
-        joins.push({code,action,company:options.company.name});
+        joins.push({code,action,company:options.company.name,...(options.personalUid?{personalUid:options.personalUid}:{})});
         const state={role:'host',connected:true,closed:false,guestJoined:true,hostOnline:true,guestOnline:true,hostCompany:options.company,guestCompany:{name:'Opp',faction:'F',rating:options.company.rating+80,hasWanderer:false},setup:{id,locked:true,hostReady:true,guestReady:true,advantage:{kind:'wd',detail:'Wandering Sage'},scenario:{mode:'manual',index:2}},match:{id,clock:{rev:0,turn:1,mode:'up',duration:0,acc:0,start:0,stop:0},hostScore:{rev:0,points:0},guestScore:{rev:0,points:0}},offset:0};
         let notify;ctx.simulatedState=state;ctx.simulate=(changes)=>{Object.assign(state,changes);notify(state)};
         state.match.dice=[];
@@ -475,6 +475,33 @@ test('Lobby unit action handlers persist isolated counters and never reach legac
 
     run("BCLobby.openMode('offline')");await new Promise(r=>setImmediate(r));
     assert.equal(run('BCLobby.isActive()'),false);assert.equal(run('tab'),'bat');assert.equal(run('JSON.stringify(S)===baseline'),true);
+
+    // Step 20: select an account before joining, and keep local recovery separated.
+    run("BCLobby.openMode('online')");
+    ctx.BCAccountMultiplayer={identity:async()=>({uid:'personal-a',verified:false,displayName:'Marco'})};
+    docEvents.click.at(-1)(event({bcLobby:'identity-personal'}));await new Promise(r=>setImmediate(r));
+    assert.match(run('BCLobby.html()'),/email verificata/);
+    ctx.BCAccountMultiplayer.identity=async()=>({uid:'personal-a',verified:true,displayName:'<Marco>'});
+    docEvents.click.at(-1)(event({bcLobby:'identity-personal'}));await new Promise(r=>setImmediate(r));
+    assert.match(run('BCLobby.html()'),/&lt;Marco&gt;/);assert.doesNotMatch(run('BCLobby.html()'),/0123-4567-89AB-CDEF/);
+    docEvents.click.at(-1)(event({bcLobby:'create'}));await new Promise(r=>setImmediate(r));
+    assert.equal(joins.at(-1).personalUid,'personal-a');assert.equal(run('BCLobby.usesPersonalAccount()'),true);
+    const personalCode=joins.at(-1).code;
+    ctx.simulate({identityLost:true,connected:false});
+    assert.match(run('BCLobby.html()'),/Account personale non più disponibile/);
+    assert.doesNotMatch(run('BCLobby.html()'),/Riprova connessione/);
+    docEvents.click.at(-1)(event({bcLobby:'leave-room'}));await new Promise(r=>setImmediate(r));
+    assert.equal(run('BCLobby.usesPersonalAccount()'),false);
+    assert.equal(JSON.parse(records.get('bc.online.recent-rooms.v2')).find(r=>r.code===personalCode).personalUid,'personal-a');
+    docEvents.click.at(-1)(event({bcLobby:'identity-guest'}));await new Promise(r=>setImmediate(r));
+    const previousCount=joins.length;
+    docEvents.click.at(-1)(event({bcLobby:'resume:'+personalCode}));await new Promise(r=>setImmediate(r));
+    assert.equal(joins.length,previousCount);
+    assert.match(run('BCLobby.html()'),/identità originale/);
+    run("BCLobby.forgetAccount('personal-a')");
+    assert.ok(!JSON.parse(records.get('bc.online.recent-rooms.v2')).some(r=>r.personalUid==='personal-a'));
+    assert.match(run('BCLobby.html()'),/0123-4567-89AB-CDEF/);
+    run("BCLobby.openMode('offline')");await new Promise(r=>setImmediate(r));
 
     // In-app scanner pins the currently selected company and joins without typing.
     let cameraStopped=0,dialogRemoved=false;
@@ -1034,4 +1061,21 @@ test('Account deletion removes only that account selection and sync metadata',()
 test('Delete UI requires typed confirmation, password and explicit click with secrets cleared',()=>{
     const html=fs.readFileSync('www/index.html','utf8'),ui=fs.readFileSync('www/js/account.js','utf8');
     assert.match(html,/id="bcAccountDeletePassword" type="password"/);assert.match(html,/id="bcAccountDeleteSubmit" type="button"/);assert.match(ui,/phrase!=='ELIMINA'/);assert.match(ui,/clearSecrets\(\);\s*perform\(async auth=>\{/);
+});
+
+// Step 20: no account UID substitution or implicit guest fallback.
+test('Personal room identity must be verified, non-anonymous and exact',async()=>{
+    const {matchesPersonalIdentity}=await import('../src/online-sdk.mjs');
+    const valid={uid:'a',isAnonymous:false,emailVerified:true};
+    assert.equal(matchesPersonalIdentity(valid,'a'),true);
+    for(const user of [null,{...valid,uid:'b'},{...valid,emailVerified:false},{...valid,isAnonymous:true}])assert.equal(matchesPersonalIdentity(user,'a'),false);
+    assert.equal(matchesPersonalIdentity(valid,null),false);
+});
+test('Recovery records partition by guest or exact personal identity',()=>{
+    const {sameOwner}=require('../www/js/online-lobby.js');
+    assert.equal(sameOwner({},null),true);
+    assert.equal(sameOwner({personalUid:'a'},{uid:'a'}),true);
+    assert.equal(sameOwner({personalUid:'a'},{uid:'b'}),false);
+    assert.equal(sameOwner({personalUid:'a'},null),false);
+    assert.equal(sameOwner({}, {uid:'a'}),false);
 });

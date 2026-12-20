@@ -1,5 +1,5 @@
 import { getApps, initializeApp } from 'firebase/app';
-import { getAuth, signInAnonymously } from 'firebase/auth';
+import { getAuth, signInAnonymously, onIdTokenChanged } from 'firebase/auth';
 import { getDatabase, goOnline, goOffline, ref, onValue, get, set, remove, onDisconnect, serverTimestamp } from 'firebase/database';
 import QRCode from 'qrcode';
 import jsQR from 'jsqr';
@@ -11,7 +11,9 @@ import companyUtils from '../www/js/online-company.js';
 import setupUtils from '../www/js/online-setup.js';
 import matchUtils from '../www/js/online-match.js';
 
+import { ACCOUNT_APP_NAME } from './account-auth.mjs';
 const APP_NAME = 'bc-manager-online';
+export const matchesPersonalIdentity=(user,uid)=>!!uid && !!user && user.uid===uid && !user.isAnonymous && user.emailVerified===true;
 const CODE_RE = /^[0-9A-HJKMNP-TV-Z]{16}$/;
 
 function within(promise, deadline) {
@@ -37,18 +39,20 @@ async function waitForConnection(database, deadline) {
     }
 }
 
-async function connect(config, name = APP_NAME) {
+async function connect(config, name = APP_NAME, personalUid = null) {
     const deadline = Date.now() + 20000;
     const app = getApps().find(item => item.name === name) || initializeApp(config, name);
     const auth = getAuth(app);
     await within(auth.authStateReady(), deadline);
-    const user = auth.currentUser || (await within(signInAnonymously(auth), deadline)).user;
-    if (!user.isAnonymous) throw new Error('Identità online non valida.');
+    const user = personalUid ? auth.currentUser : auth.currentUser || (await within(signInAnonymously(auth), deadline)).user;
+    if (personalUid ? !matchesPersonalIdentity(user,personalUid) : !user?.isAnonymous) throw Object.assign(Error('Identità online non valida.'),{code:'ROOM_IDENTITY'});
+    if(personalUid) await within(user.getIdToken(true),deadline);
+    if(personalUid && !matchesPersonalIdentity(auth.currentUser,personalUid))throw Object.assign(Error('Account cambiato.'),{code:'ROOM_IDENTITY'});
     const database = getDatabase(app);
     goOnline(database);
     try {
         await waitForConnection(database, deadline);
-        return {database, uid: user.uid};
+        return {database, uid: user.uid, auth};
     } catch (error) {
         goOffline(database);
         throw error;
@@ -105,13 +109,17 @@ function stateFor(room, uid, connected, offset=0, pending=false) {
 
 export async function openRoom(config, code, action, options = {}) {
     const path = roomPath(code);
-    const {database, uid} = await connect(config, options.appName || APP_NAME);
+    const personalUid=options.personalUid||null;
+    const {database, uid, auth} = await connect(config, personalUid ? ACCOUNT_APP_NAME : options.appName || APP_NAME, personalUid);
+    const identityValid=()=>!personalUid||matchesPersonalIdentity(auth.currentUser,personalUid);
+    const requireIdentity=()=>{if(!identityValid())throw Object.assign(Error('Account cambiato.'),{code:'ROOM_IDENTITY'});};
     const roomRef = ref(database, path);
     let joined = false;
     try {
         // A previous session may have exited after an uncertain write. Do
         // not begin a new session until its original request has settled.
         if(outstanding.has(database))await bounded(outstanding.get(database).catch(()=>{}));
+        requireIdentity();
         if (action === 'create') {
             await bounded(set(roomRef, {version: 1, hostUid: uid, state: 'open', createdAt: serverTimestamp()}));
         } else if (action === 'join') {
@@ -130,18 +138,20 @@ export async function openRoom(config, code, action, options = {}) {
         if (!room || room.state !== 'open' || (room.hostUid !== uid && room.guestUid !== uid)) {
             const error=new Error('Stanza non disponibile o già chiusa.');if(room?.state==='closed')error.code='ROOM_CLOSED';throw error;
         }
+        requireIdentity();
         if (options.company && !room.setup) {
             const summary=companyUtils.makeSummary(options.company);
             await bounded(set(ref(database,path+'/companies/'+uid),summary));
             // The first state already contains the server-acknowledged summary.
             room={...room,companies:{...room.companies,[uid]:summary}};
         }
+        requireIdentity();
         joined = true;
         const connectionId = [...crypto.getRandomValues(new Uint8Array(16))].map(byte => byte.toString(16).padStart(2,'0')).join('');
         const presenceRef = ref(database, path + '/presence/' + uid + '/' + connectionId);
         let active = true, live = false, epoch = 0, current = room, notify = () => {}, fail = () => {};
-        let listening = false, offset=0, roomVersion=0, beforeWrite=null, stopOffset=()=>{}, stopRoom = () => {}, stopConnected = () => {};
-        const snapshot=()=>stateFor(beforeWrite||current,uid,live,offset,!!gate.pending);
+        let identityLost=false, stopIdentity=()=>{}, listening = false, offset=0, roomVersion=0, beforeWrite=null, stopOffset=()=>{}, stopRoom = () => {}, stopConnected = () => {};
+        const snapshot=()=>({...stateFor(beforeWrite||current,uid,live&&!identityLost,offset,!!gate.pending),identityLost});
         const emit = () => {if (active) notify(snapshot());};
         const gate=createWriteGate(()=>{
             if(gate.pending)outstanding.set(database,gate.pending);
@@ -149,7 +159,8 @@ export async function openRoom(config, code, action, options = {}) {
             emit();
         });
         function mutate(operation){
-            if(!active||!live||gate.pending)throw Error('Connessione non pronta o operazione in verifica.');
+            requireIdentity();
+            if(!active||!live||identityLost||gate.pending)throw Error('Connessione non pronta o operazione in verifica.');
             beforeWrite=current;
             return gate.run(operation);
         }
@@ -158,6 +169,10 @@ export async function openRoom(config, code, action, options = {}) {
             listening = true;
             notify = onState;
             fail = onError;
+            if(personalUid)stopIdentity=onIdTokenChanged(auth,user=>{
+                if(!active||identityLost||matchesPersonalIdentity(user,personalUid))return;
+                identityLost=true;live=false;++epoch;goOffline(database);emit();fail(Error('Account cambiato. Esci e accedi nuovamente.'));
+            });
             stopOffset=onValue(ref(database,'.info/serverTimeOffset'),snap=>{offset=Number(snap.val())||0;emit();});
             stopRoom = onValue(roomRef, snap => {
                 roomVersion++;current = snap.val();
@@ -166,7 +181,7 @@ export async function openRoom(config, code, action, options = {}) {
             stopConnected = onValue(ref(database,'.info/connected'), async snap => {
                 const generation = ++epoch;
                 live = false; emit();
-                if (!active || snap.val() !== true) return;
+                if (!active || identityLost || !identityValid() || snap.val() !== true) return;
                 try {
                     // Read the room again before restoring controls. Never
                     // overwrite a more recent subscription event with an older read.
@@ -186,15 +201,15 @@ export async function openRoom(config, code, action, options = {}) {
             emit();
         }
         function reconnect(){
-            if(!active)throw Error('Sessione non disponibile.');
+            if(!active||identityLost||!identityValid())throw Error('Sessione non disponibile.');
             live=false;++epoch;emit();goOffline(database);goOnline(database);
         }
         async function leave() {
             if (!active) return;
             active = false; ++epoch;
-            stopRoom(); stopConnected(); stopOffset();
+            stopRoom(); stopConnected(); stopOffset(); stopIdentity();
             try {
-                if (live) await within(remove(presenceRef),Date.now()+4000);
+                if (live && identityValid()) await within(remove(presenceRef),Date.now()+4000);
             } catch (_) {
                 // Server onDisconnect handles abrupt departures.
             } finally {goOffline(database);}
