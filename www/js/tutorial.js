@@ -1593,7 +1593,7 @@
       if(activeChapter&&st.task==='battleEnd')taskBase=!!S.tm?.run;
       if(activeChapter&&st.task==='recApply')taskBase=BCRecruitment.count(S);
       if(activeChapter&&st.task==='advPath')taskBase={heroes:S.h.filter(u=>u.model).length,troops:S.t.filter(u=>u.model).length};
-      if(activeChapter==='online'){tab='bat';delayPending=true;try{render();}finally{delayPending=false;}}
+      if(activeChapter==='online'||activeChapter==='account'){tab='bat';delayPending=true;try{render();}finally{delayPending=false;}}
       if(st.autoTab){
         var target={panoramica:'sum',truppe:'t',eroi:'h',battaglia:'bat',storico:'hist'}[st.autoTab];if(target&&tab!==target){tab=target;render();}
       }
@@ -1720,8 +1720,8 @@ document.addEventListener('visibilitychange',function(){
       window.addEventListener(type,function(e){
         if(tutorialEventAllowed(e)){
           var st=STEPS[window.__tutStep];
-          // Chapter 8 rehearses online controls locally; never dispatch to the real lobby.
-          if(activeChapter==='online'&&taskArmed&&st?.onlineAction===type){
+          // Chapters 8 and 9 rehearse controls locally; never dispatch to the real lobby.
+          if((activeChapter==='online'||activeChapter==='account')&&taskArmed&&st?.onlineAction===type){
             var demo=e.target.closest?.('#bcTutorialOnlineDemo [data-tut-online-action]');
             if(demo&&demo.matches(st.sel)){
               if(type==='change'&&demo.value!=='1')return;
@@ -1740,7 +1740,7 @@ document.addEventListener('visibilitychange',function(){
           }
           if(activeChapter&&st?.task&&['pointerdown','mousedown','touchstart','focusin','click','keydown'].includes(type)&&(e.target.closest?.(st.sel)||e.target.closest?.('.bc-roll-picker')?.querySelector('select.bc-roll-native')?.matches(st.sel))&&!e.target.closest('.tut-scene,.tut-ov')&&(!e.target.closest('.mdl')||st.dialogStep)){
             popHidden=true;
-            if(activeChapter==='online')addTutorialNavigation(null,true);
+            if(activeChapter==='online'||activeChapter==='account')addTutorialNavigation(null,true);
             if(spotEls?.scene){spotEls.scene.style.pointerEvents='none';if(spotEls.scene.classList.contains('tut-dialog-scene')){clearTailTimers(spotEls.balloon);spotEls.scene.remove();}else fadeOutRemove(spotEls.scene,OUT_MS);spotEls.scene=null;spotEls.balloon=null;spotEls.mascot=null;}
           }
           return;

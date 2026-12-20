@@ -61,6 +61,8 @@
         $('bcAccountSyncNow').disabled=busy||closed||!state||state.state!=='active'||!network();
         $('bcAccountSyncDisable').disabled=busy||!state;
         if(state&&state.state!=='active')entry.textContent='Account ✓ ⚠';
+        const summary=$('bcAccountSyncSummary');
+        if(summary)summary.textContent=closed?'Chiuso':state?.state==='conflict'||state?.state==='selection'?'Sospesa':state?'Attiva':'Disattivata';
     }
     function getSyncLocal(uid){
         if(!cloudAllowed()||save.w)throw Error('Archivio occupato o non salvato');
@@ -165,7 +167,7 @@
     function closeDeletePanel(){$('bcAccountDeletePanel').hidden=true;clearSecrets();}
     function deleteAllowed(){return !root.__tutOpen&&!root.BCTutorialSandbox?.active&&!root.BCBattleTransactionActive?.deferSave&&!root.BCLobby?.isActive()&&!(typeof S!=='undefined'&&S.adv)&&!document.hidden&&network();}
     function paint(){
-        entry.textContent=user?'Account ✓':'Account';
+        entry.textContent=user?.verified?'Account ✓':user?'Account !':'Account';
         $('bcAccountUser').hidden=!user;
         form.hidden=!!user;
         $('bcAccountAddress').textContent=user?.email||'';
@@ -223,7 +225,9 @@
     entry.addEventListener('click',()=>{
         if(root.__tutOpen||dialog.open)return;
         if(!busy)switchMode('login');
-        dialog.showModal();if(!busy){clearCloud();profileName.value=user?.displayName||'';loadSelection();}paint();
+        dialog.showModal();dialog.scrollTop=0;
+        dialog.querySelectorAll('.bc-account-section').forEach((section,index)=>section.open=index===0);
+        if(!busy){clearCloud();profileName.value=user?.displayName||'';loadSelection();}paint();
         if(!initialized&&!busy)perform(async()=>{tell(network()?'':'Connessione assente. Puoi continuare a giocare senza account.');},{offline:true});
     });
     dialog.addEventListener('cancel',e=>{if(busy)e.preventDefault();});

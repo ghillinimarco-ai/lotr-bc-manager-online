@@ -4,7 +4,7 @@
  function createFixtures(api){
   const models=['Warrior of Minas Tirith with Shield','Warrior of Minas Tirith with Spear & Shield','Warrior of Minas Tirith with Bow'];
   const names=['Aldor','Bereg','Cadan','Doran','Erian','Faron'];
-  const ids=['company','characters','battle','aftermath','advancement','recruitment','campaign','online'];
+  const ids=['company','characters','battle','aftermath','advancement','recruitment','campaign','online','account'];
   function create(id){
    if(!ids.includes(id))throw new Error('Capitolo tutorial sconosciuto');
    const a=api.fresh();if(id==='company')return a;
