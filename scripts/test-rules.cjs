@@ -1084,11 +1084,40 @@ test('Account lesson covers safe backup and conflict without automatic overwrite
 });
 test('Compact account menu preserves five sections and stable control IDs',()=>{
  const html=fs.readFileSync('www/index.html','utf8'),css=fs.readFileSync('www/css/account.css','utf8');
- for(const id of ['bcAccountOpen','bcAccountForm','bcAccountProfilePanel','bcAccountSelectionSave','bcAccountCloud','bcAccountCloudWrite','bcAccountCloudRestore','bcAccountSyncEnable','bcAccountSecurity','bcAccountDeletePanel','bcAccountLogout','bcAccountClose'])assert.equal((html.match(new RegExp('id="'+id+'"','g'))||[]).length,1,id);
+ for(const id of ['bcAccountForm','bcAccountProfilePanel','bcAccountSelectionSave','bcAccountCloud','bcAccountCloudWrite','bcAccountCloudRestore','bcAccountSyncEnable','bcAccountSecurity','bcAccountDeletePanel','bcAccountLogout','bcAccountClose'])assert.equal((html.match(new RegExp('id="'+id+'"','g'))||[]).length,1,id);
  assert.equal((html.match(/<details class="bc-account-section/g)||[]).length,5);
  assert.equal((html.match(/<\/details>/g)||[]).length,5);
- assert.match(css,/grid-template-columns:minmax\(0,1fr\) auto/);
+ assert.match(css,/bc-side-group/);
  assert.match(css,/min-height:44px/);
+});
+test('Side menu has a single account entry and preserves the army and settings actions',()=>{
+ const html=fs.readFileSync('www/index.html','utf8'),render=fs.readFileSync('www/js/render.js','utf8'),account=fs.readFileSync('www/js/account.js','utf8'),app=fs.readFileSync('www/js/app.js','utf8'),tutorial=fs.readFileSync('www/js/tutorial.js','utf8');
+ assert.doesNotMatch(html,/id="bcAccountOpen"/);
+ assert.equal((render.match(/id="bcAccountOpen"/g)||[]).length,1);
+ const army=render.slice(render.indexOf("sideMenuGroup('bcSideArmies'"),render.indexOf("sideMenuGroup('bcSideSettings'"));
+ for(const action of ['dup','del','pdf','exp1','expall','storage'])assert.ok(army.includes('data-act="'+action+'"'),action);
+ assert.ok(army.includes('id="imp"'));
+ const settings=render.slice(render.indexOf("sideMenuGroup('bcSideSettings'"));
+ for(const id of ['mbb','mcb','bgo','bgb','bgt','c1','c2','cr'])assert.ok(settings.includes('id="'+id+'"'),id);
+ assert.match(render,/getElementById\('bcSideArmies'\)\?\.open/);
+ assert.match(render,/getElementById\('bcSideSettings'\)\?\.open/);
+ assert.match(account,/const entry=\$\('bcAccountOpen'\);if\(entry\)/);
+ assert.match(app,/mo=false;render\(\);document\.getElementById\('mbtn'\)\?\.focus\(\);window\.BCAccountUI\?\.open\(\)/);
+ assert.match(tutorial,/var side=document\.querySelector\('#bcSideMenu'\);if\(side\)return side/);
+ assert.ok(ctx.BCTutorialLessons.account.find(s=>s.task==='account-open').body.includes('tre puntini'));
+});
+test('Audio controls target settings even when collapsed, never army management',()=>{
+ const source=fs.readFileSync('www/js/interface-guards.js','utf8');
+ const start=source.indexOf('function menuBox(){'), end=source.indexOf('/* BC_AUDIO_FULLWIDTH',start);
+ assert.ok(start>=0&&end>start);
+ const settings={id:'settings'}, side={querySelector(selector){assert.equal(selector,'#bcSideSettings > .bc-side-actions');return settings;}};
+ const doc={getElementById(id){assert.equal(id,'bcSideMenu');return side;},querySelectorAll(){throw Error('Legacy army search must not run');}};
+ const select=vm.runInNewContext('('+source.slice(start,end).trim()+')',{document:doc});
+ assert.equal(select(),settings);
+ side.querySelector=()=>null;
+ assert.equal(select(),null,'do not inject elsewhere if settings group is missing');
+ assert.ok(source.includes("if(box.closest('#bcSideSettings')){sl.style.setProperty('width','100%','important');return;}"));
+ assert.ok(source.includes('volume della musica in Personalizzazione e impostazioni'));
 });
 console.log('RULE TESTS: '+passed+' passed, '+failed+' failed');
 if(failed)process.exitCode=1;

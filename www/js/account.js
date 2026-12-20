@@ -35,7 +35,7 @@
     }
     if(typeof module==='object'&&module.exports){module.exports={message,validate};return;}
     const $=id=>document.getElementById(id);
-    const dialog=$('bcAccountDialog'), entry=$('bcAccountOpen'), form=$('bcAccountForm');
+    const dialog=$('bcAccountDialog'), form=$('bcAccountForm');
     const field=$('bcAccountEmail'), password=$('bcAccountPassword'), confirm=$('bcAccountConfirm');
     const status=$('bcAccountStatus'), submit=$('bcAccountSubmit');
     let service=null, loading=null, user=null, busy=false, mode='login', initialized=false;
@@ -60,7 +60,7 @@
         $('bcAccountSyncEnable').disabled=busy||!user?.verified||!selectionReady||closed||state?.state==='active';
         $('bcAccountSyncNow').disabled=busy||closed||!state||state.state!=='active'||!network();
         $('bcAccountSyncDisable').disabled=busy||!state;
-        if(state&&state.state!=='active')entry.textContent='Account ✓ ⚠';
+        paintEntry();
         const summary=$('bcAccountSyncSummary');
         if(summary)summary.textContent=closed?'Chiuso':state?.state==='conflict'||state?.state==='selection'?'Sospesa':state?'Attiva':'Disattivata';
     }
@@ -166,8 +166,13 @@
     function clearSecrets(){password.value='';confirm.value='';$('bcAccountDeletePassword').value='';$('bcAccountDeleteConfirm').value='';}
     function closeDeletePanel(){$('bcAccountDeletePanel').hidden=true;clearSecrets();}
     function deleteAllowed(){return !root.__tutOpen&&!root.BCTutorialSandbox?.active&&!root.BCBattleTransactionActive?.deferSave&&!root.BCLobby?.isActive()&&!(typeof S!=='undefined'&&S.adv)&&!document.hidden&&network();}
+    function entryLabel(){
+        const state=syncState();
+        return user?.verified?(state&&state.state!=='active'?'Account ✓ ⚠':'Account ✓'):user?'Account !':'Account';
+    }
+    function paintEntry(){const entry=$('bcAccountOpen');if(entry)entry.textContent=entryLabel();}
     function paint(){
-        entry.textContent=user?.verified?'Account ✓':user?'Account !':'Account';
+        paintEntry();
         $('bcAccountUser').hidden=!user;
         form.hidden=!!user;
         $('bcAccountAddress').textContent=user?.email||'';
@@ -222,14 +227,15 @@
         catch(error){tell(message(error));}
         finally{busy=false;paint();}
     }
-    entry.addEventListener('click',()=>{
+    function open(){
         if(root.__tutOpen||dialog.open)return;
         if(!busy)switchMode('login');
         dialog.showModal();dialog.scrollTop=0;
         dialog.querySelectorAll('.bc-account-section').forEach((section,index)=>section.open=index===0);
         if(!busy){clearCloud();profileName.value=user?.displayName||'';loadSelection();}paint();
         if(!initialized&&!busy)perform(async()=>{tell(network()?'':'Connessione assente. Puoi continuare a giocare senza account.');},{offline:true});
-    });
+    }
+    root.BCAccountUI=Object.freeze({open,label:entryLabel});
     dialog.addEventListener('cancel',e=>{if(busy)e.preventDefault();});
     dialog.addEventListener('close',()=>{closeDeletePanel();field.value='';scheduleSync();});
     $('bcAccountClose').addEventListener('click',()=>dialog.close());
