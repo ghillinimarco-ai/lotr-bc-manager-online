@@ -78,10 +78,10 @@ var iv=setInterval(function(){
 },150);
 })();
 </script>
-<header id="bcAppHeader"><h1 class="bc-app-title"><span>Battle Company Manager Online</span></h1><button type="button" class="btn" id="bcAccountOpen" aria-haspopup="dialog">Account</button><nav id="nav"></nav><span class="tot" id="tot"></span><div id="ar"></div></header><main id="app"></main>
+<header id="bcAppHeader"><div class="bc-account-masthead"><h1 class="bc-app-title"><span>Battle Company Manager Online</span></h1><button type="button" class="btn" id="bcAccountOpen" aria-haspopup="dialog">Account</button></div><nav id="nav"></nav><span class="tot" id="tot"></span><div id="ar"></div></header><main id="app"></main>
 <dialog id="bcAccountDialog" aria-labelledby="bcAccountTitle">
 <h2 id="bcAccountTitle">Account personale</h2>
-<p>Facoltativo. Le fotografie rimangono sul dispositivo; i backup online sono manuali.</p>
+<p class="bc-account-intro">L’account è facoltativo. Puoi giocare anche come ospite e salvare le armate sul dispositivo.</p>
 <form id="bcAccountForm">
 <label>Email<input id="bcAccountEmail" type="email" autocomplete="email" required maxlength="254" autocapitalize="none" spellcheck="false"></label>
 <label id="bcAccountPassRow">Password<input id="bcAccountPassword" type="password" autocomplete="current-password" required></label>
@@ -92,38 +92,38 @@ var iv=setInterval(function(){
 <button class="btn" id="bcAccountReset" type="button">Password dimenticata?</button>
 </form>
 <section id="bcAccountUser" hidden>
-<p id="bcAccountAddress"></p><p id="bcAccountVerification"></p>
+<div class="bc-account-identity"><p id="bcAccountAddress"></p><p id="bcAccountVerification"></p></div>
 <button class="btn" id="bcAccountVerify" type="button">Invia email di verifica</button>
 <button class="btn" id="bcAccountRefresh" type="button">Ho verificato l’email</button>
 <section id="bcAccountProfilePanel" hidden>
-<h3>Profilo giocatore</h3>
+<details class="bc-account-section" open><summary>Profilo giocatore</summary><div class="bc-account-section-body">
 <label>Nome giocatore<input id="bcAccountName" type="text" autocomplete="nickname" maxlength="40" placeholder="Il tuo nome o soprannome"></label>
 <button class="btn pri" id="bcAccountNameSave" type="button">Salva nome giocatore</button>
 <p id="bcAccountProfileHint" class="bc-account-hint"></p>
-<h3>Armate da importare</h3>
-<p class="bc-account-hint">Seleziona le compagnie locali da preparare per il futuro backup. In questo step vengono memorizzati solo i riferimenti sul dispositivo, non le armate nel cloud.</p>
+</div></details><details class="bc-account-section"><summary>Armate da salvare</summary><div class="bc-account-section-body">
+<p class="bc-account-hint">Scegli le compagnie locali da includere nel backup, poi salva la selezione. La selezione da sola non invia armate nel cloud.</p>
 <p id="bcAccountSelectionStatus" role="status" aria-live="polite"></p>
 <div id="bcAccountArmyList"></div>
 <div class="bc-account-selection-actions"><button class="btn" id="bcAccountSelectAll" type="button">Seleziona tutte</button><button class="btn" id="bcAccountSelectNone" type="button">Deseleziona tutte</button></div>
 <button class="btn pri" id="bcAccountSelectionSave" type="button">Salva selezione locale</button>
-<section id="bcAccountCloud">
-<h3>Backup online</h3>
+</div></details><section id="bcAccountCloud">
+<details class="bc-account-section"><summary>Backup online</summary><div class="bc-account-section-body">
 <p class="bc-account-hint">Una copia delle armate selezionate e salvate, senza fotografie. Limite iniziale: 30 armate e 256 KiB. Il ripristino aggiunge nuove copie senza sovrascrivere le armate locali.</p>
 <p id="bcAccountCloudStatus" role="status" aria-live="polite">Aggiorna per verificare il backup disponibile.</p>
 <button class="btn" id="bcAccountCloudRead" type="button">Controlla backup online</button>
 <button class="btn pri" id="bcAccountCloudWrite" type="button">Salva armate nel cloud</button>
 <button class="btn" id="bcAccountCloudRestore" type="button" disabled>Ripristina come nuove armate</button>
 <button class="btn" id="bcAccountCloudDelete" type="button" disabled>Elimina backup online</button>
-<h3>Sincronizzazione automatica</h3>
+</div></details><details class="bc-account-section"><summary><span>Sincronizzazione automatica <small id="bcAccountSyncSummary" aria-live="polite"></small></span></summary><div class="bc-account-section-body">
 <p class="bc-account-hint">Facoltativa su questo dispositivo. Aggiorna il backup delle armate selezionate quando giochi; se il cloud cambia su un altro dispositivo, sospende gli invii fino alla tua scelta. Non scarica né sovrascrive automaticamente armate locali.</p>
 <p id="bcAccountSyncStatus" role="status" aria-live="polite">Disattivata.</p>
 <button class="btn" id="bcAccountSyncEnable" type="button">Attiva sincronizzazione</button>
 <button class="btn" id="bcAccountSyncNow" type="button" disabled>Verifica sincronizzazione</button>
 <button class="btn" id="bcAccountSyncDisable" type="button" disabled>Disattiva sincronizzazione</button>
-</section>
+</div></details></section>
 </section>
 <section id="bcAccountSecurity">
-<h3>Sicurezza account</h3>
+<details class="bc-account-section bc-account-security"><summary>Sicurezza account</summary><div class="bc-account-section-body">
 <p>Elimina definitivamente l’account personale e il backup online. Le armate e le fotografie locali restano sul dispositivo.</p>
 <button class="btn bc-account-danger" id="bcAccountDeleteOpen" type="button">Elimina account personale</button>
 <div id="bcAccountDeletePanel" hidden>
@@ -133,11 +133,11 @@ var iv=setInterval(function(){
 <button class="btn bc-account-danger" id="bcAccountDeleteSubmit" type="button">Elimina definitivamente</button>
 <button class="btn" id="bcAccountDeleteCancel" type="button">Annulla</button>
 </div>
-</section>
+</div></details></section>
 <button class="btn" id="bcAccountLogout" type="button">Disconnetti account</button>
 </section>
-<p id="bcAccountStatus" role="status" aria-live="polite"></p>
-<button class="btn" id="bcAccountClose" type="button" data-account-close>Chiudi e continua</button>
+<div class="bc-account-footer"><p id="bcAccountStatus" role="status" aria-live="polite"></p>
+<button class="btn" id="bcAccountClose" type="button" data-account-close>Chiudi e continua</button></div>
 </dialog>
 <script src="js/images-bene.js"></script>
 <script src="js/images-male.js"></script>

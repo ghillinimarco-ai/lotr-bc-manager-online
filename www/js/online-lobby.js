@@ -402,16 +402,16 @@
             const android=!root.Capacitor?.isNativePlatform?.()&&/Android/i.test(navigator.userAgent||'');
             return '<h3>✦ Battaglia online</h3>'+
                 (local?'<div class="bc-lobby-comparison"><strong>'+esc(local.summary.name)+'</strong><span class="mu">'+esc(local.summary.faction)+'</span><b>'+local.summary.rating+' pt</b></div>':'<p class="mu">Seleziona e salva una compagnia confermata.</p>')+
-                '<section class="bc-lobby-plan"><p>Modalità: <strong>'+ (personalIdentity?'Account personale'+(personalIdentity.displayName?' · '+esc(personalIdentity.displayName):''):'Ospite')+'</strong></p>'+button(personalIdentity?'identity-guest':'identity-personal',personalIdentity?'Gioca come ospite':'Usa account personale')+'</section>'+
+                '<section class="bc-lobby-plan bc-lobby-identity"><div><span class="bc-lobby-label">Accesso alla battaglia</span><p>Modalità: <strong>'+ (personalIdentity?'Account personale'+(personalIdentity.displayName?' · '+esc(personalIdentity.displayName):''):'Ospite')+'</strong></p></div>'+button(personalIdentity?'identity-guest':'identity-personal',personalIdentity?'Gioca come ospite':'Usa account personale')+'</section>'+
                 '<p class="mu">Crea una stanza privata o inserisci il codice ricevuto dal tuo avversario. Condividerai nome, fazione, rating e presenza di un Wanderer.</p>'+
-                (invite?'<section class="bc-lobby-plan"><h3>Invito alla battaglia online</h3><p class="mu">Controlla l’armata indicata sopra. Se non è quella giusta, selezionala dalla Panoramica generale e torna a Battaglia online prima di unirti.</p>'+button('join','Unisciti con la compagnia selezionata','pri')+(android?'<a class="btn" href="'+esc(androidInvite(invite))+'">Apri nell’app Android</a>':'')+button('clear-invite','Annulla invito')+'</section>':button('create','Crea battaglia online','pri'))+
-                button('scan','Inquadra QR Code','pri')+
+                '<section class="bc-lobby-plan bc-lobby-start"><h3>Inizia una battaglia</h3>'+(invite?'<section class="bc-lobby-plan"><h3>Invito alla battaglia online</h3><p class="mu">Controlla l’armata indicata sopra. Se non è quella giusta, selezionala dalla Panoramica generale e torna a Battaglia online prima di unirti.</p>'+button('join','Unisciti con la compagnia selezionata','pri')+(android?'<a class="btn" href="'+esc(androidInvite(invite))+'">Apri nell’app Android</a>':'')+button('clear-invite','Annulla invito')+'</section>':button('create','Crea battaglia online','pri'))+
+                button('scan','Inquadra QR Code')+
                 '<label class="bc-lobby-label" for="bcLobbyCode">Codice o link di invito</label>'+
                 '<input id="bcLobbyCode" class="bc-lobby-code-input" maxlength="300" autocomplete="off" autocapitalize="characters" spellcheck="false" value="'+esc(input)+'"'+disabled()+'>'+
-                '<div class="bc-lobby-ready">'+button('paste','Incolla invito')+(invite?'':button('join','Unisciti alla battaglia','pri'))+'</div>'+
+                '<div class="bc-lobby-ready">'+button('paste','Incolla invito')+(invite?'':button('join','Unisciti alla battaglia','pri'))+'</div></section>'+
                 (visibleRooms.length?'<section class="bc-lobby-plan"><h3>Stanze da recuperare</h3>'+visibleRooms.map((r,i)=>'<div class="bc-lobby-recent"><strong>'+pretty(r.code)+'</strong>'+button('resume:'+r.code,i===0?'Rientra nell’ultima stanza':'Rientra nella stanza')+'</div>').join('')+'<p class="mu">Usa la compagnia originale sullo stesso dispositivo.</p></section>':'')+
                 (busy||error||hint?message:'')+
-                '<p class="mu">I salvataggi completi e le fotografie restano sul dispositivo.</p>'+
+                '<p class="mu">Le schede della battaglia e le fotografie restano sul dispositivo. I backup personali sono gestiti dal menu Account.</p>'+
                 (root.BCOnline?.diagnostic?.()||'');
         }
         const closed=state?.closed;

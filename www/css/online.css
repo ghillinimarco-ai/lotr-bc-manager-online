@@ -86,3 +86,15 @@
 .bc-scan-target{position:absolute;width:60%;aspect-ratio:1;max-height:76%;left:50%;top:50%;transform:translate(-50%,-50%);border:2px solid #f1d48d;border-radius:12px;box-shadow:0 0 0 100vmax #0003;pointer-events:none}
 .bc-qr-scanner .bc-scan-status{min-height:2.5em;margin:12px 0}
 .bc-qr-scanner .btn{width:100%;min-height:44px}
+
+/* Lobby preparation: one readable identity row and grouped invitation
+   actions. The live battlefield and its controls retain their existing layout. */
+.bc-lobby .bc-lobby-identity{grid-template-columns:minmax(0,1fr) minmax(160px,36%);align-items:center;gap:12px}
+.bc-lobby-identity .bc-lobby-label{color:#e6c982;font:700 .95rem/1.3 Georgia,serif}
+.bc-lobby-identity strong{overflow-wrap:anywhere}
+.bc-lobby .bc-lobby-start{gap:10px;padding:clamp(10px,2vw,16px)}
+.bc-lobby-start h3{margin-bottom:3px}
+.bc-lobby .bc-lobby-start .bc-lobby-code-input{background:#111b23;border:1px solid #aa926a;border-radius:9px}
+.bc-lobby .bc-lobby-start .bc-lobby-ready .btn{white-space:normal;min-width:0}
+.bc-lobby-recent{background:#141e27;padding:10px;border:1px solid var(--bc-bat-border);border-radius:8px}
+@media(max-width:520px){.bc-lobby .bc-lobby-identity{grid-template-columns:1fr;gap:9px}.bc-lobby-identity>div{text-align:center}}

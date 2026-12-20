@@ -62,8 +62,16 @@
   {
     "id": "online",
     "title": "Battaglia online",
-    "description": "Inviti, partita condivisa, recupero e conclusione",
+    "description": "Inviti, identità, partita condivisa e recupero",
     "number": 8,
+    "version": 2,
+    "ready": true
+  },
+  {
+    "id": "account",
+    "title": "Account e salvataggi online",
+    "description": "Profilo, backup, sincronizzazione e sicurezza",
+    "number": 9,
     "version": 1,
     "ready": true
   }
@@ -192,7 +200,8 @@
  online:[
   {"mode":"modal","title":"Battaglia online","body":"Pronto a sfidare un amico? Con la modalità online potete tenere il conto della stessa battaglia sui vostri dispositivi.\nQui giocheremo contro un avversario di prova: non serve Internet e non toccheremo nessuna stanza o armata reale.","onlineView":"menu","dialogueId":"08.01"},
   {"mode":"spot","advance":"action","title":"Scegli come giocare","body":"Dal menu Battaglia puoi scegliere se giocare da solo con la modalità offline oppure condividere la partita con il tuo avversario. Tocca Battaglia online!","sel":"[data-tut-online-target]","scroll":"center","gap":12,"onlineView":"menu","dialogueId":"08.02","task":"online-menu","onlineAction":"click"},
-  {"mode":"spot","advance":"next","title":"La compagnia giusta","body":"Prima di entrare controlla il nome, la fazione e il rating della compagnia. Se hai più armate, scegli quella giusta dalla Panoramica generale prima di aprire Battaglia online.\nCondividerai solo nome, fazione, rating e presenza di un Wanderer: foto e salvataggi completi restano sul tuo dispositivo.","sel":"[data-tut-online-target]","scroll":"center","gap":12,"onlineView":"company","dialogueId":"08.03"},
+  {"mode":"spot","advance":"next","title":"La compagnia giusta","body":"Prima di entrare controlla il nome, la fazione e il rating della compagnia. Se hai più armate, scegli quella giusta dalla Panoramica generale prima di aprire Battaglia online.\nCondividerai solo nome, fazione, rating e presenza di un Wanderer: le schede della battaglia e le foto restano sul tuo dispositivo. I backup personali sono gestiti separatamente.","sel":"[data-tut-online-target]","scroll":"center","gap":12,"onlineView":"company","dialogueId":"08.03"},
+  {"mode":"spot","advance":"next","title":"Ospite o account personale?","body":"Puoi giocare come ospite, anche senza registrazione. Se hai un account con email verificata, scegli Usa account personale prima di creare o raggiungere una stanza. Il tuo avversario può usare tranquillamente un'altra modalità.","sel":"[data-tut-online-target]","scroll":"center","gap":12,"onlineView":"identity","dialogueId":"08.03-ID"},
   {"mode":"spot","advance":"action","title":"Entra nella stanza","body":"Se il tuo amico ha già creato la stanza, premi Inquadra QR Code dopo aver scelto l’armata. Puoi anche incollare il link o il codice e premere Unisciti alla battaglia.\nProviamo lo scanner di esempio!","sel":"[data-tut-online-target]","scroll":"center","gap":12,"onlineView":"join","dialogueId":"08.04","task":"online-join","onlineAction":"click"},
   {"mode":"spot","advance":"action","title":"Una scansione senza errori","body":"Nella partita vera autorizza la fotocamera e inquadra il QR del tuo amico. Funziona anche dalla PWA installata! Se apri un link o un QR dall’esterno, controlla bene la compagnia prima di confermare.\nQui non apriremo la fotocamera: simula la lettura.","sel":"[data-tut-online-target]","scroll":"center","gap":12,"onlineView":"scan","dialogueId":"08.05","task":"online-scan","onlineAction":"click"},
   {"mode":"spot","advance":"action","title":"Sei entrato!","body":"Eccoti nella sala d’attesa come ospite. Il giocatore che crea la stanza avvia la preparazione. Ora torniamo all’inizio e proviamo a essere noi il creatore.","sel":"[data-tut-online-target]","scroll":"center","gap":12,"onlineView":"guest","dialogueId":"08.06","task":"online-guest","onlineAction":"click"},
@@ -212,7 +221,7 @@
   {"mode":"spot","advance":"action","title":"Le tue schede rimangono tue","body":"Proprio come offline, puoi segnare Might, Will, Fate, ferite, eliminazioni ed esperienza sulle tue schede. L’avversario non può vedere o modificare questi dati.\nProviamo a spendere un punto Might.","sel":"[data-tut-online-target]","scroll":"center","gap":12,"onlineView":"units","dialogueId":"08.20","task":"online-units","onlineAction":"click"},
   {"mode":"spot","advance":"next","title":"Il tuo amico si è scollegato?","body":"Niente panico! I controlli condivisi sono sospesi e il tempo non si ferma automaticamente. Il creatore può metterlo in pausa; il codice e il QR possono ricomparire per agevolare il rientro.","sel":"[data-tut-online-target]","scroll":"center","gap":12,"onlineView":"disconnect","dialogueId":"08.21"},
   {"mode":"spot","advance":"action","title":"Esci senza perdere la partita","body":"Se devi uscire, usa Esci e torna alla battaglia online. Non chiude la stanza: puoi recuperarla più tardi. Proviamo!","sel":"[data-tut-online-target]","scroll":"center","gap":12,"onlineView":"leave","dialogueId":"08.22","task":"online-leave","onlineAction":"click"},
-  {"mode":"spot","advance":"action","title":"Ritrova la tua battaglia","body":"Torna su Battaglia online con la compagnia originale sullo stesso dispositivo e premi Rientra nell’ultima stanza. Ritroverai i turni, i punteggi, le schede e i lanci.\nSimuliamo il rientro.","sel":"[data-tut-online-target]","scroll":"center","gap":12,"onlineView":"recover","dialogueId":"08.23","task":"online-recover","onlineAction":"click"},
+  {"mode":"spot","advance":"action","title":"Ritrova la tua battaglia","body":"Torna su Battaglia online con la stessa identità (ospite o account personale) e la compagnia originale sullo stesso dispositivo, poi premi Rientra nell’ultima stanza. Ritroverai i turni, i punteggi, le schede e i lanci.\nSimuliamo il rientro.","sel":"[data-tut-online-target]","scroll":"center","gap":12,"onlineView":"recover","dialogueId":"08.23","task":"online-recover","onlineAction":"click"},
   {"mode":"spot","advance":"action","title":"Chi è stato il più valoroso?","body":"Prima di confermare, ogni giocatore deve selezionare un solo MVP nelle proprie schede. Scegli Aldor come MVP della nostra compagnia di prova.","sel":"[data-tut-online-target]","scroll":"center","gap":12,"onlineView":"mvp","dialogueId":"08.24","task":"online-mvp","onlineAction":"click"},
   {"mode":"spot","advance":"action","title":"Tempo scaduto, o battaglia finita?","body":"Prima di confermare il risultato, il creatore mette in pausa il cronometro. Verifica anche le schede e i punti vittoria. Premi Pausa.","sel":"[data-tut-online-target]","scroll":"center","gap":12,"onlineView":"pause","dialogueId":"08.25","task":"online-pause","onlineAction":"click"},
   {"mode":"spot","advance":"action","title":"Conferma il risultato","body":"Quando hai scelto l’MVP e tutto è corretto, premi Conferma risultato. Il punteggio e il tempo si bloccano. L’altro giocatore deve ancora confermare il suo risultato.","sel":"[data-tut-online-target]","scroll":"center","gap":12,"onlineView":"finish","dialogueId":"08.26","task":"online-finish","onlineAction":"click"},
@@ -221,6 +230,22 @@
   {"mode":"spot","advance":"next","title":"Ancora un piccolo passo","body":"La tua registrazione è conclusa. L’app aspetta che anche l’avversario registri il suo risultato e non lo assegna due volte. Solo allora la stanza viene chiusa automaticamente.","sel":"[data-tut-online-target]","scroll":"center","gap":12,"onlineView":"applied","dialogueId":"08.29"},
   {"mode":"spot","advance":"next","title":"Una nuova battaglia ti aspetta","body":"Siete di nuovo nella preparazione online, pronti per un’altra sfida! Per risolvere eventuali ferite e avanzamenti torna nelle schede della compagnia, come hai imparato nei capitoli precedenti.","sel":"[data-tut-online-target]","scroll":"center","gap":12,"onlineView":"done","dialogueId":"08.30"},
   {"mode":"modal","title":"Capitolo completato","body":"Ottimo lavoro! Ora sai invitare un amico, giocare una battaglia condivisa, ritrovarla dopo una disconnessione e salvare il risultato.\nBuone battaglie, comandante!","onlineView":"done","dialogueId":"08.31"}
+ ],
+ account:[
+  {"mode":"modal","title":"Un account per la tua compagnia","body":"Ciao, comandante! Vuoi una copia delle tue armate anche online? Ti mostro come usare l’account personale. Non è obbligatorio per giocare, e qui non ti chiederò nessuna password vera: tutto è simulato.","onlineView":"account-entry","dialogueId":"09.01"},
+  {"mode":"spot","advance":"action","title":"Apri il menu Account","body":"Trovi Account accanto al titolo dell’app. Premi il pulsante di prova per aprire il tuo rifugio digitale.","sel":"[data-tut-online-target]","scroll":"center","gap":12,"onlineView":"account-entry","task":"account-open","onlineAction":"click","dialogueId":"09.02"},
+  {"mode":"spot","advance":"action","title":"Crea il tuo account","body":"Per registrarti ti servono un’email e una password. Se hai già un account, premi Accedi; se dimentichi la password, usa il recupero via email. In questa esercitazione premi Crea un account: non invieremo nulla.","sel":"[data-tut-online-target]","scroll":"center","gap":12,"onlineView":"account-register","task":"account-register","onlineAction":"click","dialogueId":"09.03"},
+  {"mode":"spot","advance":"action","title":"Verifica l’email","body":"Prima di usare il profilo e i backup, apri il messaggio di verifica ricevuto, segui il link e torna qui. Premi Ho verificato l’email. Facciamo finta di aver già aperto il messaggio.","sel":"[data-tut-online-target]","scroll":"center","gap":12,"onlineView":"account-verify","task":"account-verify","onlineAction":"click","dialogueId":"09.04"},
+  {"mode":"spot","advance":"action","title":"Scegli il tuo nome giocatore","body":"Ogni comandante merita un soprannome! Apri Profilo giocatore, inserisci il nome che preferisci e salvalo. Nel tutorial useremo Aldor.","sel":"[data-tut-online-target]","scroll":"center","gap":12,"onlineView":"account-profile","task":"account-profile","onlineAction":"click","dialogueId":"09.05"},
+  {"mode":"spot","advance":"action","title":"Scegli le armate da salvare","body":"Apri Armate da salvare, spunta le compagnie che vuoi conservare e premi Salva selezione locale. Questo passaggio sceglie solo quali armate includere: non le ha ancora inviate online.","sel":"[data-tut-online-target]","scroll":"center","gap":12,"onlineView":"account-select","task":"account-select","onlineAction":"click","dialogueId":"09.06"},
+  {"mode":"spot","advance":"action","title":"Fai una copia online","body":"Apri Backup online e premi Salva armate nel cloud. La copia contiene i dati delle armate selezionate, non le fotografie. Il limite iniziale è 30 armate e 256 KiB. Proviamo a salvare la copia dimostrativa.","sel":"[data-tut-online-target]","scroll":"center","gap":12,"onlineView":"account-backup","task":"account-backup","onlineAction":"click","dialogueId":"09.07"},
+  {"mode":"spot","advance":"action","title":"Ritrova le tue compagnie","body":"Su un altro dispositivo accedi con lo stesso account, controlla il backup online e scegli Ripristina come nuove armate. L’app aggiunge delle copie: non sovrascrive le tue armate locali. Le foto non sono incluse.","sel":"[data-tut-online-target]","scroll":"center","gap":12,"onlineView":"account-restore","task":"account-restore","onlineAction":"click","dialogueId":"09.08"},
+  {"mode":"spot","advance":"action","title":"Lascia fare al backup automatico","body":"Se vuoi, apri Sincronizzazione automatica e premi Attiva sincronizzazione su questo dispositivo. Le modifiche salvate delle armate selezionate verranno inviate quando sei online. Puoi disattivarla quando vuoi.","sel":"[data-tut-online-target]","scroll":"center","gap":12,"onlineView":"account-sync","task":"account-sync","onlineAction":"click","dialogueId":"09.09"},
+  {"mode":"spot","advance":"next","title":"Se due dispositivi cambiano il backup","body":"Se il backup online è stato modificato altrove, l’app sospende gli invii e ti chiede di decidere come procedere. Non sostituisce automaticamente le armate locali: controlla le copie prima di scegliere.","sel":"[data-tut-online-target]","scroll":"center","gap":12,"onlineView":"account-conflict","dialogueId":"09.10"},
+  {"mode":"spot","advance":"next","title":"I tuoi dati, la tua scelta","body":"Dal menu Backup online puoi eliminare solo la copia nel cloud. In Sicurezza account puoi invece eliminare definitivamente account e backup, con password e conferma esplicita. Le armate e le foto locali restano sul dispositivo; fai prima una copia di ciò che vuoi conservare. Qui non elimineremo nulla.","sel":"[data-tut-online-target]","scroll":"center","gap":12,"onlineView":"account-security","dialogueId":"09.11"},
+  {"mode":"spot","advance":"next","title":"Porta l’account in battaglia","body":"Nella preparazione online puoi scegliere Usa account personale oppure Gioca come ospite. Le stanze recuperabili dipendono dall’identità utilizzata. Esci dalla partita prima di disconnettere l’account; la battaglia in corso si recupera sul dispositivo originale.","sel":"[data-tut-online-target]","scroll":"center","gap":12,"onlineView":"identity","dialogueId":"09.12"},
+  {"mode":"modal","title":"Capitolo completato","body":"Ben fatto, comandante! Adesso sai gestire il tuo account e proteggere le tue armate. Ricorda: il backup è una copia, non sostituisce automaticamente il tuo salvataggio locale. Buone battaglie!","onlineView":"account-done","dialogueId":"09.13"}
+
  ]
  };
  const fullOverrides={
@@ -237,7 +262,10 @@
   {"mode":"modal","title":"La tua campagna","body":"Bravo, hai completato anche lo storico! Ora manca solo una cosa: sfidare un altro giocatore nella modalità online.","dialogueId":"07.12-C"}
  ],
  "08.31":[
-  {"mode":"modal","title":"Tutorial completo!","body":"Ce l’hai fatta: otto capitoli completati! Ora puoi iniziare a gestire la tua armata reale e affrontare battaglie offline oppure online. Puoi ripetere ogni capitolo dal menu tutorial. Buone battaglie, comandante!","onlineView":"done","dialogueId":"08.FINE-C"}
+  {"mode":"modal","title":"Battaglia online completata!","body":"Ottimo! Prima di partire per le tue avventure reali, scopriamo come usare un account personale e proteggere i tuoi salvataggi.","onlineView":"done","dialogueId":"08.FINE-C"}
+ ],
+ "09.13":[
+  {"mode":"modal","title":"Tutorial completo!","body":"Ce l’hai fatta: nove capitoli completati! Ora puoi gestire la tua armata reale, giocare offline o online e proteggere i tuoi salvataggi. Puoi ripetere ogni capitolo dal menu tutorial. Buone battaglie, comandante!","onlineView":"account-done","dialogueId":"09.FINE-C"}
  ],
  "01.01":[
   {"mode":"modal","title":"Crea la tua compagnia","body":"Benvenuto! Qui puoi fondare un'armata di prova e sperimentare senza pensieri.\nNel tutorial completo useremo Minas Tirith; i tuoi dati reali resteranno esattamente come sono.","dialogueId":"01.01-C"}
@@ -264,7 +292,7 @@
    const i=steps.findIndex(s=>s.task==='battleEnd');
    steps.splice(i,0,...fullCasualties.map(s=>({...s})));
   }
-  if(id==='online')steps[0].prepareFixture='online';
+  if(id==='online'||id==='account')steps[0].prepareFixture=id;
   if(id==='campaign'){
    steps[0].prepareFixture='campaign';
    steps.unshift({...campaignIntro});
