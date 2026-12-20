@@ -18,7 +18,7 @@
  const accountPanel=(name,body,highlight=false)=>'<section class="bc-account-section"'+(highlight?target:'')+'><h3 class="bc-account-demo-summary">'+name+'</h3><div class="bc-account-section-body">'+body+'</div></section>';
  function account(view){
   const header='<h3>✦ Account personale</h3>';
-  if(view==='account-entry')return '<h3>Battle Company Manager Online</h3>'+button('Account',true,false);
+  if(view==='account-entry')return '<h3>Menu ⋮</h3>'+button('Tutorial',false,false)+button('Account',true,false)+button('Gestione armate ▸',false,false)+button('Personalizzazione e impostazioni ▸',false,false);
   if(view==='account-register')return header+demoField('Email','comandante@example.invalid','email')+demoField('Password','••••••••','password')+button('Accedi')+button('Crea un account',true,false)+button('Password dimenticata?',false,false);
   if(view==='account-verify')return header+text('Email da verificare')+button('Invia email di verifica',false,false)+button('Ho verificato l’email',true);
   const identity=header+'<div class="bc-lobby-comparison"><strong>comandante@example.invalid</strong><span>✓ Email verificata (esempio)</span></div>';

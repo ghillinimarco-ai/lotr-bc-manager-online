@@ -1,4 +1,3 @@
-#bcAccountOpen{display:block;margin:4px auto 6px;padding:5px 15px;min-height:44px;font-size:.85rem;flex:0 0 auto}
 #bcAccountDialog{box-sizing:border-box;width:min(94vw,480px);max-height:85dvh;overflow:auto;margin:auto;padding:18px;border:1px solid #d5bd79;border-radius:14px;background:linear-gradient(160deg,#392d31,#121b23);color:#f5efe5;box-shadow:0 12px 50px #000b}
 #bcAccountDialog::backdrop{background:#000b}
 #bcAccountDialog h2{text-align:center;color:#e8d1a0;font-size:1.3rem;margin:0 0 12px}
@@ -28,9 +27,6 @@
 
 /* Compact campaign masthead and account drawers, same engraved gold palette
    as the application navigation. No network assets or layout libraries. */
-#bcAppHeader .bc-account-masthead{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px;flex:1 1 100%;min-width:0}
-#bcAppHeader .bc-account-masthead .bc-app-title{min-width:0;justify-content:center;line-height:1.15;font-size:clamp(16px,4.2vw,32px)}
-#bcAppHeader #bcAccountOpen{margin:0;padding:7px 12px;border:1px solid #d6b66a;border-radius:9px;min-height:44px;background:linear-gradient(180deg,#40383a,#1a242e);color:#fff1ce;font:700 clamp(12px,1.65vw,15px)/1.2 Georgia,serif;box-shadow:0 2px 0 #79633d}
 #bcAccountDialog{width:min(94vw,640px);max-height:min(88dvh,850px);padding:clamp(12px,3vw,24px);color-scheme:dark;scrollbar-gutter:stable}
 #bcAccountDialog h2{font:800 clamp(1.25rem,3.8vw,1.65rem)/1.2 Georgia,serif;letter-spacing:.025em}
 #bcAccountDialog .bc-account-intro{font-size:.92rem;text-align:center;color:#ddd5cb;margin:0 0 16px}
@@ -51,8 +47,6 @@
 #bcAccountStatus:empty{display:none}
 #bcAccountDialog :focus-visible,.bc-account-demo :focus-visible{outline:2px solid #ffe4a0;outline-offset:2px}
 @media(max-width:480px){
- #bcAppHeader .bc-account-masthead .bc-app-title::before,#bcAppHeader .bc-account-masthead .bc-app-title::after{display:none}
- #bcAppHeader .bc-account-masthead .bc-app-title{text-align:left;justify-content:flex-start;letter-spacing:0}
  #bcAccountDialog .bc-account-section-body{padding:9px}
 }
 .bc-account-demo .bc-account-demo-summary{background:linear-gradient(150deg,#403239,#202732);color:#f7e4b7;padding:12px 14px;text-align:left;border-bottom:1px solid #927a4d}
@@ -60,7 +54,22 @@
 .bc-account-demo input:not([type=checkbox]){width:100%;min-height:44px;box-sizing:border-box;font-size:16px}
 .bc-account-demo label:has(input[type=checkbox]){display:flex;gap:8px;align-items:center}
 #bcAccountSyncSummary{display:block;color:#d9c596;font:600 .76rem/1.35 system-ui,sans-serif}
-@media(min-width:768px){
- #bcAppHeader .bc-account-masthead{flex:1 1 0}
- #bcAppHeader .bc-account-masthead .bc-app-title{font-size:clamp(18px,2.4vw,32px);justify-content:flex-start}
+
+/* Menu laterale: gruppi nativi espandibili, senza duplicare le azioni. */
+#bcAppHeader #ar .mn:has(#bcSideMenu){width:254px;max-width:min(100%,calc(100vw - 28px))}
+#bcAppHeader #ar #bcSideMenu{display:grid;align-content:start;gap:7px}
+#bcAppHeader #ar #bcSideMenu #bcAccountOpen{min-height:44px;border-color:#d6b66a;color:#fff1ce}
+#bcSideMenu .bc-side-group{min-width:0;margin:0;padding:0;border:0;background:transparent}
+#bcAppHeader #ar #bcSideMenu .bc-side-group>summary{
+ display:flex;align-items:center;justify-content:space-between;gap:8px;
+ list-style:none;box-sizing:border-box;min-height:44px;width:100%;margin:0;
+ padding:9px 10px;text-align:left;white-space:normal;overflow-wrap:anywhere;
+ font:700 13px/1.35 system-ui,sans-serif;color:#f8f2e7;border:1px solid #8997a2;
+ border-radius:8px;background:linear-gradient(180deg,color-mix(in srgb,var(--bc-header-ac) 22%,#354353),#202936);cursor:pointer
 }
+#bcSideMenu summary::-webkit-details-marker{display:none}
+#bcSideMenu .bc-side-chevron{flex:none;color:#efcf85}
+#bcSideMenu details[open]>summary .bc-side-chevron{transform:rotate(90deg)}
+#bcSideMenu .bc-side-actions{display:grid;gap:6px;margin:6px 0 2px;padding:4px 0 4px 8px;border-left:1px solid #d6b66a88;min-width:0}
+#bcSideMenu .bc-side-actions .pc{margin:0;padding-top:5px}
+#bcSideMenu summary:focus-visible{outline:2px solid #ffdc80;outline-offset:2px}

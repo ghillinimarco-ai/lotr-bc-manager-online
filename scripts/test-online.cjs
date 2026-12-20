@@ -795,7 +795,7 @@ test('Account form validates registration, login and password recovery',()=>{
 });
 test('Account UI is optional, cached for PWA, and does not invoke local army storage',()=>{
     const html=fs.readFileSync('www/index.html','utf8'),sw=fs.readFileSync('www/sw.js','utf8'),ui=fs.readFileSync('www/js/account.js','utf8');
-    assert.match(html,/id="bcAccountOpen"/);assert.match(html,/id="bcAccountDialog"/);assert.match(html,/type="password"/);
+    assert.doesNotMatch(html,/id="bcAccountOpen"/);assert.match(fs.readFileSync('www/js/render.js','utf8'),/id="bcAccountOpen"/);assert.match(html,/id="bcAccountDialog"/);assert.match(html,/type="password"/);
     for(const file of ['js/account.js','css/account.css']){assert.ok(html.includes(file));assert.ok(sw.includes(file));}
     assert.doesNotMatch(ui,/localStorage|indexedDB|sessionStorage|signInAnonymously/);assert.match(ui,/if\(root\.__tutOpen\|\|dialog\.open\)return/);
 });

@@ -471,6 +471,10 @@ render();
 scrollTo(0,y)});
 
 document.addEventListener('click',e=>{
+    if(e.target.closest?.('#bcAccountOpen')){
+        if(window.__tutOpen)return;
+        mo=false;render();document.getElementById('mbtn')?.focus();window.BCAccountUI?.open();return;
+    }
     const buy=e.target.closest&&e.target.closest('[data-wanderer-open]');
     if(buy){
         if(window.__tutOpen||S.customCompanyDraft===true||!S.bc||S.wand||S.adv||S.tm?.run||S.tm?.acc)return;

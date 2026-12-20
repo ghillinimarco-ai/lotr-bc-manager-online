@@ -103,6 +103,7 @@
     function allBtns(){ return document.querySelectorAll('button,a,summary,[role="button"],.btn,[data-act]'); }
 
     function dotsMenuBox(){
+      var side=document.querySelector('#bcSideMenu');if(side)return side;
       var bs=allBtns();
       for(var i=0;i<bs.length;i++){
         var el=bs[i];
