@@ -5,8 +5,8 @@
     "accountBackups": {
       "$uid": {
         ".read": "auth != null && auth.uid === $uid && auth.token.email_verified === true && auth.token.firebase.sign_in_provider === 'password'",
-        ".write": "auth != null && auth.uid === $uid && auth.token.email_verified === true && auth.token.firebase.sign_in_provider === 'password' && newData.exists()",
-        ".validate": "newData.hasChildren(['version','revision','updatedAt','payload']) && ((!data.exists() && newData.child('revision').val() === 1) || (data.exists() && newData.child('revision').val() === data.child('revision').val() + 1))",
+        ".write": "auth != null && auth.uid === $uid && auth.token.firebase.sign_in_provider === 'password' && newData.exists() && ((newData.child('closed').val() === true && auth.token.auth_time * 1000 <= now && auth.token.auth_time * 1000 >= now - 300000) || (auth.token.email_verified === true && !data.child('closed').exists() && !newData.child('closed').exists()))",
+        ".validate": "(newData.child('closed').val() === true && !newData.child('version').exists() && !newData.child('revision').exists() && !newData.child('updatedAt').exists() && !newData.child('payload').exists()) || (!newData.child('closed').exists() && newData.hasChildren(['version','revision','updatedAt','payload']) && ((!data.exists() && newData.child('revision').val() === 1) || (data.exists() && newData.child('revision').val() === data.child('revision').val() + 1)))",
         "version": {
           ".validate": "newData.val() === 1"
         },
@@ -18,6 +18,9 @@
         },
         "payload": {
           ".validate": "newData.isString() && newData.val().length <= 262144"
+        },
+        "closed": {
+          ".validate": "newData.val() === true"
         },
         "$other": {
           ".validate": false

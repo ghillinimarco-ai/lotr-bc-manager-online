@@ -20,3 +20,8 @@
 #bcAccountDialog .bc-account-army span{min-width:0;flex:1}
 .bc-account-selection-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
 #bcAccountSelectionStatus{color:#f2d89c;font-size:.88rem}
+
+#bcAccountSecurity{display:grid;gap:8px;border-top:1px solid #977b50;padding-top:10px}
+#bcAccountSecurity h3{margin:0;color:#e8d1a0;font-size:1.04rem}
+#bcAccountDeletePanel{display:grid;gap:8px;padding:10px;border:1px solid #b87272;border-radius:8px}
+#bcAccountDialog .bc-account-danger{border-color:#d58b8b;background:#602c32;color:#fff4ed}

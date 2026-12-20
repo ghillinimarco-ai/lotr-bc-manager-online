@@ -31,6 +31,7 @@
     async function plan(state,ids,payload,remote){
         validate(state);
         if(state.state!=='active')return {kind:state.state};
+        if(remote.closed)return {kind:'conflict'};
         if(!sameIds(ids,state.ids))return {kind:'selection'};
         if(!payload)return {kind:'selection'};
         const localHash=await hash(payload),remoteHash=await hash(remote.payload||'');

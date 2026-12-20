@@ -18,6 +18,8 @@
         'auth/network-request-failed':'Connessione Internet non disponibile. Riprova.',
         'auth/operation-not-allowed':'Accesso con email e password non ancora attivato.',
         'auth/busy':'Operazione già in corso.',
+        'auth/delete-incomplete':'Il backup è stato chiuso definitivamente, ma la cancellazione dell’account non è confermata. Riapri Sicurezza account e riprova con la password.',
+        'auth/requires-recent-login':'Conferma di nuovo la password.',
         'auth/invalid-display-name':'Inserisci un nome da 2 a 40 caratteri, senza caratteri di controllo.',
         'auth/profile-unavailable':'Verifica l’email e controlla di essere connesso all’account corretto.',
         'auth/already-signed-in':'Account già connesso. Disconnettiti prima di accedere con un altro account.'
@@ -50,12 +52,13 @@
     function syncMessage(text){syncNote=text;syncPaint();}
     function syncPaint(){
         const state=syncState();
-        const text=state?.state==='conflict'?'Conflitto: il cloud è cambiato. Controlla il backup, scegli se ripristinarlo come nuove copie o salvare la tua versione locale, poi riattiva.':
+        const closed=cloud?.closed&&cloudUid===user?.uid;
+        const text=closed?'Backup chiuso definitivamente: completa la cancellazione dell’account.':state?.state==='conflict'?'Conflitto: il cloud è cambiato. Controlla il backup, scegli se ripristinarlo come nuove copie o salvare la tua versione locale, poi riattiva.':
             state?.state==='selection'?'Selezione cambiata. Salva manualmente il nuovo backup e riattiva.':
             state?(syncNote||'Attiva su questo dispositivo.'):'Disattivata.';
         $('bcAccountSyncStatus').textContent=text;
-        $('bcAccountSyncEnable').disabled=busy||!user?.verified||!selectionReady||state?.state==='active';
-        $('bcAccountSyncNow').disabled=busy||!state||state.state!=='active'||!network();
+        $('bcAccountSyncEnable').disabled=busy||!user?.verified||!selectionReady||closed||state?.state==='active';
+        $('bcAccountSyncNow').disabled=busy||closed||!state||state.state!=='active'||!network();
         $('bcAccountSyncDisable').disabled=busy||!state;
         if(state&&state.state!=='active')entry.textContent='Account ✓ ⚠';
     }
@@ -119,7 +122,7 @@
     function showCloud(value,uid){
         if(user?.uid!==uid||!user.verified)throw {code:'auth/profile-unavailable'};
         cloud=value;cloudUid=uid;
-        $('bcAccountCloudStatus').textContent=value.armies.length?
+        $('bcAccountCloudStatus').textContent=value.closed?'Backup chiuso definitivamente. Completa la cancellazione dell’account.':value.armies.length?
             value.armies.length+' armate · '+new Date(value.updatedAt).toLocaleString('it-IT')+' · '+value.armies.map(a=>a.name).join(', '):
             'Nessun backup online disponibile.';
     }
@@ -158,7 +161,9 @@
     }
     const network=()=>navigator.onLine!==false;
     function tell(text){status.textContent=text;}
-    function clearSecrets(){password.value='';confirm.value='';}
+    function clearSecrets(){password.value='';confirm.value='';$('bcAccountDeletePassword').value='';$('bcAccountDeleteConfirm').value='';}
+    function closeDeletePanel(){$('bcAccountDeletePanel').hidden=true;clearSecrets();}
+    function deleteAllowed(){return !root.__tutOpen&&!root.BCTutorialSandbox?.active&&!root.BCBattleTransactionActive?.deferSave&&!root.BCLobby?.isActive()&&!(typeof S!=='undefined'&&S.adv)&&!document.hidden&&network();}
     function paint(){
         entry.textContent=user?'Account ✓':'Account';
         $('bcAccountUser').hidden=!user;
@@ -180,7 +185,7 @@
         $('bcAccountSelectAll').disabled=busy||!selectionReady||!armies.some(a=>a.eligible);
         $('bcAccountSelectNone').disabled=busy||!selectionReady;
         $('bcAccountCloudRead').disabled=busy||!user?.verified;
-        $('bcAccountCloudWrite').disabled=busy||!user?.verified||!selectionReady;
+        $('bcAccountCloudWrite').disabled=busy||!user?.verified||!selectionReady||!!cloud?.closed;
         $('bcAccountCloudRestore').disabled=busy||!cloud?.payload||cloudUid!==user?.uid;
         $('bcAccountCloudDelete').disabled=busy||!cloud?.payload||cloudUid!==user?.uid;
         $('bcAccountClose').disabled=busy;
@@ -192,7 +197,7 @@
         const changed=user?.uid!==value?.uid||user?.verified!==value?.verified;
         if(changed||user?.displayName!==value?.displayName)profileName.value=value?.displayName||'';
         user=value;
-        if(changed){clearCloud();loadSelection();syncNote='';if(syncTimer){clearTimeout(syncTimer);syncTimer=null;}lastSyncCheck=0;scheduleSync();}
+        if(changed){closeDeletePanel();clearCloud();loadSelection();syncNote='';if(syncTimer){clearTimeout(syncTimer);syncTimer=null;}lastSyncCheck=0;scheduleSync();}
         paint();
     }
     async function init(){
@@ -221,7 +226,7 @@
         if(!initialized&&!busy)perform(async()=>{tell(network()?'':'Connessione assente. Puoi continuare a giocare senza account.');},{offline:true});
     });
     dialog.addEventListener('cancel',e=>{if(busy)e.preventDefault();});
-    dialog.addEventListener('close',()=>{clearSecrets();field.value='';scheduleSync();});
+    dialog.addEventListener('close',()=>{closeDeletePanel();field.value='';scheduleSync();});
     $('bcAccountClose').addEventListener('click',()=>dialog.close());
     $('bcAccountRegister').addEventListener('click',()=>switchMode('register'));
     $('bcAccountLogin').addEventListener('click',()=>switchMode('login'));
@@ -273,7 +278,7 @@
             const saved=profileAPI.deviceStore().read(uid,localArmies());
             if(saved.missing||JSON.stringify(saved.ids)!==JSON.stringify(selection))throw {code:'backup/selection'};
             const payload=backupAPI.prepare(DB,saved.ids);
-            clearCloud();const previous=await auth.backupRead(uid);showCloud(previous,uid);
+            clearCloud();const previous=await auth.backupRead(uid);showCloud(previous,uid);if(previous.closed){tell('Backup chiuso definitivamente. Completa la cancellazione dell’account.');return;}
             if(!root.confirm('Salvare '+saved.ids.length+' armate senza fotografie? '+(previous.payload?'Sostituirà l’intero backup precedente di '+previous.armies.length+' armate.':'Verrà creata una copia online.')))return;
             if(!cloudAllowed()||user?.uid!==uid)throw {code:'backup/selection'};
             stopSync(uid);clearCloud();const result=await auth.backupWrite(uid,payload,previous.revision);
@@ -319,6 +324,34 @@
     $('bcAccountSyncDisable').addEventListener('click',()=>{
         if(busy||!user?.uid)return;
         try{stopSync(user.uid);tell('Sincronizzazione disattivata. Il backup esistente rimane online.');}catch(_){tell('Impossibile disattivare. Riprova.');}
+    });
+    $('bcAccountDeleteOpen').addEventListener('click',()=>{
+        if(busy||!user?.uid)return;
+        if(!deleteAllowed()){tell('Concludi la battaglia o il tutorial e collegati a Internet prima di eliminare l’account.');return;}
+        clearSecrets();$('bcAccountDeletePanel').hidden=false;$('bcAccountDeletePassword').focus();
+    });
+    $('bcAccountDeleteCancel').addEventListener('click',()=>{closeDeletePanel();tell('Cancellazione annullata.');});
+    $('bcAccountDeleteSubmit').addEventListener('click',()=>{
+        if(busy||!user?.uid||$('bcAccountDeletePanel').hidden)return;
+        if(!deleteAllowed()){tell('Operazione disponibile solo online, fuori da battaglie e tutorial.');return;}
+        const uid=user.uid, pass=$('bcAccountDeletePassword').value, phrase=$('bcAccountDeleteConfirm').value;
+        if(!pass||phrase!=='ELIMINA'){tell('Inserisci la password attuale e scrivi ELIMINA.');return;}
+        clearSecrets();
+        perform(async auth=>{
+            try{
+                await auth.deleteAccount(uid,pass,()=>{
+                    if(!deleteAllowed()||user?.uid!==uid)throw {code:'auth/profile-unavailable'};
+                    stopSync(uid);syncStore().disable(uid);
+                    profileAPI.deviceStore().remove(uid);
+                    clearCloud();loadSelection();
+                });
+                setUser(null);closeDeletePanel();switchMode('login');
+                tell('Account personale eliminato. Armate e fotografie locali conservate.');
+            }catch(error){
+                if(error?.code==='auth/delete-incomplete'&&user?.uid===uid&&user.verified)showCloud({closed:true,payload:'',armies:[]},uid);
+                throw error;
+            }
+        });
     });
     root.BCAccountSyncNotify=()=>scheduleSync();
     root.addEventListener('online',()=>{if(syncState())scheduleSync(0);else resumeSync();});

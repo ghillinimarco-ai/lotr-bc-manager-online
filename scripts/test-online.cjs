@@ -973,3 +973,65 @@ test('Sync UI is optional, cached and wakes after durable saves and network reco
     assert.match(ui,/stopSync\(uid\);const count=restoreCloudBackup/);assert.match(ui,/stopSync\(uid\);clearCloud\(\);const result=await auth.backupWrite\(uid,''/);
     assert.match(storage,/BCAccountSyncNotify\?\.\(\)/);
 });
+
+// Step 19 — authenticated account closure, terminal privacy marker, no room changes.
+async function deletionFixture({reauthFails=false,closeFails=false,deleteFails=false,unverified=false}={}){
+    const f=await accountFixture(),order=[];
+    f.adapter.EmailAuthProvider={credential:(email,password)=>({email,password})};
+    f.adapter.reauthenticateWithCredential=async(u,c)=>{order.push('reauth');assert.equal(c.email,u.email);if(reauthFails)throw {code:'auth/invalid-credential'};};
+    f.adapter.deleteUser=async u=>{order.push('delete');assert.equal(u,f.auth.currentUser);if(deleteFails)throw Error('network');f.auth.currentUser=null;};
+    const transport={close:async u=>{order.push('close');assert.equal(u.uid,'personal');if(closeFails)throw {code:'backup/denied'};return {closed:true};}};
+    const account=f.createAccountAuth(config,f.adapter,transport);
+    if(unverified)await account.register('a@example.test','test-password');else await account.login('a@example.test','test-password');
+    return {...f,account,order,transport};
+}
+test('Account deletion reauthenticates, stops local automation, closes backup then deletes Auth',async()=>{
+    const f=await deletionFixture();assert.deepEqual(await f.account.deleteAccount('personal','test-password',()=>f.order.push('local')),{deleted:true});
+    assert.deepEqual(f.order,['reauth','local','close','delete']);assert.equal(await f.account.ready(),null);assert.equal(f.roomAuth.currentUser.uid,'room');
+});
+test('Incorrect password never touches backup or account',async()=>{
+    const f=await deletionFixture({reauthFails:true});await assert.rejects(f.account.deleteAccount('personal','wrong',()=>f.order.push('local')),{code:'auth/invalid-credential'});
+    assert.deepEqual(f.order,['reauth']);assert.equal((await f.account.ready()).uid,'personal');
+});
+test('Wrong identity and anonymous identity cannot delete personal account',async()=>{
+    const f=await deletionFixture();await assert.rejects(f.account.deleteAccount('other','test-password'),{code:'auth/invalid-credential'});
+    f.auth.currentUser={uid:'room',isAnonymous:true};await assert.rejects(f.account.deleteAccount('room','test-password'),{code:'auth/no-current-user'});assert.deepEqual(f.order,[]);
+});
+test('Closure denied or uncertain never deletes Auth',async()=>{
+    const f=await deletionFixture({closeFails:true});await assert.rejects(f.account.deleteAccount('personal','test-password'),{code:'backup/denied'});
+    assert.deepEqual(f.order,['reauth','close']);assert.equal((await f.account.ready()).uid,'personal');
+    f.transport.close=async()=>({closed:false});await assert.rejects(f.account.deleteAccount('personal','test-password'),{code:'backup/network'});assert.ok(!f.order.includes('delete'));
+});
+test('Failed Auth deletion reports partial closure without claiming success',async()=>{
+    const f=await deletionFixture({deleteFails:true});await assert.rejects(f.account.deleteAccount('personal','test-password'),{code:'auth/delete-incomplete'});
+    assert.deepEqual(f.order,['reauth','close','delete']);assert.equal((await f.account.ready()).uid,'personal');
+    f.adapter.deleteUser=async()=>{f.auth.currentUser=null;};assert.equal((await f.account.deleteAccount('personal','test-password')).deleted,true);
+});
+test('Unverified user can request closure without reading or writing normal backups',async()=>{
+    const f=await deletionFixture({unverified:true});assert.equal((await f.account.ready()).verified,false);
+    assert.equal((await f.account.deleteAccount('personal','test-password')).deleted,true);
+});
+test('Identity change or local cleanup failure prevents closure',async()=>{
+    const f=await deletionFixture();await assert.rejects(f.account.deleteAccount('personal','test-password',()=>{throw Error('storage');}));assert.deepEqual(f.order,['reauth']);
+    f.adapter.reauthenticateWithCredential=async()=>{f.auth.currentUser={uid:'other'};};await assert.rejects(f.account.deleteAccount('personal','test-password'));assert.ok(!f.order.includes('close'));
+});
+test('Terminal backup marker contains no payload and blocks automatic sync',async()=>{
+    assert.deepEqual(cloudBackup.parseRemote({closed:true}),{closed:true,revision:0,updatedAt:0,payload:'',armies:[]});
+    assert.throws(()=>cloudBackup.parseRemote({closed:true,payload:'secret'}));
+    const baseline=await accountSync.baseline(['one'],syncRemote(),syncBasePayload);
+    assert.deepEqual(await accountSync.plan(baseline,['one'],syncBasePayload,cloudBackup.parseRemote({closed:true})),{kind:'conflict'});
+});
+test('Closure transport sends only terminal marker using current personal token',async()=>{
+    const {createBackupTransport}=await import('../src/account-backup.mjs');
+    const transport=createBackupTransport(config,async(url,o)=>{assert.equal(new URL(url).pathname,'/accountBackups/personal.json');assert.equal(o.method,'PUT');assert.deepEqual(JSON.parse(o.body),{closed:true});return {ok:true,json:async()=>({closed:true})};});
+    assert.equal((await transport.close({uid:'personal',getIdToken:async force=>{assert.equal(force,true);return 'token';}})).closed,true);
+});
+test('Account deletion removes only that account selection and sync metadata',()=>{
+    const storage=syncMemory(),profile=personalProfile.createStore(storage),armies=personalProfile.listArmies(profileArchive);
+    profile.save('uidA',['one'],armies);profile.save('uidB',['one'],armies);storage.setItem('lotr_bc_online_v3','army data');profile.remove('uidA');
+    assert.deepEqual(profile.read('uidA',armies).ids,[]);assert.deepEqual(profile.read('uidB',armies).ids,['one']);assert.equal(storage.getItem('lotr_bc_online_v3'),'army data');
+});
+test('Delete UI requires typed confirmation, password and explicit click with secrets cleared',()=>{
+    const html=fs.readFileSync('www/index.html','utf8'),ui=fs.readFileSync('www/js/account.js','utf8');
+    assert.match(html,/id="bcAccountDeletePassword" type="password"/);assert.match(html,/id="bcAccountDeleteSubmit" type="button"/);assert.match(ui,/phrase!=='ELIMINA'/);assert.match(ui,/clearSecrets\(\);\s*perform\(async auth=>\{/);
+});
