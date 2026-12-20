@@ -17,6 +17,7 @@
     }
     function createStore(storage){
         return Object.freeze({
+            remove(uid){storage.removeItem(key(uid));if(storage.getItem(key(uid))!==null)throw Error('Selezione non rimossa');},
             read(uid,armies){
                 const raw=storage.getItem(key(uid));if(raw===null)return {ids:[],missing:0};
                 const parsed=JSON.parse(raw);if(!Array.isArray(parsed)||parsed.some(x=>typeof x!=='string'))throw Error('Selezione locale non valida');

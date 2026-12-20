@@ -43,6 +43,7 @@
         decode(payload);return payload;
     }
     function parseRemote(value){
+        if(record(value)&&value.closed===true&&Object.keys(value).length===1)return {closed:true,revision:0,updatedAt:0,payload:'',armies:[]};
         if(value===null)return {revision:0,updatedAt:0,payload:'',armies:[]};
         if(!record(value)||value.version!==1||!Number.isSafeInteger(value.revision)||value.revision<1||!Number.isSafeInteger(value.updatedAt)||value.updatedAt<=0||typeof value.payload!=='string')fail();
         const decoded=value.payload?decode(value.payload):{armies:[]};

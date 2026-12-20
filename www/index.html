@@ -122,6 +122,18 @@ var iv=setInterval(function(){
 <button class="btn" id="bcAccountSyncDisable" type="button" disabled>Disattiva sincronizzazione</button>
 </section>
 </section>
+<section id="bcAccountSecurity">
+<h3>Sicurezza account</h3>
+<p>Elimina definitivamente l’account personale e il backup online. Le armate e le fotografie locali restano sul dispositivo.</p>
+<button class="btn bc-account-danger" id="bcAccountDeleteOpen" type="button">Elimina account personale</button>
+<div id="bcAccountDeletePanel" hidden>
+<p>Operazione irreversibile. Prima esporta o ripristina le armate che vuoi conservare. Verrà mantenuto solo un blocco tecnico associato all’ID per impedire nuovi backup con il vecchio account.</p>
+<label>Password attuale<input id="bcAccountDeletePassword" type="password" autocomplete="current-password"></label>
+<label>Scrivi ELIMINA per confermare<input id="bcAccountDeleteConfirm" type="text" autocomplete="off" spellcheck="false"></label>
+<button class="btn bc-account-danger" id="bcAccountDeleteSubmit" type="button">Elimina definitivamente</button>
+<button class="btn" id="bcAccountDeleteCancel" type="button">Annulla</button>
+</div>
+</section>
 <button class="btn" id="bcAccountLogout" type="button">Disconnetti account</button>
 </section>
 <p id="bcAccountStatus" role="status" aria-live="polite"></p>

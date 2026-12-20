@@ -18,6 +18,7 @@ export function createBackupTransport(config,fetcher=(...args)=>fetch(...args)){
     }
     return Object.freeze({
         read:user=>request(user,'GET'),
+        close:user=>request(user,'PUT',{closed:true}),
         write(user,payload,revision){
             if(payload!=='')backup.decode(payload);
             if(!Number.isSafeInteger(revision)||revision<0||revision>=2147483647)throw error('backup/invalid');
