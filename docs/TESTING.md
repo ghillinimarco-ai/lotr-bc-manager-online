@@ -1280,3 +1280,22 @@ Tutti i seguenti controlli sono stati confermati dall'utente il 17 dicembre 2026
 Riepilogo v111: 25/25 controlli PWA della candidata, 5/5 controlli finali in produzione e 325/325 test automatici (stessa suite nei workflow di compilazione), oltre alla conferma generale del funzionamento Android della candidata. Le verifiche manuali sono dichiarate superate dall'utente; non è stato svolto un secondo controllo indipendente del dispositivo o del file scaricato. I conteggi non garantiscono copertura esaustiva.
 
 Stato: release v111 definitivamente approvata, ciclo di rilascio concluso. Nessuna modifica applicativa, al tag o agli artefatti distribuiti.
+
+## Release Online v25 — accettazione finale del 21 dicembre 2026
+
+- Candidata di sicurezza: `1cdc050ab265e72626ecad22e61a55d8f24df528`; [APK #24](https://github.com/ghillinimarco-ai/lotr-bc-manager-online/actions/runs/50906500477) e [PWA #36](https://github.com/ghillinimarco-ai/lotr-bc-manager-online/actions/runs/50906652567) riusciti.
+- Produzione: `e1d44471bb95e3f7a6177315fc588bd2ece108c6`, differenze dei file rispetto alla candidata: zero. [APK #25](https://github.com/ghillinimarco-ai/lotr-bc-manager-online/actions/runs/50908034532) e [PWA #37](https://github.com/ghillinimarco-ai/lotr-bc-manager-online/actions/runs/50907884773): build e pubblicazione riuscite; [release v25](https://github.com/ghillinimarco-ai/lotr-bc-manager-online/releases/tag/v25).
+- Controlli automatici distinti (non duplicati tra workflow): 63/63 validazioni, 339/339 regole, 95/95 test online e 34/34 regole sicurezza backup su emulatore Firebase, totale 531/531. [Dependency Audit #5](https://github.com/ghillinimarco-ai/lotr-bc-manager-online/actions/runs/50907884791): zero vulnerabilità rilevate negli audit completo e produzione; firma permanente, Application ID, versione e checksum APK verificati.
+- Correzione `plist` 5.2.2: [PR #40](https://github.com/ghillinimarco-ai/lotr-bc-manager-online/pull/40), nessuna modifica applicativa o delle regole Firebase.
+- Collaudo manuale confermato dall'utente: [Step 22](https://github.com/ghillinimarco-ai/lotr-bc-manager-online/issues/38) 30/30, Step 23A 4/4, Step 23B 6/6; totale 40/40 nei tre cicli finali, non inteso come numero di scenari unici.
+
+### Step 23B — 6/6 controlli in produzione
+
+1. Aggiornamento APK 1.0.25 senza disinstallare, dati conservati.
+2. Aggiornamento PWA ufficiale, menu, armate e account.
+3. Backup e sincronizzazione online.
+4. Battaglia online APK ↔ PWA.
+5. Registrazione risultati, chiusura stanza e persistenza dati.
+6. PWA offline e tutorial capitoli 8–9.
+
+Esito: tutti e sei confermati da Marco; [issue #39](https://github.com/ghillinimarco-ai/lotr-bc-manager-online/issues/39). Le verifiche manuali sono auto-dichiarate dall'utente e non costituiscono copertura esaustiva. Release definitivamente approvata e ciclo chiuso; tag v25, APK e PWA immutati. Prossima fase: Step 24, campagna online.

@@ -21,6 +21,17 @@ Nessuna modifica in attesa di pubblicazione.
 
 ---
 
+## [Online v25 - 1.0.25] - 2026-12-21
+
+[Release Android v25](https://github.com/ghillinimarco-ai/lotr-bc-manager-online/releases/tag/v25) · [Build APK #25](https://github.com/ghillinimarco-ai/lotr-bc-manager-online/actions/runs/50908034532) · [PWA #37](https://github.com/ghillinimarco-ai/lotr-bc-manager-online/actions/runs/50907884773) · [Collaudo #39](https://github.com/ghillinimarco-ai/lotr-bc-manager-online/issues/39).
+
+- Account personali: registrazione, accesso, verifica email, recupero password, profilo, backup selettivi, ripristino come copie, sincronizzazione controllata e gestione dei conflitti, cancellazione account.
+- Integrazione account nelle battaglie multiplayer mantenendo modalità ospite e dati locali. Menu laterale raggruppato, volume nelle impostazioni, tutorial capitolo 8 rivisto e nuovo capitolo 9 account.
+- Correzione audit npm GHSA-rwwr-mcmf-whxp: override `plist` 5.2.2 senza downgrade di Capacitor 8.6.3; build #23 bloccata, candidata #24 e PWA #36 riuscite, bundle online localmente identico prima/dopo la patch.
+- Release da main `e1d44471bb95e3f7a6177315fc588bd2ece108c6` identica per contenuti alla candidata; firma permanente, Application ID, versione 1.0.25 e SHA-256 verificati, APK e PWA pubblicati. 531/531 controlli automatici distinti e zero vulnerabilità rilevate nei due audit npm. Step 22: 30/30, Step 23A: 4/4, Step 23B: 6/6 in produzione, tutti confermati dall'utente. **Release v25 definitivamente approvata.**
+
+---
+
 ## [Online v13 - 1.0.13] - 2026-12-19
 
 [Release Android v13](https://github.com/ghillinimarco-ai/lotr-bc-manager-online/releases/tag/v13) · [Build APK #13](https://github.com/ghillinimarco-ai/lotr-bc-manager-online/actions/runs/50501782143) · [PWA #19](https://github.com/ghillinimarco-ai/lotr-bc-manager-online/actions/runs/50397837437).

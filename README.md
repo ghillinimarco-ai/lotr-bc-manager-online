@@ -26,7 +26,15 @@ Web App (PWA).
 - [Versione offline indipendente](https://github.com/ghillinimarco-ai/lotr-bc-manager2)
 - [Changelog multiplayer e storico della base offline](CHANGELOG.md)
 
-### Release stabile multiplayer v13 (1.0.13)
+### Release stabile account e multiplayer v25 (1.0.25)
+
+- **Definitivamente approvata il 21 dicembre 2026.** [Release APK v25](https://github.com/ghillinimarco-ai/lotr-bc-manager-online/releases/tag/v25), [Build APK #25](https://github.com/ghillinimarco-ai/lotr-bc-manager-online/actions/runs/50908034532), [Deploy PWA #37](https://github.com/ghillinimarco-ai/lotr-bc-manager-online/actions/runs/50907884773), [collaudo finale](https://github.com/ghillinimarco-ai/lotr-bc-manager-online/issues/39).
+- Account personali, verifica email, recupero password, profilo, backup selettivi, ripristino come copie, sincronizzazione con gestione conflitti e cancellazione account; integrazione nelle battaglie multiplayer e modalità ospite mantenuta. Menu laterale raggruppato e tutorial contesto online/account (capitoli 8–9).
+- 531/531 controlli automatici distinti (63 validazioni, 339 regole, 95 online, 34 sicurezza backup); audit npm completo e produzione senza vulnerabilità rilevate. Firma permanente, Application ID, versione e checksum verificati.
+- 40/40 verifiche manuali finali confermate da Marco: Step 22 (30), Step 23A (4), Step 23B in produzione (6). Nessuna nuova compilazione necessaria per la chiusura documentale.
+- Commit di produzione `e1d44471bb95e3f7a6177315fc588bd2ece108c6`, contenuti identici alla candidata 1.0.24. Correzione di sicurezza `plist` 5.2.2, Capacitor 8.6.3 invariato. Prossima fase: Step 24, campagna online.
+
+### Release precedente multiplayer v13 (1.0.13)
 
 - [Capitolo 8 Battaglia online](docs/tutorial-online.md): 31 fumetti e 21 esercitazioni simulate; 12/12 controlli manuali confermati il 19 dicembre 2026.
 - PWA #19 e APK candidato 1.0.12: 437/437 controlli automatici, nessuna differenza nel codice applicativo. [Release Android v13](https://github.com/ghillinimarco-ai/lotr-bc-manager-online/releases/tag/v13) e [Build APK #13](https://github.com/ghillinimarco-ai/lotr-bc-manager-online/actions/runs/50501782143), pubblicati il 19 dicembre 2026. APK ufficiale e SHA-256 disponibili; PWA #19 invariata (stesso codice applicativo). 437/437 controlli automatici della build stabile superati; Step 14: 4/4 controlli in produzione confermati dall'utente il 19 dicembre 2026. Release definitivamente approvata: 437/437 controlli automatici e 16/16 controlli manuali (453/453 complessivi).
@@ -36,7 +44,7 @@ Web App (PWA).
 - [Release Android v10](https://github.com/ghillinimarco-ai/lotr-bc-manager-online/releases/tag/v10), pubblicata il 18 dicembre 2026; [Build APK #10](https://github.com/ghillinimarco-ai/lotr-bc-manager-online/actions/runs/50393661209) e PWA #17 con lo stesso codice applicativo collaudato.
 - [Collaudo generale multiplayer Step 11](docs/online-final-acceptance.md): 30/30 controlli manuali confermati dall'utente il 18 dicembre 2026, 327/327 test regole e 44/44 test online automatici superati.
 - [Inviti e scanner QR](docs/online-invitations.md); [APK candidato v9](https://github.com/ghillinimarco-ai/lotr-bc-manager-online/actions/runs/50390069565#artifacts).
-- Release pubblicata: 58/58 validazioni, 327/327 test regole, 44/44 test online, zero vulnerabilità npm; firma e checksum verificati. Collaudo finale della distribuzione Step 12: 6/6 controlli confermati dall'utente il 18 dicembre 2026. **Release v10 definitivamente approvata** (36/36 controlli manuali nei due step; 429/429 controlli automatici). Prossima fase: campagne multiplayer.
+- Release pubblicata: 58/58 validazioni, 327/327 test regole, 44/44 test online, zero vulnerabilità npm; firma e checksum verificati. Collaudo finale della distribuzione Step 12: 6/6 controlli confermati dall'utente il 18 dicembre 2026. **Release v10 definitivamente approvata** (36/36 controlli manuali nei due step; 429/429 controlli automatici). Fase storica: precede l'introduzione degli account personali.
 
 ### Android: v5 (1.0.5), release precedente
 
@@ -55,7 +63,8 @@ il collegamento all'ultima release.
 - Battle company già avviata: ricostruzione libera di una compagnia esistente, seguita da conferma definitiva e gestione automatica.
 - Parametri permanenti e saldi protetti nelle compagnie confermate; acquisti e scelte di gioco attraverso le procedure previste.
 - Storico della campagna e diario JSON; scenari personalizzati con archivio, criteri PV, ricompense e import/export.
-- Tutorial in otto capitoli, ripetibili separatamente o in sequenza, con ambiente dimostrativo isolato. Il capitolo 8 Battaglia online simula l'avversario e le azioni condivise senza collegarsi a Firebase; [collaudo capitolo 8](docs/tutorial-online.md).
+- Tutorial in nove capitoli, ripetibili separatamente o in sequenza, con ambiente dimostrativo isolato. Il capitolo 8 Battaglia online simula l'avversario e le azioni condivise senza collegarsi a Firebase; il capitolo 9 è dedicato all'account personale. [Collaudo capitolo 8](docs/tutorial-online.md).
+- Account personali facoltativi, backup online selettivi, ripristino come copie e sincronizzazione controllata; modalità ospite e armate locali mantenute.
 
 - Creazione e gestione di più compagnie di battaglia.
 - Gestione dei membri delle compagnie.
@@ -116,7 +125,7 @@ Funzionalità:
 | Capacitor CLI | 8.6.3 |
 | Capacitor Filesystem | 8.1.6 |
 | Capacitor Share | 8.0.3 |
-| Node.js | 22 |
+| Node.js | 24 |
 | Java | 21 |
 | Gradle | 8.14.3 |
 | Android SDK | 36 |
