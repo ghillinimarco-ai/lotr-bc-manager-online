@@ -18,7 +18,8 @@
   "overrides": {
     "@capacitor/cli": {
       "tar": "8.0.2"
-    }
+    },
+    "plist": "5.2.2"
   },
   "scripts": {
     "build:online": "esbuild src/online-sdk.mjs --bundle --platform=browser --target=chrome100 --format=esm --minify --outfile=www/js/online-sdk.mjs",
