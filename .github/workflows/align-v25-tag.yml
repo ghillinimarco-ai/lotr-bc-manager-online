@@ -1,0 +1,31 @@
+name: Align v25 source tag (one-time)
+on:
+  push:
+    branches:
+      - maintenance/align-v25-tag
+    paths:
+      - .github/workflows/align-v25-tag.yml
+permissions:
+  contents: write
+jobs:
+  align:
+    if: github.repository == 'ghillinimarco-ai/lotr-bc-manager-online' && github.ref == 'refs/heads/maintenance/align-v25-tag'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: e1d44471bb95e3f7a6177315fc588bd2ece108c6
+          fetch-depth: 1
+      - name: Align only v25 using explicit lease
+        shell: bash
+        run: |
+          set -euo pipefail
+          expected=f78a5e07c9b3b1b01d5f30702575e0a7e0c7b49b
+          target=e1d44471bb95e3f7a6177315fc588bd2ece108c6
+          ref=refs/tags/v25
+          actual="$(git ls-remote --refs origin "$ref" | cut -f1)"
+          test "$(git rev-parse HEAD)" = "$target"
+          test "$actual" = "$expected"
+          git push --force-with-lease="$ref:$expected" origin "$target:$ref"
+          test "$(git ls-remote --refs origin "$ref" | cut -f1)" = "$target"
+          echo "v25 source tag aligned; no release assets touched."
