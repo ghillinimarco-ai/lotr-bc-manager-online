@@ -85,10 +85,24 @@ try:
       mvp.evaluate('(el)=>{el.closest("details").open=true;el.click()}')
       assert '✓ MVP:' in f.locator('[data-bc-mvp-status]').inner_text()
       print('MVP:',f.locator('[data-bc-mvp-status]').inner_text(),flush=True)
-    click(fa,'match:finish');click(fb,'match:finish')
-    click(fa,'match:apply');click(fb,'match:apply')
-    a.wait_for_function('test.state()?.closed===true',timeout=15000)
-    b.wait_for_function('test.state()?.closed===true',timeout=15000)
+    try:
+      click(fa,'match:finish')
+      b.wait_for_function('test.state()?.match?.finish?.host',timeout=10000)
+      click(fb,'match:finish')
+      a.wait_for_function('test.state()?.match?.finish?.guest',timeout=10000)
+      click(fa,'match:apply')
+      b.wait_for_function('test.state()?.match?.applied?.host',timeout=10000)
+      click(fb,'match:apply')
+      a.wait_for_function('test.state()?.match?.applied?.guest',timeout=10000)
+      a.wait_for_function('test.state()?.closed===true',timeout=15000)
+      b.wait_for_function('test.state()?.closed===true',timeout=15000)
+    except Exception:
+      for pg in (a,b):
+        print('FINAL STATE',pg.evaluate('test.state()'),flush=True)
+        frame=pg.locator('dialog iframe').element_handle().content_frame()
+        print('FINAL TEXT',frame.locator('body').inner_text()[-5000:],flush=True)
+        print('FINAL HISTORY',frame.evaluate('S.campaignHistory'),flush=True)
+      raise
     for page in (a,b):
       frame=page.locator('dialog iframe').element_handle().content_frame()
       print('temporary history:',frame.evaluate('S.campaignHistory'),flush=True)

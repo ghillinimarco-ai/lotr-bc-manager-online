@@ -1,0 +1,17 @@
+import fs from 'node:fs';
+import path from 'node:path';
+const target=process.argv[2];
+if(!target||path.resolve(target)===path.resolve('www')||path.resolve(target)===path.resolve('.'))throw Error('Passare una cartella di build separata.');
+const base=path.resolve(target);
+if(!fs.existsSync(path.join(base,'index.html')))throw Error('Candidata PWA mancante.');
+const config=fs.readFileSync('tests/campaign/online-test-config.js','utf8');
+if(!config.includes('lotr-bc-campaign-test-default-rtdb.europe-west1.firebasedatabase.app'))throw Error('Ambiente di test non valido.');
+fs.writeFileSync(path.join(base,'js/online-config.js'),config);
+const index=path.join(base,'index.html');
+let html=fs.readFileSync(index,'utf8');
+html=html.replace('</body>','<div style="position:fixed;bottom:0;left:0;z-index:1000;background:#342b19;color:#fff4d8;padding:3px 7px;font:12px system-ui;pointer-events:none">COLLAUDO CAMPAGNA · ACCOUNT DI TEST</div></body>');
+fs.writeFileSync(index,html);
+const manifestFile=path.join(base,'manifest.webmanifest');
+const manifest=JSON.parse(fs.readFileSync(manifestFile,'utf8'));
+manifest.name='BC Manager — Test campagna';manifest.short_name='BC Test';fs.writeFileSync(manifestFile,JSON.stringify(manifest,null,2)+'\n');
+console.log('Preview isolated from production Firebase configuration.');

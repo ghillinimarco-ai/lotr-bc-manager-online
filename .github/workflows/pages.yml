@@ -106,6 +106,18 @@ jobs:
               site/icon-online-$s.png
           done
 
+      - name: Isola configurazione Firebase candidata (solo ramo campagna)
+        if: github.ref == 'refs/heads/feature/campaign-step24'
+        run: node tests/campaign/prepare-remote-preview.mjs site
+
+      - name: Carica regole Firebase combinate di collaudo
+        if: github.ref == 'refs/heads/feature/campaign-step24'
+        uses: actions/upload-artifact@v6
+        with:
+          name: Campaign-Test-Rules
+          path: tests/campaign/combined.rules.json
+          if-no-files-found: error
+
       - name: Verifica risorse PWA
         shell: bash
         run: |

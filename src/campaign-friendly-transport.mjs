@@ -1,7 +1,7 @@
 // Integration transport for two authenticated clients on the isolated emulator.
 // No production paths, no writes to companies, accounts or ordinary rooms.
 import {ref,get,set,onValue,serverTimestamp} from 'firebase/database';
-import {createWriteGate,matchesPersonalIdentity,isFriendlyEmulatorDatabase,openFriendlyRoomOnEmulator} from './online-sdk.mjs';
+import {createWriteGate,matchesPersonalIdentity,isFriendlyEmulatorDatabase,isCampaignTestDatabase,openFriendlyRoomOnEmulator} from './online-sdk.mjs';
 const key=/^[A-Za-z0-9_-]{1,128}$/;
 const roomId=/^[a-f0-9]{32}$/;
 const id=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');
@@ -11,7 +11,7 @@ const limit=p=>{let timer;return Promise.race([p,new Promise((_,reject)=>{timer=
 export function createFriendlyEmulatorTransport(database,auth,expectedUid){return createTransport(database,auth,expectedUid,false);}
 export function createFriendlyCloudTransport(database,auth,expectedUid){return createTransport(database,auth,expectedUid,true);}
 function createTransport(database,auth,expectedUid,cloud){
-    if(!isFriendlyEmulatorDatabase(database))throw Error('Disponibile soltanto nell’emulatore.');
+    if(!(cloud?isCampaignTestDatabase(database):isFriendlyEmulatorDatabase(database)))throw Error('Disponibile soltanto nell’ambiente di collaudo.');
     const uid=checkKey(expectedUid);
     const requireIdentity=()=>{if(disposed||!matchesPersonalIdentity(auth.currentUser,uid))throw Error('Account non valido o cambiato.');};
     const gate=createWriteGate(()=>{},limit);

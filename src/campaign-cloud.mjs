@@ -1,6 +1,6 @@
 // Canonical cloud repository. Integration gate: only the local Firebase emulator.
 import {ref,get,set,update,onValue,increment,serverTimestamp} from 'firebase/database';
-import {createWriteGate,matchesPersonalIdentity,isFriendlyEmulatorDatabase} from './online-sdk.mjs';
+import {createWriteGate,matchesPersonalIdentity,isCampaignTestDatabase} from './online-sdk.mjs';
 import company from '../www/js/campaign-company.js';
 import companySummary from '../www/js/online-company.js';
 const ID=/^[a-f0-9]{32}$/, UID=/^[A-Za-z0-9_-]{1,128}$/;
@@ -25,7 +25,7 @@ export function normalizeCloudSettings(input={}){
         mode:one(input.mode??'free',['free','turns'])};
 }
 export function createCampaignCloud(database,auth,expectedUid){
-    if(!isFriendlyEmulatorDatabase(database))throw Error('Repository disponibile soltanto nell’emulatore.');
+    if(!isCampaignTestDatabase(database))throw Error('Repository disponibile soltanto nell’ambiente di collaudo.');
     const uid=key(expectedUid,UID);
     let disposed=false,connected=false;
     const requireIdentity=()=>{if(disposed||!matchesPersonalIdentity(auth.currentUser,uid))throw Error('Account non disponibile o cambiato.');};

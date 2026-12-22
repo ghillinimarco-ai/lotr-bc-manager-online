@@ -11,6 +11,8 @@ import companyUtils from '../www/js/online-company.js';
 import setupUtils from '../www/js/online-setup.js';
 import matchUtils from '../www/js/online-match.js';
 
+import { createCampaignCloud } from './campaign-cloud.mjs';
+import { createFriendlyCloudTransport } from './campaign-friendly-transport.mjs';
 import { ACCOUNT_APP_NAME } from './account-auth.mjs';
 const APP_NAME = 'bc-manager-online';
 export const matchesPersonalIdentity=(user,uid)=>!!uid && !!user && user.uid===uid && !user.isAnonymous && user.emailVerified===true;
@@ -347,13 +349,29 @@ export function isFriendlyEmulatorDatabase(database) {
             u.searchParams.size===1&&u.searchParams.get('ns')==='demo-bc-campaign-default-rtdb';
     } catch (_) {return false;}
 }
+const TEST_PROJECT='lotr-bc-campaign-test';
+const TEST_DATABASE='https://lotr-bc-campaign-test-default-rtdb.europe-west1.firebasedatabase.app';
+export function isCampaignTestConfig(config){
+    return config?.projectId===TEST_PROJECT&&config?.databaseURL===TEST_DATABASE&&config?.authDomain===TEST_PROJECT+'.firebaseapp.com';
+}
+export const isCampaignTestDatabase=db=>isFriendlyEmulatorDatabase(db)||isCampaignTestConfig(db?.app?.options);
+// Only the isolated remote test project can use the existing personal-account
+// Firebase instance. No caller-supplied arbitrary project is accepted.
+export async function connectCampaignTest(config,uid){
+    if(!isCampaignTestConfig(config))throw Error('Ambiente di collaudo non valido.');
+    const {database,auth}=await connect(config,ACCOUNT_APP_NAME,uid);
+    if(!isCampaignTestDatabase(database)||!matchesPersonalIdentity(auth.currentUser,uid))throw Error('Identità non valida.');
+    const cloud=createCampaignCloud(database,auth,uid),transport=createFriendlyCloudTransport(database,auth,uid);
+    return Object.freeze({cloud,transport,identityValid:()=>matchesPersonalIdentity(auth.currentUser,uid),
+      subscribeIdentity:fn=>onIdTokenChanged(auth,user=>fn(matchesPersonalIdentity(user,uid)))});
+}
 // Internal integration gate: only Firebase Emulator Suite, never production.
 // The UI must not wire campaign friends through the ordinary personal lobby.
 export async function openFriendlyRoomOnEmulator(connection,challenge,action,proof,backend='prototype') {
     const {database,uid,auth}=connection;
     const {campaignId,from,to,id}=challenge;
     const key=/^[A-Za-z0-9_-]{1,128}$/;
-    if(!isFriendlyEmulatorDatabase(database)||!['campaignId','from','to','id'].every(k=>typeof challenge[k]==='string'&&key.test(challenge[k]))||
+    if(!(backend==='cloud'?isCampaignTestDatabase(database):isFriendlyEmulatorDatabase(database))||!['campaignId','from','to','id'].every(k=>typeof challenge[k]==='string'&&key.test(challenge[k]))||
         !/^[a-f0-9]{32}$/.test(id)||from===to||![from,to].includes(uid)||!matchesPersonalIdentity(auth.currentUser,uid))throw Error('Sessione amichevole test non valida.');
     const identityValid=()=>matchesPersonalIdentity(auth.currentUser,uid);
     const requireIdentity=()=>{if(!identityValid())throw Object.assign(Error('Account cambiato.'),{code:'ROOM_IDENTITY'});};
