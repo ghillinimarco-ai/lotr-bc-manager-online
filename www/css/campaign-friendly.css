@@ -14,3 +14,5 @@ html #bcAppHeader #nav>button:is([data-tab="sum"],#gcbtn,[data-tab="bat"],[data-
 html #bcAppHeader #nav>button:is([data-tab="sum"],#gcbtn,[data-tab="bat"],[data-tab="hist"]).on{color:#1b251e;background:linear-gradient(150deg,#e1c985,#ac8d4e);border-color:#f8df9c;outline:1px solid #dfc385;outline-offset:0;box-shadow:none}
 html #bcAppHeader .tot{font-size:12px;line-height:1.3}
 html main#app{padding:8px;min-width:0}
+html #bcAppHeader #nav>button>span:not(.bat-lupo){text-shadow:none!important;letter-spacing:0}
+html #bcAppHeader #nav>button>span:not(.bat-lupo)::before{content:none!important}
