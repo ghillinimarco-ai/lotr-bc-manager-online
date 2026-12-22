@@ -34,9 +34,10 @@ const join=(n,u)=>{
  return `(${verified} && auth.uid == ${u} && !${oldMember(u)}.exists() && ${joining} && ${n}.child('claims').child(${u}).isString() && ${v(old,'enabled')} == true && ${v(old,'expiresAt')} > now && ${v(old,'uses')} < ${v(old,'maxUses')} && ${v(next,'uses')} == ${v(old,'uses')} + 1 && ${v(target,'kind')} == ${kind} && ${v(target,'admin')} == false && ${v(target,'state')} == 'active' && ${v(target,'reason')} == '' && ${v(target,'joinedAt')} == now && (${kind} == 'player' || (${kind} == 'observer' && ${v(meta,'spectators')} == true)) && ${delta(n,u,kind,1)} && ${v(nextAdmission(n),'players')} <= ${v(meta,'limit')} && ${v(nextAdmission(n),'observers')} <= 20)`;
 };
 const stableMember=(n,u)=>['name','kind','joinedAt'].map(p=>v(m(n,u),p)+' == '+v(oldMember(u),p)).join(' && ');
+const control="root.child('campaignOfficialControlV1').child($cid)";
 const leave=(n,u)=>{
  const old=oldMember(u), target=m(n,u),kind=v(old,'kind');
- return `(${verified} && ${editable} && ${v(meta,'owner')} != ${u} && ${active(u)} && ${stableMember(n,u)} && ${v(target,'admin')} == false && ((auth.uid == ${u} && ${v(target,'state')} == 'withdrawn') || (${admin} && auth.uid != ${u} && ${v(old,'admin')} == false && ${v(target,'state')} == 'expelled' && ${target}.child('reason').isString() && ${target}.child('reason').val().length > 0)) && ${delta(n,u,kind,-1)})`;
+ return `(${verified} && ${editable} && ${v(meta,'owner')} != ${u} && ${active(u)} && !${control}.child('locks').child(${u}).exists() && !${n}.parent().parent().child('campaignOfficialControlV1').child($cid).child('locks').child(${u}).exists() && ${stableMember(n,u)} && ${v(target,'admin')} == false && ((auth.uid == ${u} && ${v(target,'state')} == 'withdrawn') || (${admin} && auth.uid != ${u} && ${v(old,'admin')} == false && ${v(target,'state')} == 'expelled' && ${target}.child('reason').isString() && ${target}.child('reason').val().length > 0)) && ${delta(n,u,kind,-1)})`;
 };
 const rootFromMember="newData.parent().parent()";
 const initialMember=`(!${c}.exists() && $uid == auth.uid && ${v('newData','state')} == 'active' && ${v('newData','admin')} == true && ${v('newData','reason')} == '' && ${v('newData','joinedAt')} == now && ((${v(rootFromMember+'.child("meta")','founderPlayer')} == true && ${v('newData','kind')} == 'player') || (${v(rootFromMember+'.child("meta")','founderPlayer')} == false && ${v('newData','kind')} == 'organizer')))`.replaceAll('"meta"',"'meta'");
@@ -106,7 +107,7 @@ function adapt(x){
 rules.campaignFriendlySessionsV1=adapt(previous.friendlySessionsPrototype);
 rules.campaignFriendlyRoomsV1=adapt(previous.friendlyRoomsPrototype);
 // Official invitations remain separate from temporary friendly sessions.
-const eligible=u=>active(u)+" && "+v(oldMember(u),'kind')+" == 'player' && "+v(oldCompany(u),'state')+" == 'approved'";
+const eligible=u=>"root.child('accountBackups').child("+u+").child('closed').val() != true && "+active(u)+" && "+v(oldMember(u),'kind')+" == 'player' && "+v(oldCompany(u),'state')+" == 'approved'";
 const pair=member+" && ($from == auth.uid || $to == auth.uid) && $from != $to && "+eligible('$from')+" && "+eligible('$to');
 const activeFree=v(meta,'status')+" == 'active' && "+v(meta,'mode')+" == 'free'";
 const stable=['createdAt','scheduledAt','hostRevision','guestRevision'].map(p=>v('data',p)+' == '+v('newData',p)).join(' && ');
@@ -121,4 +122,38 @@ rules.campaignOfficialInvitesV1={$cid:{$from:{$to:{
   state:val(enumOf('requested','accepted','declined','cancelled')),createdAt:val(int(0,9007199254740991)),scheduledAt:val(int(0,9007199254740991)),hostRevision:val(int(1,2147483647)),guestRevision:val(int(1,2147483647)),...noOther
  }
 }}}};
+// A reservation and BOTH locks must appear in one multi-location update.
+// Neither lock can be overwritten or removed independently. Every path has a
+// per-record grant; nobody can read or write the entire control subtree.
+const futureControl='newData.parent().parent().parent().parent()';
+const lock=(node,u)=>node+".child('locks').child("+u+")";
+const matchKey="$from + '/' + $to + '/' + $id";
+const validPair=verified+" && (auth.uid == $from || auth.uid == $to) && $from != $to";
+const appointment="root.child('campaignOfficialInvitesV1').child($cid).child($from).child($to).child($id)";
+const bothLocked=node=>lock(node,'$from')+".val() == "+matchKey+" && "+lock(node,'$to')+".val() == "+matchKey;
+const bothFree=node=>"!"+lock(node,'$from')+".exists() && !"+lock(node,'$to')+".exists()";
+const noChange=['from','to','id','hostRevision','guestRevision','createdAt','rulesVersion'].map(p=>v('newData',p)+' == '+v('data',p)).join(' && ');
+const participants=v('newData','from')+" == $from && "+v('newData','to')+" == $to && "+v('newData','id')+" == $id";
+const notCancelled=v('newData','cancelFrom')+" == false && "+v('newData','cancelTo')+" == false";
+const bothCancelled=v('newData','cancelFrom')+" == true && "+v('newData','cancelTo')+" == true";
+const reserve="!data.exists() && "+pair+" && "+activeFree+" && "+v(appointment,'state')+" == 'accepted' && "+participants+" && "+revisions+" && "+v('newData','hostRevision')+" == "+v(appointment,'hostRevision')+" && "+v('newData','guestRevision')+" == "+v(appointment,'guestRevision')+" && "+v('newData','createdAt')+" == now && "+v('newData','state')+" == 'reserved' && "+notCancelled+" && "+bothFree(control)+" && "+bothLocked(futureControl);
+const ack="((auth.uid == $from && "+v('data','cancelFrom')+" == false && "+v('newData','cancelFrom')+" == true && "+v('newData','cancelTo')+" == "+v('data','cancelTo')+") || (auth.uid == $to && "+v('data','cancelTo')+" == false && "+v('newData','cancelTo')+" == true && "+v('newData','cancelFrom')+" == "+v('data','cancelFrom')+"))";
+const cancel="data.exists() && "+v('data','state')+" == 'reserved' && "+noChange+" && "+ack+" && "+bothLocked(control)+" && (("+bothCancelled+" && "+v('newData','state')+" == 'cancelled' && "+bothFree(futureControl)+") || (!("+bothCancelled+") && "+v('newData','state')+" == 'reserved' && "+bothLocked(futureControl)+"))";
+const mkMatch=(node,k)=>node+".child('matches').child("+k+")";
+const lc='newData.parent().parent()';
+const oldLockMatch=mkMatch(control,'data.val()'),nextLockMatch=mkMatch(lc,'newData.val()'),releasedMatch=mkMatch(lc,'data.val()');
+const matchParticipant=(n,u)=>"("+v(n,'from')+" == "+u+" || "+v(n,'to')+" == "+u+")";
+const lockFormat=str(36,290); // Match creation enforces the exact canonical path for both locks.
+const lockCreate="!data.exists() && "+lockFormat+" && !"+mkMatch(control,'newData.val()')+".exists() && "+v(nextLockMatch,'state')+" == 'reserved' && "+matchParticipant(nextLockMatch,'$uid')+" && "+matchParticipant(nextLockMatch,'auth.uid');
+const lockRelease="data.exists() && !newData.exists() && "+v(oldLockMatch,'state')+" == 'reserved' && "+v(releasedMatch,'state')+" == 'cancelled' && "+matchParticipant(oldLockMatch,'$uid')+" && "+matchParticipant(oldLockMatch,'auth.uid');
+rules.campaignOfficialControlV1={$cid:{
+ locks:{$uid:{'.read':verified+" && auth.uid == $uid && "+active('$uid'),'.write':verified+" && (("+lockCreate+") || ("+lockRelease+"))",'.validate':lockFormat}},
+ matches:{$from:{$to:{$id:{
+  '.read':validPair+" && "+active('auth.uid'),
+  '.write':validPair+" && $id.matches(/^[a-f0-9]{32}$/) && newData.exists() && (("+reserve+") || ("+cancel+"))",
+  '.validate':fields('from','to','id','state','hostRevision','guestRevision','createdAt','rulesVersion','cancelFrom','cancelTo'),
+  from:val("newData.val() == $from"),to:val("newData.val() == $to"),id:val("newData.val() == $id"),
+  state:val(enumOf('reserved','cancelled')),hostRevision:val(int(1,2147483647)),guestRevision:val(int(1,2147483647)),createdAt:val(int(0,9007199254740991)),rulesVersion:val('newData.val() == 1'),cancelFrom:val('newData.isBoolean()'),cancelTo:val('newData.isBoolean()'),...noOther
+ }}}}
+}};
 fs.writeFileSync('tests/campaign/cloud.rules.json',JSON.stringify({rules})+'\n');

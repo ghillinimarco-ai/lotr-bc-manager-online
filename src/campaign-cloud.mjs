@@ -145,7 +145,34 @@ export function createCampaignCloud(database,auth,expectedUid){
     }
     const subscribeOfficial=(cid,from,to,fn,err)=>listen(officialPair(cid,from,to),rows=>fn(rows||{}),err);
     const getOfficial=c=>read(officialPath(c));
-    return Object.freeze({create,issueInvite,revokeInvite,join,list,changeStatus,setAdmin,leave,submitCompany,reviewCompany,getCompany,getRoster,friendlyCopy,requestOfficial,respondOfficial,subscribeOfficial,getOfficial,
+    const controlPath=cid=>'campaignOfficialControlV1/'+key(cid);
+    const matchKey=c=>{officialPath(c);return [c.from,c.to,c.id].join('/');};
+    const matchPath=c=>controlPath(c.campaignId)+'/matches/'+matchKey(c);
+    const getReservation=c=>read(matchPath(c));
+    const lockPath=(cid,u)=>controlPath(cid)+'/locks/'+key(u,UID);
+    const getOfficialLock=cid=>read(lockPath(cid,uid));
+    const subscribeOfficialLock=(cid,fn,err)=>listen(lockPath(cid,uid),fn,err);
+    const subscribeReservation=(c,fn,err)=>listen(matchPath(c),fn,err);
+    async function reserveOfficial(c){
+        const p=matchPath(c),id=matchKey(c),[inv,old,lock]=await Promise.all([getOfficial(c),getReservation(c),getOfficialLock(c.campaignId)]);
+        if(old)throw Error('Questo incontro è già stato preparato o annullato.');
+        if(lock)throw Error('La tua compagnia è già impegnata in un altro incontro ufficiale.');
+        if(inv?.state!=='accepted')throw Error('Prima concorda l’incontro con l’avversario.');
+        const record={from:c.from,to:c.to,id:c.id,state:'reserved',hostRevision:inv.hostRevision,guestRevision:inv.guestRevision,createdAt:serverTimestamp(),rulesVersion:1,cancelFrom:false,cancelTo:false};
+        await write({[p]:record,[lockPath(c.campaignId,c.from)]:id,[lockPath(c.campaignId,c.to)]:id});
+        return getReservation(c);
+    }
+    async function cancelReservation(c){
+        const p=matchPath(c),old=await getReservation(c);
+        if(old?.state!=='reserved')throw Error('Incontro non più disponibile.');
+        const own=uid===c.from?'cancelFrom':'cancelTo';
+        if(old[own])return old;
+        const next={...old,[own]:true};
+        const changes={[p]:next};
+        if(next.cancelFrom&&next.cancelTo){next.state='cancelled';changes[lockPath(c.campaignId,c.from)]=null;changes[lockPath(c.campaignId,c.to)]=null;}
+        await write(changes);return getReservation(c);
+    }
+    return Object.freeze({create,issueInvite,revokeInvite,join,list,changeStatus,setAdmin,leave,submitCompany,reviewCompany,getCompany,getRoster,friendlyCopy,requestOfficial,respondOfficial,subscribeOfficial,getOfficial,reserveOfficial,cancelReservation,getReservation,getOfficialLock,subscribeOfficialLock,subscribeReservation,
         getMeta:cid=>read(campaignPath(cid)+'/meta'),getMembers:cid=>read(campaignPath(cid)+'/members'),
         getAdmission:cid=>read(campaignPath(cid)+'/admission'),getMiddle:async(cid,u)=>JSON.parse(await read(campaignPath(cid)+'/middle/'+key(u,UID))),
         subscribeMembers:(cid,fn,err)=>listen(campaignPath(cid)+'/members',fn,err),dispose});

@@ -35,6 +35,17 @@ try{
  const path='campaignOfficialInvitesV1/'+[allowedCampaign,allowed.uid,second.uid,appointment.id].join('/');
  await assert.rejects(get(ref(other.db,path)));
  await assert.rejects(set(ref(other.db,path),{state:'cancelled'}));
- console.log('REMOTE TEST ALLOWLIST: 10 passed');
+ await allowed.cloud.reserveOfficial(appointment);
+ const match='campaignOfficialControlV1/'+allowedCampaign+'/matches/'+[allowed.uid,second.uid,appointment.id].join('/');
+ const lock='campaignOfficialControlV1/'+allowedCampaign+'/locks/'+allowed.uid;
+ assert.equal((await second.cloud.getReservation(appointment)).state,'reserved');
+ await assert.rejects(get(ref(other.db,match)));
+ await assert.rejects(set(ref(other.db,lock),null));
+ await second.cloud.cancelReservation(appointment);
+ assert.equal((await allowed.cloud.getReservation(appointment)).state,'reserved');
+ await allowed.cloud.cancelReservation(appointment);
+ assert.equal(await allowed.cloud.getOfficialLock(allowedCampaign),null);
+ assert.equal(await second.cloud.getOfficialLock(allowedCampaign),null);
+ console.log('REMOTE TEST ALLOWLIST: 16 passed');
 }finally{clients.forEach(c=>c.dispose());for(const app of apps){goOffline(getDatabase(app));await deleteApp(app);}}
 process.exit(0);

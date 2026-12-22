@@ -77,6 +77,21 @@ try:
     assert a.evaluate('cid=>test.roster(cid)',cid)==originalA
     assert b.evaluate('cid=>test.roster(cid)',cid)==originalB
     print('OFFICIAL APPOINTMENT PASSED: two browser clients, rosters unchanged',flush=True)
+    officialA=a.locator('[data-official]');officialB=b.locator('[data-official]')
+    officialA.get_by_role('button',name='Prepara battaglia (impegna compagnie)',exact=True).click()
+    officialA.get_by_text('Battaglia preparata · Compagnie impegnate',exact=True).wait_for()
+    officialB.get_by_text('Battaglia preparata · Compagnie impegnate',exact=True).wait_for()
+    b.get_by_role('button',name='Aggiorna').click()
+    officialB.get_by_text('Battaglia preparata · Compagnie impegnate',exact=True).wait_for()
+    officialA.get_by_role('button',name='Richiedi annullamento').click()
+    officialA.get_by_text('Annullamento richiesto · In attesa dell’avversario',exact=True).wait_for()
+    officialB.get_by_role('button',name='Conferma annullamento').click()
+    for pg in (a,b):
+      pg.locator('[data-official]').get_by_text('Battaglia annullata da entrambi · Compagnie liberate',exact=True).wait_for()
+    assert a.evaluate('cid=>test.roster(cid)',cid)==originalA
+    assert b.evaluate('cid=>test.roster(cid)',cid)==originalB
+    print('OFFICIAL RESERVATION PASSED: shared lock, re-entry, consensual release',flush=True)
+
     # First verify actual offline entry and disposal from a cloud roster.
     a.get_by_role('button',name='Amichevole offline').click()
     a.frame_locator('#bcCampaignPreview iframe').get_by_text('Copia TEMPORANEA',exact=False).wait_for()
