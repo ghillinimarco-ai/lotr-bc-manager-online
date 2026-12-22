@@ -512,9 +512,15 @@
     function paint(){
         const section=document.querySelector('[data-bc-lobby-panel]');
         if(section){
-            const wasOpen=section.querySelector('[data-bc-scenario-guide]')?.open;
-            section.innerHTML=contents();
-            if(wasOpen){const guide=section.querySelector('[data-bc-scenario-guide]');if(guide)guide.open=true;}
+            const html=contents();
+            // The friendly bridge may publish identical snapshots while a pointer
+            // is pressing a button. Keep the existing DOM for unchanged content.
+            if(!friendlyMode||section._bcFriendlyHtml!==html){
+                const wasOpen=section.querySelector('[data-bc-scenario-guide]')?.open;
+                section.innerHTML=html;
+                section._bcFriendlyHtml=friendlyMode?html:null;
+                if(wasOpen){const guide=section.querySelector('[data-bc-scenario-guide]');if(guide)guide.open=true;}
+            }
         }
         paintUnits();syncDicePresentation();scheduleCompletion();
     }

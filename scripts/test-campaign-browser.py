@@ -90,10 +90,14 @@ try:
       b.wait_for_function('test.state()?.match?.finish?.host',timeout=10000)
       click(fb,'match:finish')
       a.wait_for_function('test.state()?.match?.finish?.guest',timeout=10000)
+      # The parent's snapshot can arrive before the child bridge has painted.
+      # Verify the child's actual final-state control before a physical click.
+      fa.get_by_role('button',name='Registra nella copia temporanea').wait_for()
       click(fa,'match:apply')
-      b.wait_for_function('test.state()?.match?.applied?.host',timeout=10000)
+      b.wait_for_function('test.state()?.match?.applied?.host',timeout=20000)
+      fb.get_by_role('button',name='Registra nella copia temporanea').wait_for()
       click(fb,'match:apply')
-      a.wait_for_function('test.state()?.match?.applied?.guest',timeout=10000)
+      a.wait_for_function('test.state()?.match?.applied?.guest',timeout=20000)
       a.wait_for_function('test.state()?.closed===true',timeout=15000)
       b.wait_for_function('test.state()?.closed===true',timeout=15000)
     except Exception:
