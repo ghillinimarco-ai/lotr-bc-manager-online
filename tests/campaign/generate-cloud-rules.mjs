@@ -112,7 +112,9 @@ const pair=member+" && ($from == auth.uid || $to == auth.uid) && $from != $to &&
 const activeFree=v(meta,'status')+" == 'active' && "+v(meta,'mode')+" == 'free'";
 const stable=['createdAt','scheduledAt','hostRevision','guestRevision'].map(p=>v('data',p)+' == '+v('newData',p)).join(' && ');
 const revisions=v('newData','hostRevision')+' == '+v(oldCompany('$from'),'revision')+' && '+v('newData','guestRevision')+' == '+v(oldCompany('$to'),'revision');
-const request="!data.exists() && auth.uid == $from && "+v('newData','state')+" == 'requested' && "+v('newData','createdAt')+" == now && ("+v('newData','scheduledAt')+" == 0 || ("+v('newData','scheduledAt')+" > now && "+v('newData','scheduledAt')+" <= now + 31536000000)) && "+revisions;
+const futureRoot='newData.parent().parent().parent().parent().parent()';
+const counterpart=(node,kind,id)=>node+".child('"+kind+"').child($cid).child($from).child($to).child("+id+")";
+const request="!data.exists() && !"+counterpart(futureRoot,'campaignFriendlySessionsV1','$id')+".exists() && auth.uid == $from && "+v('newData','state')+" == 'requested' && "+v('newData','createdAt')+" == now && ("+v('newData','scheduledAt')+" == 0 || ("+v('newData','scheduledAt')+" > now && "+v('newData','scheduledAt')+" <= now + 31536000000)) && "+revisions;
 const response="data.exists() && "+v('data','state')+" == 'requested' && "+stable+" && ((auth.uid == $from && "+v('newData','state')+" == 'cancelled') || (auth.uid == $to && ("+v('newData','state')+" == 'declined' || ("+v('newData','state')+" == 'accepted' && "+revisions+"))))";
 rules.campaignOfficialInvitesV1={$cid:{$from:{$to:{
  '.read':pair,
@@ -138,7 +140,9 @@ const notCancelled=v('newData','cancelFrom')+" == false && "+v('newData','cancel
 const bothCancelled=v('newData','cancelFrom')+" == true && "+v('newData','cancelTo')+" == true";
 const reserve="!data.exists() && "+pair+" && "+activeFree+" && "+v(appointment,'state')+" == 'accepted' && "+participants+" && "+revisions+" && "+v('newData','hostRevision')+" == "+v(appointment,'hostRevision')+" && "+v('newData','guestRevision')+" == "+v(appointment,'guestRevision')+" && "+v('newData','createdAt')+" == now && "+v('newData','state')+" == 'reserved' && "+notCancelled+" && "+bothFree(control)+" && "+bothLocked(futureControl);
 const ack="((auth.uid == $from && "+v('data','cancelFrom')+" == false && "+v('newData','cancelFrom')+" == true && "+v('newData','cancelTo')+" == "+v('data','cancelTo')+") || (auth.uid == $to && "+v('data','cancelTo')+" == false && "+v('newData','cancelTo')+" == true && "+v('newData','cancelFrom')+" == "+v('data','cancelFrom')+"))";
-const cancel="data.exists() && "+v('data','state')+" == 'reserved' && "+noChange+" && "+ack+" && "+bothLocked(control)+" && (("+bothCancelled+" && "+v('newData','state')+" == 'cancelled' && "+bothFree(futureControl)+") || (!("+bothCancelled+") && "+v('newData','state')+" == 'reserved' && "+bothLocked(futureControl)+"))";
+const officialRoom=(node,id)=>counterpart(node,'campaignFriendlyRoomsV1',id);
+const finalRoom=n=>n+".child('battle').child('finish').child('host').exists() && "+n+".child('battle').child('finish').child('guest').exists()";
+const cancel="!("+finalRoom(officialRoom('root','$id'))+") && !("+finalRoom(officialRoom(futureControl+".parent().parent()",'$id'))+") && data.exists() && "+v('data','state')+" == 'reserved' && "+noChange+" && "+ack+" && "+bothLocked(control)+" && (("+bothCancelled+" && "+v('newData','state')+" == 'cancelled' && "+bothFree(futureControl)+") || (!("+bothCancelled+") && "+v('newData','state')+" == 'reserved' && "+bothLocked(futureControl)+"))";
 const mkMatch=(node,k)=>node+".child('matches').child("+k+")";
 const lc='newData.parent().parent()';
 const oldLockMatch=mkMatch(control,'data.val()'),nextLockMatch=mkMatch(lc,'newData.val()'),releasedMatch=mkMatch(lc,'data.val()');
@@ -156,4 +160,35 @@ rules.campaignOfficialControlV1={$cid:{
   state:val(enumOf('reserved','cancelled')),hostRevision:val(int(1,2147483647)),guestRevision:val(int(1,2147483647)),createdAt:val(int(0,9007199254740991)),rulesVersion:val('newData.val() == 1'),cancelFrom:val('newData.isBoolean()'),cancelTo:val('newData.isBoolean()'),...noOther
  }}}}
 }};
+// Shared protocol subtree, distinct immutable invitation namespaces; never
+// allow a friendly session to borrow an official reservation (or vice versa).
+const friendlyInvite=rules.campaignFriendlySessionsV1.$cid.$from.$to.$roomId;
+friendlyInvite['.write']=friendlyInvite['.write'].replace('!data.exists() && auth.uid',"!data.exists() && !"+counterpart(futureRoot,'campaignOfficialInvitesV1','$roomId')+".exists() && auth.uid");
+const room=rules.campaignFriendlyRoomsV1.$cid.$from.$to.$roomId;
+const fSource=counterpart('root','campaignFriendlySessionsV1','$roomId');
+const oSource=control+".child('matches').child($from).child($to).child($roomId)";
+const fAccepted=v(fSource,'state')+" == 'accepted'";
+const oReserved=v(oSource,'state')+" == 'reserved' && "+activeFree;
+// Lock membership is enforced by reservation invariants; both source revisions
+// are checked at creation, and approved company records are immutable.
+const oWritable=oReserved+" && "+v(oSource,'cancelFrom')+" == false && "+v(oSource,'cancelTo')+" == false";
+const fOnly="!"+counterpart('root','campaignOfficialInvitesV1','$roomId')+".exists()";
+const fGuard="("+fAccepted+" && "+fOnly+")";
+const oGuard="("+oWritable+" && !"+fSource+".exists())";
+const created=fSource+".child('createdAt').val() + 604800000 >= now && "+v(fSource,'hostRevision')+" == "+v(oldCompany('$from'),'revision')+" && "+v(fSource,'guestRevision')+" == "+v(oldCompany('$to'),'revision');
+const oRevisions=v(oSource,'hostRevision')+" == "+v(oldCompany('$from'),'revision')+" && "+v(oSource,'guestRevision')+" == "+v(oldCompany('$to'),'revision');
+if(!room['.write'].includes(created))throw Error('Room creation pattern changed');
+room['.write']=room['.write'].replace(fAccepted,'('+fGuard+' || '+oGuard+')').replace(created,'(('+fGuard+' && '+created+') || ('+oGuard+' && '+oRevisions+'))');
+room['.read']=room['.read'].replace(fAccepted,'('+fGuard+' || ('+oReserved+' && !'+fSource+'.exists()))');
+function rewriteRoomWrites(n,path=[]){
+ for(const [k,value] of Object.entries(n)){
+  if(k==='.write'&&typeof value==='string'&&path.length){
+   // No client can register progressions or close an official room; only
+   // mutual cancellation or a future authoritative application can unlock.
+   const friendlyOnly=path[0]==='state'||path.includes('applied');
+   n[k]=value.replace(fAccepted,friendlyOnly?fGuard:'('+fGuard+' || '+oGuard+')');
+  }else if(value&&typeof value==='object')rewriteRoomWrites(value,[...path,k]);
+ }
+}
+rewriteRoomWrites(room);
 fs.writeFileSync('tests/campaign/cloud.rules.json',JSON.stringify({rules})+'\n');

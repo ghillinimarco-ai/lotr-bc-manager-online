@@ -237,6 +237,7 @@ async function openRoomSession({database,uid,auth},path,code,action,options,iden
             } finally {if(!friendly)goOffline(database);}
         }
         async function close() {
+            if(friendly?.official)throw Error('Chiusura ufficiale non disponibile.');
             const m=matchUtils.read(current?.battle,current?.setup?.id,current?.setup?.scenario?.index);
             const completed=matchUtils.final(m)&&m.applied?.host&&m.applied?.guest;
             if (!active || !live || (current?.hostUid!==uid&&!(current?.guestUid===uid&&completed))) throw new Error('Chiusura non consentita.');
@@ -331,10 +332,11 @@ async function openRoomSession({database,uid,auth},path,code,action,options,iden
             return friendly?{...result,id:'friendly-'+m.id,temporary:true}:result;
         }
         async function markApplied(){
+            if(friendly?.official)throw Error('Registrazione ufficiale non disponibile.');
             if(!matchUtils.final(currentMatch()))throw Error('Risultato non confermato.');
             await mutate(()=>set(ref(database,path+'/battle/applied/'+role()),true));
         }
-        return Object.freeze({...(friendly?{temporary:true}:{}),rollDice,confirmFinish,cancelFinish,verifiedResult,markApplied,code, snapshot, subscribe, reconnect, leave, close, updateCompany,startSetup,selectAdvantage,selectScenario,confirmSetup,resetSetup,startMatch,clockAction,scoreAction,scoreCriterion});
+        return Object.freeze({...(friendly?{temporary:true,official:!!friendly.official}:{}),rollDice,confirmFinish,cancelFinish,verifiedResult,markApplied,code, snapshot, subscribe, reconnect, leave, close, updateCompany,startSetup,selectAdvantage,selectScenario,confirmSetup,resetSetup,startMatch,clockAction,scoreAction,scoreCriterion});
     } finally {
         if (!joined&&!friendly) goOffline(database);
     }
@@ -371,15 +373,15 @@ export async function openFriendlyRoomOnEmulator(connection,challenge,action,pro
     const {database,uid,auth}=connection;
     const {campaignId,from,to,id}=challenge;
     const key=/^[A-Za-z0-9_-]{1,128}$/;
-    if(!(backend==='cloud'?isCampaignTestDatabase(database):isFriendlyEmulatorDatabase(database))||!['campaignId','from','to','id'].every(k=>typeof challenge[k]==='string'&&key.test(challenge[k]))||
+    if(!(backend!=='prototype'?isCampaignTestDatabase(database):isFriendlyEmulatorDatabase(database))||!['campaignId','from','to','id'].every(k=>typeof challenge[k]==='string'&&key.test(challenge[k]))||
         !/^[a-f0-9]{32}$/.test(id)||from===to||![from,to].includes(uid)||!matchesPersonalIdentity(auth.currentUser,uid))throw Error('Sessione amichevole test non valida.');
     const identityValid=()=>matchesPersonalIdentity(auth.currentUser,uid);
     const requireIdentity=()=>{if(!identityValid())throw Object.assign(Error('Account cambiato.'),{code:'ROOM_IDENTITY'});};
     requireIdentity();
-    if(!['prototype','cloud'].includes(backend))throw Error('Repository non valido.');
-    const path=(backend==='cloud'?'campaignFriendlyRoomsV1/':'friendlyRoomsPrototype/')+[campaignId,from,to,id].join('/');
+    if(!['prototype','cloud','official'].includes(backend))throw Error('Repository non valido.');
+    const path=(backend!=='prototype'?'campaignFriendlyRoomsV1/':'friendlyRoomsPrototype/')+[campaignId,from,to,id].join('/');
     const companies=proof?{[from]:companyUtils.makeSummary(proof[from]),[to]:companyUtils.makeSummary(proof[to])}:null;
-    return openRoomSession(connection,path,id,action,{personalUid:uid},identityValid,requireIdentity,{from,to,companies});
+    return openRoomSession(connection,path,id,action,{personalUid:uid},identityValid,requireIdentity,{from,to,companies,official:backend==='official'});
 }
 
 export function inviteQR(url) {

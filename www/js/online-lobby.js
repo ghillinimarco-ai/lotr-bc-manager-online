@@ -106,7 +106,7 @@
         module.exports={normalizeCode,generateCode,pretty,inviteLink,inviteFromHash,inviteFromValue,androidInvite,bothApplied,roomStatus,ready,together,createScanner,sameOwner};return;
     }
 
-    let personalIdentity=null, identitySwitch=false, friendlyMode=false;
+    let personalIdentity=null, identitySwitch=false, friendlyMode=false,officialMode=false;
     const isolatedFriendly=()=>root.origin==='null'&&root.parent!==root&&root.BCFriendlySandbox?.active===true;
     let active=false, busy=false, session=null, state=null, input='', error='', qr='', hint='';
     let incomingInvite=null,autoAttempt='',autoScheduled=false,scanner=null;
@@ -282,6 +282,7 @@
         const api=root.BCOnlineMatch,locked=api.locked(m),final=api.final(m),mine=m.finish?.[state.role],saved=recorded();
         const canConfirm=ready(state)&&!busy&&(companyMatches()||saved);
         const status=role=>'<span>'+ (role==='host'?'Creatore':'Ospite')+': '+(m.finish?.[role]?'✓ Confermato':'In attesa')+(m.applied?.[role]?' · ✓ Registrato':'')+'</span>';
+        if(final&&officialMode)return '<section class="card"><h3>Risultato confermato da entrambi</h3><div class="bc-lobby-players">'+status('host')+status('guest')+'</div><p>Risultato condiviso conservato. Il dopobattaglia e i punti campagna saranno disponibili nello step successivo; le compagnie restano impegnate.</p></section>';
         if(final)return '<section class="card"><h3>Risultato definitivo</h3><div class="bc-lobby-players">'+status('host')+status('guest')+'</div><p class="mu">'+(saved?(m.applied?.[state.role]?(bothApplied(m)?'Entrambi i risultati registrati. Chiusura della stanza in corso…':'Risultato registrato. In attesa della registrazione dell’avversario.'):'Risultato già salvato nello storico della tua compagnia.') :friendlyMode?'Calcola XP, influenza, ferite e ricompense soltanto sulla copia temporanea.':'Registra il risultato per assegnare XP, influenza, ferite e ricompense alla tua compagnia.')+'</p>'+(canConfirm&&!m.applied?.[state.role]?button('match:apply',saved?'Conferma registrazione':friendlyMode?'Registra nella copia temporanea':'Registra nella mia compagnia','pri'):'')+(!saved&&m.applied?.[state.role]?'<p class="warn">Registrazione già confermata da questo account. Controlla il salvataggio originale prima di continuare.</p>':'')+(bothApplied(m)&&ready(state)&&!busy&&(state.role==='host'||!state.hostOnline)?button('complete','Riprova chiusura'):'')+'</section>';
         const ctx=unitContext(),d=ctx&&readUnits(ctx),mvp=d&&root.BCOnlineUnits.selectedMvp(d,ctx.base);
         const mvpStatus='<p class="'+(mvp?'mu':'warn')+'" data-bc-mvp-status>'+(mvp?'✓ MVP: '+esc(mvp.name||mvp.model):'Seleziona un solo MVP nelle schede della tua compagnia prima di confermare.')+'</p>';
@@ -347,6 +348,7 @@
         return '<section class="card bc-match"><div class="card bc-match-clock'+(api.running(c)?' on':'')+'"><div class="bc-match-time">'+ring+'<span class="mu">'+(api.running(c)?'In corso':'In pausa')+(!ready(state)?' · ultimo stato ricevuto':'')+'</span>'+((available||canPause)&&owner?button(api.running(c)?'match:pause':'match:play',api.running(c)?'❚❚ Pausa':'▶ Avvia','pri'):'')+'</div><div class="bc-match-turn"><strong>Turno '+c.turn+'</strong>'+(available&&owner?'<div class="bc-match-controls">'+(c.turn>1?button('match:prev','Indietro'):'')+(c.turn<999?button('match:next','Turno successivo'):'')+'</div>':'')+'</div></div><h3>Punti vittoria</h3><div class="bc-lobby-players">'+score(state.role,m[state.role+'Score'])+score(state.role==='host'?'guest':'host',m[(state.role==='host'?'guest':'host')+'Score'])+'</div>'+scenarioScoreHTML(m,available)+'<p class="mu">'+(together(state)?'Il creatore gestisce tempo e turni. Ogni giocatore può aggiornare i propri PV.':ready(state)?'Avversario assente: lanci, PV e turni sospesi. Il creatore può mettere in pausa il tempo.':'Connessione o verifica in corso: tempo stimato, controlli sospesi.')+'</p>'+diceHTML(m,available)+finishHTML(m)+'</section>';
     }
     async function matchAction(action,row,value){
+        if(officialMode&&action==='apply')return;
         if(!session||!ready(state)||busy||(!companyMatches()&&!(action==='apply'&&recorded())))return;
         if(!['pause','cancel','apply'].includes(action)&&!together(state))return;
         const target=session;
@@ -422,7 +424,7 @@
         }
         const closed=state?.closed;
         const status=!closed&&(!ready(state)||!together(state)&&state?.guestJoined)?'<section class="bc-lobby-recovery" role="status"><strong>'+(!ready(state)?'Sincronizzazione sospesa':'Avversario non connesso')+'</strong><p>'+(!ready(state)?'Le modifiche condivise e le schede sono bloccate finché la connessione o la verifica non è completata.':'Il tempo non si ferma automaticamente. Il creatore può metterlo in pausa; attendi il rientro dell’avversario.')+'</p>'+(!ready(state)&&!state?.identityLost?button('reconnect','Riprova connessione'):'')+'</section>':'';
-        return '<h3>✦ '+(state?.match&&!closed?'Partita condivisa':'Sala d’attesa')+'</h3><p class="mu">'+(friendlyMode?'Amichevole di campagna · nessuna progressione ufficiale':'Accesso: '+(personalIdentity?'Account personale':'Ospite'))+'</p>'+message+status+
+        return '<h3>✦ '+(state?.match&&!closed?'Partita condivisa':'Sala d’attesa')+'</h3><p class="mu">'+(officialMode?'Battaglia ufficiale di campagna':friendlyMode?'Amichevole di campagna · nessuna progressione ufficiale':'Accesso: '+(personalIdentity?'Account personale':'Ospite'))+'</p>'+message+status+
             '<div class="bc-lobby-players">'+player('Giocatore 1',true,!!state?.hostOnline,state?.role==='host',state?.hostCompany)+
             player('Giocatore 2',!!state?.guestJoined,!!state?.guestOnline,state?.role==='guest',state?.guestCompany)+'</div>'+
             (state?.match&&!closed?matchHTML()+'<details class="bc-lobby-plan"><summary>Scenario e vantaggio confermati</summary>'+planHTML()+'</details>':comparison()+planHTML())+
@@ -432,8 +434,8 @@
             (!friendlyMode&&showInvite(state)?'<div class="bc-lobby-invite"><label>'+(state?.guestJoined?'Codice per il rientro':'Codice di invito')+'</label><strong class="bc-lobby-code">'+pretty(session.code)+'</strong>'+
              button('copy','Copia codice')+button('copy-link','Copia link di invito')+button('share','Condividi invito','pri')+(qr?'<img class="bc-lobby-qr" alt="QR Code per entrare nella stanza" src="'+esc(qr)+'">':'')+
              '<p class="mu">'+(state?.guestJoined?'Usa il link o il QR per ritornare nella stessa stanza con la compagnia originale.':'Condividi il link o fai scansionare il QR con la fotocamera. Non è necessario digitare il codice. Il primo accesso è possibile entro 24 ore.')+'</p></div>':'')+
-            button('leave-room',friendlyMode?'← Esci dalla stanza amichevole':'← Esci e torna alla battaglia online')+
-            (state?.role==='host'&&ready(state)&&(!root.BCOnlineMatch.locked(state?.match))?button('close','Chiudi stanza','warn'):'');
+            button('leave-room',officialMode?'← Esci dalla battaglia ufficiale':friendlyMode?'← Esci dalla stanza amichevole':'← Esci e torna alla battaglia online')+
+            (!officialMode&&state?.role==='host'&&ready(state)&&(!root.BCOnlineMatch.locked(state?.match))?button('close','Chiudi stanza','warn'):'');
     }
     function unitContext(){
         if(!active||!session||!state?.match||state.closed||!companyMatches())return null;
@@ -489,7 +491,7 @@
         let cards;try{cards=withProjection(ctx,d,()=>battleCards(d));}catch(_){return '<p class="warn">Schede online non disponibili per questa compagnia. Nessun dato locale modificato.</p>';}
         const facts=d.rewardFacts||{},fact=(k,label)=>'<label class="tgl"><input type="checkbox" data-bc-online-fact="'+k+'"'+(facts[k]?' checked':'')+'> '+label+'</label>';
         const rewards=a.scenario==='Rescue'?fact('survived','Leader non rimosso dal campo'):a.scenario==='Baggage Train'?fact('cargo','Tutti e cinque i carichi ottenuti'):a.scenario==='Scavenge the Battlefield'?fact('markers','Tutti e sei gli obiettivi ottenuti'):a.scenario==='Relic of Ages Past'?'<label>Possessore della reliquia<select data-bc-online-fact="relic"><option value="">Nessuno</option>'+['h','t'].flatMap(k=>ctx.base[k].flatMap((u,i)=>root.BCOnlineUnits.validUnit(u)?['<option value="'+k+'.'+i+'"'+(facts.relic===k+'.'+i?' selected':'')+'>'+esc(u.name||u.model)+'</option>']:[])).join('')+'</select></label>':'';
-        return '<h2 class="sec">La tua compagnia</h2><p class="mu">Contatori e selezioni XP salvati in questa stanza, solo su questo dispositivo. Il salvataggio della campagna non cambia.</p>'+(unitIssue?'<p class="warn">'+esc(unitIssue)+'</p>':'')+bonus+(locked?'<p class="mu">'+(!ready(state)?'Schede in sola lettura fino alla sincronizzazione.':(busy?'Operazione in corso.':'Schede bloccate dalla tua conferma.'))+'</p>':'')+'<fieldset style="border:0;padding:0;min-width:0"'+(locked?' disabled':'')+'>'+(rewards?'<section class="card"><h3>Ricompensa dello scenario</h3>'+rewards+'</section>':'')+rr+kitHTML(ctx,d)+cards+'</fieldset>';
+        return '<h2 class="sec">La tua compagnia</h2><p class="mu">Contatori e selezioni XP conservati su questo dispositivo. Il salvataggio della campagna non cambia.</p>'+(unitIssue?'<p class="warn">'+esc(unitIssue)+'</p>':'')+bonus+(locked?'<p class="mu">'+(!ready(state)?'Schede in sola lettura fino alla sincronizzazione.':(busy?'Operazione in corso.':'Schede bloccate dalla tua conferma.'))+'</p>':'')+'<fieldset style="border:0;padding:0;min-width:0"'+(locked?' disabled':'')+'>'+(rewards?'<section class="card"><h3>Ricompensa dello scenario</h3>'+rewards+'</section>':'')+rr+kitHTML(ctx,d)+cards+'</fieldset>';
     }
     function paintUnits(force=false){
         const panel=document.querySelector('[data-bc-online-units]');
@@ -680,13 +682,13 @@
         try{if(previous)await previous.leave();}finally{busy=false;if(keepOnline){hint=destination==='completed'?'Battaglia registrata. Pronto per una nuova battaglia online.':wasClosed?'Stanza chiusa.': 'Stanza lasciata. Puoi recuperarla o iniziare un’altra battaglia online.';if(typeof tab!=='undefined')tab='bat';}rerender();root.scrollTo?.(0,0);}
     }
     function closeRoom(){
-        if(busy||!session||state?.role!=='host'||!ready(state))return;
+        if(officialMode||busy||!session||state?.role!=='host'||!ready(state))return;
         const question=state?.match?(root.BCOnlineMatch.final(state.match)?'Chiudere la stanza? Entrambi i giocatori hanno registrato il risultato.':'Abbandonare la battaglia? Nessuna ricompensa sarà assegnata.'):'Chiudere questa stanza? L’avversario non potrà più rientrare.';
         if(typeof root.confirmBox==='function')root.confirmBox(question,performClosure);
         else if(root.confirm(question))performClosure();
     }
     async function performClosure(){
-        if(busy||!session||state?.role!=='host'||!ready(state))return;
+        if(officialMode||busy||!session||state?.role!=='host'||!ready(state))return;
         busy=true;paint();
         try{await session.close();remember(session.code,pinnedArmy,true);hint='Stanza chiusa.';}
         catch(_){error='Chiusura non riuscita. Riprova quando sei connesso.';}
@@ -706,7 +708,7 @@
         attachFriendly(temporarySession){
             if(!isolatedFriendly()||temporarySession?.temporary!==true||session||busy)throw Error('Sessione amichevole non disponibile.');
             const local=localCompany();if(!local)throw Error('Copia non valida.');
-            friendlyMode=true;active=true;session=temporarySession;pinnedArmy=local.armyId;
+            friendlyMode=true;officialMode=temporarySession.official===true;active=true;session=temporarySession;pinnedArmy=local.armyId;
             state=session.snapshot();if(typeof tab!=='undefined')tab='bat';rerender();
             temporarySession.subscribe(next=>{if(session!==temporarySession)return;state=next;paint();},()=>{if(session===temporarySession){error='Connessione amichevole interrotta.';paint();}});
         },

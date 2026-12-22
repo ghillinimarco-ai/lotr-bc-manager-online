@@ -11,9 +11,9 @@
   const troopGear={bw:6,aw:6,eq:6,inj:2,tk:12};
   const sample=['Warrior of Minas Tirith','Warrior of Minas Tirith','Warrior of Minas Tirith'];
   const sampleGear=[['Heavy Armour','1H Weapon','Shield'],['Heavy Armour','1H Weapon','Spear','Shield'],['Heavy Armour','1H Weapon','Bow']];
-  function memoryStorage(){
+  function memoryStorage(onWrite=()=>{}){
     const m=new Map();
-    return {get length(){return m.size},key:i=>Array.from(m.keys())[i]??null,getItem:k=>m.get(String(k))??null,setItem:(k,v)=>m.set(String(k),String(v)),removeItem:k=>m.delete(String(k)),clear:()=>m.clear()};
+    return {get length(){return m.size},key:i=>Array.from(m.keys())[i]??null,getItem:k=>m.get(String(k))??null,setItem:(k,v)=>{m.set(String(k),String(v));onWrite(String(k),String(v));},removeItem:k=>m.delete(String(k)),clear:()=>m.clear()};
   }
   function prepare(copy,database){
     if(copy?.temporary!==true||typeof copy.roster?.name!=='string'||!Number.isSafeInteger(copy.sourceRevision))throw Error('Copia amichevole non valida.');
@@ -64,7 +64,11 @@
         const online=event.data.online===true;
         if(online&&(prepared.legacy||event.ports?.length!==1))throw Error('Sessione online non valida.');
         // No real storage, SDK, worker or cloud account in this realm.
-        const local=memoryStorage();local.setItem('bc.online.audio.choice','skip');local.setItem('bc.online.audio.muted','1');
+        const official=online&&event.data.official===true;
+        let connected=null;
+        const local=memoryStorage((key,text)=>{const id=/^bc\.online\.units\.v1\.([a-f0-9]{32})$/.exec(key)?.[1];if(official&&id&&connected)connected.saveDraft(id,text);});
+        const draft=event.data.draft;
+        if(official&&/^[a-f0-9]{32}$/.test(draft?.id)&&typeof draft.text==='string'&&draft.text.length<=250000)local.setItem('bc.online.units.v1.'+draft.id,draft.text);local.setItem('bc.online.audio.choice','skip');local.setItem('bc.online.audio.muted','1');
         Object.defineProperty(w,'localStorage',{value:local});
         Object.defineProperty(w,'sessionStorage',{value:memoryStorage()});
         w.BCStorageRuntime=Object.freeze({active:true,takeInitial:()=>prepared.db,persist:()=>{},status:()=>({active:true})});
@@ -72,7 +76,7 @@
         if(online){
           for(const name of ['online-company','online-setup','online-match','online-units','campaign-friendly-bridge','online-lobby'])load(name,event.data.code?.[name]);
           w.BCFriendlySandbox=Object.freeze({active:true});
-          const connected=w.BCCampaignFriendlyBridge.attachChild(event.ports[0]);
+          connected=w.BCCampaignFriendlyBridge.attachChild(event.ports[0],official);
           w.BCLobby.attachFriendly(connected.session);
         }
         for(const u of [...S.h,...S.t])if(u.model&&!Object.hasOwn(D.profiles,u.model))throw Error('Profilo non riconosciuto: '+u.model);
@@ -80,7 +84,7 @@
         tab='bat';render();
         w.document.getElementById('bcAppHeader').hidden=false;
         w.document.getElementById('app').hidden=false;
-        status.textContent=(online?'Amichevole ONLINE · ':'')+'Copia TEMPORANEA · '+prepared.db.list[0].name+' · revisione '+event.data.copy.sourceRevision+(prepared.legacy?' · Vecchi profili demo convertiti solo nella copia in modelli di Minas Tirith.':'')+' · Nessun salvataggio ufficiale.';
+        status.textContent=official?'Battaglia ufficiale · '+prepared.db.list[0].name+' · Dati battaglia condivisi, schede locali':(online?'Amichevole ONLINE · ':'')+'Copia TEMPORANEA · '+prepared.db.list[0].name+' · revisione '+event.data.copy.sourceRevision+(prepared.legacy?' · Vecchi profili demo convertiti solo nella copia in modelli di Minas Tirith.':'')+' · Nessun salvataggio ufficiale.';
       }catch(error){status.textContent='Impossibile avviare: '+error.message;status.setAttribute('role','alert');console.error(error);}
     });
     w.parent.postMessage({type:'bc-friendly-ready'},'*');

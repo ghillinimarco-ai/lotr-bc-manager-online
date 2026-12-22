@@ -28,3 +28,23 @@ test('bridge rejects result intended for ordinary registration',async()=>{
  const parent=bridge.attachParent(port1,session),child=bridge.attachChild(port2);
  try{await assert.rejects(()=>child.session.verifiedResult());}finally{child.dispose();await parent.dispose();}
 });
+test('official bridge stores only its scoped unit draft and refuses application/closure',async()=>{
+ const {port1,port2}=new MessageChannel(),session=fake(),id='b'.repeat(32),key='bc.campaign.official.draft.v1/test';
+ session.official=true;session.snapshot=()=>({connected:true,match:{id}});session.confirmFinish=()=>session.calls.push('finish');
+ const old=global.localStorage,values=new Map();
+ Object.defineProperty(global,'localStorage',{configurable:true,value:{setItem:(k,v)=>values.set(k,v),getItem:k=>values.get(k)||null}});
+ const parent=bridge.attachParent(port1,session,key),child=bridge.attachChild(port2,true);
+ try{
+    await assert.rejects(()=>child.session.confirmFinish());
+    child.saveDraft('c'.repeat(32),JSON.stringify({v:1,h:[],t:[]}));
+    await assert.rejects(()=>child.session.confirmFinish());
+    const text=JSON.stringify({v:1,h:[{}],t:[]});child.saveDraft(id,text);
+    await child.session.confirmFinish();
+    assert.deepEqual(JSON.parse(values.get(key)),{id,text});
+    assert.equal(values.size,1);
+    await assert.rejects(()=>child.session.markApplied());
+    await assert.rejects(()=>child.session.close());
+    await assert.rejects(()=>child.session.verifiedResult());
+    assert.deepEqual(session.calls,['finish']);
+ }finally{child.dispose();await parent.dispose();Object.defineProperty(global,'localStorage',{configurable:true,value:old});}
+});

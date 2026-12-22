@@ -8,16 +8,32 @@
   const arity=Object.freeze({startSetup:0,selectAdvantage:3,selectScenario:5,confirmSetup:1,resetSetup:1,startMatch:3,
     clockAction:1,scoreAction:1,scoreCriterion:2,rollDice:1,confirmFinish:0,cancelFinish:0,verifiedResult:0,markApplied:0,close:0,reconnect:0,leave:0});
   const validArgs=(method,args)=>Object.hasOwn(arity,method)&&Array.isArray(args)&&(args.length===arity[method]||method==='selectScenario'&&args.length===3)&&args.every(x=>typeof x==='string'&&x.length<=120||typeof x==='number'&&Number.isSafeInteger(x));
-  function attachParent(port,session){
+  function attachParent(port,session,draftKey=null){
     if(session?.temporary!==true)throw Error('Stanza non amichevole.');
-    let live=true,last=0;
+    let live=true,last=0,draftFailed=false;
+    const official=session.official===true;
+    if(official&&typeof draftKey!=='string')throw Error('Registro ufficiale non disponibile.');
     const send=(message)=>{if(live)port.postMessage(message);};
     const stop=async()=>{if(!live)return;live=false;port.onmessage=null;port.close();await session.leave();};
     port.onmessage=async e=>{
       const msg=e.data;
+      if(live&&official&&msg?.type==='draft'){
+        try{
+          const id=session.snapshot()?.match?.id;
+          if(!/^[a-f0-9]{32}$/.test(id)||msg.id!==id||typeof msg.text!=='string'||msg.text.length>250000)throw Error('Bozza non valida.');
+          const value=JSON.parse(msg.text);if(value?.v!==1||!Array.isArray(value.h)||!Array.isArray(value.t)||value.h.length+value.t.length>200)throw Error('Bozza non valida.');
+          localStorage.setItem(draftKey,JSON.stringify({id,text:msg.text}));draftFailed=false;
+        }catch(_){draftFailed=true;send({type:'draft-error'});}
+        return;
+      }
       if(!live||msg?.type!=='call'||!Number.isSafeInteger(msg.id)||msg.id<=last||!validArgs(msg.method,msg.args))return;
       last=msg.id;
       try{
+        if(official&&['markApplied','close','verifiedResult'].includes(msg.method))throw Error('Operazione ufficiale non disponibile.');
+        if(official&&msg.method==='confirmFinish'){
+          const stored=JSON.parse(localStorage.getItem(draftKey)||'null');
+          if(draftFailed||stored?.id!==session.snapshot()?.match?.id)throw Error('Bozza locale non salvata.');
+        }
         const result=await session[msg.method](...msg.args);
         if(msg.method==='verifiedResult'&&(result?.temporary!==true||!/^friendly-[a-f0-9]{32}$/.test(result.id)))throw Error('Risultato non amichevole.');
         send({type:'result',id:msg.id,value:msg.method==='verifiedResult'||msg.method==='rollDice'?result:undefined});
@@ -30,10 +46,10 @@
     catch(e){stop().catch(()=>{});throw e;}
     return Object.freeze({dispose:stop});
   }
-  function attachChild(port){
+  function attachChild(port,official=false){
     let state=null,notify=()=>{},fail=()=>{},counter=0,live=true;
     const pending=new Map();
-    const session={temporary:true,code:'friendly',snapshot:()=>state,subscribe(fn,err){notify=fn;fail=err;if(state)notify(state);}};
+    const session={temporary:true,official,code:'friendly',snapshot:()=>state,subscribe(fn,err){notify=fn;fail=err;if(state)notify(state);}};
     const dispose=()=>{if(!live)return;live=false;port.onmessage=null;port.close();for(const p of pending.values()){clearTimeout(p.timer);p.reject(Error('Stanza chiusa.'));}pending.clear();};
     for(const method of Object.keys(arity))session[method]=(...args)=>{
       if(!live||!validArgs(method,args))return Promise.reject(Error('Operazione non disponibile.'));
@@ -46,13 +62,14 @@
     port.onmessage=e=>{
       if(!live)return;const m=e.data;
       if(m?.type==='state'){state=m.state;notify(state);return;}
+      if(m?.type==='draft-error'){fail(Error('Bozza locale non salvata.'));return;}
       if(m?.type==='connection-error'){fail(Error('Connessione non disponibile.'));return;}
       const p=pending.get(m?.id);if(!p||!['result','error'].includes(m.type))return;
       pending.delete(m.id);clearTimeout(p.timer);
       if(m.type==='error')p.reject(Error('Operazione non confermata.'));else p.resolve(m.value);
     };
     port.start?.();
-    return {session:Object.freeze(session),dispose};
+    return {session:Object.freeze(session),dispose,saveDraft:(id,text)=>{if(!live||!official)throw Error('Bozza non disponibile.');port.postMessage({type:'draft',id,text});}};
   }
   return Object.freeze({arity,validArgs,attachParent,attachChild});
 });

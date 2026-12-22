@@ -1,6 +1,6 @@
 // Canonical cloud repository. Integration gate: only the local Firebase emulator.
 import {ref,get,set,update,onValue,increment,serverTimestamp} from 'firebase/database';
-import {createWriteGate,matchesPersonalIdentity,isCampaignTestDatabase} from './online-sdk.mjs';
+import {createWriteGate,matchesPersonalIdentity,isCampaignTestDatabase,openFriendlyRoomOnEmulator} from './online-sdk.mjs';
 import company from '../www/js/campaign-company.js';
 import companySummary from '../www/js/online-company.js';
 const ID=/^[a-f0-9]{32}$/, UID=/^[A-Za-z0-9_-]{1,128}$/;
@@ -162,6 +162,18 @@ export function createCampaignCloud(database,auth,expectedUid){
         await write({[p]:record,[lockPath(c.campaignId,c.from)]:id,[lockPath(c.campaignId,c.to)]:id});
         return getReservation(c);
     }
+    const officialRoomPath=c=>'campaignFriendlyRoomsV1/'+key(c.campaignId)+'/'+matchKey(c);
+    const subscribeOfficialRoom=(c,fn,err)=>listen(officialRoomPath(c),r=>fn(r?{state:r.state,final:!!(r.battle?.finish?.host&&r.battle?.finish?.guest)}:null),err);
+    async function openOfficial(c,action='resume'){
+        const [reservation,meta,a,b]=await Promise.all([getReservation(c),read(campaignPath(c.campaignId)+'/meta'),getCompany(c.campaignId,c.from),getCompany(c.campaignId,c.to)]);
+        if(meta?.status!=='active'||meta?.mode!=='free'||reservation?.state!=='reserved'||reservation.cancelFrom||reservation.cancelTo||a?.state!=='approved'||b?.state!=='approved'||a.revision!==reservation.hostRevision||b.revision!==reservation.guestRevision)throw Error('Prenotazione ufficiale non disponibile.');
+        const copy=await friendlyCopy(c.campaignId);
+        if(copy.sourceRevision!==(uid===c.from?reservation.hostRevision:reservation.guestRevision))throw Error('Revisione compagnia non valida.');
+        if(action==='create'&&uid!==c.from)throw Error('Il mittente deve aprire la stanza.');
+        requireIdentity();
+        const session=await openFriendlyRoomOnEmulator({database,uid,auth},c,action,{[c.from]:a.summary,[c.to]:b.summary},'official');
+        return {copy,session};
+    }
     async function cancelReservation(c){
         const p=matchPath(c),old=await getReservation(c);
         if(old?.state!=='reserved')throw Error('Incontro non più disponibile.');
@@ -172,7 +184,7 @@ export function createCampaignCloud(database,auth,expectedUid){
         if(next.cancelFrom&&next.cancelTo){next.state='cancelled';changes[lockPath(c.campaignId,c.from)]=null;changes[lockPath(c.campaignId,c.to)]=null;}
         await write(changes);return getReservation(c);
     }
-    return Object.freeze({create,issueInvite,revokeInvite,join,list,changeStatus,setAdmin,leave,submitCompany,reviewCompany,getCompany,getRoster,friendlyCopy,requestOfficial,respondOfficial,subscribeOfficial,getOfficial,reserveOfficial,cancelReservation,getReservation,getOfficialLock,subscribeOfficialLock,subscribeReservation,
+    return Object.freeze({create,issueInvite,revokeInvite,join,list,changeStatus,setAdmin,leave,submitCompany,reviewCompany,getCompany,getRoster,friendlyCopy,requestOfficial,respondOfficial,subscribeOfficial,getOfficial,reserveOfficial,cancelReservation,getReservation,getOfficialLock,subscribeOfficialLock,subscribeReservation,openOfficial,subscribeOfficialRoom,
         getMeta:cid=>read(campaignPath(cid)+'/meta'),getMembers:cid=>read(campaignPath(cid)+'/members'),
         getAdmission:cid=>read(campaignPath(cid)+'/admission'),getMiddle:async(cid,u)=>JSON.parse(await read(campaignPath(cid)+'/middle/'+key(u,UID))),
         subscribeMembers:(cid,fn,err)=>listen(campaignPath(cid)+'/members',fn,err),dispose});

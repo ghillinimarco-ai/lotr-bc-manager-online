@@ -178,8 +178,48 @@ try:
       pg.get_by_role('button',name='Termina e scarta copia').click()
       pg.get_by_role('button',name='Invita a un’amichevole').wait_for()
       assert pg.get_by_role('button',name='Battaglie',exact=True).is_visible()
+    # Actual official UI, separately from the already-tested friendly room.
+    a.get_by_role('button',name='Proponi incontro').click()
+    a.locator('form[data-cloud-form=official] button').click()
+    b.locator('[data-official]').get_by_role('button',name='Accetta',exact=True).click()
+    a.locator('[data-official]').get_by_role('button',name='Prepara battaglia (impegna compagnie)',exact=True).click()
+    a.get_by_role('button',name='Apri battaglia ufficiale').click()
+    b.get_by_role('button',name='Entra nella battaglia ufficiale').click()
+    fa=a.frame_locator('#bcCampaignPreview iframe');fb=b.frame_locator('#bcCampaignPreview iframe')
+    for pg in (a,b):
+      pg.frame_locator('#bcCampaignPreview iframe').get_by_text('Battaglia ufficiale · ',exact=False).wait_for()
+      assert_full_game(pg)
+      pg.wait_for_function('test.state()?.connected && test.state()?.hostOnline && test.state()?.guestOnline')
+    click(fa,'prepare');click(fa,'adv:none')
+    fa.locator('#bcSetupScenario').select_option('1');click(fa,'scenario:manual')
+    click(fa,'ready');click(fb,'ready');click(fa,'match:start')
+    fa.locator('[data-bc-online-criterion="0"]').select_option('5')
+    fb.locator('[data-bc-online-criterion="0"]').select_option('3')
+    for f in (fa,fb):
+      mvp=f.locator('[data-bx="h.0.3"]').first
+      mvp.evaluate('(el)=>{el.closest("details").open=true;el.click()}')
+      assert '✓ MVP:' in f.locator('[data-bc-mvp-status]').inner_text()
+    a.wait_for_function("Object.keys(localStorage).some(k=>k.startsWith('bc.campaign.official.draft.v1/'))")
+    a.get_by_role('button',name='Esci e torna alle battaglie').click()
+    a.get_by_role('button',name='Entra nella battaglia ufficiale').click()
+    fa=a.frame_locator('#bcCampaignPreview iframe')
+    fa.get_by_text('✓ MVP:',exact=False).wait_for()
+    a.wait_for_function('test.state()?.connected && test.state()?.guestOnline')
+    click(fa,'match:finish')
+    b.wait_for_function('test.state()?.match?.finish?.host')
+    click(fb,'match:finish')
+    for f in (fa,fb):
+      f.get_by_role('heading',name='Risultato confermato da entrambi').wait_for()
+      assert not f.get_by_role('button',name='Registra nella copia temporanea').count()
+      assert not f.get_by_role('button',name='Chiudi stanza').count()
+    for pg in (a,b):
+      pg.get_by_role('button',name='Esci e torna alle battaglie').click()
+      pg.get_by_text('Risultato confermato da entrambi · Dopobattaglia in attesa').wait_for()
       pg.get_by_role('button',name='Torna alle armate').click()
       assert pg.locator('#bcAppHeader').is_visible() and not pg.locator('#bcCampaignPreview').is_visible()
+    assert a.evaluate('cid=>test.roster(cid)',cid)==originalA
+    assert b.evaluate('cid=>test.roster(cid)',cid)==originalB
+    print('OFFICIAL BROWSER PASSED: actual graphical match, re-entry and local MVP recovery, shared final, unchanged rosters',flush=True)
     print('BROWSER INTEGRATION PASSED: real two clients, graphical engine MVP, result, temporary history, cloud roster unchanged',flush=True)
     browser.close()
 finally:
