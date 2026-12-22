@@ -59,7 +59,7 @@ jobs:
           node --test scripts/test-campaign-core.mjs scripts/test-campaign-demo.cjs scripts/test-campaign-members.cjs scripts/test-campaign-qr.cjs scripts/test-campaign-company.cjs
           node tests/campaign/generate-rules.mjs
           git diff --exit-code -- tests/campaign/database.rules.json
-          npx --yes firebase-tools@14.19.1 emulators:exec --config tests/campaign/firebase.json --only database --project demo-bc-campaign "node scripts/test-campaign-rules.mjs"
+          npx --yes firebase-tools@14.19.1 emulators:exec --config tests/campaign/firebase-online.json --only auth,database --project demo-bc-campaign "node scripts/test-campaign-rules.mjs && node scripts/test-campaign-friendly-online.mjs"
 
       - name: Audit dipendenze
         run: |

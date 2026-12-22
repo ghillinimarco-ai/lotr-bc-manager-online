@@ -20,3 +20,6 @@ Il namespace `friendlyPrototype` è esclusivamente nel generatore delle regole d
 5. Nessun APK a questo checkpoint; APK al nodo integrato significativo. Nessuna pubblicazione ufficiale.
 
 Il banco non contiene ancora trasporto Firebase runtime, stanza o interfaccia online e non è una release candidata. Le regole di produzione rimangono inalterate.
+
+## Avanzamento
+Vedi [trasporto multiplayer e verifica a due client](STEP-24.4B2-FRIENDLY-TRANSPORT.md): completata la prova del protocollo in emulatore, non ancora la candidata PWA.

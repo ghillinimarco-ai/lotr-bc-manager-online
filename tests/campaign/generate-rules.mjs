@@ -104,4 +104,38 @@ rules.rules.friendlyPrototype={$cid:{$from:{$to:{'.read':fRead,$id:{
  state:{'.validate':"newData.val() == 'requested' || newData.val() == 'accepted' || newData.val() == 'declined' || newData.val() == 'cancelled'"},
  createdAt:{'.validate':integer(0,9007199254740991)},'$other':{'.validate':false}
 }}}}};
+// 24.4B2 transport integration: derive the existing room protocol from the unchanged
+// production rules, with stricter challenge/revision/identity boundaries. Emulator only.
+const fSession="root.child('friendlySessionsPrototype').child($cid).child($from).child($to).child($roomId)";
+const fRoom="root.child('friendlyRoomsPrototype').child($cid).child($from).child($to).child($roomId)";
+const fSummary=uid=>`${fp}.child('battleSummaries').child(${uid})`;
+const fBoth=`(${validActor} && ${fParty} && $from != $to && ${fOpen} && ${fEligible('$from')} && ${fEligible('$to')})`;
+const currentRevs=(n)=>`${n}.child('hostRevision').val() == ${fSummary('$from')}.child('revision').val() && ${n}.child('guestRevision').val() == ${fSummary('$to')}.child('revision').val()`;
+const stableRevs="newData.child('hostRevision').val() == data.child('hostRevision').val() && newData.child('guestRevision').val() == data.child('guestRevision').val()";
+const fresh="data.child('createdAt').val() + 604800000 >= now";
+const challengeWrite=`${fBoth} && $roomId.matches(/^[a-f0-9]{32}$/) && newData.hasChildren(['state','createdAt','hostRevision','guestRevision']) && ((!data.exists() && auth.uid == $from && newData.child('state').val() == 'requested' && newData.child('createdAt').val() == now && ${currentRevs('newData')}) || (data.child('state').val() == 'requested' && ${stableRevs} && newData.child('createdAt').val() == data.child('createdAt').val() && ((auth.uid == $to && ((newData.child('state').val() == 'accepted' && ${fresh} && ${currentRevs('data')}) || newData.child('state').val() == 'declined')) || (auth.uid == $from && newData.child('state').val() == 'cancelled'))))`;
+rules.rules.friendlySessionsPrototype={$cid:{$from:{$to:{'.read':fRead,$roomId:{
+ '.write':challengeWrite,
+ state:{'.validate':"newData.val() == 'requested' || newData.val() == 'accepted' || newData.val() == 'declined' || newData.val() == 'cancelled'"},
+ createdAt:{'.validate':integer(0,9007199254740991)},hostRevision:{'.validate':integer(1,2147483647)},guestRevision:{'.validate':integer(1,2147483647)},'$other':{'.validate':false}
+}}}}};
+rules.rules.companyPrototype.$cid.battleSummaries={'.read':cpPlayer};
+const productionRules=JSON.parse(fs.readFileSync('database.rules.json','utf8')).rules;
+// Coexistence proof: ordinary room/backup/check subtrees kept byte-for-byte identical.
+for(const k of ['rooms','accountBackups','connectionChecks'])rules.rules[k]=productionRules[k];
+const ordinary=productionRules.rooms.$roomId;
+function adapt(value){
+ if(typeof value==='string')return value.replaceAll("root.child('rooms').child($roomId)",fRoom);
+ if(value&&typeof value==='object')return Object.fromEntries(Object.entries(value).map(([k,v])=>[k,k==='.write'?(`${fBoth} && ${fSession}.child('state').val() == 'accepted' && (${adapt(v)})`):adapt(v)]));
+ return value;
+}
+const isolated=adapt(ordinary);
+const accepted=`${fBoth} && ${fSession}.child('state').val() == 'accepted'`;
+isolated['.read']=accepted;
+isolated['.write']=`${accepted} && $roomId.matches(/^[a-f0-9]{32}$/) && !data.exists() && newData.exists() && auth.uid == $from && ${fSession}.child('createdAt').val() + 604800000 >= now && ${currentRevs(fSession)} && newData.child('hostUid').val() == $from && newData.child('guestUid').val() == $to && newData.child('state').val() == 'open' && newData.child('companies').child($from).exists() && newData.child('companies').child($to).exists() && !newData.child('presence').exists() && !newData.child('setup').exists() && !newData.child('battle').exists()`;
+isolated['.validate']="newData.hasChildren(['version','hostUid','guestUid','state','createdAt','companies'])";
+isolated.guestUid={'.write':false,'.validate':"newData.val() == $to"};
+isolated.companies.$uid['.write']=false;
+isolated.companies.$uid['.validate']=`($uid == $from || $uid == $to) && newData.hasChildren(['name','faction','rating','hasWanderer']) && ${['name','faction','rating','hasWanderer'].map(k=>`newData.child('${k}').val() == ${fSummary('$uid')}.child('summary').child('${k}').val()`).join(' && ')}`;
+rules.rules.friendlyRoomsPrototype={$cid:{$from:{$to:{$roomId:isolated}}}};
 fs.writeFileSync(path,JSON.stringify(rules,null,2)+'\n');

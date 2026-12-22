@@ -113,6 +113,13 @@ export async function openRoom(config, code, action, options = {}) {
     const {database, uid, auth} = await connect(config, personalUid ? ACCOUNT_APP_NAME : options.appName || APP_NAME, personalUid);
     const identityValid=()=>!personalUid||matchesPersonalIdentity(auth.currentUser,personalUid);
     const requireIdentity=()=>{if(!identityValid())throw Object.assign(Error('Account cambiato.'),{code:'ROOM_IDENTITY'});};
+    return openRoomSession({database,uid,auth},path,code,action,options,identityValid,requireIdentity);
+}
+
+// Same protocol for the ordinary room and the isolated friendly transport.
+// Friendly paths can only be constructed by the emulator-only adapter below.
+async function openRoomSession({database,uid,auth},path,code,action,options,identityValid,requireIdentity,friendly=null) {
+    const personalUid=options.personalUid||null;
     const roomRef = ref(database, path);
     let joined = false;
     try {
@@ -120,7 +127,20 @@ export async function openRoom(config, code, action, options = {}) {
         // not begin a new session until its original request has settled.
         if(outstanding.has(database))await bounded(outstanding.get(database).catch(()=>{}));
         requireIdentity();
-        if (action === 'create') {
+        if (friendly) {
+            if (action === 'create' && uid===friendly.from) {
+                if (!(await bounded(get(roomRef))).exists()) {
+                    try {
+                        await bounded(set(roomRef, {version:1,hostUid:friendly.from,guestUid:friendly.to,state:'open',
+                            createdAt:serverTimestamp(),companies:friendly.companies}));
+                    } catch(error) {
+                        // Only recover from a permission-denied concurrent creation.
+                        if (!/permission.denied|permission_denied/i.test(String(error.code)+' '+error.message) ||
+                            !(await bounded(get(roomRef))).exists()) throw error;
+                    }
+                }
+            } else if (action !== 'resume') throw Error('Azione amichevole non valida.');
+        } else if (action === 'create') {
             await bounded(set(roomRef, {version: 1, hostUid: uid, state: 'open', createdAt: serverTimestamp()}));
         } else if (action === 'join') {
             // A database rule atomically allows only the first guest to claim the empty slot.
@@ -139,7 +159,7 @@ export async function openRoom(config, code, action, options = {}) {
             const error=new Error('Stanza non disponibile o già chiusa.');if(room?.state==='closed')error.code='ROOM_CLOSED';throw error;
         }
         requireIdentity();
-        if (options.company && !room.setup) {
+        if (!friendly && options.company && !room.setup) {
             const summary=companyUtils.makeSummary(options.company);
             await bounded(set(ref(database,path+'/companies/'+uid),summary));
             // The first state already contains the server-acknowledged summary.
@@ -212,7 +232,7 @@ export async function openRoom(config, code, action, options = {}) {
                 if (live && identityValid()) await within(remove(presenceRef),Date.now()+4000);
             } catch (_) {
                 // Server onDisconnect handles abrupt departures.
-            } finally {goOffline(database);}
+            } finally {if(!friendly)goOffline(database);}
         }
         async function close() {
             const m=matchUtils.read(current?.battle,current?.setup?.id,current?.setup?.scenario?.index);
@@ -221,7 +241,7 @@ export async function openRoom(config, code, action, options = {}) {
             await mutate(()=>set(ref(database,path+'/state'),'closed'));
         }
         async function updateCompany(value) {
-            if(!active||!live||gate.pending||current?.state!=='open'||current.setup)throw new Error('Stanza non connessa o rating bloccato.');
+            if(friendly||!active||!live||gate.pending||current?.state!=='open'||current.setup)throw new Error('Stanza non connessa o rating bloccato.');
             const summary=companyUtils.makeSummary(value);
             await mutate(()=>set(ref(database,path+'/companies/'+uid),summary));
             return summary;
@@ -305,16 +325,42 @@ export async function openRoom(config, code, action, options = {}) {
             // Reaffirm an immutable confirmation and wait for server acknowledgement.
             await confirmFinish();
             if(!live||gate.pending)throw Error('Connessione non disponibile.');
-            return matchUtils.result(m,role());
+            const result=matchUtils.result(m,role());
+            return friendly?{...result,id:'friendly-'+m.id,temporary:true}:result;
         }
         async function markApplied(){
             if(!matchUtils.final(currentMatch()))throw Error('Risultato non confermato.');
             await mutate(()=>set(ref(database,path+'/battle/applied/'+role()),true));
         }
-        return Object.freeze({rollDice,confirmFinish,cancelFinish,verifiedResult,markApplied,code, snapshot, subscribe, reconnect, leave, close, updateCompany,startSetup,selectAdvantage,selectScenario,confirmSetup,resetSetup,startMatch,clockAction,scoreAction,scoreCriterion});
+        return Object.freeze({...(friendly?{temporary:true}:{}),rollDice,confirmFinish,cancelFinish,verifiedResult,markApplied,code, snapshot, subscribe, reconnect, leave, close, updateCompany,startSetup,selectAdvantage,selectScenario,confirmSetup,resetSetup,startMatch,clockAction,scoreAction,scoreCriterion});
     } finally {
-        if (!joined) goOffline(database);
+        if (!joined&&!friendly) goOffline(database);
     }
+}
+
+export function isFriendlyEmulatorDatabase(database) {
+    try {
+        const {projectId,databaseURL}=database.app.options;
+        const u=new URL(databaseURL);
+        return projectId==='demo-bc-campaign'&&u.protocol==='http:'&&['127.0.0.1','localhost'].includes(u.hostname)&&
+            !!u.port&&u.pathname==='/'&&!u.username&&!u.password&&!u.hash&&
+            u.searchParams.size===1&&u.searchParams.get('ns')==='demo-bc-campaign-default-rtdb';
+    } catch (_) {return false;}
+}
+// Internal integration gate: only Firebase Emulator Suite, never production.
+// The UI must not wire campaign friends through the ordinary personal lobby.
+export async function openFriendlyRoomOnEmulator(connection,challenge,action,proof) {
+    const {database,uid,auth}=connection;
+    const {campaignId,from,to,id}=challenge;
+    const key=/^[A-Za-z0-9_-]{1,128}$/;
+    if(!isFriendlyEmulatorDatabase(database)||!['campaignId','from','to','id'].every(k=>typeof challenge[k]==='string'&&key.test(challenge[k]))||
+        !/^[a-f0-9]{32}$/.test(id)||from===to||![from,to].includes(uid)||!matchesPersonalIdentity(auth.currentUser,uid))throw Error('Sessione amichevole test non valida.');
+    const identityValid=()=>matchesPersonalIdentity(auth.currentUser,uid);
+    const requireIdentity=()=>{if(!identityValid())throw Object.assign(Error('Account cambiato.'),{code:'ROOM_IDENTITY'});};
+    requireIdentity();
+    const path='friendlyRoomsPrototype/'+[campaignId,from,to,id].join('/');
+    const companies=proof?{[from]:companyUtils.makeSummary(proof[from]),[to]:companyUtils.makeSummary(proof[to])}:null;
+    return openRoomSession(connection,path,id,action,{personalUid:uid},identityValid,requireIdentity,{from,to,companies});
 }
 
 export function inviteQR(url) {
@@ -323,3 +369,4 @@ export function inviteQR(url) {
 
 
 export { createAccountAuth } from "./account-auth.mjs";
+
