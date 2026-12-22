@@ -154,6 +154,26 @@
           }
         }
       }
+    },
+    "sharedInvitePrototype": {
+      "$cid": {
+        "count": {
+          ".write": "auth != null && auth.token.email_verified == true && auth.token.firebase.sign_in_provider != 'anonymous' && root.child('accountBackups').child(auth.uid).child('closed').val() != true && root.child('sharedInvitePrototype').child($cid).child('blocked').child(auth.uid).val() != true && !root.child('sharedInvitePrototype').child($cid).child('members').child(auth.uid).exists() && root.child('sharedInvitePrototype').child($cid).child('open').val() == true && newData.parent().child('members').child(auth.uid).isString() && root.child('sharedInvitePrototype').child($cid).child('invites').child(newData.parent().child('members').child(auth.uid).val()).child('enabled').val() == true && root.child('sharedInvitePrototype').child($cid).child('invites').child(newData.parent().child('members').child(auth.uid).val()).child('expires').val() > now && root.child('sharedInvitePrototype').child($cid).child('invites').child(newData.parent().child('members').child(auth.uid).val()).child('uses').val() < root.child('sharedInvitePrototype').child($cid).child('invites').child(newData.parent().child('members').child(auth.uid).val()).child('maxUses').val() && newData.parent().child('count').val() == root.child('sharedInvitePrototype').child($cid).child('count').val() + 1 && newData.parent().child('count').val() <= root.child('sharedInvitePrototype').child($cid).child('limit').val() && newData.parent().child('invites').child(newData.parent().child('members').child(auth.uid).val()).child('uses').val() == root.child('sharedInvitePrototype').child($cid).child('invites').child(newData.parent().child('members').child(auth.uid).val()).child('uses').val() + 1"
+        },
+        "members": {
+          "$uid": {
+            ".read": "auth != null && auth.token.email_verified == true && auth.token.firebase.sign_in_provider != 'anonymous' && root.child('accountBackups').child(auth.uid).child('closed').val() != true && auth.uid == $uid",
+            ".write": "auth != null && auth.token.email_verified == true && auth.token.firebase.sign_in_provider != 'anonymous' && root.child('accountBackups').child(auth.uid).child('closed').val() != true && root.child('sharedInvitePrototype').child($cid).child('blocked').child(auth.uid).val() != true && !root.child('sharedInvitePrototype').child($cid).child('members').child(auth.uid).exists() && root.child('sharedInvitePrototype').child($cid).child('open').val() == true && auth.uid == $uid && newData.isString() && root.child('sharedInvitePrototype').child($cid).child('invites').child(newData.val()).child('enabled').val() == true && root.child('sharedInvitePrototype').child($cid).child('invites').child(newData.val()).child('expires').val() > now && root.child('sharedInvitePrototype').child($cid).child('invites').child(newData.val()).child('uses').val() < root.child('sharedInvitePrototype').child($cid).child('invites').child(newData.val()).child('maxUses').val() && newData.parent().parent().child('count').val() == root.child('sharedInvitePrototype').child($cid).child('count').val() + 1 && newData.parent().parent().child('count').val() <= root.child('sharedInvitePrototype').child($cid).child('limit').val() && newData.parent().parent().child('invites').child(newData.val()).child('uses').val() == root.child('sharedInvitePrototype').child($cid).child('invites').child(newData.val()).child('uses').val() + 1"
+          }
+        },
+        "invites": {
+          "$code": {
+            "uses": {
+              ".write": "auth != null && auth.token.email_verified == true && auth.token.firebase.sign_in_provider != 'anonymous' && root.child('accountBackups').child(auth.uid).child('closed').val() != true && root.child('sharedInvitePrototype').child($cid).child('blocked').child(auth.uid).val() != true && !root.child('sharedInvitePrototype').child($cid).child('members').child(auth.uid).exists() && root.child('sharedInvitePrototype').child($cid).child('open').val() == true && root.child('sharedInvitePrototype').child($cid).child('invites').child($code).child('enabled').val() == true && root.child('sharedInvitePrototype').child($cid).child('invites').child($code).child('expires').val() > now && root.child('sharedInvitePrototype').child($cid).child('invites').child($code).child('uses').val() < root.child('sharedInvitePrototype').child($cid).child('invites').child($code).child('maxUses').val() && newData.parent().parent().parent().child('members').child(auth.uid).val() == $code && newData.parent().parent().parent().child('count').val() == root.child('sharedInvitePrototype').child($cid).child('count').val() + 1 && newData.parent().parent().parent().child('count').val() <= root.child('sharedInvitePrototype').child($cid).child('limit').val() && newData.val() == data.val() + 1"
+            }
+          }
+        }
+      }
     }
   }
 }

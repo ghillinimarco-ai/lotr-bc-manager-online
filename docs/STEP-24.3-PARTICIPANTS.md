@@ -22,3 +22,6 @@ Estende il collaudo privato 24.2, senza APK, deploy ufficiale o nuove regole di 
 12. Espulsione motivata e ritiro: accesso revocato, storico amministrativo.
 13. Ospite/account non verificato/estraneo: accesso negato; ingresso tardivo e sospensione rispettati.
 14. Notifiche indipendenti, persistenza al ricaricamento e layout smartphone/tablet.
+
+## Aggiornamento funzionale successivo (24.4A R1)
+L'invito nuovo è condivisibile con più profili distinti e autorizza direttamente l'ingresso. Il collaudo originario rimane documentato come storico; non si genera più una nuova richiesta di approvazione per un codice valido. Vedi [24.4A R1](STEP-24.4A-R1-SHARED-INVITES.md).

@@ -24,3 +24,6 @@ Prima parte dello Step 24.4, PWA-first; mai produzione. Il motore attuale usa DB
 13. Esporta nelle armate personali demo, modifica la copia: originale invariato.
 14. Simula amichevole con +1 XP nella copia; scarta; XP ufficiale invariato.
 15. Immagine locale su A non su B; ricarica e layout smartphone/tablet.
+
+## Revisione inviti e posizione amichevole
+Vedi [24.4A R1](STEP-24.4A-R1-SHARED-INVITES.md): inviti condivisibili e accesso diretto, pulsante amichevole in evidenza. La checklist originaria delle compagnie resta valida.

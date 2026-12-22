@@ -32,7 +32,7 @@ Gli identificativi sono stabili e serviranno per collegare specifiche, commit, t
 | F02 | Copie delle compagnie indipendenti per ogni campagna. |
 | F03 | Una compagnia attiva per giocatore per campagna. |
 | F04 | Compagnie nuove o avviate secondo il regolamento. |
-| F05 | Accesso diretto o su approvazione, configurabile. |
+| F05 | Aggiornamento 24.4A R1: l'invito valido (anche condivisibile) autorizza l'ingresso diretto senza seconda approvazione del giocatore; richieste di ammissione senza invito restano soggette ad autorizzazione, se previste. L'approvazione della compagnia resta configurabile. |
 | F06 | Visibilità delle compagnie avversarie configurabile dall'amministratore. |
 | F07 | Conferma della battaglia da parte di entrambi i giocatori. |
 | F08 | Partite offline consentite con successiva convalida. |
@@ -138,7 +138,7 @@ Gli identificativi sono stabili e serviranno per collegare specifiche, commit, t
 
 Creazione guidata: identità e copertina, organizzazione, compagnie, regolamento, riepilogo. Stati: preparazione, in corso, sospesa, conclusa, archiviata; eliminazione definitiva distinta. In preparazione si invitano e registrano i partecipanti; in sospensione si impediscono nuovi incontri, conservando possibilità controllate di chiudere quelli già attivi; in conclusa/archiviata storico e classifica sono in sola lettura.
 
-Account personale con email verificata, nessun accesso ospite alle campagne. Ruolo amministrativo distinto dalla partecipazione sportiva: fondatore/admin possono non iscrivere una compagnia. Stati di iscrizione: richiesta, iscritto senza compagnia, attivo, osservatore, sospeso, ritirato, espulso. Il fondatore nomina/revoca amministratori e trasferisce proprietà. Inviti revocabili, rigenerabili, con scadenza facoltativa; codice/link/QR; assenza di directory pubblica. L'invito non concede accesso ai dati privati né privilegi amministrativi. Le richieste di ammissione sono isolate. Applicare limite di 20 giocatori in modo concorrente e verificabile; ruolo di osservatore separato con proprio limite da definire prima della relativa fase.
+Account personale con email verificata, nessun accesso ospite alle campagne. Ruolo amministrativo distinto dalla partecipazione sportiva: fondatore/admin possono non iscrivere una compagnia. Stati di iscrizione: richiesta, iscritto senza compagnia, attivo, osservatore, sospeso, ritirato, espulso. Il fondatore nomina/revoca amministratori e trasferisce proprietà. Inviti revocabili, rigenerabili; codice/link/QR condivisibile tra più profili distinti con limite usi e scadenza (demo 1–20 usi, 24h/7/30 gg); accesso diretto con invito valido, senza directory pubblica. L'invito non concede accesso ai dati privati né privilegi amministrativi. Le richieste di ammissione sono isolate. Applicare limite di 20 giocatori in modo concorrente e verificabile; ruolo di osservatore separato con proprio limite da definire prima della relativa fase.
 
 Campagna libera: incontri autonomi, limiti opzionali. Campagna a turni: calendario, date facoltative per incontro, abbinamenti liberi/manuali/casuali, numero incontri configurabile, scenari assegnabili; chiusura sempre manuale, gestione degli incontri aperti caso per caso. Abbinamenti casuali evitano ripetizioni ove possibile; se numero dispari, gestione del riposo senza attribuzione automatica di punti salvo regola esplicita.
 

@@ -76,4 +76,20 @@ rules.rules.companyPrototype={$cid:{
   revision:{'.validate':integer(1,2147483647)},operationId:{'.validate':"newData.isString() && newData.val().length > 0 && newData.val().length <= 128"},'$other':{'.validate':false}
  }}
 }};
+// Shared invitation proof: an opaque, seeded player token, verified account,
+// membership marker and both capacity counters must change atomically. No production rules.
+const sp="root.child('sharedInvitePrototype').child($cid)";
+const sActor=validActor+" && "+sp+".child('blocked').child(auth.uid).val() != true && !"+sp+".child('members').child(auth.uid).exists() && "+sp+".child('open').val() == true";
+const sToken=code=>sp+".child('invites').child("+code+")";
+const sAvailable=code=>sToken(code)+".child('enabled').val() == true && "+sToken(code)+".child('expires').val() > now && "+sToken(code)+".child('uses').val() < "+sToken(code)+".child('maxUses').val()";
+const sCount=next=>next+".child('count').val() == "+sp+".child('count').val() + 1 && "+next+".child('count').val() <= "+sp+".child('limit').val()";
+const sUse=(next,code)=>next+".child('invites').child("+code+").child('uses').val() == "+sToken(code)+".child('uses').val() + 1";
+const codeFromCount="newData.parent().child('members').child(auth.uid).val()";
+const redeemAt="newData.parent().parent()";
+const inviteRoot="newData.parent().parent().parent()";
+rules.rules.sharedInvitePrototype={$cid:{
+ count:{'.write':sActor+" && newData.parent().child('members').child(auth.uid).isString() && "+sAvailable(codeFromCount)+" && "+sCount("newData.parent()")+" && "+sUse("newData.parent()",codeFromCount)},
+ members:{$uid:{'.read':validActor+" && auth.uid == $uid",'.write':sActor+" && auth.uid == $uid && newData.isString() && "+sAvailable("newData.val()")+" && "+sCount(redeemAt)+" && "+sUse(redeemAt,"newData.val()")}},
+ invites:{$code:{uses:{'.write':sActor+" && "+sAvailable("$code")+" && "+inviteRoot+".child('members').child(auth.uid).val() == $code && "+sCount(inviteRoot)+" && newData.val() == data.val() + 1"}}}
+}};
 fs.writeFileSync(path,JSON.stringify(rules,null,2)+'\n');
