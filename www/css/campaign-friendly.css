@@ -8,11 +8,11 @@
 html #bcAppHeader{padding:5px 9px;gap:4px;position:sticky;top:0}
 html #bcAppHeader .bc-app-title{display:none!important}
 html #bcAppHeader #nav{display:grid;flex:1 1 100%;width:100%;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
-html #bcAppHeader #nav>button:is([data-tab="sum"],#gcbtn,[data-tab="bat"],[data-tab="hist"]){display:flex;align-items:center;justify-content:center;aspect-ratio:auto;min-height:40px;height:auto;padding:5px 3px;border:1px solid #9a8a62;box-shadow:none;border-radius:6px;background:linear-gradient(160deg,#334239,#202c2b);color:#fff1cf;font-size:clamp(11px,2.8vw,15px);line-height:1.15;transform:none}
-html #bcAppHeader #nav>button:is([data-tab="sum"],#gcbtn,[data-tab="bat"],[data-tab="hist"])::before,html #bcAppHeader #nav>button:is([data-tab="sum"],#gcbtn,[data-tab="bat"],[data-tab="hist"])::after{content:none!important}
-html #bcAppHeader #nav>button:is([data-tab="sum"],#gcbtn,[data-tab="bat"],[data-tab="hist"])>span:not(.bat-lupo){position:static!important;inset:auto!important;width:auto!important;height:auto!important;min-height:0!important;margin:0!important;padding:0!important;overflow:visible!important;clip-path:none!important;white-space:normal!important;text-align:center;color:inherit!important}
-html #bcAppHeader #nav>button:is([data-tab="sum"],#gcbtn,[data-tab="bat"],[data-tab="hist"]).on{color:#1b251e;background:linear-gradient(150deg,#e1c985,#ac8d4e);border-color:#f8df9c;outline:1px solid #dfc385;outline-offset:0;box-shadow:none}
+html #bcAppHeader #nav#nav>button:is([data-tab="sum"],#gcbtn,[data-tab="bat"],[data-tab="hist"]){display:flex;align-items:center;justify-content:center;aspect-ratio:auto;min-height:44px;height:auto;padding:5px 3px;border:1px solid #9a8a62;box-shadow:none;border-radius:6px;background:linear-gradient(160deg,#334239,#202c2b);color:#fff1cf;font-size:clamp(11px,2.8vw,15px);line-height:1.15;transform:none}
+html #bcAppHeader #nav#nav>button:is([data-tab="sum"],#gcbtn,[data-tab="bat"],[data-tab="hist"])::before,html #bcAppHeader #nav#nav>button:is([data-tab="sum"],#gcbtn,[data-tab="bat"],[data-tab="hist"])::after{content:none!important}
+html #bcAppHeader #nav#nav>button:is([data-tab="sum"],#gcbtn,[data-tab="bat"],[data-tab="hist"])>span:not(.bat-lupo){position:static!important;inset:auto!important;display:block!important;width:100%!important;max-width:100%!important;height:auto!important;min-width:0!important;min-height:0!important;margin:0!important;padding:0!important;overflow:visible!important;clip-path:none!important;white-space:normal!important;text-align:center;color:inherit!important}
+html #bcAppHeader #nav#nav>button:is([data-tab="sum"],#gcbtn,[data-tab="bat"],[data-tab="hist"]).on{color:#1b251e;background:linear-gradient(150deg,#e1c985,#ac8d4e);border-color:#f8df9c;outline:1px solid #dfc385;outline-offset:0;box-shadow:none}
 html #bcAppHeader .tot{font-size:12px;line-height:1.3}
 html main#app{padding:8px;min-width:0}
-html #bcAppHeader #nav>button>span:not(.bat-lupo){text-shadow:none!important;letter-spacing:0}
-html #bcAppHeader #nav>button>span:not(.bat-lupo)::before{content:none!important}
+html #bcAppHeader #nav#nav>button>span:not(.bat-lupo){text-shadow:none!important;letter-spacing:0}
+html #bcAppHeader #nav#nav>button>span:not(.bat-lupo)::before{content:none!important}
