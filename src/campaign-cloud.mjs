@@ -1,0 +1,128 @@
+// Canonical cloud repository. Integration gate: only the local Firebase emulator.
+import {ref,get,set,update,onValue,increment,serverTimestamp} from 'firebase/database';
+import {createWriteGate,matchesPersonalIdentity,isFriendlyEmulatorDatabase} from './online-sdk.mjs';
+import company from '../www/js/campaign-company.js';
+import companySummary from '../www/js/online-company.js';
+const ID=/^[a-f0-9]{32}$/, UID=/^[A-Za-z0-9_-]{1,128}$/;
+const uuid=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');
+const key=(value,re=ID)=>{if(typeof value!=='string'||!re.test(value))throw Error('Identificativo non valido.');return value;};
+const name=(value,max=80)=>company.text(value,max);
+const one=(v,allowed)=>{if(!allowed.includes(v))throw Error('Opzione non valida.');return v;};
+const integer=(v,min,max)=>{if(!Number.isSafeInteger(v)||v<min||v>max)throw Error('Numero non valido.');return v;};
+const bool=v=>{if(typeof v!=='boolean')throw Error('Opzione non valida.');return v;};
+const timeout=p=>{let timer;return Promise.race([p,new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('Operazione ancora in verifica.')),15000);})]).finally(()=>clearTimeout(timer));};
+const campaignPath=cid=>'campaignCloudV1/'+key(cid);
+export function encodeCampaignInvite(cid,token){return 'CP-'+key(cid).toUpperCase()+'-'+key(token).toUpperCase();}
+export function decodeCampaignInvite(value){
+    const m=/^CP-([a-f0-9]{32})-([a-f0-9]{32})$/i.exec(String(value||'').trim());
+    if(!m)throw Error('Codice campagna non valido.');
+    return {cid:m[1].toLowerCase(),token:m[2].toLowerCase()};
+}
+export function normalizeCloudSettings(input={}){
+    return {name:name(input.name),limit:integer(input.limit??20,1,20),founderPlayer:bool(input.founderPlayer??false),
+        lateJoin:bool(input.lateJoin??false),spectators:bool(input.spectators??false),companyApproval:bool(input.companyApproval??true),
+        visibility:one(input.visibility??'summary',['summary','middle','full']),companies:one(input.companies??'both',['new','existing','both']),
+        mode:one(input.mode??'free',['free','turns'])};
+}
+export function createCampaignCloud(database,auth,expectedUid){
+    if(!isFriendlyEmulatorDatabase(database))throw Error('Repository disponibile soltanto nell’emulatore.');
+    const uid=key(expectedUid,UID);
+    let disposed=false,connected=false;
+    const requireIdentity=()=>{if(disposed||!matchesPersonalIdentity(auth.currentUser,uid))throw Error('Account non disponibile o cambiato.');};
+    const gate=createWriteGate(()=>{},timeout);
+    const stop=onValue(ref(database,'.info/connected'),s=>{connected=s.val()===true;},()=>{connected=false;});
+    const listeners=new Set();
+    function dispose(){disposed=true;connected=false;stop();for(const unsub of listeners)unsub();listeners.clear();}
+    async function read(p){requireIdentity();const s=await timeout(get(ref(database,p)));requireIdentity();return s.val();}
+    async function write(values){
+        requireIdentity();if(!connected||gate.pending)throw Error('Connessione non pronta o operazione in verifica.');
+        return gate.run(()=>{requireIdentity();return update(ref(database),values);});
+    }
+    function listen(p,onData,onError){
+        requireIdentity();
+        const off=onValue(ref(database,p),s=>{try{requireIdentity();onData(s.val());}catch(e){onError(e);}},onError);
+        listeners.add(off);return ()=>{off();listeners.delete(off);};
+    }
+    const displayName=label=>name(label||auth.currentUser?.displayName||'Giocatore',40);
+    function record(kind,label,admin=false){return {name:displayName(label),kind,admin,state:'active',joinedAt:serverTimestamp(),reason:''};}
+    async function create(settings,label){
+        const cfg=normalizeCloudSettings(settings),cid=uuid(),p=campaignPath(cid);
+        const value={meta:{schema:1,owner:uid,...cfg,status:'preparation',createdAt:serverTimestamp()},
+            admission:{players:cfg.founderPlayer?1:0,observers:0,revision:0,lastUid:uid},members:{[uid]:record(cfg.founderPlayer?'player':'organizer',label,true)}};
+        await write({[p]:value,['campaignIndexV1/'+uid+'/'+cid]:true});return cid;
+    }
+    async function issueInvite(cid,{kind='player',maxUses=20,days=7}={}){
+        const p=campaignPath(cid),token=uuid();
+        one(kind,['player','observer']);integer(maxUses,1,20);integer(days,1,30);
+        await write({[p+'/invites/'+token]:{kind,maxUses,uses:0,enabled:true,expiresAt:Date.now()+days*86400000-1000}});
+        return encodeCampaignInvite(cid,token);
+    }
+    async function revokeInvite(value){
+        const {cid,token}=decodeCampaignInvite(value),p=campaignPath(cid)+'/invites/'+token;
+        const old=await read(p);if(!old?.enabled)throw Error('Invito non attivo.');
+        await write({[p]:{...old,enabled:false}});
+    }
+    async function join(code,label){
+        const {cid,token}=decodeCampaignInvite(code),p=campaignPath(cid);
+        const invitation=await read(p+'/invites/'+token);
+        if(!invitation?.enabled||invitation.expiresAt<=Date.now()||invitation.uses>=invitation.maxUses)throw Error('Invito non disponibile.');
+        const kind=one(invitation.kind,['player','observer']);
+        const values={[p+'/members/'+uid]:record(kind,label),[p+'/claims/'+uid]:token,[p+'/invites/'+token+'/uses']:increment(1),
+            [p+'/admission/'+(kind==='player'?'players':'observers')]:increment(1),[p+'/admission/revision']:increment(1),
+            [p+'/admission/lastUid']:uid,['campaignIndexV1/'+uid+'/'+cid]:true};
+        await write(values);return cid;
+    }
+    async function list(){
+        const index=await read('campaignIndexV1/'+uid)||{};
+        const entries=await Promise.all(Object.keys(index).map(async cid=>{try{return {id:cid,meta:await read(campaignPath(cid)+'/meta')};}catch(e){if(/permission.denied|permission_denied/i.test(String(e)))return null;throw e;}}));
+        return entries.filter(x=>x?.meta);
+    }
+    async function changeStatus(cid,status){await write({[campaignPath(cid)+'/meta/status']:one(status,['active','suspended','concluded','archived'])});}
+    async function setAdmin(cid,target,admin){
+        const p=campaignPath(cid)+'/members/'+key(target,UID),old=await read(p);
+        if(!old)throw Error('Giocatore non disponibile.');
+        await write({[p]:{...old,admin:bool(admin)}});
+    }
+    async function leave(cid,target=uid,reason=''){
+        const p=campaignPath(cid),u=key(target,UID),old=await read(p+'/members/'+u);
+        if(old?.state!=='active')throw Error('Giocatore non disponibile.');
+        const state=u===uid?'withdrawn':'expelled';
+        await write({[p+'/members/'+u]:{...old,state,admin:false,reason:state==='expelled'?name(reason,240):''},
+            [p+'/admission/'+(old.kind==='player'?'players':'observers')]:increment(-1),[p+'/admission/revision']:increment(1),[p+'/admission/lastUid']:u});
+    }
+    async function submitCompany(cid,army,summary,origin){
+        const p=campaignPath(cid),snap=company.snapshot(army),projection=companySummary.makeSummary(summary);
+        if(projection.name!==snap.name)throw Error('Il riepilogo non corrisponde alla compagnia.');
+        // Prior history remains private in the personal archive; this campaign starts a new independent copy.
+        const payload=JSON.stringify({name:snap.name,data:snap.data});
+        const units=[...snap.data.h,...snap.data.t].filter(u=>u.model).map(u=>({name:u.name,model:u.model,rank:u.rank||'',miss:!!u.miss}));
+        const meta=await read(p+'/meta'),old=await read(p+'/companies/'+uid);
+        if(!meta)throw Error('Campagna non disponibile.');
+        const record={state:meta.companyApproval?'pending':'approved',revision:(old?.revision||0)+1,
+            origin:one(origin,['new','existing']),reason:'',summary:projection};
+        await write({[p+'/companies/'+uid]:record,[p+'/rosters/'+uid]:payload,[p+'/middle/'+uid]:JSON.stringify(units)});
+        return record;
+    }
+    async function reviewCompany(cid,target,decision,reason=''){
+        const p=campaignPath(cid)+'/companies/'+key(target,UID),old=await read(p);
+        if(old?.state!=='pending')throw Error('Compagnia non in attesa.');
+        await write({[p]:{...old,state:one(decision,['approved','rejected']),reason:decision==='rejected'?name(reason,240):''}});
+    }
+    async function getCompany(cid,target=uid){return read(campaignPath(cid)+'/companies/'+key(target,UID));}
+    async function getRoster(cid,target=uid){
+        const payload=await read(campaignPath(cid)+'/rosters/'+key(target,UID));
+        if(typeof payload!=='string')throw Error('Compagnia non disponibile.');
+        return company.snapshot(JSON.parse(payload));
+    }
+    async function friendlyCopy(cid){
+        const current=await getCompany(cid);
+        if(current?.state!=='approved')throw Error('Compagnia non approvata.');
+        const roster=await getRoster(cid),after=await getCompany(cid);
+        if(after?.state!=='approved'||after.revision!==current.revision)throw Error('Compagnia aggiornata durante il recupero.');
+        return {temporary:true,sourceRevision:current.revision,roster:{name:roster.name,data:roster.data}};
+    }
+    return Object.freeze({create,issueInvite,revokeInvite,join,list,changeStatus,setAdmin,leave,submitCompany,reviewCompany,getCompany,getRoster,friendlyCopy,
+        getMeta:cid=>read(campaignPath(cid)+'/meta'),getMembers:cid=>read(campaignPath(cid)+'/members'),
+        getAdmission:cid=>read(campaignPath(cid)+'/admission'),getMiddle:async(cid,u)=>JSON.parse(await read(campaignPath(cid)+'/middle/'+key(u,UID))),
+        subscribeMembers:(cid,fn,err)=>listen(campaignPath(cid)+'/members',fn,err),dispose});
+}

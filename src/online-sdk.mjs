@@ -349,7 +349,7 @@ export function isFriendlyEmulatorDatabase(database) {
 }
 // Internal integration gate: only Firebase Emulator Suite, never production.
 // The UI must not wire campaign friends through the ordinary personal lobby.
-export async function openFriendlyRoomOnEmulator(connection,challenge,action,proof) {
+export async function openFriendlyRoomOnEmulator(connection,challenge,action,proof,backend='prototype') {
     const {database,uid,auth}=connection;
     const {campaignId,from,to,id}=challenge;
     const key=/^[A-Za-z0-9_-]{1,128}$/;
@@ -358,7 +358,8 @@ export async function openFriendlyRoomOnEmulator(connection,challenge,action,pro
     const identityValid=()=>matchesPersonalIdentity(auth.currentUser,uid);
     const requireIdentity=()=>{if(!identityValid())throw Object.assign(Error('Account cambiato.'),{code:'ROOM_IDENTITY'});};
     requireIdentity();
-    const path='friendlyRoomsPrototype/'+[campaignId,from,to,id].join('/');
+    if(!['prototype','cloud'].includes(backend))throw Error('Repository non valido.');
+    const path=(backend==='cloud'?'campaignFriendlyRoomsV1/':'friendlyRoomsPrototype/')+[campaignId,from,to,id].join('/');
     const companies=proof?{[from]:companyUtils.makeSummary(proof[from]),[to]:companyUtils.makeSummary(proof[to])}:null;
     return openRoomSession(connection,path,id,action,{personalUid:uid},identityValid,requireIdentity,{from,to,companies});
 }

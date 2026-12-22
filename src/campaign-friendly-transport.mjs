@@ -8,7 +8,9 @@ const id=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString
 const checkKey=v=>{if(typeof v!=='string'||!key.test(v))throw Error('Identificativo non valido.');return v;};
 const revision=v=>{if(!Number.isSafeInteger(v)||v<1||v>2147483647)throw Error('Revisione non valida.');return v;};
 const limit=p=>{let timer;return Promise.race([p,new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('Operazione ancora in verifica.')),15000);})]).finally(()=>clearTimeout(timer));};
-export function createFriendlyEmulatorTransport(database,auth,expectedUid){
+export function createFriendlyEmulatorTransport(database,auth,expectedUid){return createTransport(database,auth,expectedUid,false);}
+export function createFriendlyCloudTransport(database,auth,expectedUid){return createTransport(database,auth,expectedUid,true);}
+function createTransport(database,auth,expectedUid,cloud){
     if(!isFriendlyEmulatorDatabase(database))throw Error('Disponibile soltanto nell’emulatore.');
     const uid=checkKey(expectedUid);
     const requireIdentity=()=>{if(disposed||!matchesPersonalIdentity(auth.currentUser,uid))throw Error('Account non valido o cambiato.');};
@@ -19,7 +21,7 @@ export function createFriendlyEmulatorTransport(database,auth,expectedUid){
     const pairPath=(campaignId,from,to)=>{
         [campaignId,from,to].forEach(checkKey);
         if(from===to||![from,to].includes(uid))throw Error('Partecipanti non validi.');
-        return 'friendlySessionsPrototype/'+[campaignId,from,to].join('/');
+        return (cloud?'campaignFriendlySessionsV1/':'friendlySessionsPrototype/')+[campaignId,from,to].join('/');
     };
     const path=c=>{
         if(!c||typeof c.id!=='string'||!roomId.test(c.id))throw Error('Sfida non valida.');
@@ -36,13 +38,17 @@ export function createFriendlyEmulatorTransport(database,auth,expectedUid){
         requireIdentity();
         return gate.run(()=>{requireIdentity();return set(ref(database,p),value);});
     }
-    async function summaries(campaignId){
-        return await read('companyPrototype/'+checkKey(campaignId)+'/battleSummaries')||{};
+    async function summaries(campaignId,from,to){
+        if(!cloud)return await read('companyPrototype/'+checkKey(campaignId)+'/battleSummaries')||{};
+        const p='campaignCloudV1/'+checkKey(campaignId)+'/companies/';
+        const [a,b]=await Promise.all([read(p+checkKey(from)),read(p+checkKey(to))]);
+        if(a?.state!=='approved'||b?.state!=='approved')throw Error('Compagnie non approvate.');
+        return {[from]:a,[to]:b};
     }
     async function request(campaignId,to){
         const c=Object.freeze({campaignId:checkKey(campaignId),from:uid,to:checkKey(to),id:id()});
         const p=path(c);
-        const all=await summaries(campaignId);
+        const all=await summaries(campaignId,uid,to);
         await write(p,{state:'requested',createdAt:serverTimestamp(),hostRevision:revision(all[uid]?.revision),guestRevision:revision(all[to]?.revision)});
         return c;
     }
@@ -64,12 +70,12 @@ export function createFriendlyEmulatorTransport(database,auth,expectedUid){
         let proof=null;
         if(action==='create'){
             if(uid!==c.from)throw Error('Solo il mittente apre la stanza.');
-            const all=await summaries(c.campaignId);
+            const all=await summaries(c.campaignId,c.from,c.to);
             if(all[c.from]?.revision!==data.hostRevision||all[c.to]?.revision!==data.guestRevision)throw Error('Compagnia aggiornata: invia una nuova sfida.');
             proof={[c.from]:all[c.from].summary,[c.to]:all[c.to].summary};
         }
         requireIdentity();
-        return openFriendlyRoomOnEmulator({database,uid,auth},c,action,proof);
+        return openFriendlyRoomOnEmulator({database,uid,auth},c,action,proof,cloud?'cloud':'prototype');
     }
     return Object.freeze({request,respond,subscribePair,read:c=>read(path(c)),open,dispose});
 }

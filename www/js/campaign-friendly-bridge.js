@@ -1,0 +1,58 @@
+/* Isolated friendly room bridge: no authentication tokens, URLs, storage or raw
+ * database operations cross the boundary. Only established session methods. */
+(function(root,factory){
+  const api=factory();
+  if(typeof module==='object'&&module.exports)module.exports=api;else root.BCCampaignFriendlyBridge=api;
+})(typeof globalThis==='object'?globalThis:this,function(){
+  'use strict';
+  const arity=Object.freeze({startSetup:0,selectAdvantage:3,selectScenario:5,confirmSetup:1,resetSetup:1,startMatch:3,
+    clockAction:1,scoreAction:1,scoreCriterion:2,rollDice:1,confirmFinish:0,cancelFinish:0,verifiedResult:0,markApplied:0,close:0,reconnect:0,leave:0});
+  const validArgs=(method,args)=>Object.hasOwn(arity,method)&&Array.isArray(args)&&(args.length===arity[method]||method==='selectScenario'&&args.length===3)&&args.every(x=>typeof x==='string'&&x.length<=120||typeof x==='number'&&Number.isSafeInteger(x));
+  function attachParent(port,session){
+    if(session?.temporary!==true)throw Error('Stanza non amichevole.');
+    let live=true,last=0;
+    const send=(message)=>{if(live)port.postMessage(message);};
+    const stop=async()=>{if(!live)return;live=false;port.onmessage=null;port.close();await session.leave();};
+    port.onmessage=async e=>{
+      const msg=e.data;
+      if(!live||msg?.type!=='call'||!Number.isSafeInteger(msg.id)||msg.id<=last||!validArgs(msg.method,msg.args))return;
+      last=msg.id;
+      try{
+        const result=await session[msg.method](...msg.args);
+        if(msg.method==='verifiedResult'&&(result?.temporary!==true||!/^friendly-[a-f0-9]{32}$/.test(result.id)))throw Error('Risultato non amichevole.');
+        send({type:'result',id:msg.id,value:msg.method==='verifiedResult'||msg.method==='rollDice'?result:undefined});
+        if(msg.method==='leave')await stop();
+      }catch(_){send({type:'error',id:msg.id});}
+    };
+    port.start?.();
+    send({type:'state',state:session.snapshot()});
+    try{session.subscribe(state=>send({type:'state',state}),()=>send({type:'connection-error'}));}
+    catch(e){stop().catch(()=>{});throw e;}
+    return Object.freeze({dispose:stop});
+  }
+  function attachChild(port){
+    let state=null,notify=()=>{},fail=()=>{},counter=0,live=true;
+    const pending=new Map();
+    const session={temporary:true,code:'friendly',snapshot:()=>state,subscribe(fn,err){notify=fn;fail=err;if(state)notify(state);}};
+    const dispose=()=>{if(!live)return;live=false;port.onmessage=null;port.close();for(const p of pending.values()){clearTimeout(p.timer);p.reject(Error('Stanza chiusa.'));}pending.clear();};
+    for(const method of Object.keys(arity))session[method]=(...args)=>{
+      if(!live||!validArgs(method,args))return Promise.reject(Error('Operazione non disponibile.'));
+      const id=++counter;
+      return new Promise((resolve,reject)=>{
+        const timer=setTimeout(()=>{pending.delete(id);reject(Error('Operazione ancora in verifica.'));},20000);
+        pending.set(id,{resolve,reject,timer});port.postMessage({type:'call',id,method,args});
+      }).finally(()=>{if(method==='leave')dispose();});
+    };
+    port.onmessage=e=>{
+      if(!live)return;const m=e.data;
+      if(m?.type==='state'){state=m.state;notify(state);return;}
+      if(m?.type==='connection-error'){fail(Error('Connessione non disponibile.'));return;}
+      const p=pending.get(m?.id);if(!p||!['result','error'].includes(m.type))return;
+      pending.delete(m.id);clearTimeout(p.timer);
+      if(m.type==='error')p.reject(Error('Operazione non confermata.'));else p.resolve(m.value);
+    };
+    port.start?.();
+    return {session:Object.freeze(session),dispose};
+  }
+  return Object.freeze({arity,validArgs,attachParent,attachChild});
+});

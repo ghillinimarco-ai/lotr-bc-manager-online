@@ -61,18 +61,26 @@
       accepted=true;
       try{
         const prepared=prepare(event.data.copy,D);
+        const online=event.data.online===true;
+        if(online&&(prepared.legacy||event.ports?.length!==1))throw Error('Sessione online non valida.');
         // No real storage, SDK, worker or cloud account in this realm.
         const local=memoryStorage();local.setItem('bc.online.audio.choice','skip');local.setItem('bc.online.audio.muted','1');
         Object.defineProperty(w,'localStorage',{value:local});
         Object.defineProperty(w,'sessionStorage',{value:memoryStorage()});
         w.BCStorageRuntime=Object.freeze({active:true,takeInitial:()=>prepared.db,persist:()=>{},status:()=>({active:true})});
         for(const name of modules)load(name,event.data.code?.[name]);
+        if(online){
+          for(const name of ['online-company','online-setup','online-match','online-units','campaign-friendly-bridge','online-lobby'])load(name,event.data.code?.[name]);
+          w.BCFriendlySandbox=Object.freeze({active:true});
+          const connected=w.BCCampaignFriendlyBridge.attachChild(event.ports[0]);
+          w.BCLobby.attachFriendly(connected.session);
+        }
         for(const u of [...S.h,...S.t])if(u.model&&!Object.hasOwn(D.profiles,u.model))throw Error('Profilo non riconosciuto: '+u.model);
         if(typeof window.BCBattleTransaction!=='function'||typeof window.BCHistory?.html!=='function'||typeof window.BCAdvancement?.addXP!=='function')throw Error('Motore di gioco incompleto.');
         tab='bat';render();
         w.document.getElementById('bcAppHeader').hidden=false;
         w.document.getElementById('app').hidden=false;
-        status.textContent='Copia TEMPORANEA · '+prepared.db.list[0].name+' · revisione '+event.data.copy.sourceRevision+(prepared.legacy?' · Vecchi profili demo convertiti solo nella copia in modelli di Minas Tirith.':'')+' · Nessun salvataggio ufficiale.';
+        status.textContent=(online?'Amichevole ONLINE · ':'')+'Copia TEMPORANEA · '+prepared.db.list[0].name+' · revisione '+event.data.copy.sourceRevision+(prepared.legacy?' · Vecchi profili demo convertiti solo nella copia in modelli di Minas Tirith.':'')+' · Nessun salvataggio ufficiale.';
       }catch(error){status.textContent='Impossibile avviare: '+error.message;status.setAttribute('role','alert');console.error(error);}
     });
     w.parent.postMessage({type:'bc-friendly-ready'},'*');

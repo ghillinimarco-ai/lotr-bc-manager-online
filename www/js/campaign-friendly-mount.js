@@ -1,0 +1,39 @@
+/* Parent mount for the real campaign online session; keeps the same opaque
+ * sandbox as the approved offline friendly engine. */
+(function(root){
+  'use strict';
+  const base=['database','campaign-friendly','state-storage','advancement-data','advancement-promotions','advancement','rating','cards','battle','render','app','ring-inscription','company-init','roster-extensions','battle-extensions','navigation','graphics-effects','mfw-ui','faction-icons','interface-guards','custom-scenarios','custom-scenario-library','custom-scenario-editor','custom-scenario-library-ui','post-battle'];
+  const online=['online-company','online-setup','online-match','online-units','campaign-friendly-bridge','online-lobby'];
+  const css=['styles.css','css/navigation.css','css/effects.css','css/company.css','css/tablet.css','css/tutorial.css','css/campaign-friendly.css','css/online.css'];
+  async function mount(frame,copy,session){
+    if(session?.temporary!==true||copy?.temporary!==true||!frame?.isConnected||frame.getAttribute('sandbox')!=='allow-scripts')throw Error('Sessione o contenitore non valido.');
+    const read=async p=>{const r=await fetch(p,{credentials:'same-origin'});if(!r.ok)throw Error('Risorsa non disponibile: '+p);return r.text();};
+    let template,sources,styles;
+    try{[template,sources,styles]=await Promise.all([read('campaign-friendly.html'),Promise.all([...base,...online].map(async n=>[n,await read('js/'+n+'.js')])),Promise.all(css.map(read))]);}
+    catch(e){await session.leave();throw e;}
+    if(!frame.isConnected){await session.leave();throw Error('Contenitore rimosso.');}
+    const code=Object.fromEntries(sources),inline=s=>s.replace(/<\/script/gi,'<\\/script');
+    const html=template.replace(/<link[^>]+rel="stylesheet"[^>]*>/g,'').replace('</head>',()=>'<style>'+styles.join('\n').replace(/<\/style/gi,'<\\/style')+'</style></head>').replace(/<script src="js\/database.js"><\/script><script src="js\/campaign-friendly.js"><\/script>/,()=>'<script>'+inline(code.database)+'</script><script>'+inline(code['campaign-friendly'])+'</script>');
+    let attached=null,disposed=false,timer,ready;
+    const cleanup=new MutationObserver(()=>{if(!frame.isConnected)dispose().catch(()=>{});});
+    const dispose=async()=>{
+      if(disposed)return;disposed=true;clearTimeout(timer);root.removeEventListener('message',ready);cleanup.disconnect();
+      if(attached)await attached.dispose();else await session.leave();
+    };
+    cleanup.observe(document.body,{childList:true,subtree:true});
+    ready=e=>{
+      if(disposed||e.source!==frame.contentWindow||e.origin!=='null'||e.data?.type!=='bc-friendly-ready')return;
+      root.removeEventListener('message',ready);clearTimeout(timer);
+      try{
+        const channel=new MessageChannel();
+        attached=root.BCCampaignFriendlyBridge.attachParent(channel.port1,session);
+        frame.contentWindow.postMessage({type:'bc-friendly-init',copy,code,online:true},'*',[channel.port2]);
+      }catch(e){dispose().catch(()=>{});throw e;}
+    };
+    root.addEventListener('message',ready);
+    timer=setTimeout(()=>{dispose().catch(()=>{});},15000);
+    frame.srcdoc=html;frame.hidden=false;
+    return Object.freeze({dispose});
+  }
+  root.BCCampaignFriendlyMount=Object.freeze({mount});
+})(window);
