@@ -66,7 +66,7 @@
     function rosterEditable(c){if(!['preparation','active'].includes(c.status))throw Error('Compagnia in sola consultazione.');}
     function current(c,uid=actor){return c.companies.find(x=>x.owner===uid&&['pending','approved'].includes(x.state));}
     function owned(c,id){player(c);const x=c.companies.find(x=>x.id===id&&x.owner===actor&&x.state==='approved');if(!x)throw Error('Compagnia non disponibile o non approvata.');return x;}
-    function ensurePersonal(db){if(!db.personal.some(x=>x.owner===actor)){db.personal.push({id:'starter-'+actor,owner:actor,kind:'new',roster:C.starter('Sentinelle del Nord','Compagnia demo',false)},{id:'veteran-'+actor,owner:actor,kind:'existing',roster:C.starter('Custodi della Valle','Compagnia demo',true)});}return db.personal.filter(x=>x.owner===actor);}
+    function ensurePersonal(db){if(!db.personal.some(x=>x.owner===actor)){db.personal.push({id:'starter-'+actor,owner:actor,kind:'new',roster:C.starter('Sentinelle del Nord','Minas_Tirith',false)},{id:'veteran-'+actor,owner:actor,kind:'existing',roster:C.starter('Custodi della Valle','Minas_Tirith',true)});}return db.personal.filter(x=>x.owner===actor);}
     function scope(c,id){return actor+':'+c+':'+id+':'+device;}
     function cache(db,c,x){const key=scope(c.id,x.id);const v={key,campaignId:c.id,id:x.id,view:C.projection(x,c.settings.visibility,true),exported:C.exportRoster(x)};db.cache=db.cache.filter(y=>y.key!==key);db.cache.push(v);}
     function source(db,c,kind,sourceId,name,faction){

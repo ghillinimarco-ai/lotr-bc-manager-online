@@ -33,3 +33,43 @@ test('export distinct and cannot mutate campaign',()=>{const f=fixture(),x=f.reg
 test('friendly copy progress never official',()=>{const f=fixture(),x=f.reg();const tmp=f.player.friendly(f.c.id,x.id);tmp.roster.data.h[0].xp=99;assert.equal(f.player.companyView(f.c.id,x.id).roster.data.h[0].xp,'');assert.equal(f.player.companyView(f.c.id,x.id).revision,1)});
 test('artwork local by player/device and excluded from export',()=>{const f=fixture(),x=f.reg(),img='data:image/png;base64,AAAA';f.player.artwork(f.c.id,x.id,img);assert.equal(f.a(P,'B').artwork(f.c.id,x.id),'');assert.equal(f.player.artwork(f.c.id,x.id),img);assert(!JSON.stringify(f.player.exportCompany(f.c.id,x.id)).includes(img));assert.throws(()=>f.player.artwork(f.c.id,x.id,'data:image/svg+xml;base64,AAAA'))});
 test('expulsion invalidates cache access and draft',()=>{const f=fixture(),x=f.reg();f.player.companyView(f.c.id,x.id);f.owner.expel(f.c.id,P,'Test');assert.throws(()=>f.a(P,'A',false).companyView(f.c.id,x.id));assert.throws(()=>f.player.syncDraft(f.c.id,x.id))});
+
+// Real friendly-engine adapter: verify source roster immutability and the
+// same real database used by the game. UI is additionally tested in-browser.
+const F=require('../www/js/campaign-friendly.js'),fs=require('node:fs'),vm=require('node:vm');
+const gameDatabase=vm.runInNewContext(fs.readFileSync(require('node:path').join(__dirname,'../www/js/database.js'),'utf8')+'\nD');
+test('real Minas Tirith starter is six independent profiles with known faction',()=>{
+  const roster=C.starter('Sentinelle','Minas_Tirith'),original=JSON.stringify(roster);
+  const x=F.prepare({temporary:true,sourceRevision:1,roster},gameDatabase);
+  assert.equal(x.legacy,false);assert.equal(x.db.list[0].data.h.length,3);assert.equal(x.db.list[0].data.t.length,3);
+  assert.equal(x.db.list[0].data.bc,'Minas_Tirith');assert.equal(x.db.list[0].data.h[0].g.sp.length,5);
+  x.db.list[0].data.h[0].xp=100;x.db.list[0].data.infl=12;assert.equal(JSON.stringify(roster),original);
+});
+test('legacy fake profiles mapped only on disposable copy with real stats and equipment',()=>{
+  const roster=C.starter('A','Vecchia demo'),before=JSON.stringify(roster),x=F.prepare({temporary:true,sourceRevision:1,roster},gameDatabase);
+  assert.equal(x.legacy,true);assert.equal(x.db.list[0].data.bc,'Minas_Tirith');assert.ok(gameDatabase.profiles[x.db.list[0].data.h[0].model]);assert.deepEqual(x.db.list[0].data.h[0].mfw,[1,1,1]);assert.equal(JSON.stringify(roster),before);
+});
+test('unknown faction and model rejected, never silently remapped real imports',()=>{
+  const roster=C.starter('A','Minas_Tirith');roster.data.h[0].model='Unknown model';
+  assert.throws(()=>F.prepare({temporary:true,sourceRevision:1,roster},gameDatabase),/Profilo non riconosciuto/);
+  const bad=C.starter('A','Minas_Tirith');bad.data.bc='Unknown faction';
+  assert.throws(()=>F.prepare({temporary:true,sourceRevision:1,roster:bad},gameDatabase),/Fazione/);
+});
+test('friendly adapter refuses official, unfinished and invalid revision payloads',()=>{
+  const roster=C.starter('A','Minas_Tirith');
+  assert.throws(()=>F.prepare({temporary:false,sourceRevision:1,roster},gameDatabase));
+  assert.throws(()=>F.prepare({temporary:true,sourceRevision:null,roster},gameDatabase));
+  roster.data.adv={active:true};assert.throws(()=>F.prepare({temporary:true,sourceRevision:1,roster},gameDatabase));
+});
+test('memory-only storage never shares data between sessions',()=>{
+  const first=F.memoryStorage(),second=F.memoryStorage();first.setItem('lotr_bc_online_v2','private sandbox');
+  assert.equal(first.getItem('lotr_bc_online_v2'),'private sandbox');assert.equal(second.getItem('lotr_bc_online_v2'),null);
+  first.clear();assert.equal(first.length,0);
+});
+test('friendly sandbox has no same-origin, network connection or official cloud module',()=>{
+  const html=fs.readFileSync(require('node:path').join(__dirname,'../www/campaign-friendly.html'),'utf8');
+  const ui=fs.readFileSync(require('node:path').join(__dirname,'../www/js/campaign-ui.js'),'utf8');
+  assert.match(html,/connect-src 'none'/);assert.match(html,/worker-src 'none'/);
+  assert.match(ui,/sandbox="allow-scripts"/);assert.doesNotMatch(ui,/sandbox="[^"]*allow-same-origin/);
+  assert.ok(F.modules.includes('battle'));assert.ok(F.modules.includes('post-battle'));assert.ok(!F.modules.some(x=>/account|online|storage-bootstrap|save-local/.test(x)));
+});

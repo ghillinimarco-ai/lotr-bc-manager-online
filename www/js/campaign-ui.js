@@ -69,12 +69,12 @@
   const stateActions={active:'Avvia o riprendi',suspended:'Sospendi',concluded:'Concludi',archived:'Archivia'};
   function friendlyEntry(c,items){
     const member=c.members.find(m=>m.id===actor&&m.state==='active');
-    if(member?.kind!=='player')return '<section class="cp-friendly"><h3>Battaglia amichevole (demo)</h3><p>Seleziona un profilo partecipante come giocatore. Il solo fondatore organizzatore e gli osservatori non possono giocare.</p></section>';
-    if(!['preparation','active'].includes(c.status))return '<section class="cp-friendly"><h3>Battaglia amichevole (demo)</h3><p>Disponibile in preparazione o quando la campagna è attiva.</p></section>';
+    if(member?.kind!=='player')return '<section class="cp-friendly"><h3>Battaglia amichevole</h3><p>Seleziona un profilo partecipante come giocatore. Il solo fondatore organizzatore e gli osservatori non possono giocare.</p></section>';
+    if(!['preparation','active'].includes(c.status))return '<section class="cp-friendly"><h3>Battaglia amichevole</h3><p>Disponibile in preparazione o quando la campagna è attiva.</p></section>';
     const own=items.find(x=>x.owner===actor&&x.state==='approved');
-    if(own)return '<section class="cp-friendly"><h3>Battaglia amichevole (demo)</h3><p>Prova una copia temporanea della tua compagnia: nessun punto o XP ufficiale.</p>'+action('friendly',c.id,'Inizia simulazione amichevole','data-company="'+esc(own.id)+'"')+'</section>';
+    if(own)return '<section class="cp-friendly"><h3>Battaglia amichevole</h3><p>Prova una copia temporanea della tua compagnia: nessun punto o XP ufficiale.</p>'+action('friendly',c.id,'Inizia battaglia amichevole','data-company="'+esc(own.id)+'"')+'</section>';
     const pending=items.some(x=>x.owner===actor&&x.state==='pending');
-    return '<section class="cp-friendly"><h3>Battaglia amichevole (demo)</h3><p>'+(pending?'La tua compagnia è in attesa di approvazione.':online?'Iscrivi prima una tua compagnia e assicurati che sia approvata.':'Scarica prima la compagnia su questo dispositivo.')+'</p>'+action('companies',c.id,'Vai alle compagnie')+'</section>';
+    return '<section class="cp-friendly"><h3>Battaglia amichevole</h3><p>'+(pending?'La tua compagnia è in attesa di approvazione.':online?'Iscrivi prima una tua compagnia e assicurati che sia approvata.':'Scarica prima la compagnia su questo dispositivo.')+'</p>'+action('companies',c.id,'Vai alle compagnie')+'</section>';
   }
   function detail(id){
     view='detail';selectedId=id;const c=store.get(id),isAdmin=D.admin(c,actor),items=store.companyList(id);
@@ -127,7 +127,7 @@
   }
   function enrollCompany(id){
     view='enrollCompany';selectedId=id;const c=store.get(id),personal=store.personalList().filter(a=>c.settings.companies==='both'||c.settings.companies===a.kind),prev=store.previousList(id);
-    show(action('companies',id,'Torna alle compagnie')+title('Iscrivi compagnia')+'<form id="cp-enroll-company"><label>Origine<select name="kind" id="cp-origin">'+(c.settings.companies!=='existing'?'<option value="new">Nuova compagnia demo</option>':'')+(personal.length?'<option value="personal">Copia da armata personale</option>':'')+(prev.length&&c.settings.companies!=='new'?'<option value="previous">Copia da campagna precedente</option>':'')+'</select></label><div id="cp-source-new"><label>Nome della compagnia<input name="name" maxlength="60" value="Compagnia demo"></label><label>Fazione demo<input name="faction" maxlength="60" value="Compagnia demo"></label></div><div id="cp-source-personal"><label>Armata personale<select name="personal">'+personal.map(a=>'<option value="'+esc(a.id)+'">'+esc(a.roster.name)+' ('+(a.kind==='new'?'nuova':'avviata')+')</option>').join('')+'</select></label></div><div id="cp-source-previous"><label>Compagnia precedente<select name="previous">'+prev.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.campaign+' · '+x.name)+'</option>').join('')+'</select></label></div><p>La copia sarà indipendente. Punti campagna iniziali: 0.</p><p role="alert"></p><button class="cp-primary" type="submit">Iscrivi copia</button></form>');sourceFields();
+    show(action('companies',id,'Torna alle compagnie')+title('Iscrivi compagnia')+'<form id="cp-enroll-company"><label>Origine<select name="kind" id="cp-origin">'+(c.settings.companies!=='existing'?'<option value="new">Nuova compagnia demo</option>':'')+(personal.length?'<option value="personal">Copia da armata personale</option>':'')+(prev.length&&c.settings.companies!=='new'?'<option value="previous">Copia da campagna precedente</option>':'')+'</select></label><div id="cp-source-new"><label>Nome della compagnia<input name="name" maxlength="60" value="Compagnia demo"></label><label>Fazione demo<select name="faction"><option value="Minas_Tirith">Minas Tirith (compagnia di prova)</option></select></label></div><div id="cp-source-personal"><label>Armata personale<select name="personal">'+personal.map(a=>'<option value="'+esc(a.id)+'">'+esc(a.roster.name)+' ('+(a.kind==='new'?'nuova':'avviata')+')</option>').join('')+'</select></label></div><div id="cp-source-previous"><label>Compagnia precedente<select name="previous">'+prev.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.campaign+' · '+x.name)+'</option>').join('')+'</select></label></div><p>La copia sarà indipendente. Punti campagna iniziali: 0.</p><p role="alert"></p><button class="cp-primary" type="submit">Iscrivi copia</button></form>');sourceFields();
   }
   function sourceFields(){const selector=body.querySelector('#cp-origin');if(!selector)return;for(const k of ['new','personal','previous'])body.querySelector('#cp-source-'+k).hidden=selector.value!==k;}
   function company(id,cid){
@@ -135,17 +135,35 @@
     let draft=null,art='';if(own&&approved){draft=store.getDraft(id,cid);art=store.artwork(id,cid);}
     show(action('companies',id,'Torna alle compagnie')+title(esc(x.name))+networkControls()+'<p class="cp-state">'+states[x.state]+' · Revisione '+x.revision+' · '+(own?'La tua compagnia':'Compagnia di '+esc(D.nameOf(x.owner)))+'</p><p>'+esc(x.faction)+' · '+x.heroes+' eroi · '+x.troops+' truppe · Punti campagna: '+x.campaignPoints+'</p>'+(art?'<img class="cp-company-art" alt="Immagine locale della compagnia" src="'+esc(art)+'">':'')+rosterInfo(x)+(x.priorCounts?'<p>Storico precedente separato: '+x.priorCounts.battles+' battaglie, '+x.priorCounts.events+' eventi.</p>':'')+(x.reason?'<p>Motivazione: '+esc(x.reason)+'</p>':'')+(x.journal?.length?'<details><summary>Storico revisioni</summary><ul>'+x.journal.map(j=>'<li>'+esc(j.type==='rename'?'Revisione '+j.from+' → '+j.to+' · '+j.old+' → '+j.name:({enroll:'Iscrizione',approved:'Approvazione',rejected:'Rifiuto'}[j.type]||j.type))+' · '+esc(new Date(j.date).toLocaleString('it-IT'))+'</li>').join('')+'</ul></details>':'')+
     companyReview(c,x)+
-    (own&&approved?'<h3>Gestione della copia</h3>'+(editable?'<form id="cp-draft"><label>Nome compagnia (bozza)<input name="name" maxlength="60" value="'+esc(draft?.name||x.name)+'" required></label><button type="submit">Salva bozza locale</button></form>':'')+(draft?'<p>Bozza dalla revisione '+draft.base+' · '+esc(draft.name)+'</p><div class="cp-toolbar">'+(online&&editable?action('syncCompany',id,'Convalida bozza','data-company="'+esc(cid)+'"'):'')+action('discardCompany',id,'Scarta bozza','data-company="'+esc(cid)+'"')+'</div>':'')+'<div class="cp-toolbar">'+action('exportCompany',id,'Esporta copia nelle armate personali','data-company="'+esc(cid)+'"')+(editable?action('friendly',id,'Inizia simulazione amichevole','data-company="'+esc(cid)+'"'):'')+'</div><form id="cp-art"><label>Immagine locale facoltativa<input name="file" type="file" accept="image/png,image/jpeg,image/webp" required></label><button type="submit">Salva immagine locale</button></form>'+(art?action('clearArt',id,'Rimuovi immagine','data-company="'+esc(cid)+'"'):''):'')+'<p role="alert"></p>');
+    (own&&approved?'<h3>Gestione della copia</h3>'+(editable?'<form id="cp-draft"><label>Nome compagnia (bozza)<input name="name" maxlength="60" value="'+esc(draft?.name||x.name)+'" required></label><button type="submit">Salva bozza locale</button></form>':'')+(draft?'<p>Bozza dalla revisione '+draft.base+' · '+esc(draft.name)+'</p><div class="cp-toolbar">'+(online&&editable?action('syncCompany',id,'Convalida bozza','data-company="'+esc(cid)+'"'):'')+action('discardCompany',id,'Scarta bozza','data-company="'+esc(cid)+'"')+'</div>':'')+'<div class="cp-toolbar">'+action('exportCompany',id,'Esporta copia nelle armate personali','data-company="'+esc(cid)+'"')+(editable?action('friendly',id,'Inizia battaglia amichevole','data-company="'+esc(cid)+'"'):'')+'</div><form id="cp-art"><label>Immagine locale facoltativa<input name="file" type="file" accept="image/png,image/jpeg,image/webp" required></label><button type="submit">Salva immagine locale</button></form>'+(art?action('clearArt',id,'Rimuovi immagine','data-company="'+esc(cid)+'"'):''):'')+'<p role="alert"></p>');
   }
-  function friendly(id,cid,update=false){
-    view='friendly';selectedId=id;companyId=cid;if(!update)friendlyCopy=store.friendly(id,cid);
-    show(title('Battaglia amichevole · simulazione')+'<p>Simulazione isolata, non una battaglia ufficiale. Nessuna modifica alla revisione '+friendlyCopy.sourceRevision+'.</p>'+rosterInfo(friendlyCopy)+btn('friendlyXP','Simula +1 XP nella copia')+action('endFriendly',id,'Termina e scarta copia','data-company="'+esc(cid)+'"'));
+  async function friendly(id,cid){
+    view='friendly';selectedId=id;companyId=cid;friendlyCopy=store.friendly(id,cid);
+    show(title('Battaglia amichevole')+'<p>Motore reale · copia temporanea isolata. Esegui battaglia, ferite e avanzamenti: nessuna modifica torna alla campagna.</p>'+action('endFriendly',id,'Termina e scarta copia','data-company="'+esc(cid)+'"')+'<p role="status">Caricamento moduli del gioco…</p><iframe hidden class="cp-friendly-frame" title="Motore reale della battaglia amichevole" sandbox="allow-scripts" referrerpolicy="no-referrer"></iframe>');
+    const frame=body.querySelector('iframe'),copy=C.clone(friendlyCopy),status=body.querySelector('[role=status]');
+    const names=['database','campaign-friendly','state-storage','advancement-data','advancement-promotions','advancement','rating','cards','battle','render','app','ring-inscription','company-init','roster-extensions','battle-extensions','navigation','graphics-effects','mfw-ui','faction-icons','interface-guards','custom-scenarios','custom-scenario-library','custom-scenario-editor','custom-scenario-library-ui','post-battle'];
+    const css=['styles.css','css/navigation.css','css/effects.css','css/company.css','css/tablet.css','css/tutorial.css','css/campaign-friendly.css'];
+    const read=async path=>{const r=await fetch(path,{credentials:'same-origin'});if(!r.ok)throw Error('Risorsa non disponibile: '+path);return r.text()};
+    try{
+      const [template,source,styles]=await Promise.all([read('campaign-friendly.html'),Promise.all(names.map(async n=>[n,await read('js/'+n+'.js')])),Promise.all(css.map(read))]);
+      if(!frame.isConnected)return;
+      const code=Object.fromEntries(source);
+      // The parent fetches only fixed app resources; opaque child receives no
+      // authority to fetch, persist, or access the parent. Roster is not HTML.
+      const inline=s=>s.replace(/<\/script/gi,'<\\/script');
+      const html=template.replace(/<link[^>]+rel="stylesheet"[^>]*>/g,'').replace('</head>',()=>'<style>'+styles.join('\n').replace(/<\/style/gi,'<\\/style')+'</style></head>').replace(/<script src="js\/database.js"><\/script><script src="js\/campaign-friendly.js"><\/script>/,()=>'<script>'+inline(code.database)+'</script><script>'+inline(code['campaign-friendly'])+'</script>');
+      let timer;const ready=e=>{if(e.source!==frame.contentWindow||e.origin!=='null'||e.data?.type!=='bc-friendly-ready')return;window.removeEventListener('message',ready);clearTimeout(timer);if(frame.isConnected){frame.contentWindow.postMessage({type:'bc-friendly-init',copy,code},'*');status.remove();}};
+      window.addEventListener('message',ready);timer=setTimeout(()=>{window.removeEventListener('message',ready);if(frame.isConnected&&status.isConnected){status.textContent='Il motore non ha risposto. Scarta la copia e riprova.';status.setAttribute('role','alert');}},15000);
+      const cleanup=new MutationObserver(()=>{if(!frame.isConnected){window.removeEventListener('message',ready);clearTimeout(timer);cleanup.disconnect();}});
+      cleanup.observe(body,{childList:true});
+      frame.srcdoc=html;frame.hidden=false;
+    }catch(error){if(frame.isConnected){status.textContent=error.message;status.setAttribute('role','alert');}}
   }
   function refreshCompanyView(){resetStore();if(view==='company'){try{company(selectedId,companyId);}catch(e){companies(selectedId);err(e);}}else if(view==='companies')companies(selectedId);else if(view==='invites')invites(selectedId);else armies();}
   function inbox(){view='inbox';const entries=store.noticeList().sort((a,b)=>b.date.localeCompare(a.date));show(btn('list','Torna alle campagne')+title('Notifiche')+btn('read','Segna tutte come lette')+'<ul>'+entries.map(e=>'<li>'+(!e.read?'● ':'')+esc(e.name)+' — '+esc(e.text||D.labels[e.status])+'</li>').join('')+'</ul>'+(entries.length?'':'<p>Nessuna notifica.</p>'));}
   function open(){
     if(!enabled()||window.__tutOpen)return;
-    if(!box){box=document.createElement('dialog');box.id='bcCampaignPreview';box.innerHTML='<header><strong>Campagne online</strong><button type="button" data-cp="close" aria-label="Chiudi">✕</button></header><aside>ANTEPRIMA 24.4A · R2 · Approvazioni · Dati dimostrativi solo su questo dispositivo; nessuna connessione Firebase.</aside><div class="cp-profile"><label>Profilo di collaudo<select id="cp-profile"></select></label></div><main></main>';document.body.append(box);body=box.querySelector('main');
+    if(!box){box=document.createElement('dialog');box.id='bcCampaignPreview';box.innerHTML='<header><strong>Campagne online</strong><button type="button" data-cp="close" aria-label="Chiudi">✕</button></header><aside>ANTEPRIMA 24.4B1 · Motore amichevole · Dati dimostrativi solo su questo dispositivo; nessuna connessione Firebase.</aside><div class="cp-profile"><label>Profilo di collaudo<select id="cp-profile"></select></label></div><main></main>';document.body.append(box);body=box.querySelector('main');
     const sel=box.querySelector('#cp-profile');sel.innerHTML=D.profiles.map(p=>'<option value="'+p.id+'">'+esc(p.name)+'</option>').join('');
     sel.addEventListener('change',async()=>{if(view==='wizard'&&!await ask('Abbandonare la creazione?')){sel.value=actor;return;}actor=sel.value;friendlyCopy=null;resetStore();if(view==='join')joinView();else list();});
     box.addEventListener('click',async e=>{const b=e.target.closest('[data-cp]');if(!b)return;try{
@@ -178,9 +196,8 @@
       else if(a==='syncCompany'){const status=store.syncDraft(id,b.dataset.company);company(id,b.dataset.company);if(status==='conflict')err(Error('Conflitto: una revisione più recente è già presente. La bozza resta salvata; scartala o ricrea la modifica sulla nuova revisione.'));}
       else if(a==='discardCompany'){store.discardDraft(id,b.dataset.company);company(id,b.dataset.company);}
       else if(a==='exportCompany'){if(await ask('Creare una copia autonoma nelle armate personali demo?')){store.exportCompany(id,b.dataset.company);armies();}}
-      else if(a==='friendly')friendly(id,b.dataset.company);
-      else if(a==='friendlyXP'){const u=friendlyCopy.roster.data.h[0]||friendlyCopy.roster.data.t[0];if(u)u.xp=Number(u.xp||0)+1;friendly(selectedId,companyId,true);}
-      else if(a==='endFriendly'){friendlyCopy=null;company(id,b.dataset.company);}
+      else if(a==='friendly')await friendly(id,b.dataset.company);
+      else if(a==='endFriendly'){if(await ask('Terminare e scartare la copia temporanea?')){friendlyCopy=null;company(id,b.dataset.company);}}
       else if(a==='clearArt'){store.artwork(id,b.dataset.company,'');company(id,b.dataset.company);}
       else if(a==='inbox')inbox();else if(a==='read'){store.markRead();inbox();}
     }catch(e){err(e);}});
@@ -195,7 +212,7 @@
       if(e.target.id==='cp-invite'){const v=store.invite(selectedId,e.target.elements.kind.value,Number(e.target.elements.days.value),Number(e.target.elements.maxUses.value));await shareInvite(selectedId,v.code);return;}
       collect();if(step===0&&!draft.name.trim())throw Error('Inserisci il nome della campagna.');if(step<4){if(step===3)draft=D.config(draft);step++;wizard();}else{const c=store.create(draft);detail(c.id);}
     }catch(e){err(e);}});
-    box.addEventListener('close',()=>{friendlyCopy=null;if(typeof window.render==='function')window.render();});
+    box.addEventListener('close',()=>{friendlyCopy=null;if(view==='friendly')body.replaceChildren();if(typeof window.render==='function')window.render();});
     box.addEventListener('cancel',async e=>{if(view==='wizard'){e.preventDefault();if(await ask('Abbandonare la creazione?'))box.close();}});
     }
     if(!box.open)box.showModal();

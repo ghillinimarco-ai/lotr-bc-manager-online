@@ -72,6 +72,9 @@ const SHELL=[
     'js/campaign-ui.js',
     'js/campaign-qr.js',
     'campaign-preview.html',
+    'campaign-friendly.html',
+    'css/campaign-friendly.css',
+    'js/campaign-friendly.js',
     'js/account.js',
     'js/account-profile.js',
     'js/account-backup.js',
@@ -313,3 +316,4 @@ self.addEventListener('fetch',event=>{
     }
 
 });
+

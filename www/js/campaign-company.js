@@ -33,7 +33,19 @@
     if(new TextEncoder().encode(JSON.stringify(value)).length>MAX_BYTES)throw Error('Armata troppo grande per la candidata.');
     return value;
   }
+  function realStarter(name,experienced=false){
+    // Six model starting sample using the engine's Minas Tirith profiles.
+    const models=['Warrior of Minas Tirith with Shield','Warrior of Minas Tirith with Spear & Shield','Warrior of Minas Tirith with Bow'];
+    const gears=[['Heavy Armour','1H Weapon','Shield'],['Heavy Armour','1H Weapon','Spear','Shield'],['Heavy Armour','1H Weapon','Bow']];
+    const make=(i,hero)=>{
+      const g={bw:gears[i%3].slice(),aw:[],eq:[],inj:[],tk:[]};
+      if(hero)Object.assign(g,{mn:[],sp:[],cu:[],spl:[],ha:[]});
+      return {name:['Capitano','Sergente I','Sergente II','Esploratore','Guardiano','Sentinella'][i],model:models[i%3],rank:hero?(i===0?'Leader':'Sargente'):'',mod:Array(9).fill(0),g,xp:experienced?(hero?5:2):'',miss:false,...(hero?{mfw:[1,1,1],path:'Combat'}:{})};
+    };
+    return {name:text(name),data:{bc:'Minas_Tirith',infl:experienced?4:0,oro:experienced?2:4,wand:'',h:[0,1,2].map(i=>make(i,true)),t:[3,4,5].map(i=>make(i,false)),campaignHistory:[],campaignEvents:[]}};
+  }
   function starter(name,faction,experienced=false){
+    if(faction==='Minas_Tirith')return realStarter(name,experienced);
     const mk=(n,model,rank,xp)=>({name:n,model,rank,mod:Array(9).fill(0),g:{bw:['Equipaggiamento demo'],aw:[],eq:[],inj:[],tk:[]},xp:xp||'',miss:false});
     return {name:text(name),data:{bc:text(faction,60),infl:experienced?4:0,oro:experienced?2:0,wand:'',h:[{...mk('Capitano','Eroe demo','Leader',experienced?5:0),mfw:[0,0,0],path:''}],t:[mk('Esploratore','Guerriero demo','',experienced?2:0),mk('Guardiano','Guerriero demo','',0)],campaignHistory:[],campaignEvents:[]}};
   }
