@@ -52,3 +52,4 @@
 #bcCampaignPreview .cp-decision{box-sizing:border-box;width:min(92vw,480px);max-height:85dvh;overflow:auto;padding:20px;border:1px solid #a68b56;border-radius:10px;background:#242821;color:#f5ead3;text-align:left;box-shadow:0 12px 50px #000b}
 #bcCampaignPreview .cp-decision::backdrop{background:#0009}
 #bcCampaignPreview .cp-decision h3{margin-top:0}
+#bcCampaignPreview .cp-friendly-frame{display:block;width:100%;height:78dvh;min-height:440px;margin-top:12px;border:1px solid #a68b56;border-radius:8px;background:#1a1e1b}
