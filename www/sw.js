@@ -67,6 +67,7 @@ const SHELL=[
     'css/online.css',
     'css/account.css',
     'css/campaign.css',
+    'js/campaign-company.js',
     'js/campaign-demo.js',
     'js/campaign-ui.js',
     'js/campaign-qr.js',

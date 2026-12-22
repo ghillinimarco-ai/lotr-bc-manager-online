@@ -42,3 +42,6 @@
 #bcCampaignPreview .cp-member p{margin:4px 0}
 #bcCampaignPreview .cp-qr{padding:16px;text-align:center}
 #bcCampaignPreview .cp-qr canvas{max-width:100%;height:auto;background:white;border-radius:4px}
+#bcCampaignPreview .cp-device{display:flex;flex-wrap:wrap;gap:12px;background:#272e25;padding:8px 12px;border:1px solid #80714f;border-radius:8px;margin:12px 0}
+#bcCampaignPreview .cp-device label{flex:1;min-width:120px;margin:0;font-size:.88rem}
+#bcCampaignPreview .cp-company-art{display:block;max-width:100%;max-height:220px;object-fit:contain;margin:12px auto;border:1px solid #80714f;border-radius:8px}

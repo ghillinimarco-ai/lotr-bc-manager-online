@@ -372,7 +372,7 @@ if(el.id==='imp'){
     return;
 }
 
- if(el.id==='asel'){DB.cur=el.value;S=army().data;render();scrollTo(0,0);return}
+ if(el.id==='asel'){if(el.value.startsWith('__bcCampaign__')){const value=el.value;el.value=DB.cur;if(window.BCCampaignUI?.enabled()&&!window.__tutOpen)window.BCCampaignUI.openSelection(value);return}DB.cur=el.value;S=army().data;render();scrollTo(0,0);return}
  if(el.id==='aname'){const name=el.value.trim()||'Senza nome';if(S.bc&&name!==army().name){S.companyLocked=true;delete S.companyBaseline;}army().name=name;render();return}if(el.dataset.img){
   const[a,i]=el.dataset.img.split('.'),f=el.files[0];if(!f)return;
   const state=S,unit=(a==='h'||a==='t')&&state[a]&&state[a][i];

@@ -60,4 +60,20 @@ rules.rules.rolePrototype={$cid:{
  members:{'.read':rAdmin,$uid:{'.read':validActor+" && auth.uid == $uid",'.write':expel,admin:{'.write':roleChange,'.validate':'newData.isBoolean()'},kind:{'.validate':"newData.val() == data.val()"},state:{'.validate':"newData.val() == 'active' || newData.val() == 'expelled'"},reason:{'.validate':"newData.isString() && newData.val().length <= 240"},'$other':{'.validate':false}}},
  requests:{'.read':rAdmin,$uid:{'.read':validActor+" && auth.uid == $uid"}}
 }};
+// Step 24.4: audience projection and revision-CAS feasibility proofs only.
+const cp="root.child('companyPrototype').child($cid)";
+const cpMember=validActor+" && "+cp+".child('members').child(auth.uid).val() == 'active'";
+const cpPlayer=cpMember+" && "+cp+".child('players').child(auth.uid).val() == true";
+const isOwn="auth.uid == $uid";
+const level=cp+".child('visibility').val()";
+const canRename=cpPlayer+" && "+isOwn+" && ("+cp+".child('status').val() == 'preparation' || "+cp+".child('status').val() == 'active') && data.exists() && newData.hasChildren(['name','revision','operationId']) && newData.child('revision').val() == data.child('revision').val() + 1 && newData.child('operationId').val() != data.child('operationId').val()";
+rules.rules.companyPrototype={$cid:{
+ summaries:{'.read':cpMember},
+ middle:{$uid:{'.read':cpMember+" && ("+isOwn+" || "+level+" == 'middle' || "+level+" == 'full')"}},
+ full:{$uid:{'.read':cpMember+" && ("+isOwn+" || "+level+" == 'full')"}},
+ draftCommits:{$uid:{'.read':cpPlayer+" && "+isOwn,".write":canRename,
+  name:{'.validate':"newData.isString() && newData.val().length > 0 && newData.val().length <= 60"},
+  revision:{'.validate':integer(1,2147483647)},operationId:{'.validate':"newData.isString() && newData.val().length > 0 && newData.val().length <= 128"},'$other':{'.validate':false}
+ }}
+}};
 fs.writeFileSync(path,JSON.stringify(rules,null,2)+'\n');

@@ -119,6 +119,41 @@
           }
         }
       }
+    },
+    "companyPrototype": {
+      "$cid": {
+        "summaries": {
+          ".read": "auth != null && auth.token.email_verified == true && auth.token.firebase.sign_in_provider != 'anonymous' && root.child('accountBackups').child(auth.uid).child('closed').val() != true && root.child('companyPrototype').child($cid).child('members').child(auth.uid).val() == 'active'"
+        },
+        "middle": {
+          "$uid": {
+            ".read": "auth != null && auth.token.email_verified == true && auth.token.firebase.sign_in_provider != 'anonymous' && root.child('accountBackups').child(auth.uid).child('closed').val() != true && root.child('companyPrototype').child($cid).child('members').child(auth.uid).val() == 'active' && (auth.uid == $uid || root.child('companyPrototype').child($cid).child('visibility').val() == 'middle' || root.child('companyPrototype').child($cid).child('visibility').val() == 'full')"
+          }
+        },
+        "full": {
+          "$uid": {
+            ".read": "auth != null && auth.token.email_verified == true && auth.token.firebase.sign_in_provider != 'anonymous' && root.child('accountBackups').child(auth.uid).child('closed').val() != true && root.child('companyPrototype').child($cid).child('members').child(auth.uid).val() == 'active' && (auth.uid == $uid || root.child('companyPrototype').child($cid).child('visibility').val() == 'full')"
+          }
+        },
+        "draftCommits": {
+          "$uid": {
+            ".read": "auth != null && auth.token.email_verified == true && auth.token.firebase.sign_in_provider != 'anonymous' && root.child('accountBackups').child(auth.uid).child('closed').val() != true && root.child('companyPrototype').child($cid).child('members').child(auth.uid).val() == 'active' && root.child('companyPrototype').child($cid).child('players').child(auth.uid).val() == true && auth.uid == $uid",
+            ".write": "auth != null && auth.token.email_verified == true && auth.token.firebase.sign_in_provider != 'anonymous' && root.child('accountBackups').child(auth.uid).child('closed').val() != true && root.child('companyPrototype').child($cid).child('members').child(auth.uid).val() == 'active' && root.child('companyPrototype').child($cid).child('players').child(auth.uid).val() == true && auth.uid == $uid && (root.child('companyPrototype').child($cid).child('status').val() == 'preparation' || root.child('companyPrototype').child($cid).child('status').val() == 'active') && data.exists() && newData.hasChildren(['name','revision','operationId']) && newData.child('revision').val() == data.child('revision').val() + 1 && newData.child('operationId').val() != data.child('operationId').val()",
+            "name": {
+              ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 60"
+            },
+            "revision": {
+              ".validate": "newData.isNumber() && newData.val() % 1 == 0 && newData.val() >= 1 && newData.val() <= 2147483647"
+            },
+            "operationId": {
+              ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 128"
+            },
+            "$other": {
+              ".validate": false
+            }
+          }
+        }
+      }
     }
   }
 }
