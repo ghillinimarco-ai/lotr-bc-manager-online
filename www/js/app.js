@@ -471,6 +471,10 @@ render();
 scrollTo(0,y)});
 
 document.addEventListener('click',e=>{
+    if(e.target.closest?.('#bcCampaignOpen')){
+        if(window.__tutOpen||!window.BCCampaignUI?.enabled())return;
+        mo=false;render();document.getElementById('mbtn')?.focus();window.BCCampaignUI.open();return;
+    }
     if(e.target.closest?.('#bcAccountOpen')){
         if(window.__tutOpen)return;
         mo=false;render();document.getElementById('mbtn')?.focus();window.BCAccountUI?.open();return;

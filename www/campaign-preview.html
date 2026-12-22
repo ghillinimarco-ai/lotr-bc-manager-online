@@ -1,0 +1,7 @@
+<!doctype html>
+<html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#1a1e1b"><title>LOTR BC — Anteprima Campagne</title><link rel="stylesheet" href="css/campaign.css"><style>body{margin:0;background:#141914;color:#f5ead3;font:16px system-ui}#preview-home{max-width:640px;margin:12vh auto;padding:24px;text-align:center}#preview-home button{padding:14px 20px;background:#b89a5f;border:1px solid #e3c88a;border-radius:6px;color:#171c17;font:600 16px system-ui}</style></head>
+<body><main id="preview-home"><h1>Battle Company Manager</h1><p>Ambiente isolato di collaudo delle campagne. Non usare dati personali.</p><button id="open-preview" type="button">Apri campagne</button></main><script src="js/campaign-demo.js"></script><script src="js/campaign-ui.js"></script><script>
+const url=new URL(location.href);url.searchParams.set('campaign-preview','1');history.replaceState(null,'',url);
+document.getElementById('open-preview').addEventListener('click',()=>window.BCCampaignUI.open());
+window.BCCampaignUI.open();
+</script></body></html>
