@@ -92,4 +92,16 @@ rules.rules.sharedInvitePrototype={$cid:{
  members:{$uid:{'.read':validActor+" && auth.uid == $uid",'.write':sActor+" && auth.uid == $uid && newData.isString() && "+sAvailable("newData.val()")+" && "+sCount(redeemAt)+" && "+sUse(redeemAt,"newData.val()")}},
  invites:{$code:{uses:{'.write':sActor+" && "+sAvailable("$code")+" && "+inviteRoot+".child('members').child(auth.uid).val() == $code && "+sCount(inviteRoot)+" && newData.val() == data.val() + 1"}}}
 }};
+// 24.4B2: isolated, private asynchronous friendly challenge proof. No roster or score writes.
+const fp="root.child('companyPrototype').child($cid)";
+const fEligible=uid=>`${fp}.child('members').child(${uid}).val() == 'active' && ${fp}.child('players').child(${uid}).val() == true && ${fp}.child('approved').child(${uid}).val() == true && root.child('accountBackups').child(${uid}).child('closed').val() != true`;
+const fParty="(auth.uid == $from || auth.uid == $to)";
+const fOpen=`(${fp}.child('status').val() == 'active' || ${fp}.child('status').val() == 'preparation')`;
+const fRead=`${validActor} && ${fParty} && ${fEligible('auth.uid')}`;
+const fWrite=`${fRead} && $from != $to && ${fOpen} && ${fEligible('$from')} && ${fEligible('$to')} && newData.hasChildren(['state','createdAt']) && ((!data.exists() && auth.uid == $from && newData.child('state').val() == 'requested' && newData.child('createdAt').val() <= now && newData.child('createdAt').val() >= now - 60000) || (data.child('state').val() == 'requested' && newData.child('createdAt').val() == data.child('createdAt').val() && ((auth.uid == $to && (newData.child('state').val() == 'accepted' || newData.child('state').val() == 'declined')) || (auth.uid == $from && newData.child('state').val() == 'cancelled'))))`;
+rules.rules.friendlyPrototype={$cid:{$from:{$to:{'.read':fRead,$id:{
+'.write':fWrite,
+ state:{'.validate':"newData.val() == 'requested' || newData.val() == 'accepted' || newData.val() == 'declined' || newData.val() == 'cancelled'"},
+ createdAt:{'.validate':integer(0,9007199254740991)},'$other':{'.validate':false}
+}}}}};
 fs.writeFileSync(path,JSON.stringify(rules,null,2)+'\n');
