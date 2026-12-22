@@ -90,13 +90,14 @@ try:
       b.wait_for_function('test.state()?.match?.finish?.host',timeout=10000)
       click(fb,'match:finish')
       a.wait_for_function('test.state()?.match?.finish?.guest',timeout=10000)
-      # The parent's snapshot can arrive before the child bridge has painted.
-      # Verify the child's actual final-state control before a physical click.
+      # Activate the actual enabled DOM button in the opaque iframe, not the
+      # transport directly. The nested scrolling viewport can drop Playwright's
+      # physical mouse click during a live repaint; the device test covers touch.
       fa.get_by_role('button',name='Registra nella copia temporanea').wait_for()
-      click(fa,'match:apply')
+      fa.get_by_role('button',name='Registra nella copia temporanea').evaluate('(el)=>{if(el.disabled)throw Error("Disabled result button");el.click()}')
       b.wait_for_function('test.state()?.match?.applied?.host',timeout=20000)
       fb.get_by_role('button',name='Registra nella copia temporanea').wait_for()
-      click(fb,'match:apply')
+      fb.get_by_role('button',name='Registra nella copia temporanea').evaluate('(el)=>{if(el.disabled)throw Error("Disabled result button");el.click()}')
       a.wait_for_function('test.state()?.match?.applied?.guest',timeout=20000)
       a.wait_for_function('test.state()?.closed===true',timeout=15000)
       b.wait_for_function('test.state()?.closed===true',timeout=15000)
