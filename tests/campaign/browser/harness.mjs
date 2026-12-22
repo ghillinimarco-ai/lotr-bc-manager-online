@@ -11,7 +11,8 @@ let cloud,transport,active,connection=false;
 onValue(ref(db,'.info/connected'),s=>connection=s.val()===true);
 window.test={
  async signUp(email){const {user}=await createUserWithEmailAndPassword(auth,email,'test-only-password');await sendEmailVerification(user);return user.uid;},
- async verify(code){await applyActionCode(auth,code);await reload(auth.currentUser);await auth.currentUser.getIdToken(true);cloud=createCampaignCloud(db,auth,auth.currentUser.uid);transport=createFriendlyCloudTransport(db,auth,auth.currentUser.uid);return auth.currentUser.uid;},
+ async verify(code){await applyActionCode(auth,code);await reload(auth.currentUser);await auth.currentUser.getIdToken(true);cloud=createCampaignCloud(db,auth,auth.currentUser.uid);transport=createFriendlyCloudTransport(db,auth,auth.currentUser.uid);const testUid=auth.currentUser.uid;const name=auth.currentUser.email.includes('alice')?'Sentinelle':'Custodi';
+ window.BCCampaignCloudSession=window.BCCampaignCloudUI.create({cloud,transport:{...transport,async open(...args){active=await transport.open(...args);return active;}},uid:auth.currentUser.uid,label:name,identityValid:()=>auth.currentUser?.uid===testUid&&!!auth.currentUser.emailVerified,rosterSource:()=>({army:company.starter(name,'Minas_Tirith',false),summary:{name,faction:'Minas Tirith',rating:101,hasWanderer:false}})});return auth.currentUser.uid;},
  ready:()=>connection,
  create:()=>cloud.create({name:'Browser battle',founderPlayer:true,companyApproval:false},'Founder'),
  invite:cid=>cloud.issueInvite(cid),
@@ -20,5 +21,5 @@ window.test={
  request:(cid,uid)=>transport.request(cid,uid),
  accept:c=>transport.respond(c,'accepted'),
  async mount(c,action){const copy=await cloud.friendlyCopy(c.campaignId);active=await transport.open(c,action);return !!await window.BCCampaignFriendlyMount.mount(document.getElementById('game'),copy,active);},
- roster:cid=>cloud.getRoster(cid),state:()=>active?.snapshot()
+ campaigns:()=>cloud.list(),roster:cid=>cloud.getRoster(cid),state:()=>active?.snapshot()
 };

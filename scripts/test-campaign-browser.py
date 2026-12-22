@@ -28,13 +28,39 @@ try:
       page.evaluate('(code)=>test.verify(code)',code)
       pages.append((page,uid)); print('Account verified',who,flush=True)
     (a,au),(b,bu)=pages
-    cid=a.evaluate('test.create()'); invite=a.evaluate('cid=>test.invite(cid)',cid)
-    b.evaluate('code=>test.join(code)',invite)
-    a.evaluate('cid=>test.submit(cid,"Sentinelle")',cid);b.evaluate('cid=>test.submit(cid,"Custodi")',cid)
+    # Use the same campaign menu entrypoint as the app, not SDK writes from the test.
+    a.locator('#campaign-menu').click()
+    a.get_by_role('button',name='Crea campagna',exact=True).click()
+    a.locator('input[name=name]').fill('Browser battle')
+    a.locator('input[name=companyApproval]').uncheck()
+    a.locator('form[data-cloud-form=new] button').click()
+    a.get_by_role('heading',name='Browser battle').wait_for()
+    cid=a.evaluate('test.campaigns().then(a=>a[0].id)')
+    a.get_by_role('button',name='Genera invito condivisibile').click()
+    a.locator('form[data-cloud-form=invite] button').click()
+    a.get_by_role('heading',name='Condividi invito').wait_for()
+    invite=a.locator('label').filter(has_text='Codice').locator('input').input_value()
+    a.get_by_role('button',name='Torna alla campagna').click()
+    b.locator('#campaign-menu').click()
+    b.get_by_role('button',name='Entra con invito').click()
+    b.locator('input[name=code]').fill(invite)
+    b.locator('form[data-cloud-form=join] button').click()
+    for pg in (a,b):
+      pg.get_by_role('button',name='Iscrivi armata personale selezionata').click()
+      pg.locator('form[data-cloud-form=enroll] button').click()
+      pg.get_by_role('button',name='Amichevole offline').wait_for()
     originalA=a.evaluate('cid=>test.roster(cid)',cid);originalB=b.evaluate('cid=>test.roster(cid)',cid)
-    challenge=a.evaluate('([cid,uid])=>test.request(cid,uid)',[cid,bu]);b.evaluate('c=>test.accept(c)',challenge)
-    a.evaluate('c=>test.mount(c,"create")',challenge);b.evaluate('c=>test.mount(c,"resume")',challenge)
-    fa=a.frame_locator('#game');fb=b.frame_locator('#game')
+    # First verify actual offline entry and disposal from a cloud roster.
+    a.get_by_role('button',name='Amichevole offline').click()
+    a.frame_locator('dialog iframe').get_by_text('Copia TEMPORANEA',exact=False).wait_for()
+    a.get_by_role('button',name='Termina e scarta copia').click()
+    a.get_by_role('button',name='Aggiorna').click()
+    a.get_by_role('button',name='Invita a un’amichevole').click()
+    b.get_by_role('button',name='Aggiorna').click()
+    b.get_by_role('button',name='Accetta',exact=True).click()
+    a.get_by_role('button',name='Apri stanza').click()
+    b.get_by_role('button',name='Entra nella stanza').click()
+    fa=a.frame_locator('dialog iframe');fb=b.frame_locator('dialog iframe')
     for f in (fa,fb):
       f.locator('#friendly-status').wait_for()
       print('status:',f.locator('#friendly-status').inner_text(),flush=True)
@@ -43,7 +69,7 @@ try:
     a.wait_for_function('test.state()?.connected && test.state()?.hostOnline && test.state()?.guestOnline')
     b.wait_for_function('test.state()?.connected && test.state()?.hostOnline && test.state()?.guestOnline')
     for pg in (a,b):
-      frame=pg.frames[1]
+      frame=pg.locator('dialog iframe').element_handle().content_frame()
       print('state',pg.evaluate('test.state()'),flush=True)
       print('engine',frame.evaluate('({name:army().name, faction:bc().name,rating:rH()+rT()+rW(),wanderer:!!S.wand,lobby:BCLobby.isActive(),scenarios:!!window.BCScenarios,ratingApi:!!window.BCBattleRating})'),flush=True)
       print('frame text',frame.locator('body').inner_text()[:1800],flush=True)
@@ -64,11 +90,14 @@ try:
     a.wait_for_function('test.state()?.closed===true',timeout=15000)
     b.wait_for_function('test.state()?.closed===true',timeout=15000)
     for page in (a,b):
-      frame=page.frames[1]
+      frame=page.locator('dialog iframe').element_handle().content_frame()
       print('temporary history:',frame.evaluate('S.campaignHistory'),flush=True)
       assert len(frame.evaluate('S.campaignHistory'))==1
     assert a.evaluate('cid=>test.roster(cid)',cid)==originalA
     assert b.evaluate('cid=>test.roster(cid)',cid)==originalB
+    for pg in (a,b):
+      pg.get_by_role('button',name='Termina e scarta copia').click()
+      pg.get_by_role('button',name='Invita a un’amichevole').wait_for()
     print('BROWSER INTEGRATION PASSED: real two clients, graphical engine MVP, result, temporary history, cloud roster unchanged',flush=True)
     browser.close()
 finally:

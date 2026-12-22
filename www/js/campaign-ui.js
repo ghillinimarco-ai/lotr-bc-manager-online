@@ -3,7 +3,8 @@
   'use strict';
   const D=window.BCCampaignDemo,C=window.BCCampaignCompany;
   if(!D||!C)return;
-  const enabled=()=>new URLSearchParams(location.search).get('campaign-preview')==='1';
+  const cloudSession=()=>window.BCCampaignCloudSession;
+  const enabled=()=>!!cloudSession()||new URLSearchParams(location.search).get('campaign-preview')==='1';
   const esc=x=>String(x??'').replace(/[&<>"']/g,k=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[k]));
   let box,body,store,step=0,draft,filter='current',view='list',actor=D.OWNER,selectedId='',inviteCode='',incoming='',device='A',online=true,companyId='',friendlyCopy=null;
   const opts=(key,title,values)=>'<label>'+title+'<select name="'+key+'">'+values.map(([v,t])=>'<option value="'+v+'"'+(String(draft[key])===v?' selected':'')+'>'+t+'</option>').join('')+'</select></label>';
@@ -163,6 +164,7 @@
   function inbox(){view='inbox';const entries=store.noticeList().sort((a,b)=>b.date.localeCompare(a.date));show(btn('list','Torna alle campagne')+title('Notifiche')+btn('read','Segna tutte come lette')+'<ul>'+entries.map(e=>'<li>'+(!e.read?'● ':'')+esc(e.name)+' — '+esc(e.text||D.labels[e.status])+'</li>').join('')+'</ul>'+(entries.length?'':'<p>Nessuna notifica.</p>'));}
   function open(){
     if(!enabled()||window.__tutOpen)return;
+    if(cloudSession())return cloudSession().open();
     if(!box){box=document.createElement('dialog');box.id='bcCampaignPreview';box.innerHTML='<header><strong>Campagne online</strong><button type="button" data-cp="close" aria-label="Chiudi">✕</button></header><aside>ANTEPRIMA 24.4B1 · Motore amichevole · Dati dimostrativi solo su questo dispositivo; nessuna connessione Firebase.</aside><div class="cp-profile"><label>Profilo di collaudo<select id="cp-profile"></select></label></div><main></main>';document.body.append(box);body=box.querySelector('main');
     const sel=box.querySelector('#cp-profile');sel.innerHTML=D.profiles.map(p=>'<option value="'+p.id+'">'+esc(p.name)+'</option>').join('');
     sel.addEventListener('change',async()=>{if(view==='wizard'&&!await ask('Abbandonare la creazione?')){sel.value=actor;return;}actor=sel.value;friendlyCopy=null;resetStore();if(view==='join')joinView();else list();});
@@ -218,7 +220,7 @@
     if(!box.open)box.showModal();
     try{resetStore();const fromLink=new URLSearchParams(location.hash.slice(1)).get('campaign-invite');if(fromLink){incoming=fromLink;const clean=new URL(location.href);clean.hash='';history.replaceState(null,'',clean);joinView();}else list();}catch(e){show(title('Archivio non disponibile')+'<p role="alert"></p>');err(e);}
   }
-  function selectorOptions(){if(!enabled()||window.__tutOpen)return [];try{const a=D.adapter(window.localStorage,{actor,device,online});return a.list().flatMap(c=>a.companyList(c.id).filter(x=>x.owner===actor&&x.state==='approved').map(x=>({value:'__bcCampaign__:'+c.id+':'+x.id,label:c.settings.name+' · '+x.name})));}catch{return [];}}
-  function openSelection(value){if(!enabled()||window.__tutOpen)return false;open();if(!body||!store)return false;try{if(value==='__bcCampaign__')armies();else {const [,id,cid]=value.split(':');company(id,cid);}return true;}catch(e){err(e);return false;}}
+  function selectorOptions(){if(cloudSession())return cloudSession().selectorOptions();if(!enabled()||window.__tutOpen)return [];try{const a=D.adapter(window.localStorage,{actor,device,online});return a.list().flatMap(c=>a.companyList(c.id).filter(x=>x.owner===actor&&x.state==='approved').map(x=>({value:'__bcCampaign__:'+c.id+':'+x.id,label:c.settings.name+' · '+x.name})));}catch{return [];}}
+  function openSelection(value){if(cloudSession())return !window.__tutOpen&&cloudSession().openSelection(value);if(!enabled()||window.__tutOpen)return false;open();if(!body||!store)return false;try{if(value==='__bcCampaign__')armies();else {const [,id,cid]=value.split(':');company(id,cid);}return true;}catch(e){err(e);return false;}}
   window.BCCampaignUI={enabled,open,selectorOptions,openSelection};
 })();

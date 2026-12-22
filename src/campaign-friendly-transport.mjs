@@ -64,6 +64,11 @@ function createTransport(database,auth,expectedUid,cloud){
             try{requireIdentity();change(snap.val()||{});}catch(e){error(e);}
         },error);
     }
+    function subscribeRoomState(c,change,error){
+        requireIdentity();
+        const room=(cloud?'campaignFriendlyRoomsV1/':'friendlyRoomsPrototype/')+path(c).split('/').slice(1).join('/')+'/state';
+        return onValue(ref(database,room),snap=>{try{requireIdentity();change(snap.val());}catch(e){error(e);}},error);
+    }
     async function open(c,action='resume'){
         const data=await read(path(c));
         if(data?.state!=='accepted')throw Error('Sfida non accettata.');
@@ -77,5 +82,5 @@ function createTransport(database,auth,expectedUid,cloud){
         requireIdentity();
         return openFriendlyRoomOnEmulator({database,uid,auth},c,action,proof,cloud?'cloud':'prototype');
     }
-    return Object.freeze({request,respond,subscribePair,read:c=>read(path(c)),open,dispose});
+    return Object.freeze({request,respond,subscribePair,subscribeRoomState,read:c=>read(path(c)),open,dispose});
 }

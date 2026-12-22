@@ -65,13 +65,14 @@ jobs:
         run: |
           node tests/campaign/generate-cloud-rules.mjs
           git diff --exit-code -- tests/campaign/cloud.rules.json
-          npx --yes firebase-tools@14.19.1 emulators:exec --config tests/campaign/firebase-cloud.json --only auth,database --project demo-bc-campaign "node scripts/test-campaign-cloud.mjs"
+          node tests/campaign/generate-combined-rules.mjs
+          npx --yes firebase-tools@14.19.1 emulators:exec --config tests/campaign/firebase-combined.json --only auth,database --project demo-bc-campaign "node scripts/test-campaign-cloud.mjs"
 
       - name: Test motore grafico amichevole online (isolato)
         if: github.ref == 'refs/heads/feature/campaign-step24'
         run: |
           python -m pip install playwright==1.62.0
-          npx --yes firebase-tools@14.19.1 emulators:exec --config tests/campaign/firebase-cloud.json --only auth,database --project demo-bc-campaign "python scripts/test-campaign-browser.py"
+          npx --yes firebase-tools@14.19.1 emulators:exec --config tests/campaign/firebase-combined.json --only auth,database --project demo-bc-campaign "python scripts/test-campaign-browser.py"
 
       - name: Audit dipendenze
         run: |
