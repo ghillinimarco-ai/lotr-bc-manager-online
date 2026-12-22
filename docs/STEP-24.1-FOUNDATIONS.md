@@ -14,7 +14,7 @@ Da root repository dopo npm ci:
     node tests/campaign/generate-rules.mjs
     npx --yes firebase-tools@14.19.1 emulators:exec --config tests/campaign/firebase.json --only database --project demo-bc-campaign "node scripts/test-campaign-rules.mjs"
 
-Eseguire anche regressioni esistenti, test backup su demo-bc-backup e audit nella CI. Workflow APK ufficiale mantiene pubblicazione solo main; trigger temporaneo ramo feature/campaign-step24 per la candidata. VersionCode crescente da run_number.
+Eseguire anche regressioni esistenti, test backup su demo-bc-backup e audit nella CI. Workflow APK ufficiale mantiene pubblicazione solo main; il trigger temporaneo della candidata #26 è stato rimosso dopo il collaudo. VersionCode crescente da run_number.
 
 ## Decisioni tecniche e confini
 - Il prototipo prova aggiornamenti multi-path atomici validati in regole tramite newData.parent(); nessuna concessione di scrittura/lettura ai nodi genitore.
@@ -34,4 +34,4 @@ Eseguire anche regressioni esistenti, test backup su demo-bc-backup e audit nell
 6. Tutorial 1–9 e menu esistente invariati.
 7. Riavvio e persistenza delle modifiche locali. Nessun prompt di migrazione o perdita dati.
 
-Candidata non ancora collaudata manualmente. Non avviare Step 24.2 o PWA preview prima dell'approvazione APK. Nessuna pubblicazione ufficiale autorizzata.
+Candidata APK 1.0.26 approvata da Marco (7/7) il 22/12/2026. Per gli step successivi, collaudo ordinario PWA prima e APK solo ai nodi critici; nessuna pubblicazione ufficiale o nuove regole Firebase autorizzate.

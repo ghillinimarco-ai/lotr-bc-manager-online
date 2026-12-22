@@ -3,7 +3,7 @@ name: Deploy PWA
 
 on:
   push:
-    branches: [main, refactor/js-modularization-step1]
+    branches: [main, refactor/js-modularization-step1, feature/campaign-step24]
     paths-ignore:
       - 'docs/**'
       - 'README.md'
@@ -53,6 +53,18 @@ jobs:
 
       - name: Test sicurezza backup su emulatore Firebase
         run: npx --yes firebase-tools@14.19.1 emulators:exec --only database --project demo-bc-backup "node scripts/test-backup-rules.mjs"
+
+      - name: Test fondamenta campagna (isolato)
+        run: |
+          node --test scripts/test-campaign-core.mjs
+          node tests/campaign/generate-rules.mjs
+          git diff --exit-code -- tests/campaign/database.rules.json
+          npx --yes firebase-tools@14.19.1 emulators:exec --config tests/campaign/firebase.json --only database --project demo-bc-campaign "node scripts/test-campaign-rules.mjs"
+
+      - name: Audit dipendenze
+        run: |
+          npm audit --audit-level=info
+          npm audit --omit=dev --audit-level=info
 
       - name: Genera modulo Firebase
         run: npm run build:online
@@ -129,7 +141,16 @@ jobs:
         if: github.ref == 'refs/heads/main'
         uses: actions/configure-pages@v6
 
+      - name: Carica anteprima PWA (nessun deploy)
+        if: github.ref != 'refs/heads/main'
+        uses: actions/upload-artifact@v6
+        with:
+          name: LOTR-BC-Online-PWA-Preview
+          path: site/
+          if-no-files-found: error
+
       - name: Carica Artifact PWA
+        if: github.ref == 'refs/heads/main'
         uses: actions/upload-pages-artifact@v5
         with:
           name: github-pages

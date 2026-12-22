@@ -3,10 +3,6 @@ name: Build APK
 
 on:
   workflow_dispatch:
-  # Temporary candidate trigger; only the campaign integration branch.
-  push:
-    branches: [feature/campaign-step24]
-    paths: ['.github/workflows/build-apk.yml']
 
 permissions:
   contents: read
