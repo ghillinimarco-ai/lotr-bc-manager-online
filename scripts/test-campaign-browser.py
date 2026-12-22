@@ -40,6 +40,13 @@ try:
       print('status:',f.locator('#friendly-status').inner_text(),flush=True)
     def click(f,act):
       f.locator('[data-bc-lobby="'+act+'"]').first.click(timeout=10000)
+    a.wait_for_function('test.state()?.connected && test.state()?.hostOnline && test.state()?.guestOnline')
+    b.wait_for_function('test.state()?.connected && test.state()?.hostOnline && test.state()?.guestOnline')
+    for pg in (a,b):
+      frame=pg.frames[1]
+      print('state',pg.evaluate('test.state()'),flush=True)
+      print('engine',frame.evaluate('({name:army().name, faction:bc().name,rating:rH()+rT()+rW(),wanderer:!!S.wand,lobby:BCLobby.isActive(),scenarios:!!window.BCScenarios,ratingApi:!!window.BCBattleRating})'),flush=True)
+      print('frame text',frame.locator('body').inner_text()[:1800],flush=True)
     click(fa,'prepare');click(fa,'adv:none')
     fa.locator('#bcSetupScenario').select_option('1');click(fa,'scenario:manual')
     click(fa,'ready');click(fb,'ready');click(fa,'match:start')
