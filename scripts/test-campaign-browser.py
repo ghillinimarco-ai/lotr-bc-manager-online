@@ -63,6 +63,20 @@ try:
       pg.get_by_role('button',name='Amichevole offline').wait_for()
       assert pg.locator('[data-cloud=section][data-id=battles]').get_attribute('aria-current')=='page'
     originalA=a.evaluate('cid=>test.roster(cid)',cid);originalB=b.evaluate('cid=>test.roster(cid)',cid)
+    # Activate the free campaign and agree an appointment independently of friendly mode.
+    a.get_by_role('button',name='Gestisci campagna',exact=True).click()
+    a.get_by_role('button',name='Avvia campagna').click()
+    a.get_by_role('button',name='Battaglie',exact=True).click()
+    b.get_by_role('button',name='Aggiorna').click()
+    a.get_by_role('button',name='Proponi incontro').click()
+    a.locator('form[data-cloud-form=official] button').click()
+    a.locator('[data-official]').get_by_text('Inviato · In attesa').wait_for()
+    b.locator('[data-official]').get_by_role('button',name='Accetta',exact=True).click()
+    a.locator('[data-official]').get_by_text('Inviato · Concordato').wait_for()
+    b.locator('[data-official]').get_by_text('Ricevuto · Concordato').wait_for()
+    assert a.evaluate('cid=>test.roster(cid)',cid)==originalA
+    assert b.evaluate('cid=>test.roster(cid)',cid)==originalB
+    print('OFFICIAL APPOINTMENT PASSED: two browser clients, rosters unchanged',flush=True)
     # First verify actual offline entry and disposal from a cloud roster.
     a.get_by_role('button',name='Amichevole offline').click()
     a.frame_locator('#bcCampaignPreview iframe').get_by_text('Copia TEMPORANEA',exact=False).wait_for()

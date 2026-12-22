@@ -2,13 +2,14 @@ import assert from 'node:assert/strict';
 import {initializeApp,deleteApp} from 'firebase/app';
 import {getAuth,connectAuthEmulator,createUserWithEmailAndPassword,sendEmailVerification,applyActionCode,reload} from 'firebase/auth';
 import {getDatabase,connectDatabaseEmulator,ref,get,set,goOffline,onValue} from 'firebase/database';
+import companyUtils from '../www/js/campaign-company.js';
 import {createCampaignCloud} from '../src/campaign-cloud.mjs';
 const h=process.env.FIREBASE_DATABASE_EMULATOR_HOST,a=process.env.FIREBASE_AUTH_EMULATOR_HOST;
 if(!/^127\.0\.0\.1:\d+$/.test(h)||!/^127\.0\.0\.1:\d+$/.test(a))throw Error('Loopback only');
 for(const n of ['HTTP_PROXY','http_proxy','HTTPS_PROXY','https_proxy'])delete process.env[n];
 const ns='demo-bc-campaign-default-rtdb',cfg={apiKey:'fake-api-key',projectId:'demo-bc-campaign',databaseURL:'http://'+h+'/?ns='+ns};
 const apps=[],clients=[];
-async function user(name){const app=initializeApp(cfg,name);apps.push(app);const auth=getAuth(app);connectAuthEmulator(auth,'http://'+a,{disableWarnings:true});const email=name+'@example.test';const {user}=await createUserWithEmailAndPassword(auth,email,'test-only-password');await sendEmailVerification(user);const codes=await (await fetch('http://'+a+'/emulator/v1/projects/demo-bc-campaign/oobCodes')).json();await applyActionCode(auth,codes.oobCodes.find(c=>c.email===email).oobCode);await reload(user);await user.getIdToken(true);const db=getDatabase(app);connectDatabaseEmulator(db,'127.0.0.1',Number(h.split(':')[1]));const cloud=createCampaignCloud(db,auth,user.uid);clients.push(cloud);await new Promise(resolve=>{const off=onValue(ref(db,'.info/connected'),s=>{if(s.val()){off();resolve();}})});return {db,cloud,email};}
+async function user(name){const app=initializeApp(cfg,name);apps.push(app);const auth=getAuth(app);connectAuthEmulator(auth,'http://'+a,{disableWarnings:true});const email=name+'@example.test';const {user}=await createUserWithEmailAndPassword(auth,email,'test-only-password');await sendEmailVerification(user);const codes=await (await fetch('http://'+a+'/emulator/v1/projects/demo-bc-campaign/oobCodes')).json();await applyActionCode(auth,codes.oobCodes.find(c=>c.email===email).oobCode);await reload(user);await user.getIdToken(true);const db=getDatabase(app);connectDatabaseEmulator(db,'127.0.0.1',Number(h.split(':')[1]));const cloud=createCampaignCloud(db,auth,user.uid);clients.push(cloud);await new Promise(resolve=>{const off=onValue(ref(db,'.info/connected'),s=>{if(s.val()){off();resolve();}})});return {db,cloud,email,uid:user.uid};}
 try{
  const allowed=await user('remote-allowed'),other=await user('remote-other');
  await assert.rejects(allowed.cloud.create({name:'Blocked'},'A'));
@@ -18,6 +19,22 @@ try{
  await assert.rejects(get(ref(allowed.db,'testAccess')));
  await assert.rejects(set(ref(allowed.db,'testAccess/b'),other.email));
  await assert.rejects(other.cloud.getMeta(cid));
- console.log('REMOTE TEST ALLOWLIST: 6 passed');
+ const second=await user('second');
+ const allowedCampaign=await allowed.cloud.create({name:'Appointments',founderPlayer:true,companyApproval:false},'A');
+ const invite=await allowed.cloud.issueInvite(allowedCampaign);
+ await assert.rejects(other.cloud.join(invite,'Other'));
+ await second.cloud.join(invite,'Second');
+ const army=companyUtils.starter('Sentinelle','Minas_Tirith',false);
+ const summary={name:army.name,faction:'Minas Tirith',rating:44,hasWanderer:false};
+ await allowed.cloud.submitCompany(allowedCampaign,army,summary,'new');
+ await second.cloud.submitCompany(allowedCampaign,army,summary,'new');
+ await allowed.cloud.changeStatus(allowedCampaign,'active');
+ const appointment=await allowed.cloud.requestOfficial(allowedCampaign,second.uid);
+ await second.cloud.respondOfficial(appointment,'accepted');
+ assert.equal((await allowed.cloud.getOfficial(appointment)).state,'accepted');
+ const path='campaignOfficialInvitesV1/'+[allowedCampaign,allowed.uid,second.uid,appointment.id].join('/');
+ await assert.rejects(get(ref(other.db,path)));
+ await assert.rejects(set(ref(other.db,path),{state:'cancelled'}));
+ console.log('REMOTE TEST ALLOWLIST: 10 passed');
 }finally{clients.forEach(c=>c.dispose());for(const app of apps){goOffline(getDatabase(app));await deleteApp(app);}}
 process.exit(0);

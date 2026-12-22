@@ -1,13 +1,13 @@
 // Test-only candidate: combine stable production paths and new cloud paths.
-// Keep the original production rules unmodified. Compact ONLY new expressions
+// Keep the original production rules unmodified. Compact test-copy expressions
 // without touching quoted strings or regex literals.
 import fs from 'node:fs';
 const production=JSON.parse(fs.readFileSync('database.rules.json','utf8')).rules;
 const cloud=JSON.parse(fs.readFileSync('tests/campaign/cloud.rules.json','utf8')).rules;
 const compact=expression=>expression.replace(/('(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*"|\/(?:\\.|[^/\\\n])+\/[a-z]*)|[ \t\r\n]+/g,(raw,literal)=>literal||'');
 const map=value=>typeof value==='string'?compact(value):value&&typeof value==='object'?Object.fromEntries(Object.entries(value).map(([k,v])=>[k,map(v)])):value;
-const combined={...production};
-for(const key of ['campaignCloudV1','campaignIndexV1','campaignFriendlySessionsV1','campaignFriendlyRoomsV1']){
+const combined=map(production);
+for(const key of ['campaignCloudV1','campaignIndexV1','campaignFriendlySessionsV1','campaignFriendlyRoomsV1','campaignOfficialInvitesV1']){
  if(Object.hasOwn(production,key)||!cloud[key])throw Error('Collisione o percorso mancante: '+key);
  combined[key]=map(cloud[key]);
 }

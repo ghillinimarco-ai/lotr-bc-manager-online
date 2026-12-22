@@ -105,4 +105,20 @@ function adapt(x){
 }
 rules.campaignFriendlySessionsV1=adapt(previous.friendlySessionsPrototype);
 rules.campaignFriendlyRoomsV1=adapt(previous.friendlyRoomsPrototype);
+// Official invitations remain separate from temporary friendly sessions.
+const eligible=u=>active(u)+" && "+v(oldMember(u),'kind')+" == 'player' && "+v(oldCompany(u),'state')+" == 'approved'";
+const pair=member+" && ($from == auth.uid || $to == auth.uid) && $from != $to && "+eligible('$from')+" && "+eligible('$to');
+const activeFree=v(meta,'status')+" == 'active' && "+v(meta,'mode')+" == 'free'";
+const stable=['createdAt','scheduledAt','hostRevision','guestRevision'].map(p=>v('data',p)+' == '+v('newData',p)).join(' && ');
+const revisions=v('newData','hostRevision')+' == '+v(oldCompany('$from'),'revision')+' && '+v('newData','guestRevision')+' == '+v(oldCompany('$to'),'revision');
+const request="!data.exists() && auth.uid == $from && "+v('newData','state')+" == 'requested' && "+v('newData','createdAt')+" == now && ("+v('newData','scheduledAt')+" == 0 || ("+v('newData','scheduledAt')+" > now && "+v('newData','scheduledAt')+" <= now + 31536000000)) && "+revisions;
+const response="data.exists() && "+v('data','state')+" == 'requested' && "+stable+" && ((auth.uid == $from && "+v('newData','state')+" == 'cancelled') || (auth.uid == $to && ("+v('newData','state')+" == 'declined' || ("+v('newData','state')+" == 'accepted' && "+revisions+"))))";
+rules.campaignOfficialInvitesV1={$cid:{$from:{$to:{
+ '.read':pair,
+ $id:{
+  '.write':pair+" && "+activeFree+" && $id.matches(/^[a-f0-9]{32}$/) && newData.exists() && (("+request+") || ("+response+"))",
+  '.validate':fields('state','createdAt','scheduledAt','hostRevision','guestRevision'),
+  state:val(enumOf('requested','accepted','declined','cancelled')),createdAt:val(int(0,9007199254740991)),scheduledAt:val(int(0,9007199254740991)),hostRevision:val(int(1,2147483647)),guestRevision:val(int(1,2147483647)),...noOther
+ }
+}}}};
 fs.writeFileSync('tests/campaign/cloud.rules.json',JSON.stringify({rules})+'\n');

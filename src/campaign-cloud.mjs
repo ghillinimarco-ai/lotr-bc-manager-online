@@ -121,7 +121,31 @@ export function createCampaignCloud(database,auth,expectedUid){
         if(after?.state!=='approved'||after.revision!==current.revision)throw Error('Compagnia aggiornata durante il recupero.');
         return {temporary:true,sourceRevision:current.revision,roster:{name:roster.name,data:roster.data}};
     }
-    return Object.freeze({create,issueInvite,revokeInvite,join,list,changeStatus,setAdmin,leave,submitCompany,reviewCompany,getCompany,getRoster,friendlyCopy,
+    // An accepted appointment is not a match or a roster lock (24.5B).
+    const officialPair=(cid,from,to)=>{
+        key(cid);key(from,UID);key(to,UID);
+        if(from===to||![from,to].includes(uid))throw Error('Partecipanti non validi.');
+        return ['campaignOfficialInvitesV1',cid,from,to].join('/');
+    };
+    const officialPath=c=>officialPair(c.campaignId,c.from,c.to)+'/'+key(c.id);
+    async function requestOfficial(cid,to,scheduledAt=0){
+        integer(scheduledAt,0,Number.MAX_SAFE_INTEGER);
+        if(scheduledAt&&(scheduledAt<=Date.now()||scheduledAt>Date.now()+31536000000))throw Error('Scegli una data futura entro un anno.');
+        const c={campaignId:cid,from:uid,to,id:uuid()},p=officialPath(c);
+        const [meta,a,b]=await Promise.all([read(campaignPath(cid)+'/meta'),getCompany(cid),getCompany(cid,to)]);
+        if(meta?.status!=='active'||meta?.mode!=='free'||a?.state!=='approved'||b?.state!=='approved')throw Error('Serve una campagna libera attiva e due compagnie approvate.');
+        await write({[p]:{state:'requested',createdAt:serverTimestamp(),scheduledAt,hostRevision:a.revision,guestRevision:b.revision}});
+        return c;
+    }
+    async function respondOfficial(c,state){
+        if(!((c.from===uid&&state==='cancelled')||(c.to===uid&&['accepted','declined'].includes(state))))throw Error('Azione non consentita.');
+        const p=officialPath(c),old=await read(p);
+        if(old?.state!=='requested')throw Error('Invito non più disponibile.');
+        await write({[p]:{...old,state}});
+    }
+    const subscribeOfficial=(cid,from,to,fn,err)=>listen(officialPair(cid,from,to),rows=>fn(rows||{}),err);
+    const getOfficial=c=>read(officialPath(c));
+    return Object.freeze({create,issueInvite,revokeInvite,join,list,changeStatus,setAdmin,leave,submitCompany,reviewCompany,getCompany,getRoster,friendlyCopy,requestOfficial,respondOfficial,subscribeOfficial,getOfficial,
         getMeta:cid=>read(campaignPath(cid)+'/meta'),getMembers:cid=>read(campaignPath(cid)+'/members'),
         getAdmission:cid=>read(campaignPath(cid)+'/admission'),getMiddle:async(cid,u)=>JSON.parse(await read(campaignPath(cid)+'/middle/'+key(u,UID))),
         subscribeMembers:(cid,fn,err)=>listen(campaignPath(cid)+'/members',fn,err),dispose});
