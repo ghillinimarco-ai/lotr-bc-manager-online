@@ -74,6 +74,13 @@ jobs:
           python -m pip install playwright==1.62.0
           npx --yes firebase-tools@14.19.1 emulators:exec --config tests/campaign/firebase-combined.json --only auth,database --project demo-bc-campaign "python scripts/test-campaign-browser.py"
 
+      - name: Test autorizzazioni progetto remoto (isolato)
+        if: github.ref == 'refs/heads/feature/campaign-step24'
+        run: |
+          node tests/campaign/generate-remote-rules.mjs
+          git diff --exit-code -- tests/campaign/remote.rules.json
+          npx --yes firebase-tools@14.19.1 emulators:exec --config tests/campaign/firebase-remote-emulator.json --only auth,database --project demo-bc-campaign "node scripts/test-campaign-remote-access.mjs"
+
       - name: Audit dipendenze
         run: |
           npm audit --audit-level=info
@@ -115,7 +122,9 @@ jobs:
         uses: actions/upload-artifact@v6
         with:
           name: Campaign-Test-Rules
-          path: tests/campaign/combined.rules.json
+          path: |
+            tests/campaign/combined.rules.json
+            tests/campaign/remote.rules.json
           if-no-files-found: error
 
       - name: Verifica risorse PWA
