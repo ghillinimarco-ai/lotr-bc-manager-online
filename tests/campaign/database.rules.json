@@ -1,0 +1,85 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "campaignPrototype": {
+      "$cid": {
+        "metadata": {
+          ".read": "auth != null && auth.token.email_verified == true && auth.token.firebase.sign_in_provider != 'anonymous' && root.child('accountBackups').child(auth.uid).child('closed').val() != true && root.child('campaignPrototype').child($cid).child('members').child(auth.uid).val() == true"
+        },
+        "members": {
+          ".read": "auth != null && auth.token.email_verified == true && auth.token.firebase.sign_in_provider != 'anonymous' && root.child('accountBackups').child(auth.uid).child('closed').val() != true && root.child('campaignPrototype').child($cid).child('members').child(auth.uid).val() == true"
+        },
+        "locks": {
+          ".read": "auth != null && auth.token.email_verified == true && auth.token.firebase.sign_in_provider != 'anonymous' && root.child('accountBackups').child(auth.uid).child('closed').val() != true && root.child('campaignPrototype').child($cid).child('members').child(auth.uid).val() == true",
+          "$uid": {
+            ".write": "auth != null && auth.token.email_verified == true && auth.token.firebase.sign_in_provider != 'anonymous' && root.child('accountBackups').child(auth.uid).child('closed').val() != true && root.child('campaignPrototype').child($cid).child('members').child(auth.uid).val() == true && ((data.val() == 'none' && newData.isString() && root.child('campaignPrototype').child($cid).child('matches').child(newData.val()).child('state').val() == 'accepted' && (root.child('campaignPrototype').child($cid).child('matches').child(newData.val()).child('a').val() == auth.uid || root.child('campaignPrototype').child($cid).child('matches').child(newData.val()).child('b').val() == auth.uid) && (root.child('campaignPrototype').child($cid).child('matches').child(newData.val()).child('a').val() == $uid || root.child('campaignPrototype').child($cid).child('matches').child(newData.val()).child('b').val() == $uid) && newData.parent().parent().child('matches').child(newData.val()).child('state').val() == 'reserved' && newData.parent().parent().child('locks').child(root.child('campaignPrototype').child($cid).child('matches').child(newData.val()).child('a').val()).val() == newData.val() && newData.parent().parent().child('locks').child(root.child('campaignPrototype').child($cid).child('matches').child(newData.val()).child('b').val()).val() == newData.val()) || (auth.uid == $uid && data.val() != 'none' && newData.val() == 'none' && root.child('campaignPrototype').child($cid).child('matches').child(root.child('campaignPrototype').child($cid).child('locks').child($uid).val()).child('result/ackA').val() == true && root.child('campaignPrototype').child($cid).child('matches').child(root.child('campaignPrototype').child($cid).child('locks').child($uid).val()).child('result/ackB').val() == true && newData.parent().parent().child('applied').child($uid).child(data.val()).val() == true && root.child('campaignPrototype').child($cid).child('applied').child($uid).child(data.val()).val() != true && newData.parent().parent().child('revisions').child($uid).val() == root.child('campaignPrototype').child($cid).child('revisions').child($uid).val() + 1))"
+          }
+        },
+        "matches": {
+          ".read": "auth != null && auth.token.email_verified == true && auth.token.firebase.sign_in_provider != 'anonymous' && root.child('accountBackups').child(auth.uid).child('closed').val() != true && root.child('campaignPrototype').child($cid).child('members').child(auth.uid).val() == true",
+          "$mid": {
+            "state": {
+              ".write": "auth != null && auth.token.email_verified == true && auth.token.firebase.sign_in_provider != 'anonymous' && root.child('accountBackups').child(auth.uid).child('closed').val() != true && root.child('campaignPrototype').child($cid).child('members').child(auth.uid).val() == true && (root.child('campaignPrototype').child($cid).child('matches').child($mid).child('a').val() == auth.uid || root.child('campaignPrototype').child($cid).child('matches').child($mid).child('b').val() == auth.uid) && data.val() == 'accepted' && newData.val() == 'reserved' && newData.parent().parent().parent().child('locks').child(root.child('campaignPrototype').child($cid).child('matches').child($mid).child('a').val()).val() == $mid && newData.parent().parent().parent().child('locks').child(root.child('campaignPrototype').child($cid).child('matches').child($mid).child('b').val()).val() == $mid"
+            },
+            "result": {
+              ".write": "auth != null && auth.token.email_verified == true && auth.token.firebase.sign_in_provider != 'anonymous' && root.child('accountBackups').child(auth.uid).child('closed').val() != true && root.child('campaignPrototype').child($cid).child('members').child(auth.uid).val() == true && (root.child('campaignPrototype').child($cid).child('matches').child($mid).child('a').val() == auth.uid || root.child('campaignPrototype').child($cid).child('matches').child($mid).child('b').val() == auth.uid) && root.child('campaignPrototype').child($cid).child('matches').child($mid).child('state').val() == 'reserved' && !(data.child('ackA').val() == true && data.child('ackB').val() == true) && newData.hasChildren(['revision','scoreA','scoreB','ackA','ackB']) && ((newData.child('revision').val() == data.child('revision').val() + 1 && newData.child('ackA').val() == false && newData.child('ackB').val() == false) || (data.child('revision').val() == newData.child('revision').val() && data.child('scoreA').val() == newData.child('scoreA').val() && data.child('scoreB').val() == newData.child('scoreB').val() && auth.uid == root.child('campaignPrototype').child($cid).child('matches').child($mid).child('a').val() && data.child('ackA').val() == false && newData.child('ackA').val() == true && newData.child('ackB').val() == data.child('ackB').val() && data.child('revision').val() > 0) || (data.child('revision').val() == newData.child('revision').val() && data.child('scoreA').val() == newData.child('scoreA').val() && data.child('scoreB').val() == newData.child('scoreB').val() && auth.uid == root.child('campaignPrototype').child($cid).child('matches').child($mid).child('b').val() && data.child('ackB').val() == false && newData.child('ackB').val() == true && newData.child('ackA').val() == data.child('ackA').val() && data.child('revision').val() > 0))",
+              "revision": {
+                ".validate": "newData.isNumber() && newData.val() % 1 == 0 && newData.val() >= 1 && newData.val() <= 2147483647"
+              },
+              "scoreA": {
+                ".validate": "newData.isNumber() && newData.val() % 1 == 0 && newData.val() >= 0 && newData.val() <= 999"
+              },
+              "scoreB": {
+                ".validate": "newData.isNumber() && newData.val() % 1 == 0 && newData.val() >= 0 && newData.val() <= 999"
+              },
+              "ackA": {
+                ".validate": "newData.isBoolean()"
+              },
+              "ackB": {
+                ".validate": "newData.isBoolean()"
+              },
+              "$other": {
+                ".validate": false
+              }
+            }
+          }
+        },
+        "revisions": {
+          ".read": "auth != null && auth.token.email_verified == true && auth.token.firebase.sign_in_provider != 'anonymous' && root.child('accountBackups').child(auth.uid).child('closed').val() != true && root.child('campaignPrototype').child($cid).child('members').child(auth.uid).val() == true",
+          "$uid": {
+            ".write": "auth != null && auth.token.email_verified == true && auth.token.firebase.sign_in_provider != 'anonymous' && root.child('accountBackups').child(auth.uid).child('closed').val() != true && root.child('campaignPrototype').child($cid).child('members').child(auth.uid).val() == true && auth.uid == $uid && root.child('campaignPrototype').child($cid).child('locks').child($uid).val() != 'none' && root.child('campaignPrototype').child($cid).child('matches').child(root.child('campaignPrototype').child($cid).child('locks').child($uid).val()).child('result/ackA').val() == true && root.child('campaignPrototype').child($cid).child('matches').child(root.child('campaignPrototype').child($cid).child('locks').child($uid).val()).child('result/ackB').val() == true && newData.isNumber() && newData.val() == data.val() + 1 && newData.parent().parent().child('locks').child($uid).val() == 'none' && newData.parent().parent().child('applied').child($uid).child(root.child('campaignPrototype').child($cid).child('locks').child($uid).val()).val() == true && root.child('campaignPrototype').child($cid).child('applied').child($uid).child(root.child('campaignPrototype').child($cid).child('locks').child($uid).val()).val() != true"
+          }
+        },
+        "applied": {
+          "$uid": {
+            ".read": "auth != null && auth.token.email_verified == true && auth.token.firebase.sign_in_provider != 'anonymous' && root.child('accountBackups').child(auth.uid).child('closed').val() != true && root.child('campaignPrototype').child($cid).child('members').child(auth.uid).val() == true && auth.uid == $uid",
+            "$mid": {
+              ".write": "auth != null && auth.token.email_verified == true && auth.token.firebase.sign_in_provider != 'anonymous' && root.child('accountBackups').child(auth.uid).child('closed').val() != true && root.child('campaignPrototype').child($cid).child('members').child(auth.uid).val() == true && auth.uid == $uid && !data.exists() && newData.val() == true && root.child('campaignPrototype').child($cid).child('locks').child($uid).val() == $mid && root.child('campaignPrototype').child($cid).child('matches').child($mid).child('result/ackA').val() == true && root.child('campaignPrototype').child($cid).child('matches').child($mid).child('result/ackB').val() == true && newData.parent().parent().parent().child('locks').child($uid).val() == 'none' && newData.parent().parent().parent().child('revisions').child($uid).val() == root.child('campaignPrototype').child($cid).child('revisions').child($uid).val() + 1"
+            }
+          }
+        },
+        "summaries": {
+          ".read": "auth != null && auth.token.email_verified == true && auth.token.firebase.sign_in_provider != 'anonymous' && root.child('accountBackups').child(auth.uid).child('closed').val() != true && root.child('campaignPrototype').child($cid).child('members').child(auth.uid).val() == true"
+        },
+        "full": {
+          "$uid": {
+            ".read": "auth != null && auth.token.email_verified == true && auth.token.firebase.sign_in_provider != 'anonymous' && root.child('accountBackups').child(auth.uid).child('closed').val() != true && root.child('campaignPrototype').child($cid).child('members').child(auth.uid).val() == true && (auth.uid == $uid || root.child('campaignPrototype').child($cid).child('metadata/visibility').val() == 'full')"
+          }
+        }
+      }
+    },
+    "admissionPrototype": {
+      "$cid": {
+        "count": {
+          ".write": "auth != null && auth.token.email_verified == true && auth.token.firebase.sign_in_provider != 'anonymous' && root.child('admissionPrototype').child($cid).child('eligible').child(auth.uid).val() == true && root.child('admissionPrototype').child($cid).child('members').child(auth.uid).val() != true && root.child('accountBackups').child(auth.uid).child('closed').val() != true && newData.val() == data.val() + 1 && newData.val() <= root.child('admissionPrototype').child($cid).child('limit').val() && newData.parent().child('members').child(auth.uid).val() == true"
+        },
+        "members": {
+          "$uid": {
+            ".write": "auth != null && auth.token.email_verified == true && auth.token.firebase.sign_in_provider != 'anonymous' && root.child('admissionPrototype').child($cid).child('eligible').child(auth.uid).val() == true && root.child('admissionPrototype').child($cid).child('members').child(auth.uid).val() != true && root.child('accountBackups').child(auth.uid).child('closed').val() != true && auth.uid == $uid && newData.val() == true && newData.parent().parent().child('count').val() == root.child('admissionPrototype').child($cid).child('count').val() + 1"
+          }
+        }
+      }
+    }
+  }
+}

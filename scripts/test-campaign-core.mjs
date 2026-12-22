@@ -1,0 +1,38 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as C from '../src/campaign-core.mjs';
+const cases=[
+ ['compatible versions',()=>assert.equal(C.isVersionCompatible(1,1),true)],
+ ['future schema rejected',()=>assert.equal(C.isVersionCompatible(2,1),false)],
+ ['future protocol rejected',()=>assert.equal(C.isVersionCompatible(1,2),false)],
+ ['prepare to active',()=>assert.equal(C.canTransition('preparation','active'),true)],
+ ['suspend active',()=>assert.equal(C.canTransition('active','suspended'),true)],
+ ['resume',()=>assert.equal(C.canTransition('suspended','active'),true)],
+ ['archive concluded',()=>assert.equal(C.canTransition('concluded','archived'),true)],
+ ['no reopen archived',()=>assert.equal(C.canTransition('archived','active'),false)],
+ ['invalid state',()=>assert.equal(C.canTransition('constructor','active'),false)],
+ ['verified admission',()=>assert.equal(C.canAdmit({count:19,limit:20,verified:true,anonymous:false}),true)],
+ ['capacity full',()=>assert.equal(C.canAdmit({count:20,limit:20,verified:true,anonymous:false}),false)],
+ ['over cap',()=>assert.equal(C.canAdmit({count:0,limit:21,verified:true,anonymous:false}),false)],
+ ['anonymous',()=>assert.equal(C.canAdmit({count:0,limit:20,verified:true,anonymous:true}),false)],
+ ['unverified',()=>assert.equal(C.canAdmit({count:0,limit:20,verified:false,anonymous:false}),false)],
+ ['empty result not final',()=>assert.equal(C.isFinal(C.createResult()),false)],
+ ['no confirmation without proposal',()=>assert.throws(()=>C.confirm(C.createResult(),'A',0))],
+ ['negative score rejected',()=>assert.throws(()=>C.propose(C.createResult(),0,-1,0))],
+ ['invalid numeric score',()=>assert.throws(()=>C.propose(C.createResult(),0,1.2,0))],
+ ['proposal revision',()=>assert.equal(C.propose(C.createResult(),0,8,5).revision,1)],
+ ['stale proposal rejected',()=>assert.throws(()=>C.propose(C.createResult(),1,8,5))],
+ ['one confirmation not final',()=>assert.equal(C.isFinal(C.confirm(C.propose(C.createResult(),0,8,5),'A',1)),false)],
+ ['both confirmations final',()=>assert.equal(C.isFinal(C.confirm(C.confirm(C.propose(C.createResult(),0,8,5),'A',1),'B',1)),true)],
+ ['correction resets confirmations',()=>assert.deepEqual(C.propose(C.confirm(C.propose(C.createResult(),0,8,5),'A',1),1,7,5),{revision:2,scoreA:7,scoreB:5,ackA:false,ackB:false})],
+ ['stale confirmation rejected',()=>assert.throws(()=>C.confirm(C.propose(C.createResult(),0,8,5),'A',0))],
+ ['invalid role rejected',()=>assert.throws(()=>C.confirm(C.propose(C.createResult(),0,8,5),'admin',1))],
+ ['confirmed result immutable',()=>assert.throws(()=>C.propose(C.confirm(C.confirm(C.propose(C.createResult(),0,8,5),'A',1),'B',1),1,7,5))],
+ ['repeat confirmation idempotent',()=>{let r=C.confirm(C.propose(C.createResult(),0,8,5),'A',1);assert.deepEqual(C.confirm(r,'A',1),r)}],
+ ['revision ready',()=>assert.equal(C.revisionDecision({base:2,current:2,operationId:'op',appliedIds:[]}),'ready')],
+ ['revision conflict',()=>assert.equal(C.revisionDecision({base:2,current:3,operationId:'op',appliedIds:[]}),'conflict')],
+ ['replay acknowledged',()=>assert.equal(C.revisionDecision({base:2,current:3,operationId:'op',appliedIds:['op']}),'already-applied')],
+ ['UID isolation',()=>assert.notEqual(C.cacheKey('alice','c','a'),C.cacheKey('bob','c','a'))],
+ ['campaign isolation',()=>assert.notEqual(C.cacheKey('alice','c','a'),C.cacheKey('alice','d','a'))],
+ ['invalid cache path',()=>assert.throws(()=>C.cacheKey('a/b','c','a'))]
+];for(const [name,fn] of cases)test(name,fn);

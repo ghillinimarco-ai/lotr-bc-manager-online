@@ -1,0 +1,46 @@
+// Isolated feasibility rules generator. NOT a deployable production ruleset.
+import fs from 'node:fs';
+const path='tests/campaign/database.rules.json';
+const base="root.child('campaignPrototype').child($cid)";
+const member="auth != null && auth.token.email_verified == true && auth.token.firebase.sign_in_provider != 'anonymous' && root.child('accountBackups').child(auth.uid).child('closed').val() != true && "+base+".child('members').child(auth.uid).val() == true";
+const user=(m,u)=>`(${m}.child('a').val() == ${u} || ${m}.child('b').val() == ${u})`;
+const mOld=base+".child('matches').child(newData.val())";
+const mNext="newData.parent().parent().child('matches').child(newData.val())";
+const oldLock=base+".child('locks').child($uid).val()";
+const oldM=base+".child('matches').child("+oldLock+")";
+const newParent="newData.parent().parent()";
+const final=m=>`${m}.child('result/ackA').val() == true && ${m}.child('result/ackB').val() == true`;
+const own='auth.uid == $uid';
+const reserve=`data.val() == 'none' && newData.isString() && ${mOld}.child('state').val() == 'accepted' && ${user(mOld,'auth.uid')} && ${user(mOld,'$uid')} && ${mNext}.child('state').val() == 'reserved' && ${newParent}.child('locks').child(${mOld}.child('a').val()).val() == newData.val() && ${newParent}.child('locks').child(${mOld}.child('b').val()).val() == newData.val()`;
+const release=`${own} && data.val() != 'none' && newData.val() == 'none' && ${final(oldM)} && ${newParent}.child('applied').child($uid).child(data.val()).val() == true && ${base}.child('applied').child($uid).child(data.val()).val() != true && ${newParent}.child('revisions').child($uid).val() == ${base}.child('revisions').child($uid).val() + 1`;
+const m=base+".child('matches').child($mid)";
+const stateParent="newData.parent().parent().parent()";
+const stateRule=`${member} && ${user(m,'auth.uid')} && data.val() == 'accepted' && newData.val() == 'reserved' && ${stateParent}.child('locks').child(${m}.child('a').val()).val() == $mid && ${stateParent}.child('locks').child(${m}.child('b').val()).val() == $mid`;
+const val=(node,k)=>node+".child('"+k+"').val()";
+const same=['revision','scoreA','scoreB'].map(k=>val('data',k)+' == '+val('newData',k)).join(' && ');
+const proposal=`${val('newData','revision')} == ${val('data','revision')} + 1 && ${val('newData','ackA')} == false && ${val('newData','ackB')} == false`;
+const ack=(a,b,party)=>`(${same} && auth.uid == ${m}.child('${party}').val() && ${val('data',a)} == false && ${val('newData',a)} == true && ${val('newData',b)} == ${val('data',b)} && ${val('data','revision')} > 0)`;
+const integer=(min,max)=>`newData.isNumber() && newData.val() % 1 == 0 && newData.val() >= ${min} && newData.val() <= ${max}`;
+const result={
+ '.write':`${member} && ${user(m,'auth.uid')} && ${m}.child('state').val() == 'reserved' && !(${val('data','ackA')} == true && ${val('data','ackB')} == true) && newData.hasChildren(['revision','scoreA','scoreB','ackA','ackB']) && ((${proposal}) || ${ack('ackA','ackB','a')} || ${ack('ackB','ackA','b')})`,
+ revision:{'.validate':integer(1,2147483647)},scoreA:{'.validate':integer(0,999)},scoreB:{'.validate':integer(0,999)},ackA:{'.validate':'newData.isBoolean()'},ackB:{'.validate':'newData.isBoolean()'},'$other':{'.validate':false}
+};
+const revisionRule=`${member} && ${own} && ${oldLock} != 'none' && ${final(oldM)} && newData.isNumber() && newData.val() == data.val() + 1 && ${newParent}.child('locks').child($uid).val() == 'none' && ${newParent}.child('applied').child($uid).child(${oldLock}).val() == true && ${base}.child('applied').child($uid).child(${oldLock}).val() != true`;
+const markerParent="newData.parent().parent().parent()";
+const markerRule=`${member} && ${own} && !data.exists() && newData.val() == true && ${oldLock} == $mid && ${final(m)} && ${markerParent}.child('locks').child($uid).val() == 'none' && ${markerParent}.child('revisions').child($uid).val() == ${base}.child('revisions').child($uid).val() + 1`;
+const read={'.read':member};
+const rules={rules:{'.read':false,'.write':false,campaignPrototype:{$cid:{
+ metadata:read, members:read, locks:{...read,$uid:{'.write':`${member} && ((${reserve}) || (${release}))`}},
+ matches:{...read,$mid:{state:{'.write':stateRule},result}},
+ revisions:{...read,$uid:{'.write':revisionRule}},
+ applied:{$uid:{'.read':`${member} && ${own}`,$mid:{'.write':markerRule}}},
+ summaries:read,full:{$uid:{'.read':`${member} && (${own} || ${base}.child('metadata/visibility').val() == 'full')`}}
+}}}};
+// Admission proof: pre-authorised synthetic invitations and a single atomic capacity counter.
+const apath="root.child('admissionPrototype').child($cid)";
+const eligible="auth != null && auth.token.email_verified == true && auth.token.firebase.sign_in_provider != 'anonymous' && "+apath+".child('eligible').child(auth.uid).val() == true && "+apath+".child('members').child(auth.uid).val() != true && root.child('accountBackups').child(auth.uid).child('closed').val() != true";
+rules.rules.admissionPrototype={$cid:{
+ count:{'.write':eligible+" && newData.val() == data.val() + 1 && newData.val() <= "+apath+".child('limit').val() && newData.parent().child('members').child(auth.uid).val() == true"},
+ members:{$uid:{'.write':eligible+" && auth.uid == $uid && newData.val() == true && newData.parent().parent().child('count').val() == "+apath+".child('count').val() + 1"}}
+}};
+fs.writeFileSync(path,JSON.stringify(rules,null,2)+'\n');

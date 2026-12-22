@@ -3,6 +3,10 @@ name: Build APK
 
 on:
   workflow_dispatch:
+  # Temporary candidate trigger; only the campaign integration branch.
+  push:
+    branches: [feature/campaign-step24]
+    paths: ['.github/workflows/build-apk.yml']
 
 permissions:
   contents: read
@@ -51,6 +55,16 @@ jobs:
 
       - name: Test connessione online
         run: npm run test:online
+
+      - name: Test fondamenta campagna (isolato)
+        run: |
+          node --test scripts/test-campaign-core.mjs
+          node tests/campaign/generate-rules.mjs
+          git diff --exit-code -- tests/campaign/database.rules.json
+          npx --yes firebase-tools@14.19.1 emulators:exec --config tests/campaign/firebase.json --only database --project demo-bc-campaign "node scripts/test-campaign-rules.mjs"
+
+      - name: Test sicurezza backup su emulatore Firebase
+        run: npx --yes firebase-tools@14.19.1 emulators:exec --only database --project demo-bc-backup "node scripts/test-backup-rules.mjs"
 
       - name: Genera modulo Firebase
         run: npm run build:online
