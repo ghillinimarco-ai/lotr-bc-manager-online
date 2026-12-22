@@ -16,7 +16,7 @@ window.test={
  create:()=>cloud.create({name:'Browser battle',founderPlayer:true,companyApproval:false},'Founder'),
  invite:cid=>cloud.issueInvite(cid),
  join:(cid)=>cloud.join(cid,'Guest'),
- submit:(cid,name)=>cloud.submitCompany(cid,company.starter(name,'Minas_Tirith',false),{name,faction:'Minas Tirith',rating:71,hasWanderer:false},'new'),
+ submit:(cid,name)=>cloud.submitCompany(cid,company.starter(name,'Minas_Tirith',false),{name,faction:'Minas Tirith',rating:101,hasWanderer:false},'new'),
  request:(cid,uid)=>transport.request(cid,uid),
  accept:c=>transport.respond(c,'accepted'),
  async mount(c,action){const copy=await cloud.friendlyCopy(c.campaignId);active=await transport.open(c,action);return !!await window.BCCampaignFriendlyMount.mount(document.getElementById('game'),copy,active);},
