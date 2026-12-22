@@ -17,7 +17,7 @@ try:
     browser=pw.chromium.launch(executable_path=chrome,headless=True,args=['--no-sandbox','--no-proxy-server'])
     pages=[]
     for who in ('alice','bob'):
-      context=browser.new_context(viewport={'width':1000,'height':900})
+      context=browser.new_context(viewport={'width':390,'height':844} if who=='alice' else {'width':1000,'height':900},has_touch=who=='alice')
       page=context.new_page()
       page.on('pageerror',lambda e: print('PAGE ERROR',e,flush=True))
       page.goto('http://127.0.0.1:8076/cloud-test.html')
@@ -30,12 +30,22 @@ try:
     (a,au),(b,bu)=pages
     # Use the same campaign menu entrypoint as the app, not SDK writes from the test.
     a.locator('#campaign-menu').click()
+    a.get_by_role('heading',name='Le mie campagne').wait_for()
+    workspace=a.locator('#bcCampaignPreview')
+    assert workspace.evaluate("(e)=>e.tagName==='SECTION' && !e.closest('dialog')")
+    assert not a.locator('#bcAppHeader').is_visible() and not a.locator('#app').is_visible()
+    a.get_by_role('button',name='Torna alle armate').click()
+    assert a.locator('#bcAppHeader').is_visible() and a.locator('#app').is_visible()
+    a.locator('#campaign-menu').click()
     a.get_by_role('button',name='Crea campagna',exact=True).click()
     a.locator('input[name=name]').fill('Browser battle')
     a.locator('input[name=companyApproval]').uncheck()
     a.locator('form[data-cloud-form=new] button').click()
-    a.get_by_role('heading',name='Browser battle').wait_for()
+    a.wait_for_function("document.querySelector('[data-campaign-name]')?.textContent==='Browser battle'")
     cid=a.evaluate('test.campaigns().then(a=>a[0].id)')
+    a.get_by_role('button',name='Gestisci campagna',exact=True).click()
+    a.get_by_role('button',name='Genera invito condivisibile').wait_for()
+    assert a.locator('[data-cloud=section][data-id=manage]').get_attribute('aria-current')=='page'
     a.get_by_role('button',name='Genera invito condivisibile').click()
     a.locator('form[data-cloud-form=invite] button').click()
     a.get_by_role('heading',name='Condividi invito').wait_for()
@@ -48,11 +58,27 @@ try:
     for pg in (a,b):
       pg.get_by_role('button',name='Iscrivi armata personale selezionata').click()
       pg.locator('form[data-cloud-form=enroll] button').click()
+      pg.get_by_role('heading',name='Gestione campagna').wait_for()
+      pg.get_by_role('button',name='Battaglie',exact=True).click()
       pg.get_by_role('button',name='Amichevole offline').wait_for()
+      assert pg.locator('[data-cloud=section][data-id=battles]').get_attribute('aria-current')=='page'
     originalA=a.evaluate('cid=>test.roster(cid)',cid);originalB=b.evaluate('cid=>test.roster(cid)',cid)
     # First verify actual offline entry and disposal from a cloud roster.
     a.get_by_role('button',name='Amichevole offline').click()
-    a.frame_locator('dialog iframe').get_by_text('Copia TEMPORANEA',exact=False).wait_for()
+    a.frame_locator('#bcCampaignPreview iframe').get_by_text('Copia TEMPORANEA',exact=False).wait_for()
+    def assert_full_game(pg):
+      frame=pg.locator('#bcCampaignPreview iframe')
+      assert frame.get_attribute('sandbox')=='allow-scripts'
+      bounds=frame.bounding_box()
+      vp=pg.viewport_size
+      assert bounds['x']<=2 and bounds['width']>=vp['width']-3
+      assert bounds['height']>=vp['height']-90, (bounds,vp)
+      assert pg.evaluate("document.querySelector('#bcCampaignPreview > main').scrollHeight <= document.querySelector('#bcCampaignPreview > main').clientHeight + 2")
+      assert not pg.locator('#bcCampaignPreview > nav').is_visible()
+      child=frame.element_handle().content_frame()
+      assert child.evaluate("origin==='null'")
+      assert child.evaluate("Array.from(document.querySelectorAll('#nav > button')).filter(b=>b.offsetWidth>0).every(b=>{const span=b.querySelector('span');return span&&span.getBoundingClientRect().width>10&&span.textContent.trim().length>0})")
+    assert_full_game(a)
     a.get_by_role('button',name='Termina e scarta copia').click()
     a.get_by_role('button',name='Aggiorna').click()
     a.get_by_role('button',name='Invita a un’amichevole').click()
@@ -60,7 +86,10 @@ try:
     b.get_by_role('button',name='Accetta',exact=True).click()
     a.get_by_role('button',name='Apri stanza').click()
     b.get_by_role('button',name='Entra nella stanza').click()
-    fa=a.frame_locator('dialog iframe');fb=b.frame_locator('dialog iframe')
+    fa=a.frame_locator('#bcCampaignPreview iframe');fb=b.frame_locator('#bcCampaignPreview iframe')
+    for pg in (a,b):
+      pg.frame_locator('#bcCampaignPreview iframe').get_by_text('Copia TEMPORANEA',exact=False).wait_for()
+      assert_full_game(pg)
     for f in (fa,fb):
       f.locator('#friendly-status').wait_for()
       print('status:',f.locator('#friendly-status').inner_text(),flush=True)
@@ -69,7 +98,7 @@ try:
     a.wait_for_function('test.state()?.connected && test.state()?.hostOnline && test.state()?.guestOnline')
     b.wait_for_function('test.state()?.connected && test.state()?.hostOnline && test.state()?.guestOnline')
     for pg in (a,b):
-      frame=pg.locator('dialog iframe').element_handle().content_frame()
+      frame=pg.locator('#bcCampaignPreview iframe').element_handle().content_frame()
       print('state',pg.evaluate('test.state()'),flush=True)
       print('engine',frame.evaluate('({name:army().name, faction:bc().name,rating:rH()+rT()+rW(),wanderer:!!S.wand,lobby:BCLobby.isActive(),scenarios:!!window.BCScenarios,ratingApi:!!window.BCBattleRating})'),flush=True)
       print('frame text',frame.locator('body').inner_text()[:1800],flush=True)
@@ -104,12 +133,12 @@ try:
     except Exception:
       for pg in (a,b):
         print('FINAL STATE',pg.evaluate('test.state()'),flush=True)
-        frame=pg.locator('dialog iframe').element_handle().content_frame()
+        frame=pg.locator('#bcCampaignPreview iframe').element_handle().content_frame()
         print('FINAL TEXT',frame.locator('body').inner_text()[-5000:],flush=True)
         print('FINAL HISTORY',frame.evaluate('S.campaignHistory'),flush=True)
       raise
     for page in (a,b):
-      frame=page.locator('dialog iframe').element_handle().content_frame()
+      frame=page.locator('#bcCampaignPreview iframe').element_handle().content_frame()
       print('temporary history:',frame.evaluate('S.campaignHistory'),flush=True)
       assert len(frame.evaluate('S.campaignHistory'))==1
     assert a.evaluate('cid=>test.roster(cid)',cid)==originalA
@@ -117,6 +146,9 @@ try:
     for pg in (a,b):
       pg.get_by_role('button',name='Termina e scarta copia').click()
       pg.get_by_role('button',name='Invita a un’amichevole').wait_for()
+      assert pg.get_by_role('button',name='Battaglie',exact=True).is_visible()
+      pg.get_by_role('button',name='Torna alle armate').click()
+      assert pg.locator('#bcAppHeader').is_visible() and not pg.locator('#bcCampaignPreview').is_visible()
     print('BROWSER INTEGRATION PASSED: real two clients, graphical engine MVP, result, temporary history, cloud roster unchanged',flush=True)
     browser.close()
 finally:

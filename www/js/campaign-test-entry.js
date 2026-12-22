@@ -14,6 +14,7 @@ function source(){
 async function open(){
  if(!enabled()||root.__tutOpen||pending)return;
  if(root.BCLobby?.isActive()){root.infoBox?.(['Esci dalla battaglia online personale prima di accedere alla campagna.']);return;}
+ if(root.BCBattleTransactionActive?.deferSave||S.adv||S.tm?.run||S.tm?.acc){root.infoBox?.(['Concludi la battaglia o il dopobattaglia personale prima di entrare nella campagna.']);return;}
  pending=true;
  try{
   const identity=await root.BCAccountMultiplayer.identity();

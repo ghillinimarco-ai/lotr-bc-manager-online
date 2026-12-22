@@ -53,3 +53,30 @@
 #bcCampaignPreview .cp-decision::backdrop{background:#0009}
 #bcCampaignPreview .cp-decision h3{margin-top:0}
 #bcCampaignPreview .cp-friendly-frame{display:block;width:100%;height:78dvh;min-height:440px;margin-top:12px;border:1px solid #a68b56;border-radius:8px;background:#1a1e1b}
+
+/* Step 24.4B3: real campaign mode. The old demo dialog keeps its own layout. */
+html.bc-campaign-mode,html.bc-campaign-mode body{overflow:hidden;overscroll-behavior:none}
+html.bc-campaign-mode body > #bcAppHeader,html.bc-campaign-mode body > #app,html.bc-campaign-mode #bcCampaignTestBanner{display:none!important}
+#bcCampaignPreview.cp-workspace{position:relative;inset:auto;margin:0;width:100%;max-width:none;height:calc(100dvh - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));max-height:none;display:flex;flex-direction:column;border:0;border-radius:0;box-shadow:none;background:radial-gradient(ellipse at top,#2b352d,#171e1c 72%);overflow:hidden}
+#bcCampaignPreview.cp-workspace[hidden]{display:none!important}
+#bcCampaignPreview.cp-workspace > header{flex:0 0 auto;gap:12px;padding:10px clamp(12px,3vw,24px);background:linear-gradient(180deg,#353c31,#202820);border-bottom:1px solid #aa9564}
+#bcCampaignPreview.cp-workspace .cp-heading{flex:1;min-width:0}
+#bcCampaignPreview.cp-workspace .cp-heading h1{font:700 clamp(19px,4.5vw,28px)/1.15 Georgia,serif;color:#f3dfae;overflow-wrap:anywhere;margin:0}
+#bcCampaignPreview.cp-workspace .cp-heading small{display:block;color:#cebf9e;font:500 12px/1.4 system-ui;margin-top:3px}
+#bcCampaignPreview.cp-workspace > header button{flex:0 0 auto;max-width:45%;font-size:.84rem;padding:8px 10px}
+#bcCampaignPreview.cp-workspace > nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;flex:0 0 auto;width:100%;max-width:1450px;margin:0 auto;padding:10px clamp(9px,2vw,20px);background:#202820;border-bottom:1px solid #746443}
+#bcCampaignPreview.cp-workspace > nav button{min-width:0;min-height:54px;padding:8px 5px;background:linear-gradient(155deg,#39473b,#232f2a);border:1px solid #786d4d;color:#e9dfc6;font:700 clamp(12px,2.7vw,17px)/1.25 Georgia,serif;border-radius:8px;overflow-wrap:anywhere}
+#bcCampaignPreview.cp-workspace > nav button[aria-current=page]{background:linear-gradient(155deg,#d9bc79,#a4884a);color:#18221c;border-color:#ffe3a3;box-shadow:0 0 0 2px #c5a66955}
+#bcCampaignPreview.cp-workspace > nav button:focus-visible{outline:2px solid #fff4d8;outline-offset:2px}
+#bcCampaignPreview.cp-workspace > main{flex:1 1 0;min-width:0;min-height:0;width:100%;max-width:1450px;margin:0 auto;padding:clamp(12px,2vw,24px);overflow:auto;overscroll-behavior:contain}
+#bcCampaignPreview.cp-workspace .cp-overview-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:12px}
+#bcCampaignPreview.cp-workspace[data-view=game] > header,#bcCampaignPreview.cp-workspace[data-view=game] > nav{display:none!important}
+#bcCampaignPreview.cp-workspace[data-view=game] > main{display:flex;flex-direction:column;max-width:none;padding:0;overflow:hidden}
+#bcCampaignPreview.cp-workspace .cp-game-toolbar{flex:0 0 auto;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:5px 10px;background:#282c23;border-bottom:1px solid #a68b56}
+#bcCampaignPreview.cp-workspace .cp-game-toolbar div{min-width:0;line-height:1.2}
+#bcCampaignPreview.cp-workspace .cp-game-toolbar strong{display:block;font:700 clamp(14px,4vw,20px)/1.2 Georgia,serif;color:#f3dfae}
+#bcCampaignPreview.cp-workspace .cp-game-toolbar small{display:block;font-size:11px;color:#cebf9e}
+#bcCampaignPreview.cp-workspace .cp-game-toolbar button{flex:0 0 auto;max-width:48%;min-height:38px;padding:5px 10px;font-size:.78rem}
+#bcCampaignPreview.cp-workspace .cp-friendly-frame{flex:1 1 0;min-height:0;height:0;width:100%;margin:0;border:0;border-radius:0}
+@media(min-width:768px){#bcCampaignPreview.cp-workspace > nav button{min-height:62px}#bcCampaignPreview.cp-workspace .cp-overview-grid{grid-template-columns:1fr 1fr}}
+#bcCampaignPreview.cp-workspace button:disabled{opacity:.6;cursor:wait}

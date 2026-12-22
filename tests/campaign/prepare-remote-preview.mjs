@@ -9,7 +9,7 @@ if(!config.includes('lotr-bc-campaign-test-default-rtdb.europe-west1.firebasedat
 fs.writeFileSync(path.join(base,'js/online-config.js'),config);
 const index=path.join(base,'index.html');
 let html=fs.readFileSync(index,'utf8');
-html=html.replace('</body>','<div style="position:fixed;bottom:0;left:0;z-index:1000;background:#342b19;color:#fff4d8;padding:3px 7px;font:12px system-ui;pointer-events:none">COLLAUDO CAMPAGNA · ACCOUNT DI TEST</div></body>');
+html=html.replace('</body>','<div id="bcCampaignTestBanner" style="position:fixed;bottom:0;left:0;z-index:1000;background:#342b19;color:#fff4d8;padding:3px 7px;font:12px system-ui;pointer-events:none">COLLAUDO CAMPAGNA · ACCOUNT DI TEST</div></body>');
 fs.writeFileSync(index,html);
 const manifestFile=path.join(base,'manifest.webmanifest');
 const manifest=JSON.parse(fs.readFileSync(manifestFile,'utf8'));
