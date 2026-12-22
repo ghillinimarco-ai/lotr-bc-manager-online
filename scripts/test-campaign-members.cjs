@@ -41,3 +41,49 @@ test('legacy open code remains single-use but joins directly',()=>{const f=fixtu
 test('new invitation resolves matching legacy pending automatically',()=>{const f=fixture();legacyPending(f,1);const code=f.invite('player',1,4);f.a(P(1)).join(code);assert.equal(f.a(P(1)).myRequests()[0].state,'approved');assert.equal(f.a(P(1)).list().length,1)});
 test('max uses invalid rejected and no new code stored',()=>{const f=fixture();for(const n of [0,21,1.5,NaN])assert.throws(()=>f.invite('player',1,n));assert.equal(f.owner.get(f.c.id).invites.length,0)});
 test('invitation does not bypass company approval',()=>{const f=fixture({companyApproval:true}),code=f.invite('player',1,2);f.a(P(1)).join(code);const x=f.a(P(1)).enrollCompany(f.c.id,{kind:'new',name:'Ronda',faction:'Demo'});assert.equal(x.state,'pending');assert.throws(()=>f.a(P(1)).friendly(f.c.id,x.id));f.owner.decideCompany(f.c.id,x.id,true);assert.ok(f.a(P(1)).friendly(f.c.id,x.id).temporary)});
+
+// Exercise the actual UI event handlers with a minimal DOM harness, without
+// browser-native confirm/prompt (these may be disabled in embedded previews).
+function uiHarness(f){
+  const vm=require('node:vm'),fs=require('node:fs'),path=require('node:path');
+  let root,modal;
+  function element(){
+    const node={listeners:{},children:[],dataset:{},innerHTML:'',value:'',
+      addEventListener(type,fn){this.listeners[type]=fn},setAttribute(){},focus(){},scrollIntoView(){},
+      append(n){this.children.push(n);n.parentNode=this;modal=n},prepend(n){this.append(n)},
+      remove(){if(this.parentNode)this.parentNode.children=this.parentNode.children.filter(n=>n!==this)},
+      showModal(){this.open=true},close(){this.open=false;this.listeners.close?.({stopPropagation(){}})},
+      querySelector(sel){return this[sel]??(this[sel]=element())}
+    };return node;
+  }
+  const doc={createElement:()=>element(),body:{append(n){root=n}}};
+  const context={window:{BCCampaignDemo:{...D,adapter:(_s,o)=>f.a(o.actor)},BCCampaignCompany:require('../www/js/campaign-company.js'),localStorage:f.storage},document:doc,location:{search:'?campaign-preview=1',hash:''},URLSearchParams,URL};
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../www/js/campaign-ui.js'),'utf8'),context);
+  context.window.BCCampaignUI.open();
+  const body=root.querySelector('main');
+  const begin=(cp,extra={})=>root.listeners.click({target:{closest:()=>({dataset:{cp,id:f.c.id,...extra}})}});
+  async function accept(pending,reason){assert.ok(modal.open);modal.listeners.submit({preventDefault(){},stopPropagation(){},target:{elements:{reason:{value:reason??''}}}});await pending;}
+  async function cancel(pending){modal.querySelector('.cp-cancel').listeners.click();await pending;}
+  return {body,begin,accept,cancel};
+}
+test('legacy membership decisions via app dialog, no native browser prompts',async()=>{
+  const f=fixture();legacyPending(f,1);legacyPending(f,2);const u=uiHarness(f);
+  await u.begin('invites');assert.match(u.body.innerHTML,/Richieste precedenti \(2\)/);
+  await u.cancel(u.begin('approve',{uid:P(1)}));assert.equal(f.a(P(1)).myRequests()[0].state,'pending');
+  await u.accept(u.begin('approve',{uid:P(1)}));assert.equal(f.a(P(1)).list().length,1);
+  await u.accept(u.begin('reject',{uid:P(2)}),'Motivazione');assert.equal(f.a(P(2)).myRequests()[0].reason,'Motivazione');
+});
+test('company decisions via visible list actions unlock friendly simulation',async()=>{
+  const f=fixture({companyApproval:true});f.join(1);f.join(2);
+  const x=f.a(P(1)).enrollCompany(f.c.id,{kind:'new',name:'Ronda',faction:'Demo'});
+  const y=f.a(P(2)).enrollCompany(f.c.id,{kind:'new',name:'Seconda',faction:'Demo'});
+  const u=uiHarness(f);await u.begin('companies');assert.match(u.body.innerHTML,/Approva compagnia/);
+  await u.accept(u.begin('approveCompany',{company:x.id}));assert.equal(f.a(P(1)).companyView(f.c.id,x.id).state,'approved');
+  await u.accept(u.begin('rejectCompany',{company:y.id}),'Regolamento');assert.equal(f.a(P(2)).companyView(f.c.id,y.id).state,'rejected');
+  assert.ok(f.a(P(1)).friendly(f.c.id,x.id).temporary);
+});
+test('own pending company explains second admin requirement rather than self approval',async()=>{
+  const f=fixture({companyApproval:true,founderPlayer:true});f.owner.enrollCompany(f.c.id,{kind:'new',name:'Ronda',faction:'Demo'});
+  const u=uiHarness(f);await u.begin('companies');assert.match(u.body.innerHTML,/altro amministratore/);assert.doesNotMatch(u.body.innerHTML,/data-cp="approveCompany"/);
+});
+test('legacy approval explicitly blocked while offline',()=>{const f=fixture();legacyPending(f,1);assert.throws(()=>D.adapter(f.storage,{actor:D.OWNER,online:false}).decide(f.c.id,P(1),true),/online/);assert.equal(f.a(P(1)).myRequests()[0].state,'pending')});

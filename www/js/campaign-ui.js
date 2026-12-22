@@ -13,7 +13,27 @@
   const btn=(act,txt,cls='')=>'<button type="button" class="'+cls+'" data-cp="'+act+'">'+txt+'</button>';
   function show(html){body.innerHTML=html;body.scrollTop=0;body.querySelector('h2')?.focus();}
   function title(s){return '<h2 tabindex="-1">'+s+'</h2>';}
-  function err(e){const p=body.querySelector('[role=alert]')||document.createElement('p');p.setAttribute('role','alert');p.textContent=e.message||String(e);if(!p.parentNode)body.prepend(p);}
+  function err(e){const p=body.querySelector('[role=alert]')||document.createElement('p');p.setAttribute('role','alert');p.textContent=e.message||String(e);if(!p.parentNode)body.prepend(p);p.scrollIntoView({block:'nearest'});}
+  // Native confirm/prompt can be suppressed in embedded PWA previews.
+  // Use an accessible, app-owned dialog with explicit confirmation and cancellation.
+  function ask(message,{reason=false,accept='Conferma'}={}){
+    return new Promise(resolve=>{
+      const dialog=document.createElement('dialog');
+      dialog.className='cp-decision';dialog.setAttribute('aria-label',message);
+      dialog.innerHTML='<form><h3>'+esc(message)+'</h3>'+(reason?'<label>Motivazione<textarea name="reason" maxlength="240" required autofocus></textarea></label><p role="alert"></p>':'')+'<div class="cp-toolbar"><button type="button" class="cp-cancel" '+(!reason?'autofocus':'')+'>Annulla</button><button type="submit" class="cp-primary">'+esc(accept)+'</button></div></form>';
+      let result=null;
+      dialog.querySelector('.cp-cancel').addEventListener('click',()=>dialog.close());
+      dialog.addEventListener('submit',e=>{
+        e.preventDefault();e.stopPropagation();
+        const value=reason?e.target.elements.reason.value.trim():true;
+        if(reason&&!value){dialog.querySelector('[role=alert]').textContent='Inserisci una motivazione.';return;}
+        result=value;dialog.close();
+      });
+      dialog.addEventListener('cancel',e=>e.stopPropagation());
+      dialog.addEventListener('close',e=>{e.stopPropagation();dialog.remove();resolve(result);},{once:true});
+      box.append(dialog);dialog.showModal();
+    });
+  }
   function list(){
     view='list';
     const all=store.list(),items=all.filter(c=>filter==='archive'?c.status==='archived':c.status!=='archived');
@@ -68,7 +88,7 @@
     view='invites';selectedId=id;const c=store.get(id);
     if(!D.admin(c,actor))throw Error('Sezione riservata agli amministratori.');
     const mutable=D.mutable(c),pending=c.requests.filter(r=>r.state==='pending');
-    show(action('detail',id,'Torna alla campagna')+title('Inviti e richieste')+(mutable?'<form id="cp-invite"><label>Ruolo da invitare<select name="kind"><option value="player">Giocatore</option>'+(c.settings.spectators?'<option value="observer">Osservatore</option>':'')+'</select></label><label>Numero massimo di utilizzi<input type="number" name="maxUses" min="1" max="20" required value="20"></label><p>Un solo codice condivisibile con più persone. Imposta 1 per un invito monouso.</p><label>Validità<select name="days"><option value="1">24 ore</option><option value="7">7 giorni</option><option value="30">30 giorni</option></select></label><button class="cp-primary" type="submit">Genera invito</button></form>':'<p>Campagna in sola lettura.</p>')+'<h3>Richieste precedenti ('+pending.length+')</h3>'+(pending.length?pending.map(r=>'<article class="cp-member"><strong>'+esc(D.nameOf(r.id))+'</strong><p>'+roleLabel(r.kind)+'</p><div class="cp-toolbar">'+(mutable?action('approve',id,'Approva','data-uid="'+r.id+'"')+action('reject',id,'Rifiuta','data-uid="'+r.id+'"'):'')+'</div></article>').join(''):'<p>Nessuna richiesta precedente in attesa. I nuovi inviti consentono l’ingresso diretto.</p>')+'<h3>Inviti generati</h3>'+(c.invites.length?c.invites.slice().reverse().map(v=>{const state=store.inviteState(v);return '<article class="cp-member"><strong>'+roleLabel(v.kind)+'</strong><p>'+({open:'Valido',expired:'Scaduto',revoked:'Revocato',used:'Esaurito'}[state])+' · '+v.redeemedBy.length+'/'+v.maxUses+' utilizzi · Scade '+esc(new Date(v.expires).toLocaleString('it-IT'))+'</p><div class="cp-toolbar">'+(state==='open'?action('shareInvite',id,'Mostra codice, link e QR','data-code="'+v.code+'"')+(mutable?action('revokeInvite',id,'Revoca','data-code="'+v.code+'"'):''):'')+'</div></article>'}).join(''):'<p>Nessun invito generato.</p>')+'<p role="alert"></p>');
+    show(action('detail',id,'Torna alla campagna')+title('Inviti e richieste')+networkControls()+(mutable&&online?'<form id="cp-invite"><label>Ruolo da invitare<select name="kind"><option value="player">Giocatore</option>'+(c.settings.spectators?'<option value="observer">Osservatore</option>':'')+'</select></label><label>Numero massimo di utilizzi<input type="number" name="maxUses" min="1" max="20" required value="20"></label><p>Un solo codice condivisibile con più persone. Imposta 1 per un invito monouso.</p><label>Validità<select name="days"><option value="1">24 ore</option><option value="7">7 giorni</option><option value="30">30 giorni</option></select></label><button class="cp-primary" type="submit">Genera invito</button></form>':'<p>Campagna in sola lettura.</p>')+'<h3>Richieste precedenti ('+pending.length+')</h3>'+(pending.length?pending.map(r=>'<article class="cp-member"><strong>'+esc(D.nameOf(r.id))+'</strong><p>'+roleLabel(r.kind)+'</p><div class="cp-toolbar">'+(mutable&&online?action('approve',id,'Approva','data-uid="'+r.id+'"')+action('reject',id,'Rifiuta','data-uid="'+r.id+'"'):'')+'</div></article>').join(''):'<p>Nessuna richiesta precedente in attesa. I nuovi inviti consentono l’ingresso diretto.</p>')+'<h3>Inviti generati</h3>'+(c.invites.length?c.invites.slice().reverse().map(v=>{const state=store.inviteState(v);return '<article class="cp-member"><strong>'+roleLabel(v.kind)+'</strong><p>'+({open:'Valido',expired:'Scaduto',revoked:'Revocato',used:'Esaurito'}[state])+' · '+v.redeemedBy.length+'/'+v.maxUses+' utilizzi · Scade '+esc(new Date(v.expires).toLocaleString('it-IT'))+'</p><div class="cp-toolbar">'+(state==='open'?action('shareInvite',id,'Mostra codice, link e QR','data-code="'+v.code+'"')+(mutable&&online?action('revokeInvite',id,'Revoca','data-code="'+v.code+'"'):''):'')+'</div></article>'}).join(''):'<p>Nessun invito generato.</p>')+'<p role="alert"></p>');
   }
   async function shareInvite(id,code){
     const c=store.get(id),v=c.invites.find(v=>v.code===code);if(!v||store.inviteState(v)!=='open')throw Error('Invito non disponibile.');
@@ -93,9 +113,17 @@
     const d=x.roster.data,units=[...d.h.filter(u=>u.model),...d.t.filter(u=>u.model)];
     return '<dl><dt>Fazione</dt><dd>'+esc(d.bc)+'</dd><dt>Influenza</dt><dd>'+esc(d.infl)+'</dd><dt>Oro</dt><dd>'+esc(d.oro??0)+'</dd></dl><div class="cp-member-grid">'+units.map(u=>'<article class="cp-member"><strong>'+esc(u.name||u.model)+'</strong><p>'+esc(u.model)+' · '+esc(u.rank||'Truppa')+'</p><p>XP: '+esc(u.xp||0)+(u.miss?' · Salta partita':'')+'</p><p>'+esc(Object.values(u.g||{}).flat().filter(Boolean).join(', '))+'</p></article>').join('')+'</div>';
   }
+  function companyReview(c,x){
+    if(x.state!=='pending'||!D.admin(c,actor))return '';
+    if(x.owner===actor)return '<p>La tua compagnia deve essere approvata da un altro amministratore. Il fondatore può nominarlo in Partecipanti.</p>';
+    if(!online)return '<p>Torna online per decidere.</p>';
+    if(!['preparation','active'].includes(c.status))return '<p>Le approvazioni sono disponibili in preparazione o a campagna attiva.</p>';
+    if(!c.members.some(m=>m.id===x.owner&&m.state==='active'&&m.kind==='player'))return '<p>Il proprietario non è un giocatore attivo.</p>';
+    return '<div class="cp-toolbar">'+action('approveCompany',c.id,'Approva compagnia','data-company="'+esc(x.id)+'"')+action('rejectCompany',c.id,'Rifiuta compagnia','data-company="'+esc(x.id)+'"')+'</div>';
+  }
   function companies(id){
     view='companies';selectedId=id;const c=store.get(id),items=store.companyList(id),own=items.find(x=>x.owner===actor&&['approved','pending'].includes(x.state)),member=c.members.find(m=>m.id===actor&&m.state==='active');
-    show(action('detail',id,'Torna alla campagna')+title('Compagnie iscritte')+networkControls()+friendlyEntry(c,items)+'<p>Visibilità avversari: '+({summary:'Riepilogo',middle:'Intermedia',full:'Completa'}[c.settings.visibility])+'</p>'+(!online?'<p>Offline: solo copie già scaricate su questo dispositivo.</p>':'')+(online&&member?.kind==='player'&&!own&&['preparation','active'].includes(c.status)?action('enrollCompany',id,'Iscrivi compagnia'): '')+'<div class="cp-member-grid">'+(items.length?items.map(x=>'<article class="cp-member"><strong>'+esc(x.name)+'</strong><p>'+esc(D.nameOf(x.owner))+' · '+states[x.state]+'</p><p>'+esc(x.faction)+' · '+x.heroes+' eroi, '+x.troops+' truppe · Revisione '+x.revision+'</p>'+action('company',id,'Apri compagnia','data-company="'+esc(x.id)+'"')+'</article>').join(''):'<p>Nessuna compagnia disponibile.</p>')+'</div>');
+    show(action('detail',id,'Torna alla campagna')+title('Compagnie iscritte')+networkControls()+friendlyEntry(c,items)+'<p>Visibilità avversari: '+({summary:'Riepilogo',middle:'Intermedia',full:'Completa'}[c.settings.visibility])+'</p>'+(!online?'<p>Offline: solo copie già scaricate su questo dispositivo.</p>':'')+(online&&member?.kind==='player'&&!own&&['preparation','active'].includes(c.status)?action('enrollCompany',id,'Iscrivi compagnia'): '')+'<div class="cp-member-grid">'+(items.length?items.map(x=>'<article class="cp-member"><strong>'+esc(x.name)+'</strong><p>'+esc(D.nameOf(x.owner))+' · '+states[x.state]+'</p><p>'+esc(x.faction)+' · '+x.heroes+' eroi, '+x.troops+' truppe · Revisione '+x.revision+'</p>'+action('company',id,'Apri compagnia','data-company="'+esc(x.id)+'"')+companyReview(c,x)+'</article>').join(''):'<p>Nessuna compagnia disponibile.</p>')+'</div>');
   }
   function enrollCompany(id){
     view='enrollCompany';selectedId=id;const c=store.get(id),personal=store.personalList().filter(a=>c.settings.companies==='both'||c.settings.companies===a.kind),prev=store.previousList(id);
@@ -106,27 +134,27 @@
     view='company';selectedId=id;companyId=cid;const c=store.get(id),x=store.companyView(id,cid),own=x.owner===actor,approved=x.state==='approved',editable=['preparation','active'].includes(c.status);
     let draft=null,art='';if(own&&approved){draft=store.getDraft(id,cid);art=store.artwork(id,cid);}
     show(action('companies',id,'Torna alle compagnie')+title(esc(x.name))+networkControls()+'<p class="cp-state">'+states[x.state]+' · Revisione '+x.revision+' · '+(own?'La tua compagnia':'Compagnia di '+esc(D.nameOf(x.owner)))+'</p><p>'+esc(x.faction)+' · '+x.heroes+' eroi · '+x.troops+' truppe · Punti campagna: '+x.campaignPoints+'</p>'+(art?'<img class="cp-company-art" alt="Immagine locale della compagnia" src="'+esc(art)+'">':'')+rosterInfo(x)+(x.priorCounts?'<p>Storico precedente separato: '+x.priorCounts.battles+' battaglie, '+x.priorCounts.events+' eventi.</p>':'')+(x.reason?'<p>Motivazione: '+esc(x.reason)+'</p>':'')+(x.journal?.length?'<details><summary>Storico revisioni</summary><ul>'+x.journal.map(j=>'<li>'+esc(j.type==='rename'?'Revisione '+j.from+' → '+j.to+' · '+j.old+' → '+j.name:({enroll:'Iscrizione',approved:'Approvazione',rejected:'Rifiuto'}[j.type]||j.type))+' · '+esc(new Date(j.date).toLocaleString('it-IT'))+'</li>').join('')+'</ul></details>':'')+
-    (online&&x.state==='pending'&&D.admin(c,actor)&&!own&&editable?'<div class="cp-toolbar">'+action('approveCompany',id,'Approva compagnia','data-company="'+esc(cid)+'"')+action('rejectCompany',id,'Rifiuta compagnia','data-company="'+esc(cid)+'"')+'</div>':'')+
+    companyReview(c,x)+
     (own&&approved?'<h3>Gestione della copia</h3>'+(editable?'<form id="cp-draft"><label>Nome compagnia (bozza)<input name="name" maxlength="60" value="'+esc(draft?.name||x.name)+'" required></label><button type="submit">Salva bozza locale</button></form>':'')+(draft?'<p>Bozza dalla revisione '+draft.base+' · '+esc(draft.name)+'</p><div class="cp-toolbar">'+(online&&editable?action('syncCompany',id,'Convalida bozza','data-company="'+esc(cid)+'"'):'')+action('discardCompany',id,'Scarta bozza','data-company="'+esc(cid)+'"')+'</div>':'')+'<div class="cp-toolbar">'+action('exportCompany',id,'Esporta copia nelle armate personali','data-company="'+esc(cid)+'"')+(editable?action('friendly',id,'Inizia simulazione amichevole','data-company="'+esc(cid)+'"'):'')+'</div><form id="cp-art"><label>Immagine locale facoltativa<input name="file" type="file" accept="image/png,image/jpeg,image/webp" required></label><button type="submit">Salva immagine locale</button></form>'+(art?action('clearArt',id,'Rimuovi immagine','data-company="'+esc(cid)+'"'):''):'')+'<p role="alert"></p>');
   }
   function friendly(id,cid,update=false){
     view='friendly';selectedId=id;companyId=cid;if(!update)friendlyCopy=store.friendly(id,cid);
     show(title('Battaglia amichevole · simulazione')+'<p>Simulazione isolata, non una battaglia ufficiale. Nessuna modifica alla revisione '+friendlyCopy.sourceRevision+'.</p>'+rosterInfo(friendlyCopy)+btn('friendlyXP','Simula +1 XP nella copia')+action('endFriendly',id,'Termina e scarta copia','data-company="'+esc(cid)+'"'));
   }
-  function refreshCompanyView(){resetStore();if(view==='company'){try{company(selectedId,companyId);}catch(e){companies(selectedId);err(e);}}else if(view==='companies')companies(selectedId);else armies();}
+  function refreshCompanyView(){resetStore();if(view==='company'){try{company(selectedId,companyId);}catch(e){companies(selectedId);err(e);}}else if(view==='companies')companies(selectedId);else if(view==='invites')invites(selectedId);else armies();}
   function inbox(){view='inbox';const entries=store.noticeList().sort((a,b)=>b.date.localeCompare(a.date));show(btn('list','Torna alle campagne')+title('Notifiche')+btn('read','Segna tutte come lette')+'<ul>'+entries.map(e=>'<li>'+(!e.read?'● ':'')+esc(e.name)+' — '+esc(e.text||D.labels[e.status])+'</li>').join('')+'</ul>'+(entries.length?'':'<p>Nessuna notifica.</p>'));}
   function open(){
     if(!enabled()||window.__tutOpen)return;
-    if(!box){box=document.createElement('dialog');box.id='bcCampaignPreview';box.innerHTML='<header><strong>Campagne online</strong><button type="button" data-cp="close" aria-label="Chiudi">✕</button></header><aside>ANTEPRIMA 24.4A · Revisione inviti · Dati dimostrativi solo su questo dispositivo; nessuna connessione Firebase.</aside><div class="cp-profile"><label>Profilo di collaudo<select id="cp-profile"></select></label></div><main></main>';document.body.append(box);body=box.querySelector('main');
+    if(!box){box=document.createElement('dialog');box.id='bcCampaignPreview';box.innerHTML='<header><strong>Campagne online</strong><button type="button" data-cp="close" aria-label="Chiudi">✕</button></header><aside>ANTEPRIMA 24.4A · R2 · Approvazioni · Dati dimostrativi solo su questo dispositivo; nessuna connessione Firebase.</aside><div class="cp-profile"><label>Profilo di collaudo<select id="cp-profile"></select></label></div><main></main>';document.body.append(box);body=box.querySelector('main');
     const sel=box.querySelector('#cp-profile');sel.innerHTML=D.profiles.map(p=>'<option value="'+p.id+'">'+esc(p.name)+'</option>').join('');
-    sel.addEventListener('change',()=>{if(view==='wizard'&&!confirm('Abbandonare la creazione?')){sel.value=actor;return;}actor=sel.value;friendlyCopy=null;resetStore();if(view==='join')joinView();else list();});
+    sel.addEventListener('change',async()=>{if(view==='wizard'&&!await ask('Abbandonare la creazione?')){sel.value=actor;return;}actor=sel.value;friendlyCopy=null;resetStore();if(view==='join')joinView();else list();});
     box.addEventListener('click',async e=>{const b=e.target.closest('[data-cp]');if(!b)return;try{
       const a=b.dataset.cp,id=b.dataset.id,uid=b.dataset.uid,code=b.dataset.code;
-      if(a==='close'){if(view!=='wizard'||confirm('Abbandonare la creazione?'))box.close();}
+      if(a==='close'){if(view!=='wizard'||await ask('Abbandonare la creazione?'))box.close();}
       else if(a==='new'){draft={...D.defaults,points:[...D.defaults.points]};step=0;wizard();}
       else if(a==='current'||a==='archive'){filter=a;list();}
       else if(a==='list')list();
-      else if(a==='cancel'){if(confirm('Annullare la creazione?'))list();}
+      else if(a==='cancel'){if(await ask('Annullare la creazione?'))list();}
       else if(a==='back'){collect();step--;wizard();}
       else if(a==='join')joinView();
       else if(a==='detail')detail(id);
@@ -134,22 +162,22 @@
       else if(a==='invites')invites(id);
       else if(a==='shareInvite')await shareInvite(id,code);
       else if(a==='copyCode'||a==='copyLink'){const value=a==='copyCode'?inviteCode:inviteLink(inviteCode);if(await copyText(value)){b.textContent='Copiato';}else err(Error('Seleziona e copia il testo dal campo.'));}
-      else if(a==='revokeInvite'){if(confirm('Revocare questo invito?')){store.revokeInvite(id,code);invites(id);}}
-      else if(a==='approve'){if(confirm('Approvare la richiesta?')){store.decide(id,uid,true);invites(id);}}
-      else if(a==='reject'){const why=prompt('Motivo del rifiuto');if(why!==null){store.decide(id,uid,false,why);invites(id);}}
-      else if(a==='admin'){if(confirm('Confermare la modifica del ruolo?')){store.setAdmin(id,uid,b.dataset.on==='true');members(id);}}
-      else if(a==='expel'){const why=prompt('Motivazione dell’espulsione');if(why!==null){store.expel(id,uid,why);members(id);}}
-      else if(a==='withdraw'){if(confirm('Ritirarti dalla campagna?')){store.withdraw(id);list();}}
-      else if(a==='transition'){const to=b.dataset.to;if(confirm('Cambiare stato in: '+D.labels[to]+'?')){store.transition(id,to);detail(id);}}
+      else if(a==='revokeInvite'){if(await ask('Revocare questo invito?')){store.revokeInvite(id,code);invites(id);}}
+      else if(a==='approve'){if(await ask('Approvare la richiesta?')){store.decide(id,uid,true);invites(id);}}
+      else if(a==='reject'){const why=await ask('Motivo del rifiuto',{reason:true,accept:'Rifiuta'});if(why!==null){store.decide(id,uid,false,why);invites(id);}}
+      else if(a==='admin'){if(await ask('Confermare la modifica del ruolo?')){store.setAdmin(id,uid,b.dataset.on==='true');members(id);}}
+      else if(a==='expel'){const why=await ask('Motivazione dell’espulsione',{reason:true,accept:'Espelli'});if(why!==null){store.expel(id,uid,why);members(id);}}
+      else if(a==='withdraw'){if(await ask('Ritirarti dalla campagna?')){store.withdraw(id);list();}}
+      else if(a==='transition'){const to=b.dataset.to;if(await ask('Cambiare stato in: '+D.labels[to]+'?')){store.transition(id,to);detail(id);}}
       else if(a==='armies')armies();
       else if(a==='companies')companies(id);
       else if(a==='enrollCompany')enrollCompany(id);
       else if(a==='company')company(id,b.dataset.company);
-      else if(a==='approveCompany'){if(confirm('Approvare la copia?')){store.decideCompany(id,b.dataset.company,true);companies(id);}}
-      else if(a==='rejectCompany'){const why=prompt('Motivo del rifiuto');if(why!==null){store.decideCompany(id,b.dataset.company,false,why);companies(id);}}
+      else if(a==='approveCompany'){if(await ask('Approvare la copia?')){store.decideCompany(id,b.dataset.company,true);companies(id);}}
+      else if(a==='rejectCompany'){const why=await ask('Motivo del rifiuto',{reason:true,accept:'Rifiuta'});if(why!==null){store.decideCompany(id,b.dataset.company,false,why);companies(id);}}
       else if(a==='syncCompany'){const status=store.syncDraft(id,b.dataset.company);company(id,b.dataset.company);if(status==='conflict')err(Error('Conflitto: una revisione più recente è già presente. La bozza resta salvata; scartala o ricrea la modifica sulla nuova revisione.'));}
       else if(a==='discardCompany'){store.discardDraft(id,b.dataset.company);company(id,b.dataset.company);}
-      else if(a==='exportCompany'){if(confirm('Creare una copia autonoma nelle armate personali demo?')){store.exportCompany(id,b.dataset.company);armies();}}
+      else if(a==='exportCompany'){if(await ask('Creare una copia autonoma nelle armate personali demo?')){store.exportCompany(id,b.dataset.company);armies();}}
       else if(a==='friendly')friendly(id,b.dataset.company);
       else if(a==='friendlyXP'){const u=friendlyCopy.roster.data.h[0]||friendlyCopy.roster.data.t[0];if(u)u.xp=Number(u.xp||0)+1;friendly(selectedId,companyId,true);}
       else if(a==='endFriendly'){friendlyCopy=null;company(id,b.dataset.company);}
@@ -168,7 +196,7 @@
       collect();if(step===0&&!draft.name.trim())throw Error('Inserisci il nome della campagna.');if(step<4){if(step===3)draft=D.config(draft);step++;wizard();}else{const c=store.create(draft);detail(c.id);}
     }catch(e){err(e);}});
     box.addEventListener('close',()=>{friendlyCopy=null;if(typeof window.render==='function')window.render();});
-    box.addEventListener('cancel',e=>{if(view==='wizard'&&!confirm('Abbandonare la creazione?'))e.preventDefault();});
+    box.addEventListener('cancel',async e=>{if(view==='wizard'){e.preventDefault();if(await ask('Abbandonare la creazione?'))box.close();}});
     }
     if(!box.open)box.showModal();
     try{resetStore();const fromLink=new URLSearchParams(location.hash.slice(1)).get('campaign-invite');if(fromLink){incoming=fromLink;const clean=new URL(location.href);clean.hash='';history.replaceState(null,'',clean);joinView();}else list();}catch(e){show(title('Archivio non disponibile')+'<p role="alert"></p>');err(e);}
