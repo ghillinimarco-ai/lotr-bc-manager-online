@@ -80,6 +80,45 @@
           }
         }
       }
+    },
+    "rolePrototype": {
+      "$cid": {
+        "metadata": {
+          ".read": "auth != null && auth.token.email_verified == true && auth.token.firebase.sign_in_provider != 'anonymous' && root.child('accountBackups').child(auth.uid).child('closed').val() != true && root.child('rolePrototype').child($cid).child('members').child(auth.uid).child('state').val() == 'active'"
+        },
+        "invites": {
+          ".read": "auth != null && auth.token.email_verified == true && auth.token.firebase.sign_in_provider != 'anonymous' && root.child('accountBackups').child(auth.uid).child('closed').val() != true && root.child('rolePrototype').child($cid).child('members').child(auth.uid).child('state').val() == 'active' && root.child('rolePrototype').child($cid).child('members').child(auth.uid).child('admin').val() == true"
+        },
+        "members": {
+          ".read": "auth != null && auth.token.email_verified == true && auth.token.firebase.sign_in_provider != 'anonymous' && root.child('accountBackups').child(auth.uid).child('closed').val() != true && root.child('rolePrototype').child($cid).child('members').child(auth.uid).child('state').val() == 'active' && root.child('rolePrototype').child($cid).child('members').child(auth.uid).child('admin').val() == true",
+          "$uid": {
+            ".read": "auth != null && auth.token.email_verified == true && auth.token.firebase.sign_in_provider != 'anonymous' && root.child('accountBackups').child(auth.uid).child('closed').val() != true && auth.uid == $uid",
+            ".write": "auth != null && auth.token.email_verified == true && auth.token.firebase.sign_in_provider != 'anonymous' && root.child('accountBackups').child(auth.uid).child('closed').val() != true && root.child('rolePrototype').child($cid).child('members').child(auth.uid).child('state').val() == 'active' && root.child('rolePrototype').child($cid).child('members').child(auth.uid).child('admin').val() == true && root.child('rolePrototype').child($cid).child('status').val() != 'concluded' && root.child('rolePrototype').child($cid).child('status').val() != 'archived' && auth.uid != $uid && root.child('rolePrototype').child($cid).child('owner').val() != $uid && data.child('admin').val() == false && data.child('state').val() == 'active' && newData.child('state').val() == 'expelled' && newData.child('admin').val() == false && newData.child('kind').val() == data.child('kind').val() && newData.child('reason').isString() && newData.child('reason').val().length > 0 && newData.child('reason').val().length <= 240 && newData.hasChildren(['kind','admin','state','reason'])",
+            "admin": {
+              ".write": "auth != null && auth.token.email_verified == true && auth.token.firebase.sign_in_provider != 'anonymous' && root.child('accountBackups').child(auth.uid).child('closed').val() != true && root.child('rolePrototype').child($cid).child('members').child(auth.uid).child('state').val() == 'active' && root.child('rolePrototype').child($cid).child('members').child(auth.uid).child('admin').val() == true && root.child('rolePrototype').child($cid).child('owner').val() == auth.uid && root.child('rolePrototype').child($cid).child('status').val() != 'concluded' && root.child('rolePrototype').child($cid).child('status').val() != 'archived' && auth.uid != $uid && root.child('rolePrototype').child($cid).child('members').child($uid).child('kind').val() == 'player' && root.child('rolePrototype').child($cid).child('members').child($uid).child('state').val() == 'active' && newData.isBoolean() && newData.val() != data.val()",
+              ".validate": "newData.isBoolean()"
+            },
+            "kind": {
+              ".validate": "newData.val() == data.val()"
+            },
+            "state": {
+              ".validate": "newData.val() == 'active' || newData.val() == 'expelled'"
+            },
+            "reason": {
+              ".validate": "newData.isString() && newData.val().length <= 240"
+            },
+            "$other": {
+              ".validate": false
+            }
+          }
+        },
+        "requests": {
+          ".read": "auth != null && auth.token.email_verified == true && auth.token.firebase.sign_in_provider != 'anonymous' && root.child('accountBackups').child(auth.uid).child('closed').val() != true && root.child('rolePrototype').child($cid).child('members').child(auth.uid).child('state').val() == 'active' && root.child('rolePrototype').child($cid).child('members').child(auth.uid).child('admin').val() == true",
+          "$uid": {
+            ".read": "auth != null && auth.token.email_verified == true && auth.token.firebase.sign_in_provider != 'anonymous' && root.child('accountBackups').child(auth.uid).child('closed').val() != true && auth.uid == $uid"
+          }
+        }
+      }
     }
   }
 }

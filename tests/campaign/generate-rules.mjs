@@ -43,4 +43,21 @@ rules.rules.admissionPrototype={$cid:{
  count:{'.write':eligible+" && newData.val() == data.val() + 1 && newData.val() <= "+apath+".child('limit').val() && newData.parent().child('members').child(auth.uid).val() == true"},
  members:{$uid:{'.write':eligible+" && auth.uid == $uid && newData.val() == true && newData.parent().parent().child('count').val() == "+apath+".child('count').val() + 1"}}
 }};
+// Step 24.3 role proof, isolated fixtures only. Invitation token lookup/admission service
+// deliberately not deployed; the separate admission proof above protects the last seat.
+const rp="root.child('rolePrototype').child($cid)";
+const validActor="auth != null && auth.token.email_verified == true && auth.token.firebase.sign_in_provider != 'anonymous' && root.child('accountBackups').child(auth.uid).child('closed').val() != true";
+const active=validActor+" && "+rp+".child('members').child(auth.uid).child('state').val() == 'active'";
+const rAdmin=active+" && "+rp+".child('members').child(auth.uid).child('admin').val() == true";
+const founder=rAdmin+" && "+rp+".child('owner').val() == auth.uid";
+const changing=rp+".child('status').val() != 'concluded' && "+rp+".child('status').val() != 'archived'";
+const target=rp+".child('members').child($uid)";
+const roleChange=founder+" && "+changing+" && auth.uid != $uid && "+target+".child('kind').val() == 'player' && "+target+".child('state').val() == 'active' && newData.isBoolean() && newData.val() != data.val()";
+const expel=rAdmin+" && "+changing+" && auth.uid != $uid && "+rp+".child('owner').val() != $uid && data.child('admin').val() == false && data.child('state').val() == 'active' && newData.child('state').val() == 'expelled' && newData.child('admin').val() == false && newData.child('kind').val() == data.child('kind').val() && newData.child('reason').isString() && newData.child('reason').val().length > 0 && newData.child('reason').val().length <= 240 && newData.hasChildren(['kind','admin','state','reason'])";
+rules.rules.rolePrototype={$cid:{
+ metadata:{'.read':active},
+ invites:{'.read':rAdmin},
+ members:{'.read':rAdmin,$uid:{'.read':validActor+" && auth.uid == $uid",'.write':expel,admin:{'.write':roleChange,'.validate':'newData.isBoolean()'},kind:{'.validate':"newData.val() == data.val()"},state:{'.validate':"newData.val() == 'active' || newData.val() == 'expelled'"},reason:{'.validate':"newData.isString() && newData.val().length <= 240"},'$other':{'.validate':false}}},
+ requests:{'.read':rAdmin,$uid:{'.read':validActor+" && auth.uid == $uid"}}
+}};
 fs.writeFileSync(path,JSON.stringify(rules,null,2)+'\n');

@@ -22,7 +22,7 @@
     "plist": "5.2.2"
   },
   "scripts": {
-    "build:online": "esbuild src/online-sdk.mjs --bundle --platform=browser --target=chrome100 --format=esm --minify --outfile=www/js/online-sdk.mjs",
+    "build:online": "esbuild src/online-sdk.mjs --bundle --platform=browser --target=chrome100 --format=esm --minify --outfile=www/js/online-sdk.mjs && esbuild src/campaign-qr.mjs --bundle --platform=browser --target=chrome100 --format=iife --minify --outfile=www/js/campaign-qr.js",
     "test:online": "node --test scripts/test-online.cjs"
   }
 }
