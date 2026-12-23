@@ -151,7 +151,9 @@ try{
     await denied('other appointment blocked while reserved',()=>G.cloud.reserveOfficial(loser));
     await denied('outsider cannot read reservation',()=>get(ref(L.db,matchPath(winner))));
     await denied('observer cannot read reservation',()=>get(ref(O.db,matchPath(winner))));
-    await denied('opponent cannot read another lock directly',()=>get(ref(A.db,lockG)));
+    await denied('non-admin opponent cannot read another lock directly',()=>get(ref(G.db,lockA)));
+    await denied('observer cannot read lock collection',()=>get(ref(O.db,control+'/locks')));
+    ok('admin can read lock collection for closure',(await F.cloud.getClosureInfo(cid)).pending===2);
     await denied('cannot release own lock unilaterally',()=>set(ref(A.db,lockA),null));
     await denied('cannot overwrite own lock',()=>set(ref(A.db,lockA),[loser.from,loser.to,loser.id].join('/')));
     await denied('cannot change participating company while locked',()=>A.cloud.leave(cid));

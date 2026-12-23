@@ -304,6 +304,34 @@ try:
       assert current['data']['infl']==post['infl']
       pg.get_by_role('button',name='Torna alle armate').click()
       assert pg.locator('#bcAppHeader').is_visible() and not pg.locator('#bcCampaignPreview').is_visible()
+    # UI: an absent participant leaves a reservation locked, founder closes
+    # without consent, while the other account has no admin control.
+    for pg in (a,b):
+      pg.locator('#campaign-menu').click()
+      pg.locator('[data-cloud=detail][data-id="'+cid+'"]').click()
+      pg.get_by_role('button',name='Battaglie',exact=True).click()
+    a.get_by_role('button',name='Proponi incontro').click()
+    a.locator('form[data-cloud-form=official] button').click()
+    a.locator('[data-official]').get_by_text('Inviato · In attesa').wait_for()
+    b.locator('[data-official]').get_by_role('button',name='Accetta',exact=True).click()
+    a.locator('[data-official]').get_by_role('button',name='Prepara battaglia (impegna compagnie)',exact=True).click()
+    a.locator('[data-official]').get_by_text('Battaglia preparata · Compagnie impegnate',exact=True).wait_for()
+    for pg in (a,b):
+      pg.get_by_role('button',name='Gestisci campagna',exact=True).click()
+    assert not b.get_by_role('button',name='Forza chiusura campagna').count()
+    a.get_by_role('button',name='Forza chiusura campagna').click()
+    form=a.locator('form[data-cloud-form=forceClose]')
+    form.locator('textarea').fill('Giocatore non disponibile')
+    form.locator('input[type=checkbox]').check()
+    form.locator('button').click()
+    a.get_by_text('Chiusura forzata',exact=True).wait_for()
+    assert 'Giocatore non disponibile' in a.locator('#bcCampaignPreview main').inner_text()
+    b.get_by_role('button',name='Aggiorna').click()
+    b.get_by_text('Chiusura forzata',exact=True).wait_for()
+    assert len(b.evaluate('cid=>test.roster(cid)',cid)['prior']['battles'])==1
+    a.get_by_role('button',name='Archivia campagna').click()
+    a.get_by_text('Archiviata · Libera',exact=True).wait_for()
+    print('FORCED CLOSURE UI PASSED: reason, sealed reservation, retained history, archived',flush=True)
     print('OFFICIAL COMMIT PASSED: both graphical postbattles persisted independently, second re-entry after first revision, history retained',flush=True)
     print('BROWSER INTEGRATION PASSED: real two clients, graphical engine MVP, result, independent temporary and official histories',flush=True)
     browser.close()
