@@ -164,9 +164,41 @@ export function createCampaignCloud(database,auth,expectedUid){
     }
     const officialRoomPath=c=>'campaignFriendlyRoomsV1/'+key(c.campaignId)+'/'+matchKey(c);
     const subscribeOfficialRoom=(c,fn,err)=>listen(officialRoomPath(c),r=>fn(r?{state:r.state,final:!!(r.battle?.finish?.host&&r.battle?.finish?.guest)}:null),err);
+    async function commitOfficial(c,post,summary){
+        if(!connected||gate.pending)throw Error('Connessione non pronta o registrazione in verifica.');
+        const p=matchPath(c),cp=campaignPath(c.campaignId),id=matchKey(c);
+        const [reservation,room,old,lock,base]=await Promise.all([getReservation(c),read(officialRoomPath(c)),getCompany(c.campaignId),getOfficialLock(c.campaignId),getRoster(c.campaignId)]);
+        const priorReceipt=reservation?.receipts?.[uid];
+        if(priorReceipt){if(priorReceipt.matchId!==post?.id)throw Error('Ricevuta non corrispondente.');return priorReceipt;}
+        const m=room?.battle,host=uid===c.from,revision=host?reservation?.hostRevision:reservation?.guestRevision;
+        if(reservation?.state!=='reserved'||reservation.cancelFrom||reservation.cancelTo||lock!==id||old?.state!=='approved'||old.revision!==revision||post?.revision!==revision||!m?.finish?.host||!m.finish.guest||post.id!==m.id)throw Error('Risultato non disponibile o revisione cambiata.');
+        const data=JSON.parse(post.text),row=data?.campaignHistory?.[0],score=host?[m.hostScore.points,m.guestScore.points]:[m.guestScore.points,m.hostScore.points];
+        if(data?.bc!==base.data.bc||data.campaignHistory?.length!==1||row?.id!=='online-'+m.id||row.score?.length!==2||row.score.some((n,i)=>n!==score[i])||base.prior.battles.some(b=>b.id===row.id))throw Error('Bozza non corrispondente alla battaglia.');
+        const units=[...(data.h||[]),...(data.t||[]),...(data.wand&&data.ex?.w?[data.ex.w]:[])];
+        if(data.recruitment||data.commandSuccession&&data.commandSuccession.pending||units.some(u=>u.inj||u.injTreatment||u.advPending>0||u.lvUp))throw Error('Risolvi prima ferite e avanzamenti in sospeso.');
+        const snap=company.snapshot({name:base.name,data}),projection=companySummary.makeSummary(summary);
+        if(projection.name!==old.summary.name||projection.faction!==old.summary.faction||projection.hasWanderer!==!!snap.data.wand)throw Error('Riepilogo compagnia non valido.');
+        const payload=JSON.stringify({name:snap.name,data:{...snap.data,campaignHistory:[...snap.prior.battles,...base.prior.battles],campaignEvents:[...snap.prior.events,...base.prior.events]}});
+        if(new TextEncoder().encode(payload).length>company.MAX_BYTES)throw Error('Archivio campagna troppo grande. Nessun dato modificato.');
+        const middle=JSON.stringify([...snap.data.h,...snap.data.t].filter(u=>u.model).map(u=>({name:u.name,model:u.model,rank:u.rank||'',miss:!!u.miss})));
+        const receipt={matchId:m.id,revision:revision+1,scoreFor:score[0],scoreAgainst:score[1],at:serverTimestamp()};
+        try{
+            await write({[p+'/receipts/'+uid]:receipt,[cp+'/companies/'+uid]:{...old,revision:revision+1,summary:projection},[cp+'/rosters/'+uid]:payload,[cp+'/middle/'+uid]:middle,[lockPath(c.campaignId,uid)]:null});
+        }catch(e){
+            // A timed-out write may already have reached the server. Never
+            // retry an additive operation or report success without a receipt.
+            if(!connected||gate.pending)throw e;
+            const recovered=(await getReservation(c).catch(()=>null))?.receipts?.[uid];
+            if(recovered?.matchId===m.id&&recovered.revision===revision+1)return recovered;
+            throw e;
+        }
+        const saved=(await getReservation(c))?.receipts?.[uid];
+        if(saved?.matchId!==m.id||saved.revision!==revision+1)throw Error('Registrazione ancora in verifica. Rientra per controllare la ricevuta.');
+        return saved;
+    }
     async function openOfficial(c,action='resume'){
         const [reservation,meta,a,b]=await Promise.all([getReservation(c),read(campaignPath(c.campaignId)+'/meta'),getCompany(c.campaignId,c.from),getCompany(c.campaignId,c.to)]);
-        if(meta?.status!=='active'||meta?.mode!=='free'||reservation?.state!=='reserved'||reservation.cancelFrom||reservation.cancelTo||a?.state!=='approved'||b?.state!=='approved'||a.revision!==reservation.hostRevision||b.revision!==reservation.guestRevision)throw Error('Prenotazione ufficiale non disponibile.');
+        if(meta?.status!=='active'||meta?.mode!=='free'||reservation?.state!=='reserved'||reservation.cancelFrom||reservation.cancelTo||reservation.receipts?.[uid]||a?.state!=='approved'||b?.state!=='approved'||(!reservation.receipts?.[c.from]&&a.revision!==reservation.hostRevision)||(!reservation.receipts?.[c.to]&&b.revision!==reservation.guestRevision))throw Error('Prenotazione ufficiale non disponibile.');
         const copy=await friendlyCopy(c.campaignId);
         if(copy.sourceRevision!==(uid===c.from?reservation.hostRevision:reservation.guestRevision))throw Error('Revisione compagnia non valida.');
         if(action==='create'&&uid!==c.from)throw Error('Il mittente deve aprire la stanza.');
@@ -184,7 +216,7 @@ export function createCampaignCloud(database,auth,expectedUid){
         if(next.cancelFrom&&next.cancelTo){next.state='cancelled';changes[lockPath(c.campaignId,c.from)]=null;changes[lockPath(c.campaignId,c.to)]=null;}
         await write(changes);return getReservation(c);
     }
-    return Object.freeze({create,issueInvite,revokeInvite,join,list,changeStatus,setAdmin,leave,submitCompany,reviewCompany,getCompany,getRoster,friendlyCopy,requestOfficial,respondOfficial,subscribeOfficial,getOfficial,reserveOfficial,cancelReservation,getReservation,getOfficialLock,subscribeOfficialLock,subscribeReservation,openOfficial,subscribeOfficialRoom,
+    return Object.freeze({create,issueInvite,revokeInvite,join,list,changeStatus,setAdmin,leave,submitCompany,reviewCompany,getCompany,getRoster,friendlyCopy,requestOfficial,respondOfficial,subscribeOfficial,getOfficial,reserveOfficial,cancelReservation,getReservation,getOfficialLock,subscribeOfficialLock,subscribeReservation,openOfficial,subscribeOfficialRoom,commitOfficial,
         getMeta:cid=>read(campaignPath(cid)+'/meta'),getMembers:cid=>read(campaignPath(cid)+'/members'),
         getAdmission:cid=>read(campaignPath(cid)+'/admission'),getMiddle:async(cid,u)=>JSON.parse(await read(campaignPath(cid)+'/middle/'+key(u,UID))),
         subscribeMembers:(cid,fn,err)=>listen(campaignPath(cid)+'/members',fn,err),dispose});

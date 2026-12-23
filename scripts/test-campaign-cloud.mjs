@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import {initializeApp,deleteApp} from 'firebase/app';
 import {getAuth,connectAuthEmulator,createUserWithEmailAndPassword,sendEmailVerification,applyActionCode,reload,signOut,signInAnonymously,signInWithEmailAndPassword} from 'firebase/auth';
-import {getDatabase,connectDatabaseEmulator,ref,get,set,onValue,goOffline,goOnline} from 'firebase/database';
+import {getDatabase,connectDatabaseEmulator,ref,get,set,update,onValue,goOffline,goOnline} from 'firebase/database';
 import {createFriendlyCloudTransport} from '../src/campaign-friendly-transport.mjs';
 import {createCampaignCloud,decodeCampaignInvite} from '../src/campaign-cloud.mjs';
 import companyUtils from '../www/js/campaign-company.js';
@@ -212,7 +212,7 @@ try{
     await F.cloud.revokeInvite(code);
     await denied('revoked invite cannot be read by outsider',()=>get(ref(L.db,p+'/invites/'+token)));
     // Verify alternative configured visibility and approval modes using real client-created campaigns.
-    const full=await F.cloud.create({name:'Full visibility',founderPlayer:true,companyApproval:false,visibility:'full',companies:'new',lateJoin:true,limit:2},'Founder');
+    const full=await F.cloud.create({name:'Full visibility',founderPlayer:true,companyApproval:false,visibility:'full',companies:'new',lateJoin:true,limit:3},'Founder');
     await F.cloud.changeStatus(full,'active');
     await A.cloud.join(await F.cloud.issueInvite(full,{maxUses:1}),'Alice');
     ok('late entry when explicitly enabled',(await F.cloud.getAdmission(full)).players===2);
@@ -257,6 +257,42 @@ try{
     ok('official confirmed result available after re-entry',!!reviewed.snapshot().match.finish.guest);
     await reviewed.leave();
     const ownAfter=await A.cloud.getRoster(full);ok('official result does not yet mutate roster',JSON.stringify(ownAfter)===JSON.stringify(beforeOfficial));
+    // C2: malicious partial writes and mismatched receipts cannot authorize
+    // an approved roster rewrite. A real SDK commit releases only its owner.
+    const mp='campaignOfficialControlV1/'+full+'/matches/'+[F.uid,A.uid,gameInvite.id].join('/'), fp='campaignCloudV1/'+full;
+    const rp=mp+'/receipts/'+F.uid, lf='campaignOfficialControlV1/'+full+'/locks/'+F.uid;
+    const makePost=async(client,score)=>{
+      const base=await client.cloud.getRoster(full),rec=await client.cloud.getCompany(full),data=companyUtils.clone(base.data);
+      data.infl+=2;data.h[0].xp=2;
+      data.campaignHistory=[{id:'online-'+osa.match.id,score,scenario:'Test',result:score[0]>score[1]?'w':'l',xp:2,influence:2}];data.campaignEvents=[];
+      return {id:osa.match.id,revision:rec.revision,text:JSON.stringify(data)};
+    };
+    const fpost=await makePost(F,[5,3]),apost=await makePost(A,[3,5]),frec=await F.cloud.getCompany(full);
+    const badReceipt={matchId:osa.match.id,revision:2,scoreFor:99,scoreAgainst:3,at:{'.sv':'timestamp'}};
+    await denied('receipt alone rejected',()=>set(ref(F.db,rp),{...badReceipt,scoreFor:5}));
+    await denied('approved roster cannot be rewritten alone',()=>set(ref(F.db,fp+'/rosters/'+F.uid),fpost.text));
+    await denied('forged score cannot release roster and lock',()=>update(ref(F.db),{[rp]:badReceipt,[fp+'/companies/'+F.uid]:{...frec,revision:2},[fp+'/rosters/'+F.uid]:fpost.text,[lf]:null}));
+    await denied('opponent cannot claim receipt for host',()=>set(ref(A.db,rp),{...badReceipt,scoreFor:5}));
+    const receipt=await F.cloud.commitOfficial(gameInvite,fpost,frec.summary);
+    ok('host receipt with authoritative score, revision and own release',receipt.revision===2&&receipt.scoreFor===5&&receipt.scoreAgainst===3&&(await F.cloud.getOfficialLock(full))===null&&(await A.cloud.getOfficialLock(full))!==null);
+    ok('host history and roster written together',(await F.cloud.getRoster(full)).prior.battles[0].id==='online-'+osa.match.id&&(await F.cloud.getRoster(full)).data.infl===2);
+    ok('guest unchanged while host has committed',JSON.stringify(await A.cloud.getRoster(full))===JSON.stringify(beforeOfficial));
+    await denied('receipt immutable',()=>set(ref(F.db,rp),{...receipt,scoreFor:6}));
+    await denied('receipt cannot be deleted',()=>set(ref(F.db,rp),null));
+    await B.cloud.join(await F.cloud.issueInvite(full,{maxUses:1}),'Bob');
+    await B.cloud.submitCompany(full,armyA,sumA,'new');
+    const next=await F.cloud.requestOfficial(full,B.uid);await B.cloud.respondOfficial(next,'accepted');await F.cloud.reserveOfficial(next);
+    const newLock=await F.cloud.getOfficialLock(full);
+    ok('host may reserve a different match while guest remains locked',!!newLock&&newLock.endsWith(next.id));
+    const retry=await F.cloud.commitOfficial(gameInvite,fpost,frec.summary);
+    ok('retry returns immutable receipt, keeps newer lock and no duplicate XP',JSON.stringify(retry)===JSON.stringify(receipt)&&(await F.cloud.getOfficialLock(full))===newLock&&(await F.cloud.getRoster(full)).prior.battles.length===1);
+    const resumeGuest=(await A.cloud.openOfficial(gameInvite)).session;rooms.push(resumeGuest);
+    ok('guest may recover old room after host revision and new reservation',!!resumeGuest.snapshot().match.finish.host);
+    await resumeGuest.leave();
+    const arec=await A.cloud.getCompany(full),ar=await A.cloud.commitOfficial(gameInvite,apost,arec.summary);
+    ok('guest registration releases only guest; host newer lock intact',ar.revision===2&&ar.scoreFor===3&&(await A.cloud.getOfficialLock(full))===null&&(await F.cloud.getOfficialLock(full))===newLock);
+    ok('both immutable receipts retained',(await A.cloud.getReservation(gameInvite)).receipts[F.uid].matchId===osa.match.id&&(await A.cloud.getReservation(gameInvite)).receipts[A.uid].matchId===osa.match.id);
+    await F.cloud.cancelReservation(next);await B.cloud.cancelReservation(next);
     const middle=await F.cloud.create({name:'Middle visibility',founderPlayer:true,companyApproval:false,visibility:'middle',limit:2},'Founder');
     await A.cloud.join(await F.cloud.issueInvite(middle,{maxUses:1}),'Alice');
     await F.cloud.submitCompany(middle,armyG,sumG,'new');

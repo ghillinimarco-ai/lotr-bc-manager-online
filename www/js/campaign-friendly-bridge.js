@@ -6,7 +6,7 @@
 })(typeof globalThis==='object'?globalThis:this,function(){
   'use strict';
   const arity=Object.freeze({startSetup:0,selectAdvantage:3,selectScenario:5,confirmSetup:1,resetSetup:1,startMatch:3,
-    clockAction:1,scoreAction:1,scoreCriterion:2,rollDice:1,confirmFinish:0,cancelFinish:0,verifiedResult:0,markApplied:0,close:0,reconnect:0,leave:0});
+    clockAction:1,scoreAction:1,scoreCriterion:2,rollDice:1,confirmFinish:0,cancelFinish:0,verifiedResult:0,markApplied:0,close:0,reconnect:0,leave:0,commitPost:2});
   const validArgs=(method,args)=>Object.hasOwn(arity,method)&&Array.isArray(args)&&(args.length===arity[method]||method==='selectScenario'&&args.length===3)&&args.every(x=>typeof x==='string'&&x.length<=120||typeof x==='number'&&Number.isSafeInteger(x));
   function validatePost(value,state,context){
     const m=state?.match;
@@ -22,14 +22,15 @@
   }
   function attachParent(port,session,draftKey=null,postContext=null){
     if(session?.temporary!==true)throw Error('Stanza non amichevole.');
-    let live=true,last=0,draftFailed=false;
+    let live=true,last=0,draftFailed=false,committing=false,committed=false;
     const official=session.official===true;
     if(official&&typeof draftKey!=='string')throw Error('Registro ufficiale non disponibile.');
     const send=(message)=>{if(live)port.postMessage(message);};
     let postExpected=official&&postContext?readPost(session,draftKey,postContext):null;
     let flushResolve=null;
     const flush=()=>new Promise(resolve=>{
-      if(!official||!postContext||!live){resolve(true);return;}
+      if(!official||!postContext||!live||committed){resolve(true);return;}
+      if(committing){resolve(false);return;}
       const timer=setTimeout(()=>{flushResolve=null;resolve(false);},2500);
       flushResolve=ok=>{clearTimeout(timer);flushResolve=null;resolve(ok);};
       send({type:'post-flush'});
@@ -40,7 +41,7 @@
       if(live&&official&&postContext&&msg?.type==='post-flushed'){flushResolve?.(msg.ok===true);return;}
       if(live&&official&&postContext&&msg?.type==='post'){
         try{
-          if(!Number.isSafeInteger(msg.seq)||msg.seq<1||session.snapshot()?.identityLost)throw Error('Sessione non disponibile.');
+          if(committing||committed||!Number.isSafeInteger(msg.seq)||msg.seq<1||session.snapshot()?.identityLost)throw Error('Sessione non disponibile.');
           const value=validatePost({id:msg.id,revision:postContext.revision,text:msg.text},session.snapshot(),postContext);
           const current=readPost(session,draftKey,postContext);
           if(JSON.stringify(current)!==JSON.stringify(postExpected)&&current?.text!==value.text)throw Error('Bozza modificata in un altro pannello.');
@@ -64,6 +65,23 @@
       if(!live||msg?.type!=='call'||!Number.isSafeInteger(msg.id)||msg.id<=last||!validArgs(msg.method,msg.args))return;
       last=msg.id;
       try{
+        if(msg.method==='commitPost'){
+          const [rating,wanderer]=msg.args;
+          if(!official||!postContext?.commit||committing||committed||!postExpected||!Number.isSafeInteger(rating)||rating<0||rating>1000000||![0,1].includes(wanderer)||session.snapshot()?.identityLost)throw Error('Registrazione non disponibile.');
+          const current=readPost(session,draftKey,postContext);
+          if(JSON.stringify(current)!==JSON.stringify(postExpected))throw Error('Bozza modificata in un altro pannello.');
+          committing=true;
+          try{
+            const receipt=await postContext.commit(current,rating,!!wanderer);
+            if(receipt?.matchId!==current.id||receipt.revision!==current.revision+1)throw Error('Ricevuta non confermata.');
+            committed=true;
+            // Do not remove a changed checkpoint written by a different panel.
+            try{if(JSON.stringify(readPost(session,draftKey,postContext))===JSON.stringify(current)){localStorage.removeItem(draftKey+'/post');localStorage.removeItem(draftKey);}}catch(_){}
+            send({type:'result',id:msg.id,value:receipt});
+            Promise.resolve().then(()=>postContext.onCommitted?.(receipt)).catch(()=>{});
+          }finally{committing=false;}
+          return;
+        }
         if(official&&['markApplied','close'].includes(msg.method))throw Error('Operazione ufficiale non disponibile.');
         if(official&&msg.method==='verifiedResult'){
           const state=session.snapshot(),stored=JSON.parse(localStorage.getItem(draftKey)||'null');

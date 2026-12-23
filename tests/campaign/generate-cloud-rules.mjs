@@ -191,4 +191,37 @@ function rewriteRoomWrites(n,path=[]){
  }
 }
 rewriteRoomWrites(room);
+// Step 24.5C2. The immutable per-player receipt is the authorization link.
+// Its creation, own revision increment, roster change and own lock deletion
+// must be in the same multi-location update. Old locks cannot authorize
+// a receipt for any other encounter; no client may amend a receipt.
+const receiptAt=(node,u)=>node+".child('receipts').child("+u+")";
+const oldMatchFor=u=>mkMatch(control,lock(control,u)+".val()");
+const rootFromCompany=rootFromMember+".parent().parent()";
+const futureMatchFor=(u)=>mkMatch(rootFromCompany+".child('campaignOfficialControlV1').child($cid)",lock(control,u)+".val()");
+const postGrant=ownerCompany+" && "+v(meta,'status')+" == 'active' && "+lock(control,'$uid')+".exists() && !"+receiptAt(oldMatchFor('$uid'),'$uid')+".exists() && "+receiptAt(futureMatchFor('$uid'),'$uid')+".exists()";
+const companyRule=rules.campaignCloudV1.$cid.companies.$uid;
+const postCompany=postGrant+" && "+v('data','state')+" == 'approved' && "+v('newData','state')+" == 'approved' && "+v('newData','revision')+" == "+v('data','revision')+" + 1 && "+['origin','reason','summary/name','summary/faction'].map(p=>v('newData',p)+" == "+v('data',p)).join(" && ");
+companyRule['.write']="newData.exists() && (("+companyRule['.write']+") || ("+postCompany+"))";
+for(const k of ['rosters','middle']){
+ const node=rules.campaignCloudV1.$cid[k].$uid;
+ node['.write']="("+node['.write']+") || (newData.exists() && "+postGrant+")";
+}
+const matchRule=rules.campaignOfficialControlV1.$cid.matches.$from.$to.$id;
+matchRule['.write']=matchRule['.write'].replace('!data.exists() &&', "!data.exists() && !newData.child('receipts').exists() &&");
+matchRule['.write']=matchRule['.write'].replace("!(root.child('campaignFriendlyRoomsV1')","!data.child('receipts').exists() && !newData.child('receipts').exists() && !(root.child('campaignFriendlyRoomsV1')");
+const receiptRoot='newData'+'.parent()'.repeat(8), nextCampaign=receiptRoot+".child('campaignCloudV1').child($cid)", nextControl=receiptRoot+".child('campaignOfficialControlV1').child($cid)";
+const oldReservation=mkMatch(control,matchKey), oldRoom=officialRoom('root','$id'), oldBattle=oldRoom+".child('battle')";
+const oldOwn=oldCompany('$uid'), nextOwn=company(nextCampaign,'$uid');
+const receiptScore=(host)=>v('newData','scoreFor')+" == "+v(oldBattle,host?'hostScore/points':'guestScore/points')+" && "+v('newData','scoreAgainst')+" == "+v(oldBattle,host?'guestScore/points':'hostScore/points');
+const receiptGuard=verified+" && auth.uid == $uid && "+active('$uid')+" && "+v(oldMember('$uid'),'kind')+" == 'player' && "+activeFree+" && "+v(oldReservation,'state')+" == 'reserved' && "+v(oldReservation,'cancelFrom')+" == false && "+v(oldReservation,'cancelTo')+" == false && "+lock(control,'$uid')+".val() == "+matchKey+" && "+finalRoom(oldRoom)+" && "+v('newData','matchId')+" == "+v(oldBattle,'id')+" && "+v(oldOwn,'state')+" == 'approved' && "+v('newData','revision')+" == "+v(oldOwn,'revision')+" + 1 && "+v(nextOwn,'revision')+" == "+v('newData','revision')+" && "+v(nextOwn,'state')+" == 'approved' && "+v('newData','at')+" == now && !"+lock(nextControl,'$uid')+".exists() && "+nextCampaign+".child('rosters').child($uid).isString() && "+nextCampaign+".child('rosters').child($uid).val() != "+c+".child('rosters').child($uid).val() && "+nextCampaign+".child('middle').child($uid).isString() && (($uid == $from && "+v(oldOwn,'revision')+" == "+v(oldReservation,'hostRevision')+" && "+receiptScore(true)+") || ($uid == $to && "+v(oldOwn,'revision')+" == "+v(oldReservation,'guestRevision')+" && "+receiptScore(false)+"))";
+matchRule.receipts={$uid:{
+ '.write':"!data.exists() && newData.exists() && "+receiptGuard,
+ '.validate':fields('matchId','revision','scoreFor','scoreAgainst','at')+" && (!data.exists() || (newData.child('matchId').val() == data.child('matchId').val() && newData.child('revision').val() == data.child('revision').val() && newData.child('scoreFor').val() == data.child('scoreFor').val() && newData.child('scoreAgainst').val() == data.child('scoreAgainst').val() && newData.child('at').val() == data.child('at').val()))",
+ matchId:val("newData.isString() && newData.val().matches(/^[a-f0-9]{32}$/)"),revision:val(int(2,2147483647)),scoreFor:val(int(0,999)),scoreAgainst:val(int(0,999)),at:val(int(0,9007199254740991)),...noOther
+}};
+const ownRelease="data.exists() && !newData.exists() && auth.uid == $uid && !"+receiptAt(oldLockMatch,'$uid')+".exists() && "+receiptAt(releasedMatch,'$uid')+".exists()";
+const lockRule=rules.campaignOfficialControlV1.$cid.locks.$uid;
+lockRule['.write']="("+lockRule['.write']+") || ("+verified+" && "+ownRelease+")";
+
 fs.writeFileSync('tests/campaign/cloud.rules.json',JSON.stringify({rules})+'\n');

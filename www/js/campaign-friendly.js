@@ -65,14 +65,14 @@
         if(online&&(prepared.legacy||event.ports?.length!==1))throw Error('Sessione online non valida.');
         // No real storage, SDK, worker or cloud account in this realm.
         const official=online&&event.data.official===true;
-        let connected=null,postSeq=0,postAck=0,lastText=null,postFailed=false,postWaiters=[];
+        let connected=null,postSeq=0,postAck=0,lastText=null,postFailed=false,postWaiters=[],committing=false,committed=false;
         const restored=official?event.data.post:null;
         if(restored){prepared.db.list[0].data=JSON.parse(restored.text);lastText=JSON.stringify(prepared.db.list[0].data);}
         const banner=w.document.createElement('span');banner.id='bcPostStatus';banner.setAttribute('role','status');
         const showPost=label=>{banner.textContent=' · '+label;if(!banner.isConnected)status.after(banner);};
         const sendPost=(db,force=false)=>{
           const m=connected?.session.snapshot()?.match,d=db?.list?.[0]?.data;
-          if(!official||!m?.finish?.host||!m.finish.guest||!d?.campaignHistory?.some(r=>r.id==='online-'+m.id))return;
+          if(committed||!official||!m?.finish?.host||!m.finish.guest||!d?.campaignHistory?.some(r=>r.id==='online-'+m.id))return;
           const text=JSON.stringify(d);
           if(!force&&text===lastText)return;
           lastText=text;postFailed=false;postSeq++;
@@ -101,7 +101,30 @@
           for(const name of ['online-company','online-setup','online-match','online-units','campaign-friendly-bridge','online-lobby'])load(name,event.data.code?.[name]);
           w.BCFriendlySandbox=Object.freeze({active:true});
           connected=w.BCCampaignFriendlyBridge.attachChild(event.ports[0],official,receivePost,flushPost);
-          if(official)w.BCPostDraft=Object.freeze({retry:()=>sendPost(DB,true)});
+          if(official){
+            const blockers=()=>[
+              ...(w.advPendingInj?.()?['Risolvi le ferite pendenti.']:[]),
+              ...(w.BCAdvancement.commandPending(S)?['Completa la successione di comando.']:[]),
+              ...(w.BCAdvancement.hasPending(S)?['Completa gli avanzamenti in sospeso.']:[]),
+              ...(w.BCRecruitment?.pending(S)?['Concludi il reclutamento in corso.']:[])
+            ];
+            const commit=async()=>{
+              if(committing||committed)return;
+              const issues=blockers();if(issues.length){w.infoBox?.(issues);return;}
+              // Capture every last change before asking the parent to commit.
+              committing=true;
+              try{
+                sendPost(DB,true);
+                if(!await Promise.race([flushPost(),new Promise(resolve=>setTimeout(()=>resolve(false),4000))]))throw Error('Bozza non salvata.');
+                showPost('Registrazione definitiva in corso…');
+                await connected.session.commitPost(rH()+rT()+rW(),S.wand?1:0);
+                committed=true;showPost('Dopobattaglia registrato. Compagnia liberata.');
+              }catch(_){showPost('Registrazione non confermata. La bozza resta disponibile: verifica la connessione e riprova.');}
+              finally{committing=false;}
+            };
+            for(const type of ['click','change','input','keydown'])w.addEventListener(type,e=>{if(committing||committed){e.preventDefault();e.stopImmediatePropagation();}},true);
+            w.BCPostDraft=Object.freeze({retry:()=>sendPost(DB,true),commit:()=>{if(!committing&&!committed)w.confirmBox('Registrare definitivamente il dopobattaglia e liberare la compagnia? Non potrai più modificarlo da questa schermata.',commit);}});
+          }
           w.BCLobby.attachFriendly(connected.session);
         }
         for(const u of [...S.h,...S.t])if(u.model&&!Object.hasOwn(D.profiles,u.model))throw Error('Profilo non riconosciuto: '+u.model);

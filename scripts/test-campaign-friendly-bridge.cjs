@@ -75,3 +75,20 @@ test('official postbattle checkpoint is final-only, scoped, resumable and never 
     assert.equal(await parent.flush(),true);
  }finally{child.dispose();await parent.dispose();Object.defineProperty(global,'localStorage',{configurable:true,value:old});}
 });
+test('official commit uses acknowledged checkpoint only and rejects repeat/cross-context application',async()=>{
+ const {port1,port2}=new MessageChannel(),session=fake(),id='a'.repeat(32),key='bc.campaign.official.draft.v1/commit-test';
+ session.official=true;session.snapshot=()=>({connected:true,role:'host',match:{id,hostScore:{points:5},guestScore:{points:3},finish:{host:{},guest:{}}}});
+ const old=global.localStorage,values=new Map();
+ Object.defineProperty(global,'localStorage',{configurable:true,value:{setItem:(k,v)=>values.set(k,v),getItem:k=>values.get(k)??null,removeItem:k=>values.delete(k)}});
+ let commits=0,resolveAck;
+ const context={revision:1,faction:'Minas_Tirith',commit:async(post,rating,wand)=>{assert.equal(post.id,id);assert.equal(rating,101);assert.equal(wand,false);commits++;return {matchId:id,revision:2};}};
+ const parent=bridge.attachParent(port1,session,key,context),child=bridge.attachChild(port2,true,m=>resolveAck(m));
+ const text=JSON.stringify({bc:context.faction,h:[{name:'Hero',model:'Warrior',g:{}}],t:[],campaignHistory:[{id:'online-'+id,score:[5,3]}]});
+ try{
+   await assert.rejects(()=>child.session.commitPost(101,0));
+   const pending=new Promise(r=>resolveAck=r);child.savePost(id,text,1);assert.equal((await pending).ok,true);
+   const result=await child.session.commitPost(101,0);
+   assert.equal(result.revision,2);assert.equal(values.has(key+'/post'),false);
+   await assert.rejects(()=>child.session.commitPost(101,0));assert.equal(commits,1);
+ }finally{child.dispose();await parent.dispose();Object.defineProperty(global,'localStorage',{configurable:true,value:old});}
+});

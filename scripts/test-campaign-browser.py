@@ -267,16 +267,35 @@ try:
     fa.locator('#nav [data-tab="bat"]').click()
     fa.get_by_role('button',name='Salva bozza locale').evaluate('(el)=>el.click()')
     fa.get_by_text('Bozza locale salvata',exact=False).wait_for()
-    print('OFFICIAL POSTBATTLE PASSED: independent local drafts, opponent absent, exact recovery, no duplicate, no cloud writes',flush=True)
-    for pg in (a,b):
-      pg.get_by_role('button',name='Esci e torna alle battaglie').click()
-      pg.get_by_text('Risultato confermato da entrambi · Dopobattaglia in attesa').wait_for()
-      pg.get_by_role('button',name='Torna alle armate').click()
-      assert pg.locator('#bcAppHeader').is_visible() and not pg.locator('#bcCampaignPreview').is_visible()
+    # Register first player, then recover the still-pending second player
+    # after the first company has a newer server revision.
     assert a.evaluate('cid=>test.roster(cid)',cid)==originalA
     assert b.evaluate('cid=>test.roster(cid)',cid)==originalB
-    print('OFFICIAL BROWSER PASSED: actual graphical match, re-entry and local MVP recovery, shared final, unchanged rosters',flush=True)
-    print('BROWSER INTEGRATION PASSED: real two clients, graphical engine MVP, result, temporary history, cloud roster unchanged',flush=True)
+    def commit_post(pg,f):
+      f.get_by_role('button',name='Registra dopobattaglia').evaluate('(el)=>el.click()')
+      f.locator('[data-m="ok"]').click()
+      pg.get_by_text('Dopobattaglia registrato · Compagnia liberata',exact=True).wait_for(timeout=30000)
+    commit_post(a,fa)
+    assert a.evaluate('cid=>test.roster(cid)',cid)['prior']['battles'][0]['id']==postA['history'][0]['id']
+    assert b.evaluate('cid=>test.roster(cid)',cid)==originalB
+    b.get_by_role('button',name='Esci e torna alle battaglie').click()
+    b.get_by_role('button',name='Apri dopobattaglia').click()
+    fb=b.frame_locator('#bcCampaignPreview iframe')
+    fb.get_by_role('button',name='Registra dopobattaglia').wait_for()
+    frame=b.locator('#bcCampaignPreview iframe').element_handle().content_frame()
+    assert frame.evaluate('({history:S.campaignHistory, infl:S.infl, xp:S.h.map(u=>u.xp)})')==postB
+    commit_post(b,fb)
+    for pg,post in ((a,postA),(b,postB)):
+      pg.get_by_role('button',name='Panoramica campagna').click()
+      pg.get_by_role('button',name='Storico della compagnia').click()
+      pg.get_by_role('heading',name='Storico della compagnia').wait_for()
+      current=pg.evaluate('cid=>test.roster(cid)',cid)
+      assert len(current['prior']['battles'])==1 and current['prior']['battles'][0]['id']==post['history'][0]['id']
+      assert current['data']['infl']==post['infl']
+      pg.get_by_role('button',name='Torna alle armate').click()
+      assert pg.locator('#bcAppHeader').is_visible() and not pg.locator('#bcCampaignPreview').is_visible()
+    print('OFFICIAL COMMIT PASSED: both graphical postbattles persisted independently, second re-entry after first revision, history retained',flush=True)
+    print('BROWSER INTEGRATION PASSED: real two clients, graphical engine MVP, result, independent temporary and official histories',flush=True)
     browser.close()
 finally:
   server.terminate()

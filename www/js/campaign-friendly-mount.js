@@ -5,10 +5,10 @@
   const base=['database','campaign-friendly','state-storage','advancement-data','advancement-promotions','advancement','rating','cards','battle','render','app','ring-inscription','company-init','roster-extensions','battle-extensions','navigation','graphics-effects','mfw-ui','faction-icons','interface-guards','custom-scenarios','custom-scenario-library','custom-scenario-editor','custom-scenario-library-ui','post-battle'];
   const online=['online-company','online-setup','online-match','online-units','campaign-friendly-bridge','online-lobby'];
   const css=['styles.css','css/navigation.css','css/effects.css','css/company.css','css/tablet.css','css/tutorial.css','css/online.css','css/campaign-friendly.css'];
-  async function mount(frame,copy,session=null,draftKey=null){
+  async function mount(frame,copy,session=null,draftKey=null,commitContext=null){
     const networked=session!==null;
     if((networked&&session?.temporary!==true)||copy?.temporary!==true||!frame?.isConnected||frame.getAttribute('sandbox')!=='allow-scripts')throw Error('Sessione o contenitore non valido.');
-    const postContext=session?.official?{revision:copy.sourceRevision,faction:copy.roster.data.bc}:null;
+    const postContext=session?.official?{revision:copy.sourceRevision,faction:copy.roster.data.bc,commit:commitContext?.commit,onCommitted:commitContext?.onCommitted}:null;
     let post=null;
     try{if(postContext)post=root.BCCampaignFriendlyBridge.readPost(session,draftKey,postContext);}
     catch(e){await session.leave();throw Error('Bozza dopobattaglia non leggibile. Nessun dato è stato sovrascritto.');}
