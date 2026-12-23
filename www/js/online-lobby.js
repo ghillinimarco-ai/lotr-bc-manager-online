@@ -678,7 +678,7 @@
         if(busy)return;
         closeScanner();busy=true;paint();
         const previous=session,wasClosed=state?.closed,keepOnline=!friendlyMode&&destination!=="offline";
-        resetDicePresentation();session=null;state=null;qr='';error='';hint='';active=keepOnline;input='';incomingInvite=null;autoAttempt='';unitKey='';unitDraft=null;unitIssue='';diceCount=1;showDiceHistory=false;diceSending=false;pinnedArmy=null;publishedCompany=null;publishing=false;failedCompany=null;companyError='';selectionWarning='';
+        resetDicePresentation();session=null;state=null;qr='';error='';hint='';active=keepOnline||friendlyMode;input='';incomingInvite=null;autoAttempt='';unitKey='';unitDraft=null;unitIssue='';diceCount=1;showDiceHistory=false;diceSending=false;pinnedArmy=null;publishedCompany=null;publishing=false;failedCompany=null;companyError='';selectionWarning='';
         try{if(previous)await previous.leave();}finally{busy=false;if(keepOnline){hint=destination==='completed'?'Battaglia registrata. Pronto per una nuova battaglia online.':wasClosed?'Stanza chiusa.': 'Stanza lasciata. Puoi recuperarla o iniziare un’altra battaglia online.';if(typeof tab!=='undefined')tab='bat';}rerender();root.scrollTo?.(0,0);}
     }
     function closeRoom(){
@@ -718,7 +718,7 @@
             if(!personalIdentity||session||busy)return;
             if(value?.uid!==personalIdentity.uid||!value.verified){personalIdentity=null;error='Account non più disponibile. Modalità ospite selezionata.';if(active)paint();}
         },
-        isActive:()=>(active||friendlyMode)&&!root.__tutOpen,
+        isActive:()=>active&&!root.__tutOpen,
         returnToCampaignBattle(){
             if(!isolatedFriendly()||!friendlyMode||root.__tutOpen)return false;
             active=true;if(typeof tab!=='undefined')tab='bat';
