@@ -275,7 +275,7 @@ try{
     await denied('opponent cannot claim receipt for host',()=>set(ref(A.db,rp),{...badReceipt,scoreFor:5}));
     const receipt=await F.cloud.commitOfficial(gameInvite,fpost,frec.summary);
     ok('host receipt with authoritative score, revision and own release',receipt.revision===2&&receipt.scoreFor===5&&receipt.scoreAgainst===3&&(await F.cloud.getOfficialLock(full))===null&&(await A.cloud.getOfficialLock(full))!==null);
-    ok('host history and roster written together',(await F.cloud.getRoster(full)).prior.battles[0].id==='online-'+osa.match.id&&(await F.cloud.getRoster(full)).data.infl===2);
+    ok('host history and roster written together',(await F.cloud.getRoster(full)).prior.battles[0].id==='online-'+osa.match.id&&(await F.cloud.getRoster(full)).data.infl===armyG.data.infl+2);
     ok('guest unchanged while host has committed',JSON.stringify(await A.cloud.getRoster(full))===JSON.stringify(beforeOfficial));
     await denied('receipt immutable',()=>set(ref(F.db,rp),{...receipt,scoreFor:6}));
     await denied('receipt cannot be deleted',()=>set(ref(F.db,rp),null));
