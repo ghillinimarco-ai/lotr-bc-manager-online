@@ -104,7 +104,7 @@
       try{
        const handle=await window.BCCampaignFriendlyMount.mountScheduled(frame,current.copy,{checkpoint:checkpoint?.db||null,id:current.id,opponent:current.opponent,write:db=>{if(workspace!==box||activeUid!==current.uid)throw Error('Account cambiato.');write(db);}});
        if(workspace!==box){handle.dispose();return;}mounted=handle;
-       exit.onclick=async()=>{exit.disabled=true;try{if(!await handle.flush())throw Error('Salvataggio non confermato. Riprova prima di uscire.');await handle.dispose();mounted=null;delete box.dataset.view;detail(current);}catch(e){error.textContent=e.message;exit.disabled=false;}};
+       exit.onclick=async()=>{exit.disabled=true;try{if(!handle.failed()&&!await handle.flush())throw Error('Salvataggio non confermato. Riprova prima di uscire.');await handle.dispose();mounted=null;delete box.dataset.view;detail(current);}catch(e){error.textContent=e.message;exit.disabled=false;}};
       }catch(e){delete box.dataset.view;detail(current);box.querySelector('[data-offline-error]').textContent=e.message;return;}
       exit.disabled=false;
      }catch(e){const error=box.querySelector('[data-offline-error]');if(error)error.textContent=e.message;}

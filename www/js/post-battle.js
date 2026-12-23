@@ -28,7 +28,7 @@ window.BCBattleRating=Object.freeze({
 });
 var short=function(n){return String(n).replace(/\s*\(.*\)\s*$/,'')};
 var kitTxt=function(n){return KITS[n].map(function(x){return x[1]+'× '+short(x[0])}).join(' · ')};
-var lastOpp='';
+var lastOpp=Number.isSafeInteger(window.BCCampaignOfflineOpponentRating)?String(window.BCCampaignOfflineOpponentRating):'';
 var css=document.createElement('style');
 css.textContent='#advMdl .mb{max-height:88vh;overflow:auto}#advMdl h3{margin:0 0 8px}#advMdl .advo{display:block;width:100%;text-align:left;margin:6px 0;padding:10px 12px;white-space:normal}#advMdl .advo small{display:block;font-weight:500;opacity:.78;margin-top:3px;line-height:1.3}#advMdl .advwho{padding:8px 10px;border-radius:10px;margin:8px 0;font-size:14px}#advMdl .advwho.me{background:rgba(18,184,134,.16)}#advMdl .advwho.op{background:rgba(224,49,49,.14)}#advMdl .advrow{display:flex;gap:8px;margin-top:12px}#advMdl .advrow .btn{flex:1;margin:0}#tkPanel{position:sticky;top:6px;z-index:6;margin-bottom:10px}#tkPanel .tkc{display:inline-block;margin:3px 6px 3px 0;padding:4px 9px;border-radius:999px;border:1px solid var(--bd);font-size:13px}#tkPanel .tkc.done{opacity:.55;text-decoration:line-through}.tkrow{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}.tkrow .btn{margin:0}.tkchip{display:inline-block;padding:3px 8px;border-radius:999px;border:1px dashed var(--bd);font-size:12px}';
 document.head.appendChild(css);

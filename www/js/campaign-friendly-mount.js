@@ -37,7 +37,7 @@
     if(!frame.isConnected){await session?.leave();throw Error('Contenitore rimosso.');}
     const code=Object.fromEntries(sources),inline=s=>s.replace(/<\/script/gi,'<\\/script');
     const html=template.replace(/<link[^>]+rel="stylesheet"[^>]*>/g,'').replace('</head>',()=>'<style>'+styles.join('\n').replace(/<\/style/gi,'<\\/style')+'</style></head>').replace(/<script src="js\/database.js"><\/script><script src="js\/campaign-friendly.js"><\/script>/,()=>'<script>'+inline(code.database)+'</script><script>'+inline(code['campaign-friendly'])+'</script>');
-    let attached=null,disposed=false,timer,ready;
+    let attached=null,disposed=false,timer,ready,failed=false;
     const cleanup=new MutationObserver(()=>{if(!frame.isConnected)dispose().catch(()=>{});});
     const dispose=async()=>{
       if(disposed)return;disposed=true;clearTimeout(timer);root.removeEventListener('message',ready);cleanup.disconnect();
@@ -61,6 +61,7 @@
           let ready=false,seq=0,request=0,pending=new Map();
           port.onmessage=e=>{
             const m=e.data;if(m?.type==='ready'){ready=true;return;}
+            if(m?.type==='fatal'&&!ready){failed=true;return;}
             if(m?.type==='checkpoint'&&Number.isSafeInteger(m.seq)&&m.seq>seq){
               seq=m.seq;let ok=false;try{scheduled.write(m.db);ok=true;}catch(_){}
               port.postMessage({type:'ack',seq,ok});
@@ -77,9 +78,9 @@
       }catch(e){dispose().catch(()=>{});throw e;}
     };
     root.addEventListener('message',ready);
-    timer=setTimeout(()=>{dispose().catch(()=>{});},15000);
+    timer=setTimeout(()=>{if(scheduled)failed=true;dispose().catch(()=>{});},15000);
     frame.srcdoc=html;frame.hidden=false;
-    return Object.freeze({dispose,flush:()=>attached?.flush()??Promise.resolve(!scheduled)});
+    return Object.freeze({dispose,failed:()=>failed,flush:()=>attached?.flush()??Promise.resolve(!scheduled)});
   }
   root.BCCampaignFriendlyMount=Object.freeze({readResource,mount,mountOffline:(frame,copy)=>mount(frame,copy),mountScheduled:(frame,copy,context)=>mount(frame,copy,null,null,null,context)});
 })(window);

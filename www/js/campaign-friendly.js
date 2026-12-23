@@ -122,6 +122,7 @@
         Object.defineProperty(w,'localStorage',{value:local});
         Object.defineProperty(w,'sessionStorage',{value:memoryStorage()});
         w.BCStorageRuntime=Object.freeze({active:true,takeInitial:()=>prepared.db,persist:db=>scheduled?sendDraft(db):sendPost(db),status:()=>({active:true})});
+        if(scheduled)w.BCCampaignOfflineOpponentRating=scheduled.opponent.rating;
         for(const name of modules)load(name,event.data.code?.[name]);
         // company-init extends D with canonical equipment variants. Validate only
         // after that catalogue is complete, before connecting the lobby.
@@ -158,7 +159,6 @@
           w.BCLobby.attachFriendly(connected.session);
         }
         if(scheduled){
-          lastOpp=String(scheduled.opponent.rating);
           const end=w.endBattle;
           w.endBattle=function(){
             if(S.campaignHistory?.length)return w.toast('Battaglia già conclusa in questa bozza.');
@@ -166,17 +166,15 @@
             S.adv.historyId='offline-'+scheduled.id;
             return end.apply(this,arguments);
           };
-          draftReady=true;
-          draftPort.postMessage({type:'ready'});
-          sendDraft(DB,true);
         }
         if(typeof window.BCBattleTransaction!=='function'||typeof window.BCHistory?.html!=='function'||typeof window.BCAdvancement?.addXP!=='function')throw Error('Motore di gioco incompleto.');
         tab='bat';render();
+        if(scheduled){draftReady=true;draftPort.postMessage({type:'ready'});sendDraft(DB,true);}
         if(restored&&postSeq===0)showPost('Bozza locale recuperata');
         w.document.getElementById('bcAppHeader').hidden=false;
         w.document.getElementById('app').hidden=false;
         status.textContent=scheduled?'Bozza ufficiale offline · '+prepared.db.list[0].name+' · Avversario: '+scheduled.opponent.name+' ('+scheduled.opponent.rating+' pt) · Non convalidata online':official?'Battaglia ufficiale · '+prepared.db.list[0].name+' · Dati battaglia condivisi, schede locali':(online?'Amichevole ONLINE · ':'')+'Copia TEMPORANEA · '+prepared.db.list[0].name+' · revisione '+event.data.copy.sourceRevision+(prepared.legacy?' · Vecchi profili demo convertiti solo nella copia in modelli di Minas Tirith.':'')+' · Nessun salvataggio ufficiale.';
-      }catch(error){status.textContent='Impossibile avviare: '+error.message;status.setAttribute('role','alert');console.error(error);}
+      }catch(error){if(event.data.scheduled)event.ports?.[0]?.postMessage({type:'fatal'});status.textContent='Impossibile avviare: '+error.message;status.setAttribute('role','alert');console.error(error);}
     });
     w.parent.postMessage({type:'bc-friendly-ready'},'*');
   }
