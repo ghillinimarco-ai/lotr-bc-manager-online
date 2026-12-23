@@ -14,7 +14,7 @@ function create({cloud,transport,uid,label,rosterSource,identityValid=()=>true})
  const alert=e=>{if(!alive())return;const p=body.querySelector('[role=alert]')||document.createElement('p');p.setAttribute('role','alert');p.textContent=e?.message||String(e);if(!p.isConnected)body.prepend(p);};
  const title=s=>`<h2>${esc(s)}</h2>`;
  const stopPairs=()=>{epoch++;for(const stop of stops.splice(0))stop();pairs.clear();officialPairs.clear();reservationStates.clear();for(const stop of reservationStops.values())stop();reservationStops.clear();officialRoomStates.clear();for(const stop of officialRoomStops.values())stop();officialRoomStops.clear();officialLock=undefined;for(const stop of roomStops.values())stop();roomStops.clear();roomStates.clear();};
- const stopRoom=async()=>{const old=mounted;mounted=null;if(old)await old.dispose();};
+ const stopRoom=async()=>{const old=mounted;if(old&&!(await old.flush?.()??true))throw Error('Bozza non ancora salvata. Torna a Battaglia, usa Salva bozza locale e riprova.');mounted=null;if(old)await old.dispose();};
  const back=()=>btn('list','Torna alle campagne');
  const actor=()=>members[uid];
  const active=()=>['preparation','active'].includes(meta?.status);
@@ -44,7 +44,7 @@ function create({cloud,transport,uid,label,rosterSource,identityValid=()=>true})
   if(r?.state==='reserved'){
    const own=c.from===uid?r.cancelFrom:r.cancelTo,other=c.from===uid?r.cancelTo:r.cancelFrom;
    const room=officialRoomStates.get(key);
-   if(room?.final)return '<p class="cp-state">Risultato confermato da entrambi · Dopobattaglia in attesa</p>'+btn('officialResume','Consulta battaglia',key);
+   if(room?.final)return '<p class="cp-state">Risultato confermato da entrambi · Dopobattaglia in attesa</p>'+btn('officialResume','Apri dopobattaglia',key);
    const enter=officialReady()&&!own&&!other&&officialRoomStates.has(key)?(room?.state==='open'?btn('officialResume','Entra nella battaglia ufficiale',key,'cp-primary'):c.from===uid?btn('officialCreate','Apri battaglia ufficiale',key,'cp-primary'):'<p>In attesa che il mittente apra la battaglia.</p>'):'';
    return '<p class="cp-state">Battaglia preparata · Compagnie impegnate</p>'+enter+ (own?'<p>Annullamento richiesto · In attesa dell’avversario</p>':other?'<p>L’avversario chiede di annullare.</p>'+btn('officialRelease','Conferma annullamento',key,'cp-primary'):btn('officialRelease','Richiedi annullamento',key));
   }
@@ -129,7 +129,7 @@ function create({cloud,transport,uid,label,rosterSource,identityValid=()=>true})
   box.querySelector('[data-cloud=close]').focus({preventScroll:true});
   return run(async()=>{const code=new URLSearchParams(location.hash.slice(1)).get('campaign-invite');if(code){cid='';meta=null;section='overview';joinForm(code);}else await list();});
  }
- function dispose(){stopPairs();stopRoom().catch(()=>{});leaveWorkspace();box?.remove();box=null;cloud.dispose();transport.dispose();}
+ function dispose(){stopPairs();const old=mounted;mounted=null;old?.dispose().catch(()=>{});leaveWorkspace();box?.remove();box=null;cloud.dispose();transport.dispose();}
  return Object.freeze({open,dispose,selectorOptions:()=>[],openSelection:()=>{open();return true;},getCampaigns:()=>cardCache.slice()});
 }
 root.BCCampaignCloudUI=Object.freeze({create});

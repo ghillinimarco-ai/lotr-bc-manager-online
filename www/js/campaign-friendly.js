@@ -65,23 +65,49 @@
         if(online&&(prepared.legacy||event.ports?.length!==1))throw Error('Sessione online non valida.');
         // No real storage, SDK, worker or cloud account in this realm.
         const official=online&&event.data.official===true;
-        let connected=null;
+        let connected=null,postSeq=0,postAck=0,lastText=null,postFailed=false,postWaiters=[];
+        const restored=official?event.data.post:null;
+        if(restored){prepared.db.list[0].data=JSON.parse(restored.text);lastText=JSON.stringify(prepared.db.list[0].data);}
+        const banner=w.document.createElement('span');banner.id='bcPostStatus';banner.setAttribute('role','status');
+        const showPost=label=>{banner.textContent=' · '+label;if(!banner.isConnected)status.after(banner);};
+        const sendPost=(db,force=false)=>{
+          const m=connected?.session.snapshot()?.match,d=db?.list?.[0]?.data;
+          if(!official||!m?.finish?.host||!m.finish.guest||!d?.campaignHistory?.some(r=>r.id==='online-'+m.id))return;
+          const text=JSON.stringify(d);
+          if(!force&&text===lastText)return;
+          lastText=text;postFailed=false;postSeq++;
+          showPost('Salvataggio bozza locale in corso…');
+          connected.savePost(m.id,text,postSeq);
+        };
+        const receivePost=m=>{
+          if(m.seq!==postSeq)return;
+          postAck=m.seq;postFailed=!m.ok;
+          showPost(m.ok?'Bozza locale salvata':'Bozza non salvata — riprova prima di uscire');
+          for(const resolve of postWaiters.splice(0))resolve(m.ok===true);
+        };
+        const flushPost=()=>{
+          if(postFailed)return false;
+          if(postSeq===postAck)return true;
+          return new Promise(resolve=>postWaiters.push(resolve));
+        };
         const local=memoryStorage((key,text)=>{const id=/^bc\.online\.units\.v1\.([a-f0-9]{32})$/.exec(key)?.[1];if(official&&id&&connected)connected.saveDraft(id,text);});
         const draft=event.data.draft;
         if(official&&/^[a-f0-9]{32}$/.test(draft?.id)&&typeof draft.text==='string'&&draft.text.length<=250000)local.setItem('bc.online.units.v1.'+draft.id,draft.text);local.setItem('bc.online.audio.choice','skip');local.setItem('bc.online.audio.muted','1');
         Object.defineProperty(w,'localStorage',{value:local});
         Object.defineProperty(w,'sessionStorage',{value:memoryStorage()});
-        w.BCStorageRuntime=Object.freeze({active:true,takeInitial:()=>prepared.db,persist:()=>{},status:()=>({active:true})});
+        w.BCStorageRuntime=Object.freeze({active:true,takeInitial:()=>prepared.db,persist:db=>sendPost(db),status:()=>({active:true})});
         for(const name of modules)load(name,event.data.code?.[name]);
         if(online){
           for(const name of ['online-company','online-setup','online-match','online-units','campaign-friendly-bridge','online-lobby'])load(name,event.data.code?.[name]);
           w.BCFriendlySandbox=Object.freeze({active:true});
-          connected=w.BCCampaignFriendlyBridge.attachChild(event.ports[0],official);
+          connected=w.BCCampaignFriendlyBridge.attachChild(event.ports[0],official,receivePost,flushPost);
+          if(official)w.BCPostDraft=Object.freeze({retry:()=>sendPost(DB,true)});
           w.BCLobby.attachFriendly(connected.session);
         }
         for(const u of [...S.h,...S.t])if(u.model&&!Object.hasOwn(D.profiles,u.model))throw Error('Profilo non riconosciuto: '+u.model);
         if(typeof window.BCBattleTransaction!=='function'||typeof window.BCHistory?.html!=='function'||typeof window.BCAdvancement?.addXP!=='function')throw Error('Motore di gioco incompleto.');
         tab='bat';render();
+        if(restored&&postSeq===0)showPost('Bozza locale recuperata');
         w.document.getElementById('bcAppHeader').hidden=false;
         w.document.getElementById('app').hidden=false;
         status.textContent=official?'Battaglia ufficiale · '+prepared.db.list[0].name+' · Dati battaglia condivisi, schede locali':(online?'Amichevole ONLINE · ':'')+'Copia TEMPORANEA · '+prepared.db.list[0].name+' · revisione '+event.data.copy.sourceRevision+(prepared.legacy?' · Vecchi profili demo convertiti solo nella copia in modelli di Minas Tirith.':'')+' · Nessun salvataggio ufficiale.';

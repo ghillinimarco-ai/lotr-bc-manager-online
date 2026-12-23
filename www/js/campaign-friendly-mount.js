@@ -8,6 +8,10 @@
   async function mount(frame,copy,session=null,draftKey=null){
     const networked=session!==null;
     if((networked&&session?.temporary!==true)||copy?.temporary!==true||!frame?.isConnected||frame.getAttribute('sandbox')!=='allow-scripts')throw Error('Sessione o contenitore non valido.');
+    const postContext=session?.official?{revision:copy.sourceRevision,faction:copy.roster.data.bc}:null;
+    let post=null;
+    try{if(postContext)post=root.BCCampaignFriendlyBridge.readPost(session,draftKey,postContext);}
+    catch(e){await session.leave();throw Error('Bozza dopobattaglia non leggibile. Nessun dato è stato sovrascritto.');}
     const read=async p=>{const r=await fetch(p,{credentials:'same-origin'});if(!r.ok)throw Error('Risorsa non disponibile: '+p);return r.text();};
     let template,sources,styles;
     try{[template,sources,styles]=await Promise.all([read('campaign-friendly.html'),Promise.all([...base,...(networked?online:[])].map(async n=>[n,await read('js/'+n+'.js')])),Promise.all(css.map(read))]);}
@@ -32,15 +36,15 @@
           if(session.official){
             try{const saved=JSON.parse(root.localStorage.getItem(draftKey)||'null');if(saved?.id===session.snapshot()?.match?.id)draft=saved;}catch(_){}
           }
-          attached=root.BCCampaignFriendlyBridge.attachParent(channel.port1,session,draftKey);
-          frame.contentWindow.postMessage({type:'bc-friendly-init',copy,code,online:true,official:session.official===true,draft},'*',[channel.port2]);
+          attached=root.BCCampaignFriendlyBridge.attachParent(channel.port1,session,draftKey,postContext);
+          frame.contentWindow.postMessage({type:'bc-friendly-init',copy,code,online:true,official:session.official===true,draft,post},'*',[channel.port2]);
         }else frame.contentWindow.postMessage({type:'bc-friendly-init',copy,code},'*');
       }catch(e){dispose().catch(()=>{});throw e;}
     };
     root.addEventListener('message',ready);
     timer=setTimeout(()=>{dispose().catch(()=>{});},15000);
     frame.srcdoc=html;frame.hidden=false;
-    return Object.freeze({dispose});
+    return Object.freeze({dispose,flush:()=>attached?.flush()??Promise.resolve(true)});
   }
   root.BCCampaignFriendlyMount=Object.freeze({mount,mountOffline:(frame,copy)=>mount(frame,copy)});
 })(window);

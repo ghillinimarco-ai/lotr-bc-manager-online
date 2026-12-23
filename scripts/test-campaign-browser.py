@@ -241,6 +241,33 @@ try:
       f.get_by_role('heading',name='Risultato confermato da entrambi').wait_for()
       assert not f.get_by_role('button',name='Registra nella copia temporanea').count()
       assert not f.get_by_role('button',name='Chiudi stanza').count()
+    # Each player calculates only their own postbattle draft. The other player
+    # can leave; immutable results and company locks remain intact.
+    def begin_post(pg,f):
+      f.get_by_role('button',name='Inizia dopobattaglia').evaluate('(el)=>{if(el.disabled)throw Error("Disabled postbattle");el.click()}')
+      f.get_by_text('Bozza locale salvata',exact=False).wait_for(timeout=20000)
+      frame=pg.locator('#bcCampaignPreview iframe').element_handle().content_frame()
+      result=frame.evaluate('({history:S.campaignHistory, infl:S.infl, xp:S.h.map(u=>u.xp)})')
+      assert len(result['history'])==1 and result['history'][0]['xp']>0
+      assert not f.get_by_role('button',name='Inizia dopobattaglia').count()
+      return result
+    postA=begin_post(a,fa)
+    a.get_by_role('button',name='Esci e torna alle battaglie').click()
+    a.get_by_text('Risultato confermato da entrambi · Dopobattaglia in attesa').wait_for()
+    postB=begin_post(b,fb)
+    assert postA['history'][0]['score']==list(reversed(postB['history'][0]['score']))
+    a.get_by_role('button',name='Apri dopobattaglia').click()
+    fa=a.frame_locator('#bcCampaignPreview iframe')
+    fa.locator('#bcPostStatus').wait_for()
+    frame=a.locator('#bcCampaignPreview iframe').element_handle().content_frame()
+    assert frame.evaluate('({history:S.campaignHistory, infl:S.infl, xp:S.h.map(u=>u.xp)})')==postA
+    assert not fa.get_by_role('button',name='Inizia dopobattaglia').count()
+    fa.locator('#nav [data-tab="hist"]').click()
+    fa.get_by_text('Storico della campagna',exact=True).wait_for()
+    fa.locator('#nav [data-tab="bat"]').click()
+    fa.get_by_role('button',name='Salva bozza locale').evaluate('(el)=>el.click()')
+    fa.get_by_text('Bozza locale salvata',exact=False).wait_for()
+    print('OFFICIAL POSTBATTLE PASSED: independent local drafts, opponent absent, exact recovery, no duplicate, no cloud writes',flush=True)
     for pg in (a,b):
       pg.get_by_role('button',name='Esci e torna alle battaglie').click()
       pg.get_by_text('Risultato confermato da entrambi · Dopobattaglia in attesa').wait_for()
