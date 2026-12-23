@@ -211,7 +211,40 @@ export function createCampaignCloud(database,auth,expectedUid){
         requireSettledConnection();
         return verifiedReceipt(reservation,c);
     }
-    async function commitOfficial(c,post,summary){
+    // Offline consent is a pair of independently submitted, mirrored declarations.
+    const offlineAgreed=(c,r)=>{
+        const a=r?.offline?.[c.from],b=r?.offline?.[c.to];
+        return !!(a&&b&&a.scenario===b.scenario&&a.scenarioKey===b.scenarioKey&&a.scoreFor===b.scoreAgainst&&a.scoreAgainst===b.scoreFor);
+    };
+    const stableJSON=x=>JSON.stringify(x,(_k,v)=>v&&typeof v==='object'&&!Array.isArray(v)?Object.fromEntries(Object.keys(v).sort().map(k=>[k,v[k]])):v);
+    async function offlineDeclaration(c,post){
+        const data=JSON.parse(post?.text||'null'),row=data?.campaignHistory?.[0];
+        if(post?.id!==c.id||!Number.isSafeInteger(post.revision)||data?.campaignHistory?.length!==1||row?.id!=='offline-'+c.id||!Array.isArray(row.score)||row.score.length!==2)throw Error('Bozza offline non conclusa o non corrispondente.');
+        const scenario=name(row.scenario,120),scoreFor=integer(row.score[0],0,999),scoreAgainst=integer(row.score[1],0,999);
+        const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(stableJSON({scenario,definition:row.customScenario?.definition??null})));
+        const scenarioKey=Array.from(new Uint8Array(hash),b=>b.toString(16).padStart(2,'0')).join('');
+        return {revision:post.revision,scenario,scenarioKey,scoreFor,scoreAgainst};
+    }
+    const sameDeclaration=(a,b)=>!!a&&!!b&&['revision','scenario','scenarioKey','scoreFor','scoreAgainst'].every(k=>a[k]===b[k]);
+    async function declareOffline(c,post){
+        requireSettledConnection();
+        const d=await offlineDeclaration(c,post),r=await getReservation(c);
+        requireSettledConnection();
+        if(sameDeclaration(r?.offline?.[uid],d))return r;
+        if(offlineAgreed(c,r)||r?.receipts||r?.state!=='reserved'||r.cancelFrom||r.cancelTo||d.revision!==(uid===c.from?r.hostRevision:r.guestRevision))throw Error('Dichiarazione non modificabile o prenotazione non valida.');
+        await write({[matchPath(c)+'/offline/'+uid]:{...d,at:serverTimestamp()}});
+        const saved=await getReservation(c);
+        if(!sameDeclaration(saved?.offline?.[uid],d))throw Error('Dichiarazione in verifica. Ricarica lo stato prima di riprovare.');
+        return saved;
+    }
+    async function withdrawOffline(c){
+        requireSettledConnection();
+        const r=await getReservation(c);
+        if(offlineAgreed(c,r)||r?.receipts||r?.state!=='reserved')throw Error('Risultato già confermato o prenotazione non valida.');
+        if(r.offline?.[uid])await write({[matchPath(c)+'/offline/'+uid]:null});
+        const saved=await getReservation(c);if(saved?.offline?.[uid])throw Error('Ritiro non confermato.');return saved;
+    }
+    async function commitOfficial(c,post,summary,offline=false){
         requireSettledConnection();
         const existing=await getOfficialReceipt(c);
         if(existing){
@@ -224,9 +257,12 @@ export function createCampaignCloud(database,auth,expectedUid){
         const priorReceipt=verifiedReceipt(reservation,c,post);
         if(priorReceipt)return priorReceipt;
         const m=room?.battle,host=uid===c.from,revision=host?reservation?.hostRevision:reservation?.guestRevision;
-        if(reservation?.state!=='reserved'||reservation.cancelFrom||reservation.cancelTo||lock!==id||old?.state!=='approved'||old.revision!==revision||post?.revision!==revision||!m?.finish?.host||!m.finish.guest||post.id!==m.id)throw Error('Risultato non disponibile o revisione cambiata.');
-        const data=JSON.parse(post.text),row=data?.campaignHistory?.[0],score=host?[m.hostScore.points,m.guestScore.points]:[m.guestScore.points,m.hostScore.points];
-        if(data?.bc!==base.data.bc||data.campaignHistory?.length!==1||row?.id!=='online-'+m.id||row.score?.length!==2||row.score.some((n,i)=>n!==score[i])||base.prior.battles.some(b=>b.id===row.id))throw Error('Bozza non corrispondente alla battaglia.');
+        const declared=offline?await offlineDeclaration(c,post):null;
+        const matchId=offline?c.id:m?.id;
+        const final=offline?!room&&offlineAgreed(c,reservation)&&sameDeclaration(reservation?.offline?.[uid],declared):!reservation?.offline&&!!m?.finish?.host&&!!m.finish.guest;
+        if(reservation?.state!=='reserved'||reservation.cancelFrom||reservation.cancelTo||lock!==id||old?.state!=='approved'||old.revision!==revision||post?.revision!==revision||!final||post.id!==matchId)throw Error('Risultato non disponibile o revisione cambiata.');
+        const data=JSON.parse(post.text),row=data?.campaignHistory?.[0],score=offline?[declared.scoreFor,declared.scoreAgainst]:host?[m.hostScore.points,m.guestScore.points]:[m.guestScore.points,m.hostScore.points];
+        if(data?.bc!==base.data.bc||data.campaignHistory?.length!==1||row?.id!==(offline?'offline-':'online-')+matchId||row.score?.length!==2||row.score.some((n,i)=>n!==score[i])||base.prior.battles.some(b=>b.id===row.id))throw Error('Bozza non corrispondente alla battaglia.');
         const units=[...(data.h||[]),...(data.t||[]),...(data.wand&&data.ex?.w?[data.ex.w]:[])];
         if(data.recruitment||data.commandSuccession&&data.commandSuccession.pending||units.some(u=>u.inj||u.injTreatment||u.advPending>0||u.lvUp))throw Error('Risolvi prima ferite e avanzamenti in sospeso.');
         const snap=company.snapshot({name:base.name,data}),projection=companySummary.makeSummary(summary);
@@ -234,7 +270,7 @@ export function createCampaignCloud(database,auth,expectedUid){
         const payload=JSON.stringify({name:snap.name,data:{...snap.data,campaignHistory:[...snap.prior.battles,...base.prior.battles],campaignEvents:[...snap.prior.events,...base.prior.events]}});
         if(new TextEncoder().encode(payload).length>company.MAX_BYTES)throw Error('Archivio campagna troppo grande. Nessun dato modificato.');
         const middle=JSON.stringify([...snap.data.h,...snap.data.t].filter(u=>u.model).map(u=>({name:u.name,model:u.model,rank:u.rank||'',miss:!!u.miss})));
-        const receipt={matchId:m.id,revision:revision+1,scoreFor:score[0],scoreAgainst:score[1],at:serverTimestamp()};
+        const receipt={matchId,revision:revision+1,scoreFor:score[0],scoreAgainst:score[1],at:serverTimestamp()};
         try{
             await write({[p+'/receipts/'+uid]:receipt,[cp+'/companies/'+uid]:{...old,revision:revision+1,summary:projection},[cp+'/rosters/'+uid]:payload,[cp+'/middle/'+uid]:middle,[lockPath(c.campaignId,uid)]:null});
         }catch(e){
@@ -242,16 +278,16 @@ export function createCampaignCloud(database,auth,expectedUid){
             // retry an additive operation or report success without a receipt.
             if(!connected||gate.pending)throw e;
             const recovered=await getOfficialReceipt(c).catch(()=>null);
-            if(recovered?.matchId===m.id&&recovered.revision===revision+1)return recovered;
+            if(recovered?.matchId===matchId&&recovered.revision===revision+1)return recovered;
             throw e;
         }
         const saved=await getOfficialReceipt(c);
-        if(saved?.matchId!==m.id||saved.revision!==revision+1)throw Error('Registrazione ancora in verifica. Rientra per controllare la ricevuta.');
+        if(saved?.matchId!==matchId||saved.revision!==revision+1)throw Error('Registrazione ancora in verifica. Rientra per controllare la ricevuta.');
         return saved;
     }
     async function openOfficial(c,action='resume'){
         const [reservation,meta,a,b]=await Promise.all([getReservation(c),read(campaignPath(c.campaignId)+'/meta'),getCompany(c.campaignId,c.from),getCompany(c.campaignId,c.to)]);
-        if(meta?.status!=='active'||meta?.mode!=='free'||reservation?.state!=='reserved'||reservation.cancelFrom||reservation.cancelTo||reservation.receipts?.[uid]||a?.state!=='approved'||b?.state!=='approved'||(!reservation.receipts?.[c.from]&&a.revision!==reservation.hostRevision)||(!reservation.receipts?.[c.to]&&b.revision!==reservation.guestRevision))throw Error('Prenotazione ufficiale non disponibile.');
+        if(meta?.status!=='active'||meta?.mode!=='free'||reservation?.state!=='reserved'||reservation.cancelFrom||reservation.cancelTo||reservation.offline||reservation.receipts?.[uid]||a?.state!=='approved'||b?.state!=='approved'||(!reservation.receipts?.[c.from]&&a.revision!==reservation.hostRevision)||(!reservation.receipts?.[c.to]&&b.revision!==reservation.guestRevision))throw Error('Prenotazione ufficiale non disponibile.');
         const copy=await friendlyCopy(c.campaignId);
         if(copy.sourceRevision!==(uid===c.from?reservation.hostRevision:reservation.guestRevision))throw Error('Revisione compagnia non valida.');
         if(action==='create'&&uid!==c.from)throw Error('Il mittente deve aprire la stanza.');
@@ -269,7 +305,7 @@ export function createCampaignCloud(database,auth,expectedUid){
         if(next.cancelFrom&&next.cancelTo){next.state='cancelled';changes[lockPath(c.campaignId,c.from)]=null;changes[lockPath(c.campaignId,c.to)]=null;}
         await write(changes);return getReservation(c);
     }
-    return Object.freeze({create,issueInvite,revokeInvite,join,list,changeStatus,getClosureInfo,forceConclude,setAdmin,leave,submitCompany,reviewCompany,getCompany,getRoster,friendlyCopy,requestOfficial,respondOfficial,subscribeOfficial,getOfficial,reserveOfficial,cancelReservation,getReservation,getOfficialLock,subscribeOfficialLock,subscribeReservation,openOfficial,subscribeOfficialRoom,commitOfficial,getOfficialReceipt,prepareOfficialOffline,
+    return Object.freeze({create,issueInvite,revokeInvite,join,list,changeStatus,getClosureInfo,forceConclude,setAdmin,leave,submitCompany,reviewCompany,getCompany,getRoster,friendlyCopy,requestOfficial,respondOfficial,subscribeOfficial,getOfficial,reserveOfficial,cancelReservation,getReservation,getOfficialLock,subscribeOfficialLock,subscribeReservation,openOfficial,subscribeOfficialRoom,commitOfficial,getOfficialReceipt,prepareOfficialOffline,declareOffline,withdrawOffline,offlineAgreed,commitOffline:(c,post,summary)=>commitOfficial(c,post,summary,true),
         getMeta:cid=>read(campaignPath(cid)+'/meta'),getMembers:cid=>read(campaignPath(cid)+'/members'),
         getAdmission:cid=>read(campaignPath(cid)+'/admission'),getMiddle:async(cid,u)=>JSON.parse(await read(campaignPath(cid)+'/middle/'+key(u,UID))),
         subscribeMembers:(cid,fn,err)=>listen(campaignPath(cid)+'/members',fn,err),dispose});

@@ -63,7 +63,7 @@
             const m=e.data;if(m?.type==='ready'){ready=true;return;}
             if(m?.type==='fatal'&&!ready){failed=true;return;}
             if(m?.type==='checkpoint'&&Number.isSafeInteger(m.seq)&&m.seq>seq){
-              seq=m.seq;let ok=false;try{scheduled.write(m.db);ok=true;}catch(_){}
+              seq=m.seq;let ok=false;try{scheduled.write(m.db,m.progress);ok=true;}catch(_){}
               port.postMessage({type:'ack',seq,ok});
             }
             if(m?.type==='flushed'&&pending.has(m.request)){pending.get(m.request)(m.ok===true);pending.delete(m.request);}

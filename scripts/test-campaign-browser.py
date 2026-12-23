@@ -123,6 +123,26 @@ try:
     assert b.evaluate('cid=>test.roster(cid)',cid)==originalB
     print('OFFLINE CHECKPOINT PASSED: two isolated clients, saved and restored score, cloud rosters unchanged',flush=True)
     print('OFFLINE PREPARATION PASSED: own copies, offline consultation, independent locks',flush=True)
+    # Simulate the already-tested end of the local engine using its checkpoint
+    # format; exercise the real synchronization UI against the emulator.
+    a.evaluate("""()=>{
+      const store=BCCampaignOffline.createStore(localStorage,Object.keys(localStorage).find(k=>k.startsWith('bc.campaign.offline.prep.v1/')).split('/')[1]);
+      const p=store.list().rows[0],d=store.draft(p).db;
+      d.list[0].data.campaignHistory=[{id:'offline-'+p.id,scenario:'Test',score:[5,3],result:'w',units:[],xp:0,influence:0}];
+      store.writer(p)(d,{rating:p.own.rating,ready:true});
+    }""")
+    a.get_by_role('button',name='Convalida bozza offline').click()
+    a.get_by_text('Risultato della bozza locale',exact=True).wait_for()
+    a.locator('form[data-cloud-form=offlineDeclare] input').check()
+    a.get_by_role('button',name='Dichiara e conferma risultato').click()
+    a.get_by_role('button',name='Ritira dichiarazione').wait_for()
+    b.get_by_text('L’avversario ha dichiarato il risultato offline',exact=True).wait_for()
+    a.locator('form[data-cloud-form=offlineWithdraw] input').check()
+    a.get_by_role('button',name='Ritira dichiarazione').click()
+    a.get_by_role('button',name='Dichiara e conferma risultato').wait_for()
+    a.get_by_role('button',name='Torna alle battaglie').click()
+    a.get_by_text('Battaglia preparata · Compagnie impegnate',exact=True).wait_for()
+    print('OFFLINE CONSENT UI PASSED: declaration, opponent visibility, withdrawal',flush=True)
     b.get_by_role('button',name='Aggiorna').click()
     officialB.get_by_text('Battaglia preparata · Compagnie impegnate',exact=True).wait_for()
     officialA.get_by_role('button',name='Richiedi annullamento').click()

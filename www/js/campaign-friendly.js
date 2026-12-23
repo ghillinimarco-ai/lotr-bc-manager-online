@@ -75,12 +75,16 @@
         const showPost=label=>{banner.textContent=' · '+label;if(!banner.isConnected)status.after(banner);};
         const sendDraft=(db,force=false)=>{
           if(!draftReady)return;
-          const text=JSON.stringify(db);
+          const d=db?.list?.[0]?.data;
+          const progress=d?.campaignHistory?.length===1?{
+            rating:rH()+rT()+rW(),ready:!w.advPendingInj?.()&&!w.BCAdvancement.commandPending(S)&&!w.BCAdvancement.hasPending(S)&&!w.BCRecruitment?.pending(S)
+          }:null;
+          const text=JSON.stringify({db,progress});
           if(!force&&text===draftText&&draftOK)return;
           if(!force&&text===draftText&&draftSeq!==draftAck)return;
           draftText=text;draftOK=false;draftSeq++;
           showPost('Salvataggio bozza locale in corso…');
-          draftPort.postMessage({type:'checkpoint',seq:draftSeq,db:JSON.parse(text)});
+          draftPort.postMessage({type:'checkpoint',seq:draftSeq,...JSON.parse(text)});
           return draftSeq;
         };
         if(scheduled){

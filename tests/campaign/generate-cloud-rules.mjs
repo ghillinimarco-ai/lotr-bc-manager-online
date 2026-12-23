@@ -171,14 +171,14 @@ const fAccepted=v(fSource,'state')+" == 'accepted'";
 const oReserved=v(oSource,'state')+" == 'reserved' && "+activeFree;
 // Lock membership is enforced by reservation invariants; both source revisions
 // are checked at creation, and approved company records are immutable.
-const oWritable=oReserved+" && "+v(oSource,'cancelFrom')+" == false && "+v(oSource,'cancelTo')+" == false";
+const oWritable=oReserved+" && "+v(oSource,'cancelFrom')+" == false && "+v(oSource,'cancelTo')+" == false && !"+oSource+".child('offline').exists()";
 const fOnly="!"+counterpart('root','campaignOfficialInvitesV1','$roomId')+".exists()";
 const fGuard="("+fAccepted+" && "+fOnly+")";
 const oGuard="("+oWritable+" && !"+fSource+".exists())";
 const created=fSource+".child('createdAt').val() + 604800000 >= now && "+v(fSource,'hostRevision')+" == "+v(oldCompany('$from'),'revision')+" && "+v(fSource,'guestRevision')+" == "+v(oldCompany('$to'),'revision');
 const oRevisions=v(oSource,'hostRevision')+" == "+v(oldCompany('$from'),'revision')+" && "+v(oSource,'guestRevision')+" == "+v(oldCompany('$to'),'revision');
 if(!room['.write'].includes(created))throw Error('Room creation pattern changed');
-room['.write']=room['.write'].replace(fAccepted,'('+fGuard+' || '+oGuard+')').replace(created,'(('+fGuard+' && '+created+') || ('+oGuard+' && '+oRevisions+'))');
+room['.write']=room['.write'].replace(fAccepted,'('+fGuard+' || '+oGuard+')').replace(created,'(('+fGuard+' && '+created+') || ('+oGuard+' && '+oRevisions+' && !'+futureRoot+".child('campaignOfficialControlV1').child($cid).child('matches').child($from).child($to).child($roomId).child('offline').exists()"+'))');
 room['.read']=room['.read'].replace(fAccepted,'('+fGuard+' || ('+oReserved+' && !'+fSource+'.exists()))');
 function rewriteRoomWrites(n,path=[]){
  for(const [k,value] of Object.entries(n)){
@@ -220,6 +220,28 @@ matchRule.receipts={$uid:{
  '.validate':fields('matchId','revision','scoreFor','scoreAgainst','at')+" && (!data.exists() || (newData.child('matchId').val() == data.child('matchId').val() && newData.child('revision').val() == data.child('revision').val() && newData.child('scoreFor').val() == data.child('scoreFor').val() && newData.child('scoreAgainst').val() == data.child('scoreAgainst').val() && newData.child('at').val() == data.child('at').val()))",
  matchId:val("newData.isString() && newData.val().matches(/^[a-f0-9]{32}$/)"),revision:val(int(2,2147483647)),scoreFor:val(int(0,999)),scoreAgainst:val(int(0,999)),at:val(int(0,9007199254740991)),...noOther
 }};
+// 24.6B3: each participant declares their own local result. Matching, mirrored
+// declarations are the immutable consent pair; no room may coexist.
+const declaration=(n,u)=>n+".child('offline').child("+u+")";
+const offlineFinal=n=>{
+ const a=declaration(n,'$from'),b=declaration(n,'$to');
+ return a+".exists() && "+b+".exists() && "+v(a,'scenarioKey')+" == "+v(b,'scenarioKey')+" && "+v(a,'scenario')+" == "+v(b,'scenario')+" && "+v(a,'scoreFor')+" == "+v(b,'scoreAgainst')+" && "+v(a,'scoreAgainst')+" == "+v(b,'scoreFor');
+};
+matchRule['.write']="!data.child('offline').exists() && !newData.child('offline').exists() && ("+matchRule['.write']+")";
+const offlineRoot='newData'+'.parent()'.repeat(8);
+const offlineGuard=pair+" && auth.uid == $uid && "+activeFree+" && "+v(appointment,'state')+" == 'accepted' && "+v(appointment,'scheduledAt')+" > 0 && "+v(oldReservation,'state')+" == 'reserved' && "+v(oldReservation,'cancelFrom')+" == false && "+v(oldReservation,'cancelTo')+" == false && "+bothLocked(control)+" && !"+oldReservation+".child('receipts').exists() && !"+oldRoom+".exists() && !"+officialRoom(offlineRoot,'$id')+".exists() && !("+offlineFinal(oldReservation)+") && "+v(oldCompany('$from'),'revision')+" == "+v(oldReservation,'hostRevision')+" && "+v(oldCompany('$to'),'revision')+" == "+v(oldReservation,'guestRevision');
+matchRule.offline={$uid:{
+ '.write':offlineGuard+" && (data.exists() || newData.exists())",
+ '.validate':fields('revision','scenario','scenarioKey','scoreFor','scoreAgainst','at')+" && "+v('newData','at')+" == now && (($uid == $from && "+v('newData','revision')+" == "+v(oldReservation,'hostRevision')+") || ($uid == $to && "+v('newData','revision')+" == "+v(oldReservation,'guestRevision')+"))",
+ revision:val(int(1,2147483647)),scenario:val(str(1,120)),scenarioKey:val("newData.isString() && newData.val().matches(/^[a-f0-9]{64}$/)"),scoreFor:val(int(0,999)),scoreAgainst:val(int(0,999)),at:val(int(0,9007199254740991)),...noOther
+}};
+const offlineReceipt="(!"+oldRoom+".exists() && ("+offlineFinal(oldReservation)+") && "+v('newData','matchId')+" == $id)";
+const onlineResult="("+finalRoom(oldRoom)+" && "+v('newData','matchId')+" == "+v(oldBattle,'id')+")";
+const ownDeclaration=declaration(oldReservation,'$uid');
+const offlineScore=v('newData','scoreFor')+" == "+v(ownDeclaration,'scoreFor')+" && "+v('newData','scoreAgainst')+" == "+v(ownDeclaration,'scoreAgainst');
+let offlineReceiptGuard=receiptGuard.replace(finalRoom(oldRoom)+" && "+v('newData','matchId')+" == "+v(oldBattle,'id'),"("+onlineResult+" || "+offlineReceipt+")");
+for(const host of [true,false])offlineReceiptGuard=offlineReceiptGuard.replace(receiptScore(host),"((!"+oldReservation+".child('offline').exists() && "+receiptScore(host)+") || ("+offlineReceipt+" && "+offlineScore+"))");
+matchRule.receipts.$uid['.write']="!data.exists() && newData.exists() && "+offlineReceiptGuard;
 const ownRelease="data.exists() && !newData.exists() && auth.uid == $uid && !"+receiptAt(oldLockMatch,'$uid')+".exists() && "+receiptAt(releasedMatch,'$uid')+".exists()";
 const lockRule=rules.campaignOfficialControlV1.$cid.locks.$uid;
 lockRule['.write']="("+lockRule['.write']+") || ("+verified+" && "+ownRelease+")";
