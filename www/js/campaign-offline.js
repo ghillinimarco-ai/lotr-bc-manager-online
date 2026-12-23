@@ -46,11 +46,35 @@
    if(storage.getItem(k)!==text)throw Error('Salvataggio offline non confermato.');
    return p;
   }
-  return Object.freeze({save,list,get:p=>read(key(p))});
+  function draftKey(p){return 'bc.campaign.offline.draft.v1/'+uid+'/'+match(p,uid);}
+  function validateDraft(p,raw){
+   const original=read(key(p));if(!original)throw Error('Pacchetto assente.');
+   if(typeof raw!=='string'||new TextEncoder().encode(raw).length>512*1024)throw Error('Bozza troppo grande.');
+   const v=JSON.parse(raw,(k,val)=>{if(['__proto__','constructor','prototype'].includes(k))throw Error('Bozza non valida.');return val;}),d=v?.db?.list?.[0]?.data;
+   if(v.schema!==1||v.revision!==original.copy.sourceRevision||v.match!==original.id||
+      v.db.cur!=='friendly-session'||v.db.list.length!==1||v.db.list[0].id!=='friendly-session'||
+      v.db.list[0].name!==original.copy.roster.name||!d||d.bc!==original.copy.roster.data.bc||
+      !Array.isArray(d.h)||!Array.isArray(d.t)||d.h.length+d.t.length>200||
+      !Array.isArray(d.campaignHistory)||d.campaignHistory.length>1||
+      d.campaignHistory.some(h=>h.id!=='offline-'+original.id))throw Error('Bozza non corrispondente alla prenotazione.');
+   return v;
+  }
+  function draft(p){const raw=storage.getItem(draftKey(p));return raw===null?null:validateDraft(p,raw);}
+  function writer(p){
+   let expected=storage.getItem(draftKey(p));if(expected!==null)validateDraft(p,expected);
+   return db=>{
+    const k=draftKey(p),raw=JSON.stringify({schema:1,revision:p.copy.sourceRevision,match:p.id,db});
+    const v=validateDraft(p,raw);
+    if(storage.getItem(k)!==expected)throw Error('Bozza modificata in un’altra sessione.');
+    if(expected!==null&&validateDraft(p,expected).db.list[0].data.campaignHistory.length&&!v.db.list[0].data.campaignHistory.length)throw Error('Risultato locale già conservato.');
+    storage.setItem(k,raw);if(storage.getItem(k)!==raw)throw Error('Bozza non salvata.');expected=raw;
+   };
+  }
+  return Object.freeze({save,list,get:p=>read(key(p)),draft,writer});
  }
- let workspace=null,activeUid=null,previousFocus=null,previousScroll=0;
+ let workspace=null,activeUid=null,previousFocus=null,previousScroll=0,mounted=null;
  function close(){
-  if(!workspace)return;workspace.remove();workspace=null;activeUid=null;document.documentElement.classList.remove('bc-campaign-mode');
+  if(!workspace)return;mounted?.dispose();mounted=null;workspace.remove();workspace=null;activeUid=null;document.documentElement.classList.remove('bc-campaign-mode');
   window.scrollTo?.(0,previousScroll);previousFocus?.isConnected&&previousFocus.focus({preventScroll:true});
  }
  function onIdentity(user){if(workspace&&(!user?.verified||user.uid!==activeUid))close();}
@@ -61,15 +85,30 @@
   const box=document.createElement('section');workspace=box;box.className='cp-workspace';box.id='bcCampaignOffline';box.setAttribute('aria-label','Incontri offline preparati');
   document.body.append(box);document.documentElement.classList.add('bc-campaign-mode');window.scrollTo?.(0,0);
   const header='<header><div class="cp-heading"><h1>Incontri offline preparati</h1><small>Account: '+esc(user.displayName||'Giocatore')+'</small></div><button data-offline-close>Torna alle armate</button></header>';
-  const list=()=>{const {rows,invalid}=store.list();box.innerHTML=header+'<main><h2>Pacchetti locali</h2><p>Copie scaricate prima della disconnessione. Lo stato attuale del server non è verificato; nessun risultato o avanzamento viene registrato.</p>'+
+  const list=()=>{const {rows,invalid}=store.list();box.innerHTML=header+'<main><h2>Pacchetti locali</h2><p>Copie scaricate prima della disconnessione. Lo stato attuale del server non è verificato; i risultati e gli avanzamenti restano bozze locali non convalidate.</p>'+
     (invalid?'<p role="alert">'+invalid+' pacchetti non leggibili. Nessun dato eliminato.</p>':'')+
     (rows.length?rows.map((p,i)=>'<article class="cp-member"><strong>'+esc(p.campaignName)+'</strong><p>'+esc(p.own.name)+' – '+esc(p.opponent.name)+'</p><p>'+esc(new Date(p.scheduledAt).toLocaleString('it-IT'))+' · Revisione '+p.copy.sourceRevision+'</p><button class="cp-primary" data-offline-row="'+i+'">Consulta copia</button></article>').join(''):'<p>Nessun incontro scaricato. Quando sei online, concorda un incontro con data e ora, prenotalo e seleziona Prepara per offline.</p>')+'</main>';
     for(const b of box.querySelectorAll('[data-offline-row]'))b.onclick=()=>detail(rows[Number(b.dataset.offlineRow)]);box.querySelector('[data-offline-close]').onclick=close;};
   const detail=p=>{const current=store.get(p);if(!current)return list();const data=current.copy.roster.data,units=[...data.h,...data.t].filter(u=>u.model);
     box.innerHTML=header+'<main><button data-offline-back>Torna ai pacchetti</button><h2>'+esc(current.campaignName)+'</h2><p class="cp-state">Copia prenotata · Non convalidata online</p><p>'+esc(new Date(current.scheduledAt).toLocaleString('it-IT'))+' · Regolamento v'+current.rulesVersion+'</p>'+
     '<article class="cp-member"><h3>La tua compagnia</h3><strong>'+esc(current.own.name)+'</strong><p>'+esc(current.own.faction)+' · '+current.own.rating+' pt · Revisione '+current.copy.sourceRevision+'</p><ul>'+units.map(u=>'<li>'+esc(u.name)+' — '+esc(u.model)+'</li>').join('')+'</ul></article>'+
-    '<article class="cp-member"><h3>Avversario</h3><strong>'+esc(current.opponent.name)+'</strong><p>'+esc(current.opponent.faction)+' · '+current.opponent.rating+' pt</p></article><p>Il motore di gioco offline e la convalida reciproca saranno abilitati negli incrementi successivi. La copia non autorizza una registrazione definitiva.</p></main>';
-    box.querySelector('[data-offline-back]').onclick=list;box.querySelector('[data-offline-close]').onclick=close;};
+    '<article class="cp-member"><h3>Avversario</h3><strong>'+esc(current.opponent.name)+'</strong><p>'+esc(current.opponent.faction)+' · '+current.opponent.rating+' pt</p></article><p>La battaglia e il dopobattaglia rimangono esclusivamente su questo dispositivo. La convalida reciproca arriverà nello step successivo.</p><button class="cp-primary" data-offline-play>Apri battaglia offline / Riprendi bozza</button><p role="alert" data-offline-error></p></main>';
+    box.querySelector('[data-offline-back]').onclick=list;box.querySelector('[data-offline-close]').onclick=close;
+    box.querySelector('[data-offline-play]').onclick=async()=>{
+     try{
+      const checkpoint=store.draft(current),write=store.writer(current);
+      box.dataset.view='game';
+      box.innerHTML='<main><div class="cp-game-toolbar"><div><strong>Bozza ufficiale offline</strong><small>Non convalidata online</small></div><button data-offline-exit>Esci e salva</button></div><div role="status" data-offline-error></div><iframe class="cp-friendly-frame" title="Battaglia ufficiale offline" sandbox="allow-scripts" hidden></iframe></main>';
+      const error=box.querySelector('[data-offline-error]'),exit=box.querySelector('[data-offline-exit]'),frame=box.querySelector('iframe');
+      exit.disabled=true;
+      try{
+       const handle=await window.BCCampaignFriendlyMount.mountScheduled(frame,current.copy,{checkpoint:checkpoint?.db||null,id:current.id,opponent:current.opponent,write:db=>{if(workspace!==box||activeUid!==current.uid)throw Error('Account cambiato.');write(db);}});
+       if(workspace!==box){handle.dispose();return;}mounted=handle;
+       exit.onclick=async()=>{exit.disabled=true;try{if(!await handle.flush())throw Error('Salvataggio non confermato. Riprova prima di uscire.');await handle.dispose();mounted=null;delete box.dataset.view;detail(current);}catch(e){error.textContent=e.message;exit.disabled=false;}};
+      }catch(e){delete box.dataset.view;detail(current);box.querySelector('[data-offline-error]').textContent=e.message;return;}
+      exit.disabled=false;
+     }catch(e){const error=box.querySelector('[data-offline-error]');if(error)error.textContent=e.message;}
+    };};
   list();box.querySelector('[data-offline-close]').focus();
  }
  return Object.freeze({normalize,createStore,open,close,onIdentity});

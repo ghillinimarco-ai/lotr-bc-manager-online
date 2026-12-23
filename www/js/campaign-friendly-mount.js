@@ -23,7 +23,7 @@
       catch(e){throw Error('Risorsa non disponibile: '+path+' ('+e.message+'). Riprova con connessione attiva; non cancellare i dati dell’app.');}
     }
   }
-  async function mount(frame,copy,session=null,draftKey=null,commitContext=null){
+  async function mount(frame,copy,session=null,draftKey=null,commitContext=null,scheduled=null){
     const networked=session!==null;
     if((networked&&session?.temporary!==true)||copy?.temporary!==true||!frame?.isConnected||frame.getAttribute('sandbox')!=='allow-scripts')throw Error('Sessione o contenitore non valido.');
     const postContext=session?.official?{revision:copy.sourceRevision,faction:copy.roster.data.bc,commit:commitContext?.commit,onCommitted:commitContext?.onCommitted}:null;
@@ -56,13 +56,30 @@
           }
           attached=root.BCCampaignFriendlyBridge.attachParent(channel.port1,session,draftKey,postContext);
           frame.contentWindow.postMessage({type:'bc-friendly-init',copy,code,online:true,official:session.official===true,draft,post},'*',[channel.port2]);
+        }else if(scheduled){
+          const channel=new MessageChannel(),port=channel.port1;
+          let ready=false,seq=0,request=0,pending=new Map();
+          port.onmessage=e=>{
+            const m=e.data;if(m?.type==='ready'){ready=true;return;}
+            if(m?.type==='checkpoint'&&Number.isSafeInteger(m.seq)&&m.seq>seq){
+              seq=m.seq;let ok=false;try{scheduled.write(m.db);ok=true;}catch(_){}
+              port.postMessage({type:'ack',seq,ok});
+            }
+            if(m?.type==='flushed'&&pending.has(m.request)){pending.get(m.request)(m.ok===true);pending.delete(m.request);}
+          };
+          attached={dispose:()=>{port.close();for(const f of pending.values())f(false);pending.clear();},flush:()=>new Promise(resolve=>{
+            if(!ready){resolve(false);return;}const id=++request;
+            const timer=setTimeout(()=>{pending.delete(id);resolve(false);},5000);
+            pending.set(id,ok=>{clearTimeout(timer);resolve(ok);});port.postMessage({type:'flush',request:id});
+          })};
+          frame.contentWindow.postMessage({type:'bc-friendly-init',copy,code,scheduled:{id:scheduled.id,checkpoint:scheduled.checkpoint,opponent:scheduled.opponent}},'*',[channel.port2]);
         }else frame.contentWindow.postMessage({type:'bc-friendly-init',copy,code},'*');
       }catch(e){dispose().catch(()=>{});throw e;}
     };
     root.addEventListener('message',ready);
     timer=setTimeout(()=>{dispose().catch(()=>{});},15000);
     frame.srcdoc=html;frame.hidden=false;
-    return Object.freeze({dispose,flush:()=>attached?.flush()??Promise.resolve(true)});
+    return Object.freeze({dispose,flush:()=>attached?.flush()??Promise.resolve(!scheduled)});
   }
-  root.BCCampaignFriendlyMount=Object.freeze({readResource,mount,mountOffline:(frame,copy)=>mount(frame,copy)});
+  root.BCCampaignFriendlyMount=Object.freeze({readResource,mount,mountOffline:(frame,copy)=>mount(frame,copy),mountScheduled:(frame,copy,context)=>mount(frame,copy,null,null,null,context)});
 })(window);

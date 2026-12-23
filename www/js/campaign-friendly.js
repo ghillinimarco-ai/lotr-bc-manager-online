@@ -61,15 +61,41 @@
       accepted=true;
       try{
         const prepared=prepare(event.data.copy,D,true);
-        const online=event.data.online===true;
+        const online=event.data.online===true,scheduled=event.data.scheduled;
+        if(scheduled&&(online||event.ports?.length!==1||! /^[a-f0-9]{32}$/.test(scheduled.id)))throw Error('Prenotazione offline non valida.');
         if(online&&(prepared.legacy||event.ports?.length!==1))throw Error('Sessione online non valida.');
         // No real storage, SDK, worker or cloud account in this realm.
         const official=online&&event.data.official===true;
         let connected=null,postSeq=0,postAck=0,lastText=null,postFailed=false,postWaiters=[],committing=false,committed=false;
         const restored=official?event.data.post:null;
         if(restored){prepared.db.list[0].data=JSON.parse(restored.text);lastText=JSON.stringify(prepared.db.list[0].data);}
+        let draftPort=null,draftSeq=0,draftAck=0,draftOK=false,draftText=null,draftReady=false,waitFlush=new Map();
+        if(scheduled?.checkpoint){prepared.db=clone(scheduled.checkpoint);}
         const banner=w.document.createElement('span');banner.id='bcPostStatus';banner.setAttribute('role','status');
         const showPost=label=>{banner.textContent=' · '+label;if(!banner.isConnected)status.after(banner);};
+        const sendDraft=(db,force=false)=>{
+          if(!draftReady)return;
+          const text=JSON.stringify(db);
+          if(!force&&text===draftText&&draftOK)return;
+          if(!force&&text===draftText&&draftSeq!==draftAck)return;
+          draftText=text;draftOK=false;draftSeq++;
+          showPost('Salvataggio bozza locale in corso…');
+          draftPort.postMessage({type:'checkpoint',seq:draftSeq,db:JSON.parse(text)});
+          return draftSeq;
+        };
+        if(scheduled){
+          draftPort=event.ports[0];
+          draftPort.onmessage=e=>{
+            const m=e.data;
+            if(m?.type==='ack'){
+              if(m.seq===draftSeq){draftAck=m.seq;draftOK=m.ok===true;showPost(draftOK?'Bozza locale salvata':'Bozza non salvata — riprova prima di uscire');}
+              if(waitFlush.has(m.seq)){draftPort.postMessage({type:'flushed',request:waitFlush.get(m.seq),ok:m.ok===true});waitFlush.delete(m.seq);}
+            }else if(m?.type==='flush'&&draftReady){waitFlush.set(sendDraft(DB,true),m.request);}
+          };
+          w.addEventListener('click',e=>{
+            if(e.target?.closest?.('#endb,#tgo,#trs')&&S?.campaignHistory?.length){e.stopImmediatePropagation();e.preventDefault();w.infoBox?.(['Battaglia già conclusa in questa bozza. Completa il dopobattaglia.']);}
+          },true);
+        }
         const sendPost=(db,force=false)=>{
           const m=connected?.session.snapshot()?.match,d=db?.list?.[0]?.data;
           if(committed||!official||!m?.finish?.host||!m.finish.guest||!d?.campaignHistory?.some(r=>r.id==='online-'+m.id))return;
@@ -95,7 +121,7 @@
         if(official&&/^[a-f0-9]{32}$/.test(draft?.id)&&typeof draft.text==='string'&&draft.text.length<=250000)local.setItem('bc.online.units.v1.'+draft.id,draft.text);local.setItem('bc.online.audio.choice','skip');local.setItem('bc.online.audio.muted','1');
         Object.defineProperty(w,'localStorage',{value:local});
         Object.defineProperty(w,'sessionStorage',{value:memoryStorage()});
-        w.BCStorageRuntime=Object.freeze({active:true,takeInitial:()=>prepared.db,persist:db=>sendPost(db),status:()=>({active:true})});
+        w.BCStorageRuntime=Object.freeze({active:true,takeInitial:()=>prepared.db,persist:db=>scheduled?sendDraft(db):sendPost(db),status:()=>({active:true})});
         for(const name of modules)load(name,event.data.code?.[name]);
         // company-init extends D with canonical equipment variants. Validate only
         // after that catalogue is complete, before connecting the lobby.
@@ -131,12 +157,25 @@
           }
           w.BCLobby.attachFriendly(connected.session);
         }
+        if(scheduled){
+          lastOpp=String(scheduled.opponent.rating);
+          const end=w.endBattle;
+          w.endBattle=function(){
+            if(S.campaignHistory?.length)return w.toast('Battaglia già conclusa in questa bozza.');
+            if(!S.adv?.scenarioChosen)return w.infoBox(['Completa la scelta dello scenario prima di concludere.']);
+            S.adv.historyId='offline-'+scheduled.id;
+            return end.apply(this,arguments);
+          };
+          draftReady=true;
+          draftPort.postMessage({type:'ready'});
+          sendDraft(DB,true);
+        }
         if(typeof window.BCBattleTransaction!=='function'||typeof window.BCHistory?.html!=='function'||typeof window.BCAdvancement?.addXP!=='function')throw Error('Motore di gioco incompleto.');
         tab='bat';render();
         if(restored&&postSeq===0)showPost('Bozza locale recuperata');
         w.document.getElementById('bcAppHeader').hidden=false;
         w.document.getElementById('app').hidden=false;
-        status.textContent=official?'Battaglia ufficiale · '+prepared.db.list[0].name+' · Dati battaglia condivisi, schede locali':(online?'Amichevole ONLINE · ':'')+'Copia TEMPORANEA · '+prepared.db.list[0].name+' · revisione '+event.data.copy.sourceRevision+(prepared.legacy?' · Vecchi profili demo convertiti solo nella copia in modelli di Minas Tirith.':'')+' · Nessun salvataggio ufficiale.';
+        status.textContent=scheduled?'Bozza ufficiale offline · '+prepared.db.list[0].name+' · Avversario: '+scheduled.opponent.name+' ('+scheduled.opponent.rating+' pt) · Non convalidata online':official?'Battaglia ufficiale · '+prepared.db.list[0].name+' · Dati battaglia condivisi, schede locali':(online?'Amichevole ONLINE · ':'')+'Copia TEMPORANEA · '+prepared.db.list[0].name+' · revisione '+event.data.copy.sourceRevision+(prepared.legacy?' · Vecchi profili demo convertiti solo nella copia in modelli di Minas Tirith.':'')+' · Nessun salvataggio ufficiale.';
       }catch(error){status.textContent='Impossibile avviare: '+error.message;status.setAttribute('role','alert');console.error(error);}
     });
     w.parent.postMessage({type:'bc-friendly-ready'},'*');
