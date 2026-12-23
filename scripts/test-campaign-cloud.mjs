@@ -292,12 +292,30 @@ try{
     const arec=await A.cloud.getCompany(full),ar=await A.cloud.commitOfficial(gameInvite,apost,arec.summary);
     ok('guest registration releases only guest; host newer lock intact',ar.revision===2&&ar.scoreFor===3&&(await A.cloud.getOfficialLock(full))===null&&(await F.cloud.getOfficialLock(full))===newLock);
     ok('both immutable receipts retained',(await A.cloud.getReservation(gameInvite)).receipts[F.uid].matchId===osa.match.id&&(await A.cloud.getReservation(gameInvite)).receipts[A.uid].matchId===osa.match.id);
-    await F.cloud.cancelReservation(next);await B.cloud.cancelReservation(next);
+    // Closing a campaign with pending reservations is an explicit, audited,
+    // admin-only terminal transition. No lock or confirmed receipt is erased.
+    const fpBefore=await F.cloud.getRoster(full);
+    ok('admin sees pending locks even for other participants',(await F.cloud.getClosureInfo(full)).pending===2);
+    await denied('ordinary conclusion blocked while locked',()=>F.cloud.changeStatus(full,'concluded'));
+    await denied('participant cannot force conclusion',()=>B.cloud.forceConclude(full,'No'));
+    await denied('reason required for forced closure',()=>F.cloud.forceConclude(full,' '));
+    await denied('standalone closure record denied',()=>set(ref(F.db,fp+'/meta/closure'),{by:F.uid,at:{'.sv':'timestamp'},reason:'Test'}));
+    await F.cloud.forceConclude(full,'Participant absent');
+    const closed=await F.cloud.getMeta(full);
+    ok('forced closure recorded with actor and reason',closed.status==='concluded'&&closed.closure.by===F.uid&&closed.closure.reason==='Participant absent');
+    await denied('cannot reopen sealed reservation',()=>F.cloud.openOfficial(next,'create'));
+    await denied('cannot cancel sealed reservation',()=>F.cloud.cancelReservation(next));
+    await denied('cannot edit closure reason',()=>set(ref(F.db,fp+'/meta/closure/reason'),'Changed'));
+    ok('closure retains previous revision and receipts',JSON.stringify(await F.cloud.getRoster(full))===JSON.stringify(fpBefore)&&!!(await F.cloud.getReservation(gameInvite)).receipts[F.uid]);
+    await F.cloud.changeStatus(full,'archived');
+    ok('archive possible despite retained historical locks',(await F.cloud.getMeta(full)).status==='archived');
+    
     const middle=await F.cloud.create({name:'Middle visibility',founderPlayer:true,companyApproval:false,visibility:'middle',limit:2},'Founder');
     await A.cloud.join(await F.cloud.issueInvite(middle,{maxUses:1}),'Alice');
     await F.cloud.submitCompany(middle,armyG,sumG,'new');
     assert.ok(Array.isArray(await A.cloud.getMiddle(middle,F.uid)));ok('intermediate visibility allows only projected units');
     await denied('intermediate visibility blocks full roster',()=>A.cloud.getRoster(middle,F.uid));
+    await F.cloud.changeStatus(middle,'concluded');ok('normal closure allowed without locks',(await F.cloud.getMeta(middle)).status==='concluded');
     const fake={meta:{...(await F.cloud.getMeta(middle)),createdAt:{'.sv':'timestamp'},owner:F.uid},admission:{players:1,observers:0,revision:0,lastUid:F.uid},members:{[F.uid]:{name:'Founder',kind:'player',state:'active',admin:true,reason:'',joinedAt:{'.sv':'timestamp'}},[L.uid]:{name:'Fake',kind:'player',state:'active',admin:true,reason:'',joinedAt:{'.sv':'timestamp'}}}};
     await denied('root creation cannot mint extra member or admin',()=>set(ref(F.db,'campaignCloudV1/'+'f'.repeat(32)),fake));
     assert.equal(await ownerRead('accountBackups'),null);ok('no personal backup created or changed');

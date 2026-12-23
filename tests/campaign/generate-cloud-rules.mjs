@@ -224,4 +224,16 @@ const ownRelease="data.exists() && !newData.exists() && auth.uid == $uid && !"+r
 const lockRule=rules.campaignOfficialControlV1.$cid.locks.$uid;
 lockRule['.write']="("+lockRule['.write']+") || ("+verified+" && "+ownRelease+")";
 
+// Terminal closure seals the campaign, never deletes historical locks/receipts.
+// Normal closure is possible only with no pending official locks. A forced
+// closure requires an immutable reason and author in the same atomic update.
+const closure=rules.campaignCloudV1.$cid.meta;
+closure.status['.write']+=" && (newData.val() != 'concluded' || !"+control+".child('locks').exists() || newData.parent().child('closure').exists())";
+closure.closure={'.write':admin+" && !data.exists() && newData.exists() && ("+v(meta,'status')+" == 'preparation' || "+v(meta,'status')+" == 'active' || "+v(meta,'status')+" == 'suspended') && newData.parent().child('status').val() == 'concluded'",
+ '.validate':fields('by','at','reason')+" && newData.parent().child('status').val() == 'concluded' && newData.child('by').val() == auth.uid && newData.child('at').val() == now",
+ by:val(str(1,128)),at:val(int(0,9007199254740991)),reason:val(str(1,240)),...noOther};
+rules.campaignOfficialControlV1.$cid.locks['.read']=admin;
+const unsealed="("+v(meta,'status')+" == 'active' || "+v(meta,'status')+" == 'suspended')";
+matchRule['.write']="("+matchRule['.write']+") && "+unsealed;
+lockRule['.write']="("+lockRule['.write']+") && "+unsealed;
 fs.writeFileSync('tests/campaign/cloud.rules.json',JSON.stringify({rules})+'\n');

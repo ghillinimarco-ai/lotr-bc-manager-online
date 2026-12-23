@@ -5,6 +5,24 @@
   const base=['database','campaign-friendly','state-storage','advancement-data','advancement-promotions','advancement','rating','cards','battle','render','app','ring-inscription','company-init','roster-extensions','battle-extensions','navigation','graphics-effects','mfw-ui','faction-icons','interface-guards','custom-scenarios','custom-scenario-library','custom-scenario-editor','custom-scenario-library-ui','post-battle'];
   const online=['online-company','online-setup','online-match','online-units','campaign-friendly-bridge','online-lobby'];
   const css=['styles.css','css/navigation.css','css/effects.css','css/company.css','css/tablet.css','css/tutorial.css','css/online.css','css/campaign-friendly.css'];
+  // Prefer the versioned offline shell, but retry a transient/missing cached
+  // response directly against the same origin. Never execute an HTML fallback.
+  async function readResource(path){
+    const url=new URL(path,document.baseURI);
+    if(url.origin!==location.origin)throw Error('Risorsa non valida.');
+    const valid=async r=>{
+      if(!r.ok)throw Error('HTTP '+r.status);
+      const text=await r.text();
+      if(!text.trim()||(!path.endsWith('.html')&&/^\s*(?:<!doctype html|<html|<head)/i.test(text))||
+        (path.endsWith('.html')&&!text.includes('friendly-status')))throw Error('Contenuto non valido');
+      return text;
+    };
+    try{return await valid(await fetch(url.href,{credentials:'same-origin'}));}catch(_){
+      url.searchParams.set('bc-resource-retry','1');
+      try{return await valid(await fetch(url.href,{credentials:'same-origin',cache:'reload'}));}
+      catch(e){throw Error('Risorsa non disponibile: '+path+' ('+e.message+'). Riprova con connessione attiva; non cancellare i dati dell’app.');}
+    }
+  }
   async function mount(frame,copy,session=null,draftKey=null,commitContext=null){
     const networked=session!==null;
     if((networked&&session?.temporary!==true)||copy?.temporary!==true||!frame?.isConnected||frame.getAttribute('sandbox')!=='allow-scripts')throw Error('Sessione o contenitore non valido.');
@@ -12,7 +30,7 @@
     let post=null;
     try{if(postContext)post=root.BCCampaignFriendlyBridge.readPost(session,draftKey,postContext);}
     catch(e){await session.leave();throw Error('Bozza dopobattaglia non leggibile. Nessun dato è stato sovrascritto.');}
-    const read=async p=>{const r=await fetch(p,{credentials:'same-origin'});if(!r.ok)throw Error('Risorsa non disponibile: '+p);return r.text();};
+    const read=readResource;
     let template,sources,styles;
     try{[template,sources,styles]=await Promise.all([read('campaign-friendly.html'),Promise.all([...base,...(networked?online:[])].map(async n=>[n,await read('js/'+n+'.js')])),Promise.all(css.map(read))]);}
     catch(e){await session?.leave();throw e;}
@@ -46,5 +64,5 @@
     frame.srcdoc=html;frame.hidden=false;
     return Object.freeze({dispose,flush:()=>attached?.flush()??Promise.resolve(true)});
   }
-  root.BCCampaignFriendlyMount=Object.freeze({mount,mountOffline:(frame,copy)=>mount(frame,copy)});
+  root.BCCampaignFriendlyMount=Object.freeze({readResource,mount,mountOffline:(frame,copy)=>mount(frame,copy)});
 })(window);

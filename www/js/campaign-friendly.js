@@ -15,7 +15,7 @@
     const m=new Map();
     return {get length(){return m.size},key:i=>Array.from(m.keys())[i]??null,getItem:k=>m.get(String(k))??null,setItem:(k,v)=>{m.set(String(k),String(v));onWrite(String(k),String(v));},removeItem:k=>m.delete(String(k)),clear:()=>m.clear()};
   }
-  function prepare(copy,database){
+  function prepare(copy,database,deferProfiles=false){
     if(copy?.temporary!==true||typeof copy.roster?.name!=='string'||!Number.isSafeInteger(copy.sourceRevision))throw Error('Copia amichevole non valida.');
     const r=clone(copy.roster),d=r.data;
     if(!d||!Array.isArray(d.h)||!Array.isArray(d.t)||d.h.length+d.t.length>200||d.adv||d.customCompanyDraft||d.tm?.run||d.tm?.acc)throw Error('Compagnia non disponibile per l’amichevole.');
@@ -29,7 +29,7 @@
     function normalize(u,isHero,i){
       if(!u||typeof u!=='object'||!u.g||typeof u.model!=='string')throw Error('Profilo non valido.');
       if(legacy&&u.model){u.model=sample[i%sample.length];u.g.bw=sampleGear[i%sampleGear.length].slice();if(isHero){u.mfw=[1,1,1];u.path='Combat';}}
-      if(u.model&&!Object.hasOwn(database.profiles,u.model)&&!Object.keys(database.profiles).some(base=>u.model.startsWith(base+' with ')))throw Error('Profilo non riconosciuto: '+u.model);
+      if(!deferProfiles&&u.model&&!Object.hasOwn(database.profiles,u.model)&&!Object.keys(database.profiles).some(base=>u.model.startsWith(base+' with ')))throw Error('Profilo non riconosciuto: '+u.model);
       if(!u.model&&u.name)throw Error('Profilo senza modello.');
       for(const [k,n] of Object.entries(isHero?heroGear:troopGear)){
         const a=u.g[k]||[];
@@ -42,7 +42,7 @@
       return u;
     }
     d.h=d.h.map((u,i)=>normalize(u,true,i));d.t=d.t.map((u,i)=>normalize(u,false,i+1));
-    if(d.wand&&!Object.hasOwn(database.profiles,d.wand))throw Error('Wanderer non riconosciuto.');
+    if(!deferProfiles&&d.wand&&!Object.hasOwn(database.profiles,d.wand))throw Error('Wanderer non riconosciuto.');
     d.notes='';d.companyLocked=true;delete d.companyBaseline;
     d.campaignHistory=[];d.campaignEvents=[];
     delete d.tm;delete d.sc;delete d.adv;
@@ -60,7 +60,7 @@
       if(event.source!==w.parent||event.data?.type!=='bc-friendly-init'||accepted)return;
       accepted=true;
       try{
-        const prepared=prepare(event.data.copy,D);
+        const prepared=prepare(event.data.copy,D,true);
         const online=event.data.online===true;
         if(online&&(prepared.legacy||event.ports?.length!==1))throw Error('Sessione online non valida.');
         // No real storage, SDK, worker or cloud account in this realm.
@@ -97,6 +97,10 @@
         Object.defineProperty(w,'sessionStorage',{value:memoryStorage()});
         w.BCStorageRuntime=Object.freeze({active:true,takeInitial:()=>prepared.db,persist:db=>sendPost(db),status:()=>({active:true})});
         for(const name of modules)load(name,event.data.code?.[name]);
+        // company-init extends D with canonical equipment variants. Validate only
+        // after that catalogue is complete, before connecting the lobby.
+        for(const u of [...S.h,...S.t])if(u.model&&!Object.hasOwn(D.profiles,u.model))throw Error('Profilo non riconosciuto: '+u.model);
+        if(S.wand&&!Object.hasOwn(D.profiles,S.wand))throw Error('Wanderer non riconosciuto.');
         if(online){
           for(const name of ['online-company','online-setup','online-match','online-units','campaign-friendly-bridge','online-lobby'])load(name,event.data.code?.[name]);
           w.BCFriendlySandbox=Object.freeze({active:true});
@@ -127,7 +131,6 @@
           }
           w.BCLobby.attachFriendly(connected.session);
         }
-        for(const u of [...S.h,...S.t])if(u.model&&!Object.hasOwn(D.profiles,u.model))throw Error('Profilo non riconosciuto: '+u.model);
         if(typeof window.BCBattleTransaction!=='function'||typeof window.BCHistory?.html!=='function'||typeof window.BCAdvancement?.addXP!=='function')throw Error('Motore di gioco incompleto.');
         tab='bat';render();
         if(restored&&postSeq===0)showPost('Bozza locale recuperata');

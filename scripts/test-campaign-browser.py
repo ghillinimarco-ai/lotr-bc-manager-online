@@ -93,8 +93,18 @@ try:
     print('OFFICIAL RESERVATION PASSED: shared lock, re-entry, consensual release',flush=True)
 
     # First verify actual offline entry and disposal from a cloud roster.
+    # Simulate the reported transient 404 for the sandbox script; the fallback
+    # must retrieve the real asset without clearing data or disabling offline.
+    failures=[]
+    def transient(route):
+      if '?' not in route.request.url and not failures:
+        failures.append(route.request.url);route.fulfill(status=404,body='not found')
+      else: route.continue_()
+    a.route('**/js/campaign-friendly.js*',transient)
     a.get_by_role('button',name='Amichevole offline').click()
     a.frame_locator('#bcCampaignPreview iframe').get_by_text('Copia TEMPORANEA',exact=False).wait_for()
+    assert len(failures)==1
+    a.unroute('**/js/campaign-friendly.js*',transient)
     def assert_full_game(pg):
       frame=pg.locator('#bcCampaignPreview iframe')
       assert frame.get_attribute('sandbox')=='allow-scripts'

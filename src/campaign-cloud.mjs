@@ -78,6 +78,11 @@ export function createCampaignCloud(database,auth,expectedUid){
         return entries.filter(x=>x?.meta);
     }
     async function changeStatus(cid,status){await write({[campaignPath(cid)+'/meta/status']:one(status,['active','suspended','concluded','archived'])});}
+    async function getClosureInfo(cid){const locks=await read(controlPath(cid)+'/locks')||{};return {pending:Object.keys(locks).length};}
+    async function forceConclude(cid,reason){
+        const p=campaignPath(cid);
+        await write({[p+'/meta/status']:'concluded',[p+'/meta/closure']:{by:uid,at:serverTimestamp(),reason:name(reason,240)}});
+    }
     async function setAdmin(cid,target,admin){
         const p=campaignPath(cid)+'/members/'+key(target,UID),old=await read(p);
         if(!old)throw Error('Giocatore non disponibile.');
@@ -216,7 +221,7 @@ export function createCampaignCloud(database,auth,expectedUid){
         if(next.cancelFrom&&next.cancelTo){next.state='cancelled';changes[lockPath(c.campaignId,c.from)]=null;changes[lockPath(c.campaignId,c.to)]=null;}
         await write(changes);return getReservation(c);
     }
-    return Object.freeze({create,issueInvite,revokeInvite,join,list,changeStatus,setAdmin,leave,submitCompany,reviewCompany,getCompany,getRoster,friendlyCopy,requestOfficial,respondOfficial,subscribeOfficial,getOfficial,reserveOfficial,cancelReservation,getReservation,getOfficialLock,subscribeOfficialLock,subscribeReservation,openOfficial,subscribeOfficialRoom,commitOfficial,
+    return Object.freeze({create,issueInvite,revokeInvite,join,list,changeStatus,getClosureInfo,forceConclude,setAdmin,leave,submitCompany,reviewCompany,getCompany,getRoster,friendlyCopy,requestOfficial,respondOfficial,subscribeOfficial,getOfficial,reserveOfficial,cancelReservation,getReservation,getOfficialLock,subscribeOfficialLock,subscribeReservation,openOfficial,subscribeOfficialRoom,commitOfficial,
         getMeta:cid=>read(campaignPath(cid)+'/meta'),getMembers:cid=>read(campaignPath(cid)+'/members'),
         getAdmission:cid=>read(campaignPath(cid)+'/admission'),getMiddle:async(cid,u)=>JSON.parse(await read(campaignPath(cid)+'/middle/'+key(u,UID))),
         subscribeMembers:(cid,fn,err)=>listen(campaignPath(cid)+'/members',fn,err),dispose});
