@@ -225,14 +225,20 @@ try{
     await F.cloud.submitCompany(full,armyG,sumG,'new');
     assert.equal((await A.cloud.getRoster(full,F.uid)).name,armyG.name);ok('full visibility allows opponent full roster');
     const beforeOfficial=await A.cloud.getRoster(full);
-    const gameInvite=await F.cloud.requestOfficial(full,A.uid);
+    const gameInvite=await F.cloud.requestOfficial(full,A.uid,Date.now()+3600000);
     await A.cloud.respondOfficial(gameInvite,'accepted');
     await denied('official room requires server reservation',()=>F.cloud.openOfficial(gameInvite,'create'));
+    await denied('scheduled offline requires reservation',()=>F.cloud.prepareOfficialOffline(gameInvite));
     await F.cloud.reserveOfficial(gameInvite);
+    const preparedF=await F.cloud.prepareOfficialOffline(gameInvite),preparedA=await A.cloud.prepareOfficialOffline(gameInvite);
+    ok('scheduled preparation contains own canonical copy and opponent summary only',preparedF.uid===F.uid&&preparedF.copy.sourceRevision===1&&preparedF.copy.roster.name===armyG.name&&preparedF.opponent.name===armyA.name&&preparedA.copy.roster.name===armyA.name&&!Object.hasOwn(preparedF.opponent,'roster'));
+    ok('download does not release locks or mutate roster',!!(await F.cloud.getOfficialLock(full))&&!!(await A.cloud.getOfficialLock(full))&&JSON.stringify(await A.cloud.getRoster(full))===JSON.stringify(beforeOfficial));
+    await denied('outsider cannot download scheduled match',()=>X.cloud.prepareOfficialOffline(gameInvite));
     const gamePath='campaignFriendlyRoomsV1/'+[full,F.uid,A.uid,gameInvite.id].join('/');
     const gameFriendlyPath='campaignFriendlySessionsV1/'+[full,F.uid,A.uid,gameInvite.id].join('/');
     await denied('official invitation cannot be borrowed by friendly session',()=>set(ref(F.db,gameFriendlyPath),{state:'requested',createdAt:{'.sv':'timestamp'},hostRevision:1,guestRevision:1}));
     const oa=(await F.cloud.openOfficial(gameInvite,'create')).session,ob=(await A.cloud.openOfficial(gameInvite)).session;
+    await denied('offline preparation blocked after online room opens',()=>F.cloud.prepareOfficialOffline(gameInvite));
     rooms.push(oa,ob);let osa,osb;
     oa.subscribe(s=>osa=s,()=>{});ob.subscribe(s=>osb=s,()=>{});
     await wait('official presence',()=>osa?.connected&&osb?.connected&&osa.guestOnline&&osb.hostOnline);
@@ -285,6 +291,7 @@ try{
     await B.cloud.join(await F.cloud.issueInvite(full,{maxUses:1}),'Bob');
     await B.cloud.submitCompany(full,armyA,sumA,'new');
     const next=await F.cloud.requestOfficial(full,B.uid);await B.cloud.respondOfficial(next,'accepted');await F.cloud.reserveOfficial(next);
+    await denied('unscheduled reservation cannot be downloaded for offline',()=>F.cloud.prepareOfficialOffline(next));
     const newLock=await F.cloud.getOfficialLock(full);
     ok('host may reserve a different match while guest remains locked',!!newLock&&newLock.endsWith(next.id));
     const receiptDevice=await client('cloud-founder-receipt-device',true,F.user.email);
@@ -317,6 +324,7 @@ try{
     ok('forced closure recorded with actor and reason',closed.status==='concluded'&&closed.closure.by===F.uid&&closed.closure.reason==='Participant absent');
     await denied('cannot reopen sealed reservation',()=>F.cloud.openOfficial(next,'create'));
     await denied('cannot cancel sealed reservation',()=>F.cloud.cancelReservation(next));
+    await denied('closed campaign cannot download offline copy',()=>F.cloud.prepareOfficialOffline(next));
     await denied('cannot edit closure reason',()=>set(ref(F.db,fp+'/meta/closure/reason'),'Changed'));
     ok('closure retains previous revision and receipts',JSON.stringify(await F.cloud.getRoster(full))===JSON.stringify(fpBefore)&&!!(await F.cloud.getReservation(gameInvite)).receipts[F.uid]);
     await F.cloud.changeStatus(full,'archived');

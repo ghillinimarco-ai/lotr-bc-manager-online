@@ -20,8 +20,10 @@ async function open(){
   const identity=await root.BCAccountMultiplayer.identity();
   if(!identity?.verified){root.BCAccountUI.open();return;}
   if(current&&current.uid!==identity.uid)dispose();
+  if(navigator.onLine===false){root.BCCampaignOffline.open(identity);return;}
   if(!current){
-   const sdk=await import('./online-sdk.mjs'),session=await sdk.connectCampaignTest(root.BCOnlineConfig,identity.uid);
+   const sdk=await import('./online-sdk.mjs');let session;
+   try{session=await sdk.connectCampaignTest(root.BCOnlineConfig,identity.uid);}catch(e){if(root.BCCampaignOffline.createStore(root.localStorage,identity.uid).list().rows.length){root.BCCampaignOffline.open(identity);return;}throw e;}
    const ui=root.BCCampaignCloudUI.create({...session,uid:identity.uid,label:identity.displayName||'Giocatore',rosterSource:source});
    current={uid:identity.uid,dispose:ui.dispose};root.BCCampaignCloudSession=ui;
    stopIdentity=session.subscribeIdentity(valid=>{if(!valid)dispose();});

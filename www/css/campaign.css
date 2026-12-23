@@ -1,82 +1,82 @@
-#bcCampaignPreview{box-sizing:border-box;position:fixed;inset:0;margin:auto;width:min(100%,1000px);max-width:100%;height:min(96dvh,900px);max-height:100%;padding:0;border:1px solid #a68b56;border-radius:12px;background:#1a1e1b;color:#f5ead3;font:16px/1.5 system-ui,sans-serif;overflow:hidden;text-align:left;box-shadow:0 12px 50px #000b}
-#bcCampaignPreview[open]{display:flex;flex-direction:column}
-#bcCampaignPreview::backdrop{background:#000b}
-#bcCampaignPreview *{box-sizing:border-box}
-#bcCampaignPreview header{position:static;display:flex;align-items:center;justify-content:space-between;padding:12px 18px;background:#242821;border-bottom:1px solid #8a764d;color:#e9d9ae;font:700 1.25rem Georgia,serif}
-#bcCampaignPreview aside{background:#372f20;color:#f4dfb0;padding:9px 16px;font-size:.86rem}
-#bcCampaignPreview main{padding:18px;overflow:auto;flex:1;min-height:0;width:100%;max-width:none}
-#bcCampaignPreview h2,#bcCampaignPreview h3{font-family:Georgia,serif;color:#f3dfae;margin:12px 0}
-#bcCampaignPreview h2{font-size:1.75rem}#bcCampaignPreview h3{font-size:1.22rem}
-#bcCampaignPreview button{font:600 .94rem system-ui;min-height:44px;padding:10px 16px;color:#f5ead3;background:#30362d;border:1px solid #8a764d;border-radius:6px;cursor:pointer;white-space:normal}
-#bcCampaignPreview .cp-primary{background:#b89a5f;color:#171c17;border-color:#e3c88a}
-#bcCampaignPreview .cp-toolbar{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
-#bcCampaignPreview .cp-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));gap:14px}
-#bcCampaignPreview .cp-card,#bcCampaignPreview .cp-cover-choice{border:1px solid #80714f;border-radius:8px;overflow:hidden;background:#272e25}
-#bcCampaignPreview .cp-card-body{padding:14px}
-#bcCampaignPreview .cp-card h3{overflow-wrap:anywhere}
-#bcCampaignPreview .cp-card p{margin:4px 0 8px}
-#bcCampaignPreview .cp-cover{height:160px;background-position:center;background-size:cover;background-color:#344034}
-#bcCampaignPreview .cp-journey{background-image:linear-gradient(0deg,#171f17aa,transparent),url('../assets/images/navigation/panoramica-generale.webp')}
-#bcCampaignPreview .cp-battle{background-image:linear-gradient(0deg,#171f17aa,transparent),url('../assets/images/navigation/battaglia.webp')}
-#bcCampaignPreview .cp-chronicle{background-image:linear-gradient(0deg,#171f17aa,transparent),url('../assets/images/navigation/storico.webp')}
-#bcCampaignPreview .cp-state{color:#e3c88a;font-size:.9rem;font-weight:700}
-#bcCampaignPreview .cp-cover-choice span{display:block;padding:10px}
-#bcCampaignPreview label{display:block;margin:12px 0;color:#f5ead3;font-weight:600}
-#bcCampaignPreview select,#bcCampaignPreview input:not([type=checkbox]):not([type=radio]),#bcCampaignPreview textarea{width:100%;min-height:44px;display:block;margin-top:5px;padding:9px;font:inherit;background:#101611;color:#fff4d8;border:1px solid #8a764d;border-radius:5px}
-#bcCampaignPreview textarea{min-height:90px;resize:vertical}
-#bcCampaignPreview input[type=checkbox],#bcCampaignPreview input[type=radio]{accent-color:#c5a669;width:19px;height:19px;vertical-align:middle}
-#bcCampaignPreview fieldset{border:1px solid #8a764d;padding:12px;min-width:0}
-#bcCampaignPreview .cp-points{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:10px}
-#bcCampaignPreview progress{width:100%;accent-color:#c5a669}
-#bcCampaignPreview dl{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0}
-#bcCampaignPreview dt{color:#d7c8a9}#bcCampaignPreview dd{margin:0;overflow-wrap:anywhere}
-#bcCampaignPreview [role=alert]{color:#ffb6a8}#bcCampaignPreview .cp-pre{white-space:pre-wrap;overflow-wrap:anywhere}
-#bcCampaignPreview [hidden]{display:none!important}
-@media(min-width:700px){#bcCampaignPreview form{max-width:760px;margin:auto}#bcCampaignPreview .cp-cover{height:190px}}
-@media(max-width:500px){#bcCampaignPreview{height:100dvh;border-radius:0}#bcCampaignPreview main{padding:12px}#bcCampaignPreview .cp-toolbar button{flex:1}}
-#bcCampaignPreview .cp-profile{padding:0 16px;background:#242821;border-bottom:1px solid #80714f}
-#bcCampaignPreview .cp-profile label{display:flex;align-items:center;gap:12px;margin:6px 0;font-size:.88rem}
-#bcCampaignPreview .cp-profile select{width:auto;min-width:0;flex:1;margin:0}
-#bcCampaignPreview .cp-member-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(250px,100%),1fr));gap:10px}
-#bcCampaignPreview .cp-member{padding:12px;border:1px solid #80714f;border-radius:8px;background:#272e25;margin:8px 0;overflow-wrap:anywhere}
-#bcCampaignPreview .cp-member p{margin:4px 0}
-#bcCampaignPreview .cp-qr{padding:16px;text-align:center}
-#bcCampaignPreview .cp-qr canvas{max-width:100%;height:auto;background:white;border-radius:4px}
-#bcCampaignPreview .cp-device{display:flex;flex-wrap:wrap;gap:12px;background:#272e25;padding:8px 12px;border:1px solid #80714f;border-radius:8px;margin:12px 0}
-#bcCampaignPreview .cp-device label{flex:1;min-width:120px;margin:0;font-size:.88rem}
-#bcCampaignPreview .cp-company-art{display:block;max-width:100%;max-height:220px;object-fit:contain;margin:12px auto;border:1px solid #80714f;border-radius:8px}
-#bcCampaignPreview .cp-friendly{background:#272e25;border:1px solid #aa9564;border-radius:8px;padding:12px;margin:12px 0}
-#bcCampaignPreview .cp-friendly h3{margin:0 0 6px}
-#bcCampaignPreview .cp-friendly p{margin:6px 0 12px}
-#bcCampaignPreview .cp-friendly button{width:100%;background:#76633c;color:#fff4db}
-#bcCampaignPreview .cp-decision{box-sizing:border-box;width:min(92vw,480px);max-height:85dvh;overflow:auto;padding:20px;border:1px solid #a68b56;border-radius:10px;background:#242821;color:#f5ead3;text-align:left;box-shadow:0 12px 50px #000b}
-#bcCampaignPreview .cp-decision::backdrop{background:#0009}
-#bcCampaignPreview .cp-decision h3{margin-top:0}
-#bcCampaignPreview .cp-friendly-frame{display:block;width:100%;height:78dvh;min-height:440px;margin-top:12px;border:1px solid #a68b56;border-radius:8px;background:#1a1e1b}
+:is(#bcCampaignPreview,#bcCampaignOffline){box-sizing:border-box;position:fixed;inset:0;margin:auto;width:min(100%,1000px);max-width:100%;height:min(96dvh,900px);max-height:100%;padding:0;border:1px solid #a68b56;border-radius:12px;background:#1a1e1b;color:#f5ead3;font:16px/1.5 system-ui,sans-serif;overflow:hidden;text-align:left;box-shadow:0 12px 50px #000b}
+:is(#bcCampaignPreview,#bcCampaignOffline)[open]{display:flex;flex-direction:column}
+:is(#bcCampaignPreview,#bcCampaignOffline)::backdrop{background:#000b}
+:is(#bcCampaignPreview,#bcCampaignOffline) *{box-sizing:border-box}
+:is(#bcCampaignPreview,#bcCampaignOffline) header{position:static;display:flex;align-items:center;justify-content:space-between;padding:12px 18px;background:#242821;border-bottom:1px solid #8a764d;color:#e9d9ae;font:700 1.25rem Georgia,serif}
+:is(#bcCampaignPreview,#bcCampaignOffline) aside{background:#372f20;color:#f4dfb0;padding:9px 16px;font-size:.86rem}
+:is(#bcCampaignPreview,#bcCampaignOffline) main{padding:18px;overflow:auto;flex:1;min-height:0;width:100%;max-width:none}
+:is(#bcCampaignPreview,#bcCampaignOffline) h2,:is(#bcCampaignPreview,#bcCampaignOffline) h3{font-family:Georgia,serif;color:#f3dfae;margin:12px 0}
+:is(#bcCampaignPreview,#bcCampaignOffline) h2{font-size:1.75rem}:is(#bcCampaignPreview,#bcCampaignOffline) h3{font-size:1.22rem}
+:is(#bcCampaignPreview,#bcCampaignOffline) button{font:600 .94rem system-ui;min-height:44px;padding:10px 16px;color:#f5ead3;background:#30362d;border:1px solid #8a764d;border-radius:6px;cursor:pointer;white-space:normal}
+:is(#bcCampaignPreview,#bcCampaignOffline) .cp-primary{background:#b89a5f;color:#171c17;border-color:#e3c88a}
+:is(#bcCampaignPreview,#bcCampaignOffline) .cp-toolbar{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+:is(#bcCampaignPreview,#bcCampaignOffline) .cp-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));gap:14px}
+:is(#bcCampaignPreview,#bcCampaignOffline) .cp-card,:is(#bcCampaignPreview,#bcCampaignOffline) .cp-cover-choice{border:1px solid #80714f;border-radius:8px;overflow:hidden;background:#272e25}
+:is(#bcCampaignPreview,#bcCampaignOffline) .cp-card-body{padding:14px}
+:is(#bcCampaignPreview,#bcCampaignOffline) .cp-card h3{overflow-wrap:anywhere}
+:is(#bcCampaignPreview,#bcCampaignOffline) .cp-card p{margin:4px 0 8px}
+:is(#bcCampaignPreview,#bcCampaignOffline) .cp-cover{height:160px;background-position:center;background-size:cover;background-color:#344034}
+:is(#bcCampaignPreview,#bcCampaignOffline) .cp-journey{background-image:linear-gradient(0deg,#171f17aa,transparent),url('../assets/images/navigation/panoramica-generale.webp')}
+:is(#bcCampaignPreview,#bcCampaignOffline) .cp-battle{background-image:linear-gradient(0deg,#171f17aa,transparent),url('../assets/images/navigation/battaglia.webp')}
+:is(#bcCampaignPreview,#bcCampaignOffline) .cp-chronicle{background-image:linear-gradient(0deg,#171f17aa,transparent),url('../assets/images/navigation/storico.webp')}
+:is(#bcCampaignPreview,#bcCampaignOffline) .cp-state{color:#e3c88a;font-size:.9rem;font-weight:700}
+:is(#bcCampaignPreview,#bcCampaignOffline) .cp-cover-choice span{display:block;padding:10px}
+:is(#bcCampaignPreview,#bcCampaignOffline) label{display:block;margin:12px 0;color:#f5ead3;font-weight:600}
+:is(#bcCampaignPreview,#bcCampaignOffline) select,:is(#bcCampaignPreview,#bcCampaignOffline) input:not([type=checkbox]):not([type=radio]),:is(#bcCampaignPreview,#bcCampaignOffline) textarea{width:100%;min-height:44px;display:block;margin-top:5px;padding:9px;font:inherit;background:#101611;color:#fff4d8;border:1px solid #8a764d;border-radius:5px}
+:is(#bcCampaignPreview,#bcCampaignOffline) textarea{min-height:90px;resize:vertical}
+:is(#bcCampaignPreview,#bcCampaignOffline) input[type=checkbox],:is(#bcCampaignPreview,#bcCampaignOffline) input[type=radio]{accent-color:#c5a669;width:19px;height:19px;vertical-align:middle}
+:is(#bcCampaignPreview,#bcCampaignOffline) fieldset{border:1px solid #8a764d;padding:12px;min-width:0}
+:is(#bcCampaignPreview,#bcCampaignOffline) .cp-points{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:10px}
+:is(#bcCampaignPreview,#bcCampaignOffline) progress{width:100%;accent-color:#c5a669}
+:is(#bcCampaignPreview,#bcCampaignOffline) dl{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0}
+:is(#bcCampaignPreview,#bcCampaignOffline) dt{color:#d7c8a9}:is(#bcCampaignPreview,#bcCampaignOffline) dd{margin:0;overflow-wrap:anywhere}
+:is(#bcCampaignPreview,#bcCampaignOffline) [role=alert]{color:#ffb6a8}:is(#bcCampaignPreview,#bcCampaignOffline) .cp-pre{white-space:pre-wrap;overflow-wrap:anywhere}
+:is(#bcCampaignPreview,#bcCampaignOffline) [hidden]{display:none!important}
+@media(min-width:700px){:is(#bcCampaignPreview,#bcCampaignOffline) form{max-width:760px;margin:auto}:is(#bcCampaignPreview,#bcCampaignOffline) .cp-cover{height:190px}}
+@media(max-width:500px){:is(#bcCampaignPreview,#bcCampaignOffline){height:100dvh;border-radius:0}:is(#bcCampaignPreview,#bcCampaignOffline) main{padding:12px}:is(#bcCampaignPreview,#bcCampaignOffline) .cp-toolbar button{flex:1}}
+:is(#bcCampaignPreview,#bcCampaignOffline) .cp-profile{padding:0 16px;background:#242821;border-bottom:1px solid #80714f}
+:is(#bcCampaignPreview,#bcCampaignOffline) .cp-profile label{display:flex;align-items:center;gap:12px;margin:6px 0;font-size:.88rem}
+:is(#bcCampaignPreview,#bcCampaignOffline) .cp-profile select{width:auto;min-width:0;flex:1;margin:0}
+:is(#bcCampaignPreview,#bcCampaignOffline) .cp-member-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(250px,100%),1fr));gap:10px}
+:is(#bcCampaignPreview,#bcCampaignOffline) .cp-member{padding:12px;border:1px solid #80714f;border-radius:8px;background:#272e25;margin:8px 0;overflow-wrap:anywhere}
+:is(#bcCampaignPreview,#bcCampaignOffline) .cp-member p{margin:4px 0}
+:is(#bcCampaignPreview,#bcCampaignOffline) .cp-qr{padding:16px;text-align:center}
+:is(#bcCampaignPreview,#bcCampaignOffline) .cp-qr canvas{max-width:100%;height:auto;background:white;border-radius:4px}
+:is(#bcCampaignPreview,#bcCampaignOffline) .cp-device{display:flex;flex-wrap:wrap;gap:12px;background:#272e25;padding:8px 12px;border:1px solid #80714f;border-radius:8px;margin:12px 0}
+:is(#bcCampaignPreview,#bcCampaignOffline) .cp-device label{flex:1;min-width:120px;margin:0;font-size:.88rem}
+:is(#bcCampaignPreview,#bcCampaignOffline) .cp-company-art{display:block;max-width:100%;max-height:220px;object-fit:contain;margin:12px auto;border:1px solid #80714f;border-radius:8px}
+:is(#bcCampaignPreview,#bcCampaignOffline) .cp-friendly{background:#272e25;border:1px solid #aa9564;border-radius:8px;padding:12px;margin:12px 0}
+:is(#bcCampaignPreview,#bcCampaignOffline) .cp-friendly h3{margin:0 0 6px}
+:is(#bcCampaignPreview,#bcCampaignOffline) .cp-friendly p{margin:6px 0 12px}
+:is(#bcCampaignPreview,#bcCampaignOffline) .cp-friendly button{width:100%;background:#76633c;color:#fff4db}
+:is(#bcCampaignPreview,#bcCampaignOffline) .cp-decision{box-sizing:border-box;width:min(92vw,480px);max-height:85dvh;overflow:auto;padding:20px;border:1px solid #a68b56;border-radius:10px;background:#242821;color:#f5ead3;text-align:left;box-shadow:0 12px 50px #000b}
+:is(#bcCampaignPreview,#bcCampaignOffline) .cp-decision::backdrop{background:#0009}
+:is(#bcCampaignPreview,#bcCampaignOffline) .cp-decision h3{margin-top:0}
+:is(#bcCampaignPreview,#bcCampaignOffline) .cp-friendly-frame{display:block;width:100%;height:78dvh;min-height:440px;margin-top:12px;border:1px solid #a68b56;border-radius:8px;background:#1a1e1b}
 
 /* Step 24.4B3: real campaign mode. The old demo dialog keeps its own layout. */
 html.bc-campaign-mode,html.bc-campaign-mode body{overflow:hidden;overscroll-behavior:none}
 html.bc-campaign-mode body > #bcAppHeader,html.bc-campaign-mode body > #app,html.bc-campaign-mode #bcCampaignTestBanner{display:none!important}
-#bcCampaignPreview.cp-workspace{position:relative;inset:auto;margin:0;width:100%;max-width:none;height:calc(100dvh - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));max-height:none;display:flex;flex-direction:column;border:0;border-radius:0;box-shadow:none;background:radial-gradient(ellipse at top,#2b352d,#171e1c 72%);overflow:hidden}
-#bcCampaignPreview.cp-workspace[hidden]{display:none!important}
-#bcCampaignPreview.cp-workspace > header{flex:0 0 auto;gap:12px;padding:10px clamp(12px,3vw,24px);background:linear-gradient(180deg,#353c31,#202820);border-bottom:1px solid #aa9564}
-#bcCampaignPreview.cp-workspace .cp-heading{flex:1;min-width:0}
-#bcCampaignPreview.cp-workspace .cp-heading h1{font:700 clamp(19px,4.5vw,28px)/1.15 Georgia,serif;color:#f3dfae;overflow-wrap:anywhere;margin:0}
-#bcCampaignPreview.cp-workspace .cp-heading small{display:block;color:#cebf9e;font:500 12px/1.4 system-ui;margin-top:3px}
-#bcCampaignPreview.cp-workspace > header button{flex:0 0 auto;max-width:45%;font-size:.84rem;padding:8px 10px}
-#bcCampaignPreview.cp-workspace > nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;flex:0 0 auto;width:100%;max-width:1450px;margin:0 auto;padding:10px clamp(9px,2vw,20px);background:#202820;border-bottom:1px solid #746443}
-#bcCampaignPreview.cp-workspace > nav button{min-width:0;min-height:54px;padding:8px 5px;background:linear-gradient(155deg,#39473b,#232f2a);border:1px solid #786d4d;color:#e9dfc6;font:700 clamp(12px,2.7vw,17px)/1.25 Georgia,serif;border-radius:8px;overflow-wrap:anywhere}
-#bcCampaignPreview.cp-workspace > nav button[aria-current=page]{background:linear-gradient(155deg,#d9bc79,#a4884a);color:#18221c;border-color:#ffe3a3;box-shadow:0 0 0 2px #c5a66955}
-#bcCampaignPreview.cp-workspace > nav button:focus-visible{outline:2px solid #fff4d8;outline-offset:2px}
-#bcCampaignPreview.cp-workspace > main{flex:1 1 0;min-width:0;min-height:0;width:100%;max-width:1450px;margin:0 auto;padding:clamp(12px,2vw,24px);overflow:auto;overscroll-behavior:contain}
-#bcCampaignPreview.cp-workspace .cp-overview-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:12px}
-#bcCampaignPreview.cp-workspace[data-view=game] > header,#bcCampaignPreview.cp-workspace[data-view=game] > nav{display:none!important}
-#bcCampaignPreview.cp-workspace[data-view=game] > main{display:flex;flex-direction:column;max-width:none;padding:0;overflow:hidden}
-#bcCampaignPreview.cp-workspace .cp-game-toolbar{flex:0 0 auto;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:5px 10px;background:#282c23;border-bottom:1px solid #a68b56}
-#bcCampaignPreview.cp-workspace .cp-game-toolbar div{min-width:0;line-height:1.2}
-#bcCampaignPreview.cp-workspace .cp-game-toolbar strong{display:block;font:700 clamp(14px,4vw,20px)/1.2 Georgia,serif;color:#f3dfae}
-#bcCampaignPreview.cp-workspace .cp-game-toolbar small{display:block;font-size:11px;color:#cebf9e}
-#bcCampaignPreview.cp-workspace .cp-game-toolbar button{flex:0 0 auto;max-width:48%;min-height:38px;padding:5px 10px;font-size:.78rem}
-#bcCampaignPreview.cp-workspace .cp-friendly-frame{flex:1 1 0;min-height:0;height:0;width:100%;margin:0;border:0;border-radius:0}
-@media(min-width:768px){#bcCampaignPreview.cp-workspace > nav button{min-height:62px}#bcCampaignPreview.cp-workspace .cp-overview-grid{grid-template-columns:1fr 1fr}}
-#bcCampaignPreview.cp-workspace button:disabled{opacity:.6;cursor:wait}
+:is(#bcCampaignPreview,#bcCampaignOffline).cp-workspace{position:relative;inset:auto;margin:0;width:100%;max-width:none;height:calc(100dvh - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));max-height:none;display:flex;flex-direction:column;border:0;border-radius:0;box-shadow:none;background:radial-gradient(ellipse at top,#2b352d,#171e1c 72%);overflow:hidden}
+:is(#bcCampaignPreview,#bcCampaignOffline).cp-workspace[hidden]{display:none!important}
+:is(#bcCampaignPreview,#bcCampaignOffline).cp-workspace > header{flex:0 0 auto;gap:12px;padding:10px clamp(12px,3vw,24px);background:linear-gradient(180deg,#353c31,#202820);border-bottom:1px solid #aa9564}
+:is(#bcCampaignPreview,#bcCampaignOffline).cp-workspace .cp-heading{flex:1;min-width:0}
+:is(#bcCampaignPreview,#bcCampaignOffline).cp-workspace .cp-heading h1{font:700 clamp(19px,4.5vw,28px)/1.15 Georgia,serif;color:#f3dfae;overflow-wrap:anywhere;margin:0}
+:is(#bcCampaignPreview,#bcCampaignOffline).cp-workspace .cp-heading small{display:block;color:#cebf9e;font:500 12px/1.4 system-ui;margin-top:3px}
+:is(#bcCampaignPreview,#bcCampaignOffline).cp-workspace > header button{flex:0 0 auto;max-width:45%;font-size:.84rem;padding:8px 10px}
+:is(#bcCampaignPreview,#bcCampaignOffline).cp-workspace > nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;flex:0 0 auto;width:100%;max-width:1450px;margin:0 auto;padding:10px clamp(9px,2vw,20px);background:#202820;border-bottom:1px solid #746443}
+:is(#bcCampaignPreview,#bcCampaignOffline).cp-workspace > nav button{min-width:0;min-height:54px;padding:8px 5px;background:linear-gradient(155deg,#39473b,#232f2a);border:1px solid #786d4d;color:#e9dfc6;font:700 clamp(12px,2.7vw,17px)/1.25 Georgia,serif;border-radius:8px;overflow-wrap:anywhere}
+:is(#bcCampaignPreview,#bcCampaignOffline).cp-workspace > nav button[aria-current=page]{background:linear-gradient(155deg,#d9bc79,#a4884a);color:#18221c;border-color:#ffe3a3;box-shadow:0 0 0 2px #c5a66955}
+:is(#bcCampaignPreview,#bcCampaignOffline).cp-workspace > nav button:focus-visible{outline:2px solid #fff4d8;outline-offset:2px}
+:is(#bcCampaignPreview,#bcCampaignOffline).cp-workspace > main{flex:1 1 0;min-width:0;min-height:0;width:100%;max-width:1450px;margin:0 auto;padding:clamp(12px,2vw,24px);overflow:auto;overscroll-behavior:contain}
+:is(#bcCampaignPreview,#bcCampaignOffline).cp-workspace .cp-overview-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:12px}
+:is(#bcCampaignPreview,#bcCampaignOffline).cp-workspace[data-view=game] > header,:is(#bcCampaignPreview,#bcCampaignOffline).cp-workspace[data-view=game] > nav{display:none!important}
+:is(#bcCampaignPreview,#bcCampaignOffline).cp-workspace[data-view=game] > main{display:flex;flex-direction:column;max-width:none;padding:0;overflow:hidden}
+:is(#bcCampaignPreview,#bcCampaignOffline).cp-workspace .cp-game-toolbar{flex:0 0 auto;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:5px 10px;background:#282c23;border-bottom:1px solid #a68b56}
+:is(#bcCampaignPreview,#bcCampaignOffline).cp-workspace .cp-game-toolbar div{min-width:0;line-height:1.2}
+:is(#bcCampaignPreview,#bcCampaignOffline).cp-workspace .cp-game-toolbar strong{display:block;font:700 clamp(14px,4vw,20px)/1.2 Georgia,serif;color:#f3dfae}
+:is(#bcCampaignPreview,#bcCampaignOffline).cp-workspace .cp-game-toolbar small{display:block;font-size:11px;color:#cebf9e}
+:is(#bcCampaignPreview,#bcCampaignOffline).cp-workspace .cp-game-toolbar button{flex:0 0 auto;max-width:48%;min-height:38px;padding:5px 10px;font-size:.78rem}
+:is(#bcCampaignPreview,#bcCampaignOffline).cp-workspace .cp-friendly-frame{flex:1 1 0;min-height:0;height:0;width:100%;margin:0;border:0;border-radius:0}
+@media(min-width:768px){:is(#bcCampaignPreview,#bcCampaignOffline).cp-workspace > nav button{min-height:62px}:is(#bcCampaignPreview,#bcCampaignOffline).cp-workspace .cp-overview-grid{grid-template-columns:1fr 1fr}}
+:is(#bcCampaignPreview,#bcCampaignOffline).cp-workspace button:disabled{opacity:.6;cursor:wait}

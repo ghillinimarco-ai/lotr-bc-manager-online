@@ -204,6 +204,7 @@
         const changed=user?.uid!==value?.uid||user?.verified!==value?.verified;
         if(changed||user?.displayName!==value?.displayName)profileName.value=value?.displayName||'';
         user=value;
+        root.BCCampaignOffline?.onIdentity(value);
         root.BCLobby?.accountChanged?.(value);
         if(changed){closeDeletePanel();clearCloud();loadSelection();syncNote='';if(syncTimer){clearTimeout(syncTimer);syncTimer=null;}lastSyncCheck=0;scheduleSync();}
         paint();

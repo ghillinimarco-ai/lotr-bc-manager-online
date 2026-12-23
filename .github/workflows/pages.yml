@@ -56,7 +56,7 @@ jobs:
 
       - name: Test fondamenta campagna (isolato)
         run: |
-          node --test scripts/test-campaign-core.mjs scripts/test-campaign-demo.cjs scripts/test-campaign-members.cjs scripts/test-campaign-qr.cjs scripts/test-campaign-company.cjs scripts/test-campaign-friendly-bridge.cjs
+          node --test scripts/test-campaign-core.mjs scripts/test-campaign-demo.cjs scripts/test-campaign-members.cjs scripts/test-campaign-qr.cjs scripts/test-campaign-company.cjs scripts/test-campaign-friendly-bridge.cjs scripts/test-campaign-offline.cjs
           node tests/campaign/generate-rules.mjs
           git diff --exit-code -- tests/campaign/database.rules.json
           npx --yes firebase-tools@14.19.1 emulators:exec --config tests/campaign/firebase-online.json --only auth,database --project demo-bc-campaign "node scripts/test-campaign-rules.mjs && node scripts/test-campaign-friendly-online.mjs"
@@ -152,6 +152,7 @@ jobs:
             js/online-sdk.mjs \
             js/campaign-qr.js \
             js/campaign-company.js \
+            js/campaign-offline.js \
             js/storage-bootstrap.js
           do
             if [ ! -s "site/$file" ]; then

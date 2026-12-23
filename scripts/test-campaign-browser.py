@@ -1,4 +1,5 @@
 import os, urllib.request, json, subprocess, tempfile, shutil
+from datetime import datetime, timedelta
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 if os.environ.get('FIREBASE_DATABASE_EMULATOR_HOST')!='127.0.0.1:9051' or os.environ.get('FIREBASE_AUTH_EMULATOR_HOST')!='127.0.0.1:9099':
@@ -69,6 +70,7 @@ try:
     a.get_by_role('button',name='Battaglie',exact=True).click()
     b.get_by_role('button',name='Aggiorna').click()
     a.get_by_role('button',name='Proponi incontro').click()
+    a.locator('input[name=scheduledAt]').fill((datetime.now()+timedelta(days=1)).strftime('%Y-%m-%dT%H:%M'))
     a.locator('form[data-cloud-form=official] button').click()
     a.locator('[data-official]').get_by_text('Inviato · In attesa').wait_for()
     b.locator('[data-official]').get_by_role('button',name='Accetta',exact=True).click()
@@ -81,6 +83,23 @@ try:
     officialA.get_by_role('button',name='Prepara battaglia (impegna compagnie)',exact=True).click()
     officialA.get_by_text('Battaglia preparata · Compagnie impegnate',exact=True).wait_for()
     officialB.get_by_text('Battaglia preparata · Compagnie impegnate',exact=True).wait_for()
+    # Each player downloads their own reserved roster before disconnecting.
+    for pg in (a,b):
+      pg.get_by_role('button',name='Prepara per offline',exact=True).click()
+      pg.get_by_role('heading',name='Incontri offline preparati').wait_for()
+      pg.context.set_offline(True)
+      pg.get_by_role('button',name='Consulta copia').click()
+      pg.get_by_text('Copia prenotata · Non convalidata online',exact=True).wait_for()
+      assert pg.get_by_role('heading',name='La tua compagnia',exact=True).is_visible()
+      assert not pg.locator('#app').is_visible()
+      pg.get_by_role('button',name='Torna alle armate').click()
+      pg.context.set_offline(False)
+      pg.wait_for_function('test.ready()')
+      pg.locator('#campaign-menu').click()
+      pg.get_by_role('button',name='Apri campagna').click()
+      pg.get_by_role('button',name='Battaglie',exact=True).click()
+      pg.locator('[data-official]').get_by_text('Battaglia preparata · Compagnie impegnate',exact=True).wait_for()
+    print('OFFLINE PREPARATION PASSED: own copies, offline consultation, independent locks',flush=True)
     b.get_by_role('button',name='Aggiorna').click()
     officialB.get_by_text('Battaglia preparata · Compagnie impegnate',exact=True).wait_for()
     officialA.get_by_role('button',name='Richiedi annullamento').click()

@@ -1,0 +1,13 @@
+const assert=require('node:assert/strict');
+const {test}=require('node:test');
+const offline=require('../www/js/campaign-offline.js');
+const company=require('../www/js/campaign-company.js');
+const storage=()=>{const m=new Map();return {get length(){return m.size},key:i=>[...m.keys()][i]??null,getItem:k=>m.get(k)??null,setItem:(k,v)=>m.set(k,v)}};
+const pkg=()=>({schema:1,uid:'alice',campaignId:'a'.repeat(32),from:'alice',to:'bob',id:'b'.repeat(32),campaignName:'Campagna',scheduledAt:1000,hostRevision:2,guestRevision:3,rulesVersion:1,reservedAt:500,own:{name:'Compagnia',faction:'Minas Tirith',rating:100,hasWanderer:false},opponent:{name:'Avversario',faction:'Rohan',rating:110,hasWanderer:false},copy:{temporary:true,sourceRevision:2,roster:company.starter('Compagnia','Minas_Tirith')}});
+test('offline preparation persisted and restored without network',()=>{const m=storage(),p=pkg(),a=offline.createStore(m,'alice');const stored=a.save(p);assert.deepEqual(offline.createStore(m,'alice').get(p),stored);assert.equal(a.list().rows.length,1);assert.deepEqual(a.save(p),stored);});
+test('isolated accounts and canonical scope',()=>{const m=storage(),a=offline.createStore(m,'alice');a.save(pkg());const b=offline.createStore(m,'bob');assert.equal(b.list().rows.length,0);assert.throws(()=>b.save(pkg()));assert.throws(()=>b.get(pkg()));});
+test('requires known scheduled reservation and exact revision',()=>{const a=offline.createStore(storage(),'alice');for(const patch of [{scheduledAt:0},{rulesVersion:9},{uid:'bob'},{from:'charlie'},{hostRevision:3},{id:'../../other'}])assert.throws(()=>a.save({...pkg(),...patch}));assert.equal(a.list().rows.length,0);});
+test('does not overwrite different original package',()=>{const a=offline.createStore(storage(),'alice'),p=pkg(),original=a.save(p);assert.throws(()=>a.save({...p,scheduledAt:2000}));assert.deepEqual(a.get(p),original);});
+test('private roster fields and unexpected opponent roster are removed',()=>{const a=offline.createStore(storage(),'alice'),p=pkg();p.copy.roster.data.notes='private';p.copy.roster.data.h[0].img='private';p.opponent.roster=p.copy.roster;const v=a.save(p);assert.equal(v.copy.roster.data.notes,undefined);assert.equal(v.copy.roster.data.h[0].img,undefined);assert.equal(v.opponent.roster,undefined);});
+test('storage failure not reported as persisted',()=>{const m=storage();m.setItem=()=>{throw Error('quota')};assert.throws(()=>offline.createStore(m,'alice').save(pkg()));assert.equal(m.length,0);});
+test('corrupt package remains preserved and is reported',()=>{const m=storage(),a=offline.createStore(m,'alice');a.save(pkg());const k=m.key(0);m.setItem(k,'bad');assert.equal(a.list().invalid,1);assert.throws(()=>a.save(pkg()));assert.equal(m.getItem(k),'bad');});

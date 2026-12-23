@@ -183,6 +183,28 @@ export function createCampaignCloud(database,auth,expectedUid){
         return receipt;
     }
     const requireSettledConnection=()=>{requireIdentity();if(!connected||gate.pending)throw Error('Connessione non pronta o registrazione ancora in verifica. Riprova dopo la riconnessione.');};
+    // Download-only preparation. No offline action is a server-confirmed result.
+    async function prepareOfficialOffline(c){
+        requireSettledConnection();
+        const opponent=c.from===uid?c.to:c.from,p=campaignPath(c.campaignId),id=matchKey(c);
+        const inspect=async()=>{
+            const [inv,reservation,meta,own,other,lock,room]=await Promise.all([
+                getOfficial(c),getReservation(c),read(p+'/meta'),getCompany(c.campaignId),getCompany(c.campaignId,opponent),getOfficialLock(c.campaignId),read(officialRoomPath(c))]);
+            requireSettledConnection();
+            if(inv?.state!=='accepted'||!Number.isSafeInteger(inv.scheduledAt)||inv.scheduledAt<=0)throw Error('Serve un incontro concordato con data e ora.');
+            if(meta?.status!=='active'||meta.mode!=='free'||reservation?.state!=='reserved'||reservation.cancelFrom||reservation.cancelTo||reservation.receipts||lock!==id||room||
+                own?.state!=='approved'||other?.state!=='approved'||own.revision!==(uid===c.from?reservation.hostRevision:reservation.guestRevision)||
+                other.revision!==(uid===c.from?reservation.guestRevision:reservation.hostRevision)||
+                inv.hostRevision!==reservation.hostRevision||inv.guestRevision!==reservation.guestRevision)
+                throw Error('Prenotazione offline non disponibile o incontro già avviato.');
+            return {schema:1,uid,campaignId:c.campaignId,from:c.from,to:c.to,id:c.id,campaignName:meta.name,scheduledAt:inv.scheduledAt,
+                hostRevision:reservation.hostRevision,guestRevision:reservation.guestRevision,rulesVersion:reservation.rulesVersion,reservedAt:reservation.createdAt,
+                own:companySummary.makeSummary(own.summary),opponent:companySummary.makeSummary(other.summary)};
+        };
+        const before=await inspect(),copy=await friendlyCopy(c.campaignId),after=await inspect();
+        if(JSON.stringify(before)!==JSON.stringify(after)||copy.sourceRevision!==(uid===c.from?after.hostRevision:after.guestRevision))throw Error('La prenotazione è cambiata durante la preparazione.');
+        return {...after,copy};
+    }
     async function getOfficialReceipt(c){
         requireSettledConnection();
         const reservation=await getReservation(c);
@@ -247,7 +269,7 @@ export function createCampaignCloud(database,auth,expectedUid){
         if(next.cancelFrom&&next.cancelTo){next.state='cancelled';changes[lockPath(c.campaignId,c.from)]=null;changes[lockPath(c.campaignId,c.to)]=null;}
         await write(changes);return getReservation(c);
     }
-    return Object.freeze({create,issueInvite,revokeInvite,join,list,changeStatus,getClosureInfo,forceConclude,setAdmin,leave,submitCompany,reviewCompany,getCompany,getRoster,friendlyCopy,requestOfficial,respondOfficial,subscribeOfficial,getOfficial,reserveOfficial,cancelReservation,getReservation,getOfficialLock,subscribeOfficialLock,subscribeReservation,openOfficial,subscribeOfficialRoom,commitOfficial,getOfficialReceipt,
+    return Object.freeze({create,issueInvite,revokeInvite,join,list,changeStatus,getClosureInfo,forceConclude,setAdmin,leave,submitCompany,reviewCompany,getCompany,getRoster,friendlyCopy,requestOfficial,respondOfficial,subscribeOfficial,getOfficial,reserveOfficial,cancelReservation,getReservation,getOfficialLock,subscribeOfficialLock,subscribeReservation,openOfficial,subscribeOfficialRoom,commitOfficial,getOfficialReceipt,prepareOfficialOffline,
         getMeta:cid=>read(campaignPath(cid)+'/meta'),getMembers:cid=>read(campaignPath(cid)+'/members'),
         getAdmission:cid=>read(campaignPath(cid)+'/admission'),getMiddle:async(cid,u)=>JSON.parse(await read(campaignPath(cid)+'/middle/'+key(u,UID))),
         subscribeMembers:(cid,fn,err)=>listen(campaignPath(cid)+'/members',fn,err),dispose});
