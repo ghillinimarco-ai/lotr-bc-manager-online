@@ -169,12 +169,38 @@ export function createCampaignCloud(database,auth,expectedUid){
     }
     const officialRoomPath=c=>'campaignFriendlyRoomsV1/'+key(c.campaignId)+'/'+matchKey(c);
     const subscribeOfficialRoom=(c,fn,err)=>listen(officialRoomPath(c),r=>fn(r?{state:r.state,final:!!(r.battle?.finish?.host&&r.battle?.finish?.guest)}:null),err);
+    // Receipt reconciliation never writes or releases a lock; completed matches
+    // can be checked even after a later match changed the company revision.
+    function verifiedReceipt(reservation,c,post=null){
+        if(!reservation||reservation.id!==c.id||reservation.from!==c.from||reservation.to!==c.to)throw Error('Prenotazione non disponibile.');
+        const receipt=reservation.receipts?.[uid];
+        if(!receipt)return null;
+        const revision=uid===c.from?reservation.hostRevision:reservation.guestRevision;
+        if(!ID.test(receipt.matchId)||receipt.revision!==revision+1||
+            !Number.isSafeInteger(receipt.scoreFor)||!Number.isSafeInteger(receipt.scoreAgainst)||
+            !Number.isSafeInteger(receipt.at)||receipt.at<=0||
+            (post&&(receipt.matchId!==post.id||receipt.revision!==post.revision+1)))throw Error('Ricevuta non corrispondente.');
+        return receipt;
+    }
+    const requireSettledConnection=()=>{requireIdentity();if(!connected||gate.pending)throw Error('Connessione non pronta o registrazione ancora in verifica. Riprova dopo la riconnessione.');};
+    async function getOfficialReceipt(c){
+        requireSettledConnection();
+        const reservation=await getReservation(c);
+        requireSettledConnection();
+        return verifiedReceipt(reservation,c);
+    }
     async function commitOfficial(c,post,summary){
-        if(!connected||gate.pending)throw Error('Connessione non pronta o registrazione in verifica.');
+        requireSettledConnection();
+        const existing=await getOfficialReceipt(c);
+        if(existing){
+            if(existing.matchId!==post?.id||existing.revision!==post?.revision+1)throw Error('Ricevuta non corrispondente.');
+            return existing;
+        }
         const p=matchPath(c),cp=campaignPath(c.campaignId),id=matchKey(c);
         const [reservation,room,old,lock,base]=await Promise.all([getReservation(c),read(officialRoomPath(c)),getCompany(c.campaignId),getOfficialLock(c.campaignId),getRoster(c.campaignId)]);
-        const priorReceipt=reservation?.receipts?.[uid];
-        if(priorReceipt){if(priorReceipt.matchId!==post?.id)throw Error('Ricevuta non corrispondente.');return priorReceipt;}
+        requireSettledConnection();
+        const priorReceipt=verifiedReceipt(reservation,c,post);
+        if(priorReceipt)return priorReceipt;
         const m=room?.battle,host=uid===c.from,revision=host?reservation?.hostRevision:reservation?.guestRevision;
         if(reservation?.state!=='reserved'||reservation.cancelFrom||reservation.cancelTo||lock!==id||old?.state!=='approved'||old.revision!==revision||post?.revision!==revision||!m?.finish?.host||!m.finish.guest||post.id!==m.id)throw Error('Risultato non disponibile o revisione cambiata.');
         const data=JSON.parse(post.text),row=data?.campaignHistory?.[0],score=host?[m.hostScore.points,m.guestScore.points]:[m.guestScore.points,m.hostScore.points];
@@ -193,11 +219,11 @@ export function createCampaignCloud(database,auth,expectedUid){
             // A timed-out write may already have reached the server. Never
             // retry an additive operation or report success without a receipt.
             if(!connected||gate.pending)throw e;
-            const recovered=(await getReservation(c).catch(()=>null))?.receipts?.[uid];
+            const recovered=await getOfficialReceipt(c).catch(()=>null);
             if(recovered?.matchId===m.id&&recovered.revision===revision+1)return recovered;
             throw e;
         }
-        const saved=(await getReservation(c))?.receipts?.[uid];
+        const saved=await getOfficialReceipt(c);
         if(saved?.matchId!==m.id||saved.revision!==revision+1)throw Error('Registrazione ancora in verifica. Rientra per controllare la ricevuta.');
         return saved;
     }
@@ -221,7 +247,7 @@ export function createCampaignCloud(database,auth,expectedUid){
         if(next.cancelFrom&&next.cancelTo){next.state='cancelled';changes[lockPath(c.campaignId,c.from)]=null;changes[lockPath(c.campaignId,c.to)]=null;}
         await write(changes);return getReservation(c);
     }
-    return Object.freeze({create,issueInvite,revokeInvite,join,list,changeStatus,getClosureInfo,forceConclude,setAdmin,leave,submitCompany,reviewCompany,getCompany,getRoster,friendlyCopy,requestOfficial,respondOfficial,subscribeOfficial,getOfficial,reserveOfficial,cancelReservation,getReservation,getOfficialLock,subscribeOfficialLock,subscribeReservation,openOfficial,subscribeOfficialRoom,commitOfficial,
+    return Object.freeze({create,issueInvite,revokeInvite,join,list,changeStatus,getClosureInfo,forceConclude,setAdmin,leave,submitCompany,reviewCompany,getCompany,getRoster,friendlyCopy,requestOfficial,respondOfficial,subscribeOfficial,getOfficial,reserveOfficial,cancelReservation,getReservation,getOfficialLock,subscribeOfficialLock,subscribeReservation,openOfficial,subscribeOfficialRoom,commitOfficial,getOfficialReceipt,
         getMeta:cid=>read(campaignPath(cid)+'/meta'),getMembers:cid=>read(campaignPath(cid)+'/members'),
         getAdmission:cid=>read(campaignPath(cid)+'/admission'),getMiddle:async(cid,u)=>JSON.parse(await read(campaignPath(cid)+'/middle/'+key(u,UID))),
         subscribeMembers:(cid,fn,err)=>listen(campaignPath(cid)+'/members',fn,err),dispose});

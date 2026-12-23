@@ -123,7 +123,7 @@
                 showPost('Registrazione definitiva in corso…');
                 await connected.session.commitPost(rH()+rT()+rW(),S.wand?1:0);
                 committed=true;showPost('Dopobattaglia registrato. Compagnia liberata.');
-              }catch(_){showPost('Registrazione non confermata. La bozza resta disponibile: verifica la connessione e riprova.');}
+              }catch(_){showPost('Registrazione non confermata. Conserva la bozza: torna alle battaglie e usa Verifica registrazione dopo la riconnessione, prima di riprovare.');}
               finally{committing=false;}
             };
             for(const type of ['click','change','input','keydown'])w.addEventListener(type,e=>{if(committing||committed){e.preventDefault();e.stopImmediatePropagation();}},true);

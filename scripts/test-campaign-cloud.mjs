@@ -275,6 +275,7 @@ try{
     await denied('approved roster cannot be rewritten alone',()=>set(ref(F.db,fp+'/rosters/'+F.uid),fpost.text));
     await denied('forged score cannot release roster and lock',()=>update(ref(F.db),{[rp]:badReceipt,[fp+'/companies/'+F.uid]:{...frec,revision:2},[fp+'/rosters/'+F.uid]:fpost.text,[lf]:null}));
     await denied('opponent cannot claim receipt for host',()=>set(ref(A.db,rp),{...badReceipt,scoreFor:5}));
+    ok('receipt check before registration is read-only and empty',(await F.cloud.getOfficialReceipt(gameInvite))===null&&(await F.cloud.getOfficialLock(full))!==null);
     const receipt=await F.cloud.commitOfficial(gameInvite,fpost,frec.summary);
     ok('host receipt with authoritative score, revision and own release',receipt.revision===2&&receipt.scoreFor===5&&receipt.scoreAgainst===3&&(await F.cloud.getOfficialLock(full))===null&&(await A.cloud.getOfficialLock(full))!==null);
     ok('host history and roster written together',(await F.cloud.getRoster(full)).prior.battles[0].id==='online-'+osa.match.id&&(await F.cloud.getRoster(full)).data.infl===armyG.data.infl+2);
@@ -286,6 +287,15 @@ try{
     const next=await F.cloud.requestOfficial(full,B.uid);await B.cloud.respondOfficial(next,'accepted');await F.cloud.reserveOfficial(next);
     const newLock=await F.cloud.getOfficialLock(full);
     ok('host may reserve a different match while guest remains locked',!!newLock&&newLock.endsWith(next.id));
+    const receiptDevice=await client('cloud-founder-receipt-device',true,F.user.email);
+    ok('receipt recovered on a separate signed-in client after a newer lock',JSON.stringify(await receiptDevice.cloud.getOfficialReceipt(gameInvite))===JSON.stringify(receipt)&&(await F.cloud.getOfficialLock(full))===newLock);
+    ok('receipt check is individual, guest still has no receipt',(await A.cloud.getOfficialReceipt(gameInvite))===null);
+    await denied('unrelated account cannot reconcile receipt',()=>B.cloud.getOfficialReceipt(gameInvite));
+    goOffline(receiptDevice.db);await wait('receipt device offline',()=>!receiptDevice.connected());
+    await denied('offline receipt check refuses cached success',()=>receiptDevice.cloud.getOfficialReceipt(gameInvite));
+    goOnline(receiptDevice.db);await wait('receipt device reconnected',()=>receiptDevice.connected());
+    ok('receipt check recovers after reconnect',JSON.stringify(await receiptDevice.cloud.getOfficialReceipt(gameInvite))===JSON.stringify(receipt));
+    await denied('retry with wrong original revision rejected',()=>F.cloud.commitOfficial(gameInvite,{...fpost,revision:fpost.revision+1},frec.summary));
     const retry=await F.cloud.commitOfficial(gameInvite,fpost,frec.summary);
     ok('retry returns immutable receipt, keeps newer lock and no duplicate XP',JSON.stringify(retry)===JSON.stringify(receipt)&&(await F.cloud.getOfficialLock(full))===newLock&&(await F.cloud.getRoster(full)).prior.battles.length===1);
     const resumeGuest=(await A.cloud.openOfficial(gameInvite)).session;rooms.push(resumeGuest);
