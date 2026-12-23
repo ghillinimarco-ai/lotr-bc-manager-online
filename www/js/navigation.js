@@ -150,12 +150,13 @@ document.addEventListener('click',function(e){
 var bat=e.target?.closest?.('#nav [data-tab="bat"]');
 if(!bat||window.__tutOpen||!window.BCLobby?.openMode)return;
 e.preventDefault();e.stopImmediatePropagation();
+if(window.BCFriendlySandbox?.active===true){closeMenu();window.BCLobby.returnToCampaignBattle();return;}
 if(menuAnchor===bat)closeMenu();else openMenu(bat,true);
 },true);
 }
 function fix(){
 var L=locate();if(!L)return;
-var bat=L.nav.querySelector('[data-tab="bat"]');if(bat&&!window.__tutOpen&&window.BCLobby?.openMode){bat.setAttribute('aria-haspopup','true');bat.setAttribute('aria-expanded','false');}
+var bat=L.nav.querySelector('[data-tab="bat"]');if(bat&&!window.__tutOpen&&window.BCLobby?.openMode){if(window.BCFriendlySandbox?.active===true){bat.removeAttribute('aria-haspopup');bat.removeAttribute('aria-expanded');}else{bat.setAttribute('aria-haspopup','true');bat.setAttribute('aria-expanded','false');}}
 var gc=document.getElementById('gcbtn');
 if(!gc){
 gc=document.createElement('button');gc.type='button';gc.id='gcbtn';gc.setAttribute('aria-label','Gestione BC');

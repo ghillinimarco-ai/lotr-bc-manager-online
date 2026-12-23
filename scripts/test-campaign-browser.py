@@ -126,6 +126,29 @@ try:
       print('status:',f.locator('#friendly-status').inner_text(),flush=True)
     def click(f,act):
       f.locator('[data-bc-lobby="'+act+'"]').first.click(timeout=10000)
+    def assert_battle_navigation(f, running=False, score=None):
+      def return_to_battle():
+        f.locator('#nav [data-tab="bat"]').click()
+        f.locator('[data-bc-lobby-panel]').wait_for()
+        assert f.locator('#gcmenu').count()==0
+        assert f.locator('#nav [data-tab="bat"]').get_attribute('aria-current')=='page'
+        assert f.locator('#nav [data-tab="bat"]').get_attribute('aria-haspopup') is None
+        assert not f.locator('[data-bc-lobby="leave-room"]').count()
+        if running:
+          assert '✓ MVP:' in f.locator('[data-bc-mvp-status]').inner_text()
+          assert f.locator('[data-bc-online-criterion="0"]').input_value()==score
+      f.locator('[data-bc-lobby-panel]').wait_for()
+      for target in ('sum','hist'):
+        f.locator('#nav [data-tab="'+target+'"]').click()
+        assert f.locator('[data-bc-lobby-panel]').count()==0
+        return_to_battle()
+      for target, tab_id in (('Eroi','h'),('Truppe','t')):
+        f.locator('#gcbtn').click()
+        f.locator('#gcmenu').get_by_role('button',name=target,exact=True).click()
+        assert f.locator('#nav [data-tab="'+tab_id+'"]').get_attribute('aria-current')=='page'
+        assert f.locator('[data-bc-lobby-panel]').count()==0
+        return_to_battle()
+      print('CAMPAIGN NAVIGATION PASSED:', 'match with preserved MVP and score' if running else 'lobby',flush=True)
     a.wait_for_function('test.state()?.connected && test.state()?.hostOnline && test.state()?.guestOnline')
     b.wait_for_function('test.state()?.connected && test.state()?.hostOnline && test.state()?.guestOnline')
     for pg in (a,b):
@@ -145,6 +168,8 @@ try:
       mvp.evaluate('(el)=>{el.closest("details").open=true;el.click()}')
       assert '✓ MVP:' in f.locator('[data-bc-mvp-status]').inner_text()
       print('MVP:',f.locator('[data-bc-mvp-status]').inner_text(),flush=True)
+    assert_battle_navigation(fa,True,'5')
+    assert_battle_navigation(fb,True,'3')
     try:
       click(fa,'match:finish')
       b.wait_for_function('test.state()?.match?.finish?.host',timeout=10000)
@@ -190,6 +215,8 @@ try:
       pg.frame_locator('#bcCampaignPreview iframe').get_by_text('Battaglia ufficiale · ',exact=False).wait_for()
       assert_full_game(pg)
       pg.wait_for_function('test.state()?.connected && test.state()?.hostOnline && test.state()?.guestOnline')
+    assert_battle_navigation(fa)
+    assert_battle_navigation(fb)
     click(fa,'prepare');click(fa,'adv:none')
     fa.locator('#bcSetupScenario').select_option('1');click(fa,'scenario:manual')
     click(fa,'ready');click(fb,'ready');click(fa,'match:start')
@@ -199,6 +226,8 @@ try:
       mvp=f.locator('[data-bx="h.0.3"]').first
       mvp.evaluate('(el)=>{el.closest("details").open=true;el.click()}')
       assert '✓ MVP:' in f.locator('[data-bc-mvp-status]').inner_text()
+    assert_battle_navigation(fa,True,'5')
+    assert_battle_navigation(fb,True,'3')
     a.wait_for_function("Object.keys(localStorage).some(k=>k.startsWith('bc.campaign.official.draft.v1/'))")
     a.get_by_role('button',name='Esci e torna alle battaglie').click()
     a.get_by_role('button',name='Entra nella battaglia ufficiale').click()

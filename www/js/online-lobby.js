@@ -405,7 +405,7 @@
     function contents(){
         const message='<p role="status" class="mu">'+esc(session&&(!ready(state)||!together(state)&&state?.guestJoined)&&!state?.closed?roomStatus(state):error||hint||roomStatus(state))+'</p>';
         if(!session){
-            if(friendlyMode)return '<h3>Amichevole online</h3><p class="mu">Sessione terminata. Completa il dopobattaglia nella copia temporanea oppure scartala.</p>';
+            if(friendlyMode)return officialMode?'<h3>Battaglia ufficiale</h3><p class="mu">Sessione non disponibile. Usa Esci e torna alle battaglie per rientrare nello stesso incontro.</p>':'<h3>Amichevole online</h3><p class="mu">Sessione terminata. Completa il dopobattaglia nella copia temporanea oppure scartala.</p>';
             const local=localCompany(),invite=incomingInvite,visibleRooms=recentRooms.filter(r=>sameOwner(r,personalIdentity));
             const android=!root.Capacitor?.isNativePlatform?.()&&/Android/i.test(navigator.userAgent||'');
             return '<h3>✦ Battaglia online</h3>'+
@@ -434,7 +434,7 @@
             (!friendlyMode&&showInvite(state)?'<div class="bc-lobby-invite"><label>'+(state?.guestJoined?'Codice per il rientro':'Codice di invito')+'</label><strong class="bc-lobby-code">'+pretty(session.code)+'</strong>'+
              button('copy','Copia codice')+button('copy-link','Copia link di invito')+button('share','Condividi invito','pri')+(qr?'<img class="bc-lobby-qr" alt="QR Code per entrare nella stanza" src="'+esc(qr)+'">':'')+
              '<p class="mu">'+(state?.guestJoined?'Usa il link o il QR per ritornare nella stessa stanza con la compagnia originale.':'Condividi il link o fai scansionare il QR con la fotocamera. Non è necessario digitare il codice. Il primo accesso è possibile entro 24 ore.')+'</p></div>':'')+
-            button('leave-room',officialMode?'← Esci dalla battaglia ufficiale':friendlyMode?'← Esci dalla stanza amichevole':'← Esci e torna alla battaglia online')+
+            (!friendlyMode?button('leave-room','← Esci e torna alla battaglia online'):'')+
             (!officialMode&&state?.role==='host'&&ready(state)&&(!root.BCOnlineMatch.locked(state?.match))?button('close','Chiudi stanza','warn'):'');
     }
     function unitContext(){
@@ -718,10 +718,16 @@
             if(!personalIdentity||session||busy)return;
             if(value?.uid!==personalIdentity.uid||!value.verified){personalIdentity=null;error='Account non più disponibile. Modalità ospite selezionata.';if(active)paint();}
         },
-        isActive:()=>active&&!root.__tutOpen,
+        isActive:()=>(active||friendlyMode)&&!root.__tutOpen,
+        returnToCampaignBattle(){
+            if(!isolatedFriendly()||!friendlyMode||root.__tutOpen)return false;
+            active=true;if(typeof tab!=='undefined')tab='bat';
+            rerender();root.scrollTo?.(0,0);return true;
+        },
         syncCompany,
         openMode(mode){
-            if(root.__tutOpen||friendlyMode)return;
+            if(root.__tutOpen)return;
+            if(friendlyMode){if(mode==='online')this.returnToCampaignBattle();return;}
             closeScanner();
             if(busy){root.infoBox?.(['Attendi il completamento dell’operazione online.']);return;}
             if(mode==='online'){
@@ -843,6 +849,7 @@
         if(action==='resume'||action.startsWith('resume:')){enter('resume',action==='resume'?recentRooms.find(r=>sameOwner(r,personalIdentity))?.code:normalizeCode(action.slice(7)));return;}
         if(action==='reconnect'){if(session&&navigator.onLine!==false){error='';hint='Riconnessione in corso…';try{session.reconnect()?.catch?.(()=>{error='Riconnessione non riuscita.';paint();});}catch(_){error='Account non disponibile. Esci dalla stanza e accedi nuovamente.';}paint();}else{error='Connessione Internet assente.';paint();}return;}
         if(action==='leave-room'){
+            if(friendlyMode)return;
             const leave=()=>exit('online');
             if(state?.pending&&typeof root.confirmBox==='function')root.confirmBox('Una modifica è ancora in verifica. Uscendo, potrebbe arrivare al server più tardi. Rientra per controllarne l’esito. Uscire?',leave);
             else leave();return;
