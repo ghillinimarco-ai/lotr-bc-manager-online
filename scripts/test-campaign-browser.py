@@ -64,6 +64,14 @@ try:
     a.get_by_text('Posizione 1 · Giocatore A',exact=True).wait_for()
     a.get_by_role('button',name='Torna alla gestione').click()
     print('RANKING SIMULATOR PASSED: fictional results, adjustment, validation, no persistence',flush=True)
+    a.get_by_role('button',name='Regolamento classifica',exact=True).click()
+    a.get_by_role('heading',name='Regolamento classifica',exact=True).wait_for()
+    a.locator('input[name=majorWin]').fill('7')
+    a.locator('form[data-cloud-form=rankingConfig] input[name=confirm]').check()
+    a.get_by_role('button',name='Pubblica regolamento classifica').click()
+    a.get_by_text('Versione 1 pubblicata.',exact=True).wait_for()
+    a.get_by_text('Versione 1 · Corrente',exact=True).wait_for()
+    a.get_by_role('button',name='Torna alla gestione').click()
     a.get_by_role('button',name='Genera invito condivisibile').click()
     a.locator('form[data-cloud-form=invite] button').click()
     a.get_by_role('heading',name='Condividi invito').wait_for()
@@ -80,6 +88,12 @@ try:
       pg.get_by_role('button',name='Battaglie',exact=True).click()
       pg.get_by_role('button',name='Amichevole offline').wait_for()
       assert pg.locator('[data-cloud=section][data-id=battles]').get_attribute('aria-current')=='page'
+    b.get_by_role('button',name='Gestisci campagna',exact=True).click()
+    b.get_by_role('button',name='Regolamento classifica',exact=True).click()
+    b.get_by_text('Versione 1 · Corrente',exact=True).wait_for()
+    assert not b.get_by_role('button',name='Pubblica regolamento classifica').count()
+    b.get_by_role('button',name='Battaglie',exact=True).click()
+    print('RANKING CONFIG UI PASSED: admin publish, other account read-only',flush=True)
     originalA=a.evaluate('cid=>test.roster(cid)',cid);originalB=b.evaluate('cid=>test.roster(cid)',cid)
     # Activate the free campaign and agree an appointment independently of friendly mode.
     a.get_by_role('button',name='Gestisci campagna',exact=True).click()
@@ -100,6 +114,8 @@ try:
     officialA.get_by_role('button',name='Prepara battaglia (impegna compagnie)',exact=True).click()
     officialA.get_by_text('Battaglia preparata · Compagnie impegnate',exact=True).wait_for()
     officialB.get_by_text('Battaglia preparata · Compagnie impegnate',exact=True).wait_for()
+    a.get_by_text('Regolamento classifica: Versione 1',exact=True).wait_for()
+    b.get_by_text('Regolamento classifica: Versione 1',exact=True).wait_for()
     # Each player downloads their own reserved roster before disconnecting.
     for pg in (a,b):
       pg.get_by_role('button',name='Prepara per offline',exact=True).click()

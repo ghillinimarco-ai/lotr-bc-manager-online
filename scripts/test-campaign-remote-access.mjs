@@ -29,6 +29,12 @@ try{
  await allowed.cloud.submitCompany(allowedCampaign,army,summary,'new');
  await second.cloud.submitCompany(allowedCampaign,army,summary,'new');
  await allowed.cloud.changeStatus(allowedCampaign,'active');
+ const ranking={table:{scale:5,majorThreshold:3,points:{majorLoss:0,loss:1,draw:2,win:3,majorWin:7}},ordering:{method:'total',bestN:2,minPlayed:1,tieBreakers:['wins'],replacement:'retain'}};
+ const version=await allowed.cloud.publishRanking(allowedCampaign,null,ranking);
+ assert.equal((await second.cloud.getRankingConfig(allowedCampaign)).head.id,version.id);
+ await assert.rejects(other.cloud.getRankingConfig(allowedCampaign));
+ await assert.rejects(other.cloud.publishRanking(allowedCampaign,version.id,ranking));
+ await assert.rejects(second.cloud.publishRanking(allowedCampaign,version.id,ranking));
  const appointment=await allowed.cloud.requestOfficial(allowedCampaign,second.uid);
  await second.cloud.respondOfficial(appointment,'accepted');
  assert.equal((await allowed.cloud.getOfficial(appointment)).state,'accepted');
@@ -39,6 +45,7 @@ try{
  const match='campaignOfficialControlV1/'+allowedCampaign+'/matches/'+[allowed.uid,second.uid,appointment.id].join('/');
  const lock='campaignOfficialControlV1/'+allowedCampaign+'/locks/'+allowed.uid;
  assert.equal((await second.cloud.getReservation(appointment)).state,'reserved');
+ assert.equal((await second.cloud.getReservation(appointment)).rankingVersion,version.id);
  await assert.rejects(get(ref(other.db,match)));
  await assert.rejects(set(ref(other.db,lock),null));
  await second.cloud.cancelReservation(appointment);
@@ -46,6 +53,6 @@ try{
  await allowed.cloud.cancelReservation(appointment);
  assert.equal(await allowed.cloud.getOfficialLock(allowedCampaign),null);
  assert.equal(await second.cloud.getOfficialLock(allowedCampaign),null);
- console.log('REMOTE TEST ALLOWLIST: 16 passed');
+ console.log('REMOTE TEST ALLOWLIST: 21 passed');
 }finally{clients.forEach(c=>c.dispose());for(const app of apps){goOffline(getDatabase(app));await deleteApp(app);}}
 process.exit(0);

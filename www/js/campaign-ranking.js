@@ -29,6 +29,24 @@
   const method=opt(input.method,['total','average','best']);
   return {method,bestN:method==='best'?int(input.bestN,1,100):null,minPlayed:int(input.minPlayed,0,100),tieBreakers,replacement:opt(input.replacement,['retain','reset'])};
  }
+ // Flat, bounded storage contract shared with the Firebase rules. The
+ // engine ignores disabled fields; canonicalise them for consistent versions.
+ function normalizeSettings(input){
+  if(!input||typeof input!=='object')throw Error('Regolamento non valido.');
+  const table=normalizeTable(input.table),order=normalizeOrdering(input.ordering);
+  const tie=order.tieBreakers;
+  return {scale:table.scale,threshold:table.majorThreshold??1,
+   majorLoss:table.points.majorLoss??table.points.loss,loss:table.points.loss,draw:table.points.draw,win:table.points.win,majorWin:table.points.majorWin??table.points.win,
+   method:order.method,bestN:order.bestN??1,minPlayed:order.minPlayed,replacement:order.replacement,
+   tie1:tie[0]??'none',tie2:tie[1]??'none',tie3:tie[2]??'none',tie4:tie[3]??'none'};
+ }
+ function settingsFromVersion(v){
+  if(!v||typeof v!=='object')throw Error('Versione regolamento non valida.');
+  const table={scale:v.scale,majorThreshold:v.threshold,points:{majorLoss:v.majorLoss,loss:v.loss,draw:v.draw,win:v.win,majorWin:v.majorWin}};
+  const ordering={method:v.method,bestN:v.bestN,minPlayed:v.minPlayed,replacement:v.replacement,tieBreakers:[v.tie1,v.tie2,v.tie3,v.tie4].filter(x=>x!=='none')};
+  normalizeSettings({table,ordering});
+  return {table,ordering};
+ }
  function score(table,forScore,againstScore){
   const t=normalizeTable(table),d=int(forScore,0,999)-int(againstScore,0,999);
   const outcome=d===0?'draw':t.scale===5&&Math.abs(d)>=t.majorThreshold?(d>0?'majorWin':'majorLoss'):(d>0?'win':'loss');
@@ -95,5 +113,5 @@
   const pairs=[['A','B',7,2],['B','C',3,2],['C','A',4,4],['E','A',2,1]];
   return {players,results:pairs.map(([from,to,scoreFrom,scoreTo],i)=>({id:'m'+i,kind:'official',state:'final',version:'v1',from,to,fromCompany:'c'+from,toCompany:'c'+to,scoreFrom,scoreTo}))};
  }
- return Object.freeze({normalizeTable,normalizeOrdering,score,calculate,sample});
+ return Object.freeze({normalizeTable,normalizeOrdering,normalizeSettings,settingsFromVersion,score,calculate,sample});
 });

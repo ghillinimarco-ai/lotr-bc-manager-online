@@ -2,6 +2,7 @@
 import {ref,get,set,update,onValue,increment,serverTimestamp} from 'firebase/database';
 import {createWriteGate,matchesPersonalIdentity,isCampaignTestDatabase,openFriendlyRoomOnEmulator} from './online-sdk.mjs';
 import company from '../www/js/campaign-company.js';
+import ranking from '../www/js/campaign-ranking.js';
 import companySummary from '../www/js/online-company.js';
 const ID=/^[a-f0-9]{32}$/, UID=/^[A-Za-z0-9_-]{1,128}$/;
 const uuid=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');
@@ -158,12 +159,40 @@ export function createCampaignCloud(database,auth,expectedUid){
     const getOfficialLock=cid=>read(lockPath(cid,uid));
     const subscribeOfficialLock=(cid,fn,err)=>listen(lockPath(cid,uid),fn,err);
     const subscribeReservation=(c,fn,err)=>listen(matchPath(c),fn,err);
+    const rankingPath=cid=>'campaignRankingV1/'+key(cid);
+    async function getRankingConfig(cid){
+        requireSettledConnection();
+        const value=await read(rankingPath(cid));
+        requireSettledConnection();
+        return value||{head:null,versions:{}};
+    }
+    async function publishRanking(cid,expectedId,settings){
+        requireSettledConnection();
+        const config=ranking.normalizeSettings(settings);
+        if(expectedId!==null)key(expectedId);
+        const old=await getRankingConfig(cid);
+        if((old.head?.id??null)!==expectedId)throw Error('Regolamento modificato da un altro amministratore. Rileggi la versione corrente.');
+        const seq=integer((old.head?.seq??0)+1,1,1000),id=uuid(),p=rankingPath(cid);
+        const version={...config,seq,by:uid,at:serverTimestamp()};
+        try{
+            await write({[p+'/head']:{id,seq},[p+'/versions/'+id]:version});
+        }catch(e){
+            if(!connected||gate.pending)throw e;
+            const saved=await read(p+'/versions/'+id).catch(()=>null);
+            if(saved?.seq===seq&&saved.by===uid)return {id,version:saved};
+            throw e;
+        }
+        const saved=await read(p+'/versions/'+id);
+        if(saved?.seq!==seq||saved.by!==uid)throw Error('Pubblicazione ancora in verifica. Rileggi il regolamento.');
+        return {id,version:saved};
+    }
     async function reserveOfficial(c){
-        const p=matchPath(c),id=matchKey(c),[inv,old,lock]=await Promise.all([getOfficial(c),getReservation(c),getOfficialLock(c.campaignId)]);
+        const p=matchPath(c),id=matchKey(c),[inv,old,lock,rank]=await Promise.all([getOfficial(c),getReservation(c),getOfficialLock(c.campaignId),getRankingConfig(c.campaignId)]);
         if(old)throw Error('Questo incontro è già stato preparato o annullato.');
         if(lock)throw Error('La tua compagnia è già impegnata in un altro incontro ufficiale.');
         if(inv?.state!=='accepted')throw Error('Prima concorda l’incontro con l’avversario.');
         const record={from:c.from,to:c.to,id:c.id,state:'reserved',hostRevision:inv.hostRevision,guestRevision:inv.guestRevision,createdAt:serverTimestamp(),rulesVersion:1,cancelFrom:false,cancelTo:false};
+        if(rank.head?.id)record.rankingVersion=key(rank.head.id);
         await write({[p]:record,[lockPath(c.campaignId,c.from)]:id,[lockPath(c.campaignId,c.to)]:id});
         return getReservation(c);
     }
@@ -305,7 +334,7 @@ export function createCampaignCloud(database,auth,expectedUid){
         if(next.cancelFrom&&next.cancelTo){next.state='cancelled';changes[lockPath(c.campaignId,c.from)]=null;changes[lockPath(c.campaignId,c.to)]=null;}
         await write(changes);return getReservation(c);
     }
-    return Object.freeze({create,issueInvite,revokeInvite,join,list,changeStatus,getClosureInfo,forceConclude,setAdmin,leave,submitCompany,reviewCompany,getCompany,getRoster,friendlyCopy,requestOfficial,respondOfficial,subscribeOfficial,getOfficial,reserveOfficial,cancelReservation,getReservation,getOfficialLock,subscribeOfficialLock,subscribeReservation,openOfficial,subscribeOfficialRoom,commitOfficial,getOfficialReceipt,prepareOfficialOffline,declareOffline,withdrawOffline,offlineAgreed,commitOffline:(c,post,summary)=>commitOfficial(c,post,summary,true),
+    return Object.freeze({getRankingConfig,publishRanking,create,issueInvite,revokeInvite,join,list,changeStatus,getClosureInfo,forceConclude,setAdmin,leave,submitCompany,reviewCompany,getCompany,getRoster,friendlyCopy,requestOfficial,respondOfficial,subscribeOfficial,getOfficial,reserveOfficial,cancelReservation,getReservation,getOfficialLock,subscribeOfficialLock,subscribeReservation,openOfficial,subscribeOfficialRoom,commitOfficial,getOfficialReceipt,prepareOfficialOffline,declareOffline,withdrawOffline,offlineAgreed,commitOffline:(c,post,summary)=>commitOfficial(c,post,summary,true),
         getMeta:cid=>read(campaignPath(cid)+'/meta'),getMembers:cid=>read(campaignPath(cid)+'/members'),
         getAdmission:cid=>read(campaignPath(cid)+'/admission'),getMiddle:async(cid,u)=>JSON.parse(await read(campaignPath(cid)+'/middle/'+key(u,UID))),
         subscribeMembers:(cid,fn,err)=>listen(campaignPath(cid)+'/members',fn,err),dispose});

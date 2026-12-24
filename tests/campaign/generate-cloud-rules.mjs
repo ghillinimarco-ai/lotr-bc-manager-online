@@ -134,11 +134,12 @@ const validPair=verified+" && (auth.uid == $from || auth.uid == $to) && $from !=
 const appointment="root.child('campaignOfficialInvitesV1').child($cid).child($from).child($to).child($id)";
 const bothLocked=node=>lock(node,'$from')+".val() == "+matchKey+" && "+lock(node,'$to')+".val() == "+matchKey;
 const bothFree=node=>"!"+lock(node,'$from')+".exists() && !"+lock(node,'$to')+".exists()";
-const noChange=['from','to','id','hostRevision','guestRevision','createdAt','rulesVersion'].map(p=>v('newData',p)+' == '+v('data',p)).join(' && ');
+const rankingHead="root.child('campaignRankingV1').child($cid).child('head')";
+const noChange=['from','to','id','hostRevision','guestRevision','createdAt','rulesVersion','rankingVersion'].map(p=>v('newData',p)+' == '+v('data',p)).join(' && ');
 const participants=v('newData','from')+" == $from && "+v('newData','to')+" == $to && "+v('newData','id')+" == $id";
 const notCancelled=v('newData','cancelFrom')+" == false && "+v('newData','cancelTo')+" == false";
 const bothCancelled=v('newData','cancelFrom')+" == true && "+v('newData','cancelTo')+" == true";
-const reserve="!data.exists() && "+pair+" && "+activeFree+" && "+v(appointment,'state')+" == 'accepted' && "+participants+" && "+revisions+" && "+v('newData','hostRevision')+" == "+v(appointment,'hostRevision')+" && "+v('newData','guestRevision')+" == "+v(appointment,'guestRevision')+" && "+v('newData','createdAt')+" == now && "+v('newData','state')+" == 'reserved' && "+notCancelled+" && "+bothFree(control)+" && "+bothLocked(futureControl);
+const reserve="!data.exists() && "+v('newData','rankingVersion')+" == "+v(rankingHead,'id')+" && "+pair+" && "+activeFree+" && "+v(appointment,'state')+" == 'accepted' && "+participants+" && "+revisions+" && "+v('newData','hostRevision')+" == "+v(appointment,'hostRevision')+" && "+v('newData','guestRevision')+" == "+v(appointment,'guestRevision')+" && "+v('newData','createdAt')+" == now && "+v('newData','state')+" == 'reserved' && "+notCancelled+" && "+bothFree(control)+" && "+bothLocked(futureControl);
 const ack="((auth.uid == $from && "+v('data','cancelFrom')+" == false && "+v('newData','cancelFrom')+" == true && "+v('newData','cancelTo')+" == "+v('data','cancelTo')+") || (auth.uid == $to && "+v('data','cancelTo')+" == false && "+v('newData','cancelTo')+" == true && "+v('newData','cancelFrom')+" == "+v('data','cancelFrom')+"))";
 const officialRoom=(node,id)=>counterpart(node,'campaignFriendlyRoomsV1',id);
 const finalRoom=n=>n+".child('battle').child('finish').child('host').exists() && "+n+".child('battle').child('finish').child('guest').exists()";
@@ -208,6 +209,7 @@ for(const k of ['rosters','middle']){
  node['.write']="("+node['.write']+") || (newData.exists() && "+postGrant+")";
 }
 const matchRule=rules.campaignOfficialControlV1.$cid.matches.$from.$to.$id;
+matchRule.rankingVersion=val("newData.isString() && newData.val().matches(/^[a-f0-9]{32}$/)");
 matchRule['.write']=matchRule['.write'].replace('!data.exists() &&', "!data.exists() && !newData.child('receipts').exists() &&");
 matchRule['.write']=matchRule['.write'].replace("!(root.child('campaignFriendlyRoomsV1')","!data.child('receipts').exists() && !newData.child('receipts').exists() && !(root.child('campaignFriendlyRoomsV1')");
 const receiptRoot='newData'+'.parent()'.repeat(8), nextCampaign=receiptRoot+".child('campaignCloudV1').child($cid)", nextControl=receiptRoot+".child('campaignOfficialControlV1').child($cid)";
@@ -258,4 +260,27 @@ rules.campaignOfficialControlV1.$cid.locks['.read']=admin;
 const unsealed="("+v(meta,'status')+" == 'active' || "+v(meta,'status')+" == 'suspended')";
 matchRule['.write']="("+matchRule['.write']+") && "+unsealed;
 lockRule['.write']="("+lockRule['.write']+") && "+unsealed;
+// 24.7B1: publish a version and advance its head in the same atomic update.
+// No parent write grants; members read only this public campaign configuration.
+const nextHead="newData.parent().parent().child('head')";
+const headVersion="newData.parent().child('versions').child(newData.child('id').val())";
+const oldHeadVersion="root.child('campaignRankingV1').child($cid).child('versions').child(newData.child('id').val())";
+const rankingId="newData.isString() && newData.val().matches(/^[a-f0-9]{32}$/)";
+const rankWrite=admin+" && "+editable+" && newData.exists()";
+const nextSeq="((!data.exists() && newData.child('seq').val() == 1) || (data.exists() && newData.child('seq').val() == data.child('seq').val() + 1))";
+const rankPointFields=['majorLoss','loss','draw','win','majorWin'];
+const rankTies=['tie1','tie2','tie3','tie4'];
+const sortedPoints="newData.child('loss').val() <= newData.child('draw').val() && newData.child('draw').val() <= newData.child('win').val() && (newData.child('scale').val() == 3 || (newData.child('majorLoss').val() <= newData.child('loss').val() && newData.child('win').val() <= newData.child('majorWin').val()))";
+const uniqueTies=rankTies.flatMap((a,i)=>rankTies.slice(i+1).map(b=>"("+v('newData',a)+" == 'none' || "+v('newData',a)+" != "+v('newData',b)+")")).join(' && ');
+rules.campaignRankingV1={$cid:{
+ '.read':member,
+ head:{'.write':rankWrite+" && "+nextSeq+" && !"+oldHeadVersion+".exists() && "+headVersion+".exists() && "+v(headVersion,'seq')+" == "+v('newData','seq'),
+ '.validate':fields('id','seq'),id:val(rankingId),seq:val(int(1,1000)),...noOther},
+ versions:{$ver:{'.write':rankWrite+" && !data.exists() && $ver.matches(/^[a-f0-9]{32}$/) && "+v(nextHead,'id')+" == $ver && "+v(nextHead,'seq')+" == "+v('newData','seq'),
+ '.validate':fields('seq','by','at','scale','threshold',...rankPointFields,'method','bestN','minPlayed','replacement',...rankTies)+" && "+v('newData','by')+" == auth.uid && "+v('newData','at')+" == now && "+sortedPoints+" && "+uniqueTies,
+ seq:val(int(1,1000)),by:val(str(1,128)),at:val(int(0,9007199254740991)),scale:val('newData.val() == 3 || newData.val() == 5'),threshold:val(int(1,999)),
+ ...Object.fromEntries(rankPointFields.map(k=>[k,val(int(-99,99))])),
+ method:val(enumOf('total','average','best')),bestN:val(int(1,100)),minPlayed:val(int(0,100)),replacement:val(enumOf('retain','reset')),
+ ...Object.fromEntries(rankTies.map(k=>[k,val(enumOf('none','wins','difference','scored','played'))])),...noOther}},...noOther
+}};
 fs.writeFileSync('tests/campaign/cloud.rules.json',JSON.stringify({rules})+'\n');
