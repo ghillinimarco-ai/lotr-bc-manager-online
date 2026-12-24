@@ -63,6 +63,19 @@
   }
   return [...seen.values()];
  }
+ // Canonical composite key avoids collisions even if a malicious client
+ // reuses a reservation ID for a different pair. Company identity is
+ // the participant slot until the replacement workflow is introduced.
+ function flattenLedger(tree){
+  const results=[];
+  for(const [from,targets] of Object.entries(tree||{}))for(const [to,encounters] of Object.entries(targets))for(const [match,r] of Object.entries(encounters)){
+   id(from);id(to);id(match);if(from===to||!r||!['online','offline'].includes(r.source))throw Error('Registro risultati incoerente.');
+   results.push({id:from+'/'+to+'/'+match,kind:'official',state:'final',from,to,fromCompany:from,toCompany:to,version:id(r.version),
+    scoreFrom:int(r.scoreFrom,0,999),scoreTo:int(r.scoreTo,0,999),source:r.source,matchId:id(r.matchId),at:int(r.at,1,Number.MAX_SAFE_INTEGER)});
+  }
+  return results;
+ }
+ const resultId=v=>typeof v==='string'&&v.includes('/')?v.split('/').length===3?v.split('/').map(id).join('/'):(()=>{throw Error('Identificativo incontro non valido.');})():id(v);
  function calculate({players,results,adjustments=[],versions,ordering}){
   if(!Array.isArray(players)||!Array.isArray(results)||!Array.isArray(adjustments)||!versions||typeof versions!=='object')throw Error('Registro non valido.');
   const cfg=normalizeOrdering(ordering),tables=new Map();
@@ -76,7 +89,7 @@
   const finals=unique(results.filter(r=>r?.kind==='official'&&r?.state==='final'),r=>{
    const from=id(r.from),to=id(r.to),version=id(r.version);
    if(from===to||!rows.has(from)||!rows.has(to)||!tables.has(version))throw Error('Risultato definitivo incoerente.');
-   return {id:id(r.id),from,to,fromCompany:id(r.fromCompany),toCompany:id(r.toCompany),version,scoreFrom:int(r.scoreFrom,0,999),scoreTo:int(r.scoreTo,0,999)};
+   return {id:resultId(r.id),from,to,fromCompany:id(r.fromCompany),toCompany:id(r.toCompany),version,scoreFrom:int(r.scoreFrom,0,999),scoreTo:int(r.scoreTo,0,999)};
   });
   const selected=(row,companyId)=>cfg.replacement==='retain'||row.companyId===companyId;
   function award(key,companyId,f,a,t){
@@ -113,5 +126,5 @@
   const pairs=[['A','B',7,2],['B','C',3,2],['C','A',4,4],['E','A',2,1]];
   return {players,results:pairs.map(([from,to,scoreFrom,scoreTo],i)=>({id:'m'+i,kind:'official',state:'final',version:'v1',from,to,fromCompany:'c'+from,toCompany:'c'+to,scoreFrom,scoreTo}))};
  }
- return Object.freeze({normalizeTable,normalizeOrdering,normalizeSettings,settingsFromVersion,score,calculate,sample});
+ return Object.freeze({normalizeTable,normalizeOrdering,normalizeSettings,settingsFromVersion,score,calculate,flattenLedger,sample});
 });

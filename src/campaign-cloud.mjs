@@ -186,6 +186,34 @@ export function createCampaignCloud(database,auth,expectedUid){
         if(saved?.seq!==seq||saved.by!==uid)throw Error('Pubblicazione ancora in verifica. Rileggi il regolamento.');
         return {id,version:saved};
     }
+    const ledgerPath=cid=>'campaignResultLedgerV1/'+key(cid);
+    const ledgerEntryPath=c=>ledgerPath(c.campaignId)+'/'+matchKey(c);
+    async function getRankingLedger(cid){
+        requireSettledConnection();
+        const raw=await read(ledgerPath(cid))||{};
+        requireSettledConnection();
+        return ranking.flattenLedger(raw);
+    }
+    // Explicit recovery for matches already confirmed in B1. Unversioned
+    // and sealed campaigns remain untouched; normal B2 confirmation is atomic.
+    async function recoverRankingResult(c){
+        requireSettledConnection();
+        const p=ledgerEntryPath(c),r=await getReservation(c);
+        if(!r?.rankingVersion||r.state!=='reserved'||r.cancelFrom||r.cancelTo)throw Error('Incontro senza risultato classificabile.');
+        const old=await read(p);if(old)return old;
+        let result;
+        if(offlineAgreed(c,r)){
+            result={source:'offline',matchId:c.id,scoreFrom:r.offline[c.from].scoreFor,scoreTo:r.offline[c.to].scoreFor};
+        }else{
+            const m=(await read(officialRoomPath(c)))?.battle;
+            if(!m?.finish?.host||!m?.finish?.guest)throw Error('Risultato non confermato da entrambi.');
+            result={source:'online',matchId:m.id,scoreFrom:m.hostScore.points,scoreTo:m.guestScore.points};
+        }
+        try{await write({[p]:{version:r.rankingVersion,...result,at:serverTimestamp()}});}
+        catch(e){if(!connected||gate.pending||!(await read(p).catch(()=>null)))throw e;}
+        const saved=await read(p);if(!saved)throw Error('Risultato in verifica. Riprova.');
+        return saved;
+    }
     async function reserveOfficial(c){
         const p=matchPath(c),id=matchKey(c),[inv,old,lock,rank]=await Promise.all([getOfficial(c),getReservation(c),getOfficialLock(c.campaignId),getRankingConfig(c.campaignId)]);
         if(old)throw Error('Questo incontro è già stato preparato o annullato.');
@@ -261,7 +289,23 @@ export function createCampaignCloud(database,auth,expectedUid){
         requireSettledConnection();
         if(sameDeclaration(r?.offline?.[uid],d))return r;
         if(offlineAgreed(c,r)||r?.receipts||r?.state!=='reserved'||r.cancelFrom||r.cancelTo||d.revision!==(uid===c.from?r.hostRevision:r.guestRevision))throw Error('Dichiarazione non modificabile o prenotazione non valida.');
-        await write({[matchPath(c)+'/offline/'+uid]:{...d,at:serverTimestamp()}});
+        const declaration={...d,at:serverTimestamp()};
+        const submit=async reservation=>{
+            const changes={[matchPath(c)+'/offline/'+uid]:declaration};
+            const next={...reservation,offline:{...reservation.offline,[uid]:declaration}};
+            if(reservation.rankingVersion&&offlineAgreed(c,next)){
+                changes[ledgerEntryPath(c)]={version:reservation.rankingVersion,source:'offline',matchId:c.id,
+                    scoreFrom:next.offline[c.from].scoreFor,scoreTo:next.offline[c.to].scoreFor,at:serverTimestamp()};
+            }
+            await write(changes);
+        };
+        try{await submit(r);}catch(e){
+            if(!connected||gate.pending||!/permission.denied|permission_denied/i.test(String(e.code)+' '+e.message))throw e;
+            const fresh=await getReservation(c);
+            if(sameDeclaration(fresh?.offline?.[uid],d))return fresh;
+            if(!fresh?.rankingVersion||offlineAgreed(c,fresh)||fresh?.state!=='reserved')throw e;
+            await submit(fresh);
+        }
         const saved=await getReservation(c);
         if(!sameDeclaration(saved?.offline?.[uid],d))throw Error('Dichiarazione in verifica. Ricarica lo stato prima di riprovare.');
         return saved;
@@ -321,7 +365,7 @@ export function createCampaignCloud(database,auth,expectedUid){
         if(copy.sourceRevision!==(uid===c.from?reservation.hostRevision:reservation.guestRevision))throw Error('Revisione compagnia non valida.');
         if(action==='create'&&uid!==c.from)throw Error('Il mittente deve aprire la stanza.');
         requireIdentity();
-        const session=await openFriendlyRoomOnEmulator({database,uid,auth},c,action,{[c.from]:a.summary,[c.to]:b.summary},'official');
+        const session=await openFriendlyRoomOnEmulator({database,uid,auth},c,action,{[c.from]:a.summary,[c.to]:b.summary},'official',reservation.rankingVersion||null);
         return {copy,session};
     }
     async function cancelReservation(c){
@@ -334,7 +378,7 @@ export function createCampaignCloud(database,auth,expectedUid){
         if(next.cancelFrom&&next.cancelTo){next.state='cancelled';changes[lockPath(c.campaignId,c.from)]=null;changes[lockPath(c.campaignId,c.to)]=null;}
         await write(changes);return getReservation(c);
     }
-    return Object.freeze({getRankingConfig,publishRanking,create,issueInvite,revokeInvite,join,list,changeStatus,getClosureInfo,forceConclude,setAdmin,leave,submitCompany,reviewCompany,getCompany,getRoster,friendlyCopy,requestOfficial,respondOfficial,subscribeOfficial,getOfficial,reserveOfficial,cancelReservation,getReservation,getOfficialLock,subscribeOfficialLock,subscribeReservation,openOfficial,subscribeOfficialRoom,commitOfficial,getOfficialReceipt,prepareOfficialOffline,declareOffline,withdrawOffline,offlineAgreed,commitOffline:(c,post,summary)=>commitOfficial(c,post,summary,true),
+    return Object.freeze({getRankingConfig,getRankingLedger,recoverRankingResult,publishRanking,create,issueInvite,revokeInvite,join,list,changeStatus,getClosureInfo,forceConclude,setAdmin,leave,submitCompany,reviewCompany,getCompany,getRoster,friendlyCopy,requestOfficial,respondOfficial,subscribeOfficial,getOfficial,reserveOfficial,cancelReservation,getReservation,getOfficialLock,subscribeOfficialLock,subscribeReservation,openOfficial,subscribeOfficialRoom,commitOfficial,getOfficialReceipt,prepareOfficialOffline,declareOffline,withdrawOffline,offlineAgreed,commitOffline:(c,post,summary)=>commitOfficial(c,post,summary,true),
         getMeta:cid=>read(campaignPath(cid)+'/meta'),getMembers:cid=>read(campaignPath(cid)+'/members'),
         getAdmission:cid=>read(campaignPath(cid)+'/admission'),getMiddle:async(cid,u)=>JSON.parse(await read(campaignPath(cid)+'/middle/'+key(u,UID))),
         subscribeMembers:(cid,fn,err)=>listen(campaignPath(cid)+'/members',fn,err),dispose});

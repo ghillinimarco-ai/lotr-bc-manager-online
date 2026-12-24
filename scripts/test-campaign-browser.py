@@ -346,6 +346,16 @@ try:
       f.get_by_role('heading',name='Risultato confermato da entrambi').wait_for()
       assert not f.get_by_role('button',name='Registra nella copia temporanea').count()
       assert not f.get_by_role('button',name='Chiudi stanza').count()
+    a.get_by_role('button',name='Esci e torna alle battaglie').click()
+    a.get_by_role('button',name='Classifica',exact=True).click()
+    a.get_by_role('heading',name='Classifica attiva').wait_for()
+    a.get_by_text('Risultati ufficiali definitivi (1)',exact=True).wait_for()
+    a.get_by_text('PV 5 – 3 · Punti campagna 3 – 1',exact=True).wait_for()
+    a.get_by_role('button',name='Battaglie',exact=True).click()
+    a.get_by_role('button',name='Apri dopobattaglia').click()
+    fa=a.frame_locator('#bcCampaignPreview iframe')
+    fa.get_by_role('heading',name='Risultato confermato da entrambi').wait_for()
+    print('SHARED RANKING UI PASSED: authoritative points before progression',flush=True)
     # Each player calculates only their own postbattle draft. The other player
     # can leave; immutable results and company locks remain intact.
     def begin_post(pg,f):

@@ -48,11 +48,14 @@ try{
  assert.equal((await second.cloud.getReservation(appointment)).rankingVersion,version.id);
  await assert.rejects(get(ref(other.db,match)));
  await assert.rejects(set(ref(other.db,lock),null));
+ await assert.rejects(other.cloud.getRankingLedger(allowedCampaign));
+ assert.deepEqual(await second.cloud.getRankingLedger(allowedCampaign),[]);
+ await assert.rejects(set(ref(allowed.db,'campaignResultLedgerV1/'+[allowedCampaign,allowed.uid,second.uid,appointment.id].join('/')),{version:version.id,source:'offline',matchId:appointment.id,scoreFrom:7,scoreTo:0,at:{'.sv':'timestamp'}}));
  await second.cloud.cancelReservation(appointment);
  assert.equal((await allowed.cloud.getReservation(appointment)).state,'reserved');
  await allowed.cloud.cancelReservation(appointment);
  assert.equal(await allowed.cloud.getOfficialLock(allowedCampaign),null);
  assert.equal(await second.cloud.getOfficialLock(allowedCampaign),null);
- console.log('REMOTE TEST ALLOWLIST: 21 passed');
+ console.log('REMOTE TEST ALLOWLIST: 24 passed');
 }finally{clients.forEach(c=>c.dispose());for(const app of apps){goOffline(getDatabase(app));await deleteApp(app);}}
 process.exit(0);

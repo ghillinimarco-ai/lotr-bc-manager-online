@@ -283,4 +283,25 @@ rules.campaignRankingV1={$cid:{
  method:val(enumOf('total','average','best')),bestN:val(int(1,100)),minPlayed:val(int(0,100)),replacement:val(enumOf('retain','reset')),
  ...Object.fromEntries(rankTies.map(k=>[k,val(enumOf('none','wins','difference','scored','played'))])),...noOther}},...noOther
 }};
+// 24.7B2: a versioned final result and its ledger entry are one atomic
+// transition. The shared ledger stores only public scores and provenance.
+const ledger=(n,id)=>counterpart(n,'campaignResultLedgerV1',id);
+const ledgerRoot='newData'+'.parent()'.repeat(5);
+const ledgerRoom=officialRoom(ledgerRoot,'$id'),ledgerBattle=ledgerRoom+".child('battle')";
+const ledgerReservation=mkMatch(ledgerRoot+".child('campaignOfficialControlV1').child($cid)",matchKey);
+const lOnline=finalRoom(ledgerRoom)+" && !"+ledgerReservation+".child('offline').exists() && "+v('newData','source')+" == 'online' && "+v('newData','matchId')+" == "+v(ledgerBattle,'id')+" && "+v('newData','scoreFrom')+" == "+v(ledgerBattle,'hostScore/points')+" && "+v('newData','scoreTo')+" == "+v(ledgerBattle,'guestScore/points');
+const lOffline="!"+ledgerRoom+".exists() && "+offlineFinal(ledgerReservation)+" && "+v('newData','source')+" == 'offline' && "+v('newData','matchId')+" == $id && "+v('newData','scoreFrom')+" == "+v(declaration(ledgerReservation,'$from'),'scoreFor')+" && "+v('newData','scoreTo')+" == "+v(declaration(ledgerReservation,'$to'),'scoreFor');
+rules.campaignResultLedgerV1={$cid:{'.read':member,$from:{$to:{$id:{
+ '.write':member+" && ($from == auth.uid || $to == auth.uid) && $from != $to && "+unsealed+" && !data.exists() && newData.exists() && "+v(oldReservation,'state')+" == 'reserved' && "+v(oldReservation,'cancelFrom')+" == false && "+v(oldReservation,'cancelTo')+" == false && "+v('newData','version')+" == "+v(oldReservation,'rankingVersion')+" && ("+lOnline+" || "+lOffline+")",
+ '.validate':fields('version','source','matchId','scoreFrom','scoreTo','at')+" && "+v('newData','at')+" == now",
+ version:val(rankingId),source:val(enumOf('online','offline')),matchId:val(rankingId),scoreFrom:val(int(0,999)),scoreTo:val(int(0,999)),at:val(int(0,9007199254740991)),...noOther
+}}}}};
+// The second confirmation cannot succeed without the corresponding entry.
+// This also protects against outdated clients and simultaneous confirmations.
+const finishRoot='newData'+'.parent()'.repeat(8);
+for(const role of ['host','guest']){
+ const finish=room.battle.finish[role],other=role==='host'?'guest':'host';
+ finish['.validate']+=" && (!"+oSource+".child('rankingVersion').exists() || !newData.parent().child('"+other+"').exists() || "+ledger(finishRoot,'$roomId')+".exists())";
+}
+matchRule.offline.$uid['.validate']+=" && (!"+oldReservation+".child('rankingVersion').exists() || !("+offlineFinal("newData.parent().parent()")+") || "+ledger(offlineRoot,'$id')+".exists())";
 fs.writeFileSync('tests/campaign/cloud.rules.json',JSON.stringify({rules})+'\n');

@@ -1,6 +1,6 @@
 import { getApps, initializeApp } from 'firebase/app';
 import { getAuth, signInAnonymously, onIdTokenChanged } from 'firebase/auth';
-import { getDatabase, goOnline, goOffline, ref, onValue, get, set, remove, onDisconnect, serverTimestamp } from 'firebase/database';
+import { getDatabase, goOnline, goOffline, ref, onValue, get, set, update, remove, onDisconnect, serverTimestamp } from 'firebase/database';
 import QRCode from 'qrcode';
 import jsQR from 'jsqr';
 
@@ -315,7 +315,26 @@ async function openRoomSession({database,uid,auth},path,code,action,options,iden
         }
         async function confirmFinish(){
             const m=currentMatch();
-            await mutate(()=>set(ref(database,path+'/battle/finish/'+role()),matchUtils.confirmation(m)));
+            const side=role(),other=side==='host'?'guest':'host',confirmation=matchUtils.confirmation(m);
+            if(!friendly?.rankingVersion)return mutate(()=>set(ref(database,path+'/battle/finish/'+side),confirmation));
+            const ledgerPath='campaignResultLedgerV1/'+friendly.ledgerKey;
+            await mutate(async()=>{
+                const submit=async battle=>{
+                    const changes={[path+'/battle/finish/'+side]:confirmation};
+                    if(battle.finish?.[other]&&!(await bounded(get(ref(database,ledgerPath)))).exists()){
+                        changes[ledgerPath]={version:friendly.rankingVersion,source:'online',matchId:battle.id,scoreFrom:battle.hostScore.points,scoreTo:battle.guestScore.points,at:serverTimestamp()};
+                    }
+                    requireIdentity();return update(ref(database),changes);
+                };
+                try{await submit(m);}catch(e){
+                    // Two first confirmations can race. Retry only with the
+                    // same score/clock revisions and a newly visible opponent consent.
+                    if(!/permission.denied|permission_denied/i.test(String(e.code)+' '+e.message))throw e;
+                    const fresh=(await bounded(get(roomRef))).val()?.battle;
+                    if(!fresh?.finish?.[other]||fresh.id!==m.id||JSON.stringify(matchUtils.confirmation(fresh))!==JSON.stringify(confirmation))throw e;
+                    await submit(fresh);
+                }
+            });
         }
         async function cancelFinish(){
             const m=currentMatch();
@@ -369,7 +388,7 @@ export async function connectCampaignTest(config,uid){
 }
 // Internal integration gate: only Firebase Emulator Suite, never production.
 // The UI must not wire campaign friends through the ordinary personal lobby.
-export async function openFriendlyRoomOnEmulator(connection,challenge,action,proof,backend='prototype') {
+export async function openFriendlyRoomOnEmulator(connection,challenge,action,proof,backend='prototype',rankingVersion=null) {
     const {database,uid,auth}=connection;
     const {campaignId,from,to,id}=challenge;
     const key=/^[A-Za-z0-9_-]{1,128}$/;
@@ -381,7 +400,7 @@ export async function openFriendlyRoomOnEmulator(connection,challenge,action,pro
     if(!['prototype','cloud','official'].includes(backend))throw Error('Repository non valido.');
     const path=(backend!=='prototype'?'campaignFriendlyRoomsV1/':'friendlyRoomsPrototype/')+[campaignId,from,to,id].join('/');
     const companies=proof?{[from]:companyUtils.makeSummary(proof[from]),[to]:companyUtils.makeSummary(proof[to])}:null;
-    return openRoomSession(connection,path,id,action,{personalUid:uid},identityValid,requireIdentity,{from,to,companies,official:backend==='official'});
+    return openRoomSession(connection,path,id,action,{personalUid:uid},identityValid,requireIdentity,{from,to,companies,official:backend==='official',rankingVersion:backend==='official'?rankingVersion:null,ledgerKey:[campaignId,from,to,id].join('/')});
 }
 
 export function inviteQR(url) {
