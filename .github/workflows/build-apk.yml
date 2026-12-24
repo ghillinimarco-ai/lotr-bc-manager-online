@@ -54,7 +54,7 @@ jobs:
 
       - name: Test fondamenta campagna (isolato)
         run: |
-          node --test scripts/test-campaign-core.mjs
+          node --test scripts/test-campaign-core.mjs scripts/test-campaign-ranking.cjs
           node tests/campaign/generate-rules.mjs
           git diff --exit-code -- tests/campaign/database.rules.json
           npx --yes firebase-tools@14.19.1 emulators:exec --config tests/campaign/firebase.json --only database --project demo-bc-campaign "node scripts/test-campaign-rules.mjs"

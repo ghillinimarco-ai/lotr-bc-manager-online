@@ -1,0 +1,99 @@
+/* Campaign ranking domain. Only consume results from an authoritative final-result
+ * ledger; this module does not authenticate, persist, or finalise battles. */
+(function(root,factory){
+ 'use strict';
+ const api=factory();
+ if(typeof module==='object'&&module.exports)module.exports=api;
+ else root.BCCampaignRanking=api;
+})(typeof globalThis!=='undefined'?globalThis:this,function(){
+ 'use strict';
+ const outcomes=['majorLoss','loss','draw','win','majorWin'];
+ const ties=['wins','difference','scored','played'];
+ const int=(v,min,max)=>{if(!Number.isSafeInteger(v)||v<min||v>max)throw Error('Valore numerico non valido.');return v;};
+ const id=v=>{if(typeof v!=='string'||!/^[A-Za-z0-9_-]{1,128}$/.test(v))throw Error('Identificativo non valido.');return v;};
+ const opt=(v,allowed)=>{if(!allowed.includes(v))throw Error('Opzione non valida.');return v;};
+ function normalizeTable(input){
+  if(!input||typeof input!=='object')throw Error('Tabella punti mancante.');
+  const scale=opt(input.scale,[3,5]),p=input.points;
+  if(!p||typeof p!=='object')throw Error('Punti mancanti.');
+  const points={loss:int(p.loss,-99,99),draw:int(p.draw,-99,99),win:int(p.win,-99,99)};
+  if(scale===5){points.majorLoss=int(p.majorLoss,-99,99);points.majorWin=int(p.majorWin,-99,99);}
+  const ordered=scale===5?outcomes:['loss','draw','win'];
+  if(ordered.some((key,i)=>i>0&&points[key]<points[ordered[i-1]]))throw Error('I punti devono essere non decrescenti dalla sconfitta alla vittoria.');
+  return {scale,majorThreshold:scale===5?int(input.majorThreshold,1,999):null,points};
+ }
+ function normalizeOrdering(input){
+  if(!input||typeof input!=='object'||!Array.isArray(input.tieBreakers))throw Error('Criteri classifica mancanti.');
+  const tieBreakers=input.tieBreakers.map(v=>opt(v,ties));
+  if(new Set(tieBreakers).size!==tieBreakers.length)throw Error('Spareggi duplicati.');
+  const method=opt(input.method,['total','average','best']);
+  return {method,bestN:method==='best'?int(input.bestN,1,100):null,minPlayed:int(input.minPlayed,0,100),tieBreakers,replacement:opt(input.replacement,['retain','reset'])};
+ }
+ function score(table,forScore,againstScore){
+  const t=normalizeTable(table),d=int(forScore,0,999)-int(againstScore,0,999);
+  const outcome=d===0?'draw':t.scale===5&&Math.abs(d)>=t.majorThreshold?(d>0?'majorWin':'majorLoss'):(d>0?'win':'loss');
+  return {outcome,points:t.points[outcome]};
+ }
+ const compareId=(a,b)=>a<b?-1:a>b?1:0;
+ // An ID is unique within each immutable ledger. Exact repeats are harmless;
+ // a conflicting repeat is an integrity error, never a second award.
+ function unique(rows,normalize){
+  const seen=new Map();
+  for(const raw of rows){const row=normalize(raw),old=seen.get(row.id);
+   if(old&&JSON.stringify(old)!==JSON.stringify(row))throw Error('Registrazione duplicata incoerente.');
+   seen.set(row.id,row);
+  }
+  return [...seen.values()];
+ }
+ function calculate({players,results,adjustments=[],versions,ordering}){
+  if(!Array.isArray(players)||!Array.isArray(results)||!Array.isArray(adjustments)||!versions||typeof versions!=='object')throw Error('Registro non valido.');
+  const cfg=normalizeOrdering(ordering),tables=new Map();
+  for(const [v,t] of Object.entries(versions))tables.set(id(v),normalizeTable(t));
+  const rows=new Map();
+  for(const p of players){
+   const key=id(p.id);if(rows.has(key))throw Error('Giocatore duplicato.');
+   const state=opt(p.state,['active','withdrawn','expelled']);
+   rows.set(key,{id:key,state,companyId:id(p.companyId),played:0,wins:0,draws:0,losses:0,scored:0,against:0,difference:0,battlePoints:0,adjustment:0,values:[]});
+  }
+  const finals=unique(results.filter(r=>r?.kind==='official'&&r?.state==='final'),r=>{
+   const from=id(r.from),to=id(r.to),version=id(r.version);
+   if(from===to||!rows.has(from)||!rows.has(to)||!tables.has(version))throw Error('Risultato definitivo incoerente.');
+   return {id:id(r.id),from,to,fromCompany:id(r.fromCompany),toCompany:id(r.toCompany),version,scoreFrom:int(r.scoreFrom,0,999),scoreTo:int(r.scoreTo,0,999)};
+  });
+  const selected=(row,companyId)=>cfg.replacement==='retain'||row.companyId===companyId;
+  function award(key,companyId,f,a,t){
+   const row=rows.get(key);if(!selected(row,companyId))return;
+   const value=score(t,f,a);row.played++;row.wins+=Number(f>a);row.draws+=Number(f===a);row.losses+=Number(f<a);
+   row.scored+=f;row.against+=a;row.difference+=f-a;row.battlePoints+=value.points;row.values.push(value.points);
+  }
+  for(const r of finals){const table=tables.get(r.version);award(r.from,r.fromCompany,r.scoreFrom,r.scoreTo,table);award(r.to,r.toCompany,r.scoreTo,r.scoreFrom,table);}
+  for(const a of unique(adjustments.filter(a=>a?.state==='approved'),a=>{
+   const player=id(a.player),reason=typeof a.reason==='string'?a.reason.trim():'';
+   if(!rows.has(player)||!reason||reason.length>240)throw Error('Rettifica non valida.');
+   return {id:id(a.id),player,companyId:id(a.companyId),points:int(a.points,-999,999),reason};
+  })){const row=rows.get(a.player);if(selected(row,a.companyId))row.adjustment+=a.points;}
+  function fraction(row){
+   const base=cfg.method==='best'?row.values.slice().sort((a,b)=>b-a).slice(0,cfg.bestN).reduce((a,b)=>a+b,0):row.battlePoints;
+   const denominator=cfg.method==='average'?Math.max(1,row.played):1;
+   return {numerator:base+row.adjustment*denominator,denominator};
+  }
+  for(const row of rows.values()){row.value=fraction(row);row.eligible=row.state==='active'&&row.played>0&&row.played>=cfg.minPlayed;delete row.values;row.rank=null;}
+  const criteria=(a,b)=>{
+   // Compare fractions exactly; no rounding before ranking.
+   const delta=BigInt(b.value.numerator)*BigInt(a.value.denominator)-BigInt(a.value.numerator)*BigInt(b.value.denominator);
+   if(delta!==0n)return delta>0n?1:-1;
+   for(const tie of cfg.tieBreakers){const d=b[tie]-a[tie];if(d)return Math.sign(d);}return 0;
+  };
+  const ranked=[...rows.values()].filter(r=>r.eligible).sort((a,b)=>criteria(a,b)||compareId(a.id,b.id));
+  ranked.forEach((r,i)=>{r.rank=i&&criteria(ranked[i-1],r)===0?ranked[i-1].rank:i+1;});
+  const unranked=[...rows.values()].filter(r=>!r.eligible).sort((a,b)=>compareId(a.id,b.id));
+  return {ranked,unranked};
+ }
+ // Fixed fictional fixtures for the administrator's local simulator only.
+ function sample(){
+  const players=['A','B','C','D','E'].map(id=>({id,companyId:'c'+id,state:id==='E'?'withdrawn':'active'}));
+  const pairs=[['A','B',7,2],['B','C',3,2],['C','A',4,4],['E','A',2,1]];
+  return {players,results:pairs.map(([from,to,scoreFrom,scoreTo],i)=>({id:'m'+i,kind:'official',state:'final',version:'v1',from,to,fromCompany:'c'+from,toCompany:'c'+to,scoreFrom,scoreTo}))};
+ }
+ return Object.freeze({normalizeTable,normalizeOrdering,score,calculate,sample});
+});
