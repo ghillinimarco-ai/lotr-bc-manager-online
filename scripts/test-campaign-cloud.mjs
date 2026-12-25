@@ -83,7 +83,8 @@ try{
     await denied('no enumeration of ranking configurations',()=>get(ref(F.db,'campaignRankingV1')));
     await denied('ordinary participant cannot publish ranking rules',()=>A.cloud.publishRanking(cid,null,rankingSettings));
     await denied('observer cannot publish ranking rules',()=>O.cloud.publishRanking(cid,null,rankingSettings));
-    const cfg1=await F.cloud.publishRanking(cid,null,rankingSettings);
+    const cfg1=await F.cloud.publishRanking(cid,null,{...rankingSettings,honorRoll:true});
+    ok('optional honor roll is shared with observer',(await O.cloud.getRankingConfig(cid)).versions[cfg1.id].honorRoll===true);
     ok('founder publishes first immutable ranking version',cfg1.version.seq===1&&cfg1.version.majorWin===7);
     ok('observer and participant see same rules',(await O.cloud.getRankingConfig(cid)).head.id===cfg1.id&&(await A.cloud.getRankingConfig(cid)).versions[cfg1.id].threshold===3);
     await denied('old version cannot be overwritten',()=>set(ref(F.db,rankingPath+'/versions/'+cfg1.id+'/win'),8));
@@ -97,12 +98,15 @@ try{
     await denied('direct write rejects duplicate tie break',()=>direct({tie3:'wins'}));
     await denied('direct write rejects fabricated author',()=>direct({by:A.uid}));
     await denied('direct write rejects unknown fields',()=>direct({extra:true}));
+    await denied('direct write rejects nonboolean honor roll',()=>direct({honorRoll:'true'}));
+    await denied('old honor roll cannot be modified',()=>set(ref(F.db,rankingPath+'/versions/'+cfg1.id+'/honorRoll'),false));
     await denied('stale expected version cannot publish',()=>F.cloud.publishRanking(cid,null,rankingSettings));
     await denied('player cannot self-promote',()=>A.cloud.setAdmin(cid,A.uid,true));
     await F.cloud.setAdmin(cid,A.uid,true);ok('founder appoints another administrator',(await F.cloud.getMembers(cid))[A.uid].admin);
     const race=await Promise.allSettled([F.cloud.publishRanking(cid,cfg1.id,rankingSettings),A.cloud.publishRanking(cid,cfg1.id,{...rankingSettings,ordering:{...rankingSettings.ordering,method:'average'}})]);
     ok('two admins racing can publish exactly one new version',race.filter(x=>x.status==='fulfilled').length===1);
     const cfg2=(await F.cloud.getRankingConfig(cid));
+    ok('new version may disable honor roll without changing past version',cfg2.versions[cfg2.head.id].honorRoll===false&&cfg2.versions[cfg1.id].honorRoll===true);
     ok('version history immutable and head advanced once',cfg2.head.seq===2&&Object.keys(cfg2.versions).length===2&&JSON.stringify(cfg2.versions[cfg1.id])===JSON.stringify(cfg1.version));
     const armyA=companyUtils.starter('Sentinelle','Minas_Tirith',false),armyG=companyUtils.starter('Custodi','Minas_Tirith',false);
     armyA.data.h[0].img='data:image/png;base64,abc';armyA.data.notes='private';armyG.data.infl=2;

@@ -35,3 +35,33 @@ test('stored invalid settings fail validation',()=>{const v=R.normalizeSettings(
 
 test('flatten authoritative nested keys avoids collisions across participants',()=>{const r={version:'v1',source:'online',matchId:'m',scoreFrom:6,scoreTo:2,at:1};const results=R.flattenLedger({A:{B:{m:r},C:{m:r}}});assert.equal(results.length,2);assert.notEqual(results[0].id,results[1].id);const players=['A','B','C'].map(id=>({id,companyId:id,state:'active'}));const ranked=R.calculate({players,results,versions:{v1:t},ordering:order});assert.equal(get(ranked,'A').battlePoints,8);});
 test('malformed public ledger fails closed',()=>assert.throws(()=>R.flattenLedger({A:{A:{m:{}}}})));
+
+test('old settings without honorRoll remain disabled; new versions carry a strict boolean',()=>{
+ const old=R.normalizeSettings({table:t,ordering:order});delete old.honorRoll;
+ assert.equal(R.settingsFromVersion(old).honorRoll,false);
+ assert.equal(R.settingsFromVersion({...old,honorRoll:true}).honorRoll,true);
+ assert.throws(()=>R.normalizeSettings({table:t,ordering:order,honorRoll:'true'}));
+});
+const statFixture=()=>{const f=fixture();return {...f,results:f.results.map((r,i)=>({...r,source:i%2?'offline':'online'}))};};
+test('statistics show public outcomes, individual averages, sources, historical participants',()=>{
+ const f=statFixture(),rows=R.statistics(f),a=rows.find(r=>r.id==='A'),e=rows.find(r=>r.id==='E'),d=rows.find(r=>r.id==='D');
+ assert.equal(a.played,3);assert.equal(a.online,2);assert.equal(a.offline,1);assert.equal(a.majorWins,1);
+ assert.equal(a.winRate,1/3);assert.equal(a.averagePoints,7/3);assert.equal(a.scored,12);assert.equal(a.against,8);
+ assert.equal(e.state,'withdrawn');assert.equal(e.played,1);assert.equal(d.winRate,null);
+});
+test('statistics ignore non-final or friendly and exact repeats; conflicting provenance fails closed',()=>{
+ const f=statFixture(),r=f.results[0];assert.deepEqual(R.statistics({...f,results:[...f.results,r,{...r,id:'friendly',kind:'friendly'},{...r,id:'pending',state:'pending'}]}),R.statistics(f));
+ assert.throws(()=>R.statistics({...f,results:[...f.results,{...r,source:'offline'}]}));
+});
+test('honors share ties, exclude inactive and zero games and do not award points',()=>{
+ const rows=R.statistics(statFixture()),original=JSON.stringify(rows),bad={id:'X',state:'expelled',played:4,wins:99,majorWins:99,scored:99,difference:99};
+ const awards=R.honors([...rows,bad]);assert.deepEqual(awards.find(a=>a.key==='wins').players,['A','B']);
+ assert.deepEqual(awards.find(a=>a.key==='majorWins').players,['A']);assert.equal(JSON.stringify(rows),original);
+ assert.deepEqual(R.honors([{id:'D',state:'active',played:0,wins:0,majorWins:0,scored:0,difference:0}]),[]);
+});
+test('statistics respect replacement identity and use original version for major outcomes',()=>{
+ const f=statFixture();f.players[0].companyId='newA';
+ assert.equal(R.statistics({...f,ordering:{...order,replacement:'reset'}}).find(r=>r.id==='A').played,0);
+ const v2={...t,majorThreshold:9};const rows=R.statistics({...f,versions:{v1:t,v2},results:f.results.map((r,i)=>i===0?{...r,version:'v2'}:r)});
+ assert.equal(rows.find(r=>r.id==='A').majorWins,0);
+});

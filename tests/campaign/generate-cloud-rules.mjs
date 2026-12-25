@@ -281,7 +281,7 @@ rules.campaignRankingV1={$cid:{
  seq:val(int(1,1000)),by:val(str(1,128)),at:val(int(0,9007199254740991)),scale:val('newData.val() == 3 || newData.val() == 5'),threshold:val(int(1,999)),
  ...Object.fromEntries(rankPointFields.map(k=>[k,val(int(-99,99))])),
  method:val(enumOf('total','average','best')),bestN:val(int(1,100)),minPlayed:val(int(0,100)),replacement:val(enumOf('retain','reset')),
- ...Object.fromEntries(rankTies.map(k=>[k,val(enumOf('none','wins','difference','scored','played'))])),...noOther}},...noOther
+ ...Object.fromEntries(rankTies.map(k=>[k,val(enumOf('none','wins','difference','scored','played'))])),honorRoll:val('newData.isBoolean()'),...noOther}},...noOther
 }};
 // 24.7B2: a versioned final result and its ledger entry are one atomic
 // transition. The shared ledger stores only public scores and provenance.
@@ -304,4 +304,13 @@ for(const role of ['host','guest']){
  finish['.validate']+=" && (!"+oSource+".child('rankingVersion').exists() || !newData.parent().child('"+other+"').exists() || "+ledger(finishRoot,'$roomId')+".exists())";
 }
 matchRule.offline.$uid['.validate']+=" && (!"+oldReservation+".child('rankingVersion').exists() || !("+offlineFinal("newData.parent().parent()")+") || "+ledger(offlineRoot,'$id')+".exists())";
-fs.writeFileSync('tests/campaign/cloud.rules.json',JSON.stringify({rules})+'\n');
+// Join consecutive literal child paths. RTDB child('a/b') is equivalent
+// to child('a').child('b'); do not touch variables, operators or quoted values.
+const literalPath=/\.child\('([A-Za-z0-9_]+(?:\/[A-Za-z0-9_]+)*)'\)\.child\('([A-Za-z0-9_]+(?:\/[A-Za-z0-9_]+)*)'\)/g;
+function shorten(expression){
+ let old;
+ do{old=expression;expression=expression.replace(literalPath,(_,a,b)=>".child('"+a+"/"+b+"')");}while(expression!==old);
+ return expression;
+}
+const compactPaths=node=>Object.fromEntries(Object.entries(node).map(([k,v])=>[k,typeof v==='string'&&['.read','.write','.validate'].includes(k)?shorten(v):v&&typeof v==='object'?compactPaths(v):v]));
+fs.writeFileSync('tests/campaign/cloud.rules.json',JSON.stringify({rules:compactPaths(rules)})+'\n');

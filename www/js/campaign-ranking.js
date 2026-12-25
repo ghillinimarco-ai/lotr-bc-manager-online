@@ -35,17 +35,18 @@
   if(!input||typeof input!=='object')throw Error('Regolamento non valido.');
   const table=normalizeTable(input.table),order=normalizeOrdering(input.ordering);
   const tie=order.tieBreakers;
+  if(input.honorRoll!==undefined&&typeof input.honorRoll!=='boolean')throw Error('Impostazione albo d’onore non valida.');
   return {scale:table.scale,threshold:table.majorThreshold??1,
    majorLoss:table.points.majorLoss??table.points.loss,loss:table.points.loss,draw:table.points.draw,win:table.points.win,majorWin:table.points.majorWin??table.points.win,
    method:order.method,bestN:order.bestN??1,minPlayed:order.minPlayed,replacement:order.replacement,
-   tie1:tie[0]??'none',tie2:tie[1]??'none',tie3:tie[2]??'none',tie4:tie[3]??'none'};
+   tie1:tie[0]??'none',tie2:tie[1]??'none',tie3:tie[2]??'none',tie4:tie[3]??'none',honorRoll:input.honorRoll??false};
  }
  function settingsFromVersion(v){
   if(!v||typeof v!=='object')throw Error('Versione regolamento non valida.');
   const table={scale:v.scale,majorThreshold:v.threshold,points:{majorLoss:v.majorLoss,loss:v.loss,draw:v.draw,win:v.win,majorWin:v.majorWin}};
   const ordering={method:v.method,bestN:v.bestN,minPlayed:v.minPlayed,replacement:v.replacement,tieBreakers:[v.tie1,v.tie2,v.tie3,v.tie4].filter(x=>x!=='none')};
-  normalizeSettings({table,ordering});
-  return {table,ordering};
+  const {honorRoll}=normalizeSettings({table,ordering,honorRoll:v.honorRoll});
+  return {table,ordering,honorRoll};
  }
  function score(table,forScore,againstScore){
   const t=normalizeTable(table),d=int(forScore,0,999)-int(againstScore,0,999);
@@ -120,11 +121,42 @@
   const unranked=[...rows.values()].filter(r=>!r.eligible).sort((a,b)=>compareId(a.id,b.id));
   return {ranked,unranked};
  }
+ // Public statistics are a projection of the SAME verified score ledger.
+ // No private roster, MVP, dice, or progression data is loaded for this view.
+ function statistics({players,results,versions,ordering}){
+  const ranked=calculate({players,results,versions,ordering});
+  const rows=[...ranked.ranked,...ranked.unranked].map(r=>({...r,online:0,offline:0,majorWins:0,majorLosses:0}));
+  const byId=new Map(rows.map(r=>[r.id,r]));
+  const seen=new Map();
+  for(const g of results){
+   if(g?.kind!=='official'||g?.state!=='final')continue;
+   if(!['online','offline'].includes(g.source))throw Error('Fonte risultato non valida.');
+   if(seen.has(g.id)){if(seen.get(g.id)!==g.source)throw Error('Fonte risultato incoerente.');continue;}
+   seen.set(g.id,g.source);
+   for(const [who,company,f,a] of [[g.from,g.fromCompany,g.scoreFrom,g.scoreTo],[g.to,g.toCompany,g.scoreTo,g.scoreFrom]]){
+    const row=byId.get(who);
+    if(ordering.replacement==='reset'&&row.companyId!==company)continue;
+    if(g.source==='online'||g.source==='offline')row[g.source]++;
+    const outcome=score(versions[g.version],f,a).outcome;
+    if(outcome==='majorWin')row.majorWins++;
+    if(outcome==='majorLoss')row.majorLosses++;
+   }
+  }
+  return rows.map(r=>({...r,winRate:r.played?r.wins/r.played:null,averagePoints:r.played?r.battlePoints/r.played:null,averageScored:r.played?r.scored/r.played:null}));
+ }
+ // Ties are shared; zero or negative records never receive a celebratory award.
+ function honors(rows){
+  const eligible=rows.filter(r=>r.state==='active'&&r.played>0);
+  return [['wins','Più vittorie'],['majorWins','Più vittorie maggiori'],['scored','Più punti vittoria segnati'],['difference','Migliore differenza PV']].flatMap(([key,label])=>{
+   const value=Math.max(0,...eligible.map(r=>r[key]));
+   return value>0?[{key,label,value,players:eligible.filter(r=>r[key]===value).map(r=>r.id).sort(compareId)}]:[];
+  });
+ }
  // Fixed fictional fixtures for the administrator's local simulator only.
  function sample(){
   const players=['A','B','C','D','E'].map(id=>({id,companyId:'c'+id,state:id==='E'?'withdrawn':'active'}));
   const pairs=[['A','B',7,2],['B','C',3,2],['C','A',4,4],['E','A',2,1]];
   return {players,results:pairs.map(([from,to,scoreFrom,scoreTo],i)=>({id:'m'+i,kind:'official',state:'final',version:'v1',from,to,fromCompany:'c'+from,toCompany:'c'+to,scoreFrom,scoreTo}))};
  }
- return Object.freeze({normalizeTable,normalizeOrdering,normalizeSettings,settingsFromVersion,score,calculate,flattenLedger,sample});
+ return Object.freeze({normalizeTable,normalizeOrdering,normalizeSettings,settingsFromVersion,score,calculate,flattenLedger,statistics,honors,sample});
 });
