@@ -201,8 +201,9 @@ export function createCampaignCloud(database,auth,expectedUid){
         return ranking.flattenAdjustments(raw);
     }
     const adjustmentPoints=v=>{integer(v,-999,999);if(!v)throw Error('Inserisci un valore diverso da zero.');return v;};
+    const adjustmentReason=v=>{const s=name(v,240);if(!/^.*[A-Za-z0-9].*$/.test(s))throw Error("Inserisci una motivazione testuale su una riga, con almeno una lettera A-Z o una cifra.");return s;};
     async function createRankingAdjustment(cid,op,version,player,points,reason){
-        requireSettledConnection();key(op);key(version);key(player,UID);points=adjustmentPoints(points);reason=name(reason,240);
+        requireSettledConnection();key(op);key(version);key(player,UID);points=adjustmentPoints(points);reason=adjustmentReason(reason);
         const p=adjustmentsPath(cid)+'/'+op;
         const matches=a=>a?.by===uid&&a.player===player&&a.companyId===player&&a.version===version&&a.points===points&&a.reason===reason;
         const old=await read(p);
@@ -216,7 +217,7 @@ export function createCampaignCloud(database,auth,expectedUid){
         return ranking.flattenAdjustments({[op]:saved})[0];
     }
     async function decideRankingAdjustment(cid,op,state,reason){
-        requireSettledConnection();key(op);one(state,['approved','rejected']);reason=name(reason,240);
+        requireSettledConnection();key(op);one(state,['approved','rejected']);reason=adjustmentReason(reason);
         const p=adjustmentsPath(cid)+'/'+op,old=await read(p);
         const matches=d=>d?.by===uid&&d.state===state&&d.reason===reason;
         if(!old)throw Error('Movimento non disponibile.');

@@ -310,7 +310,7 @@ const adjustmentActive=v(meta,'status')+" == 'active'";
 const adjustmentTarget=v('newData','player');
 const adjustmentTargetOK=u=>active(u)+" && "+v(oldMember(u),'kind')+" == 'player' && "+v(oldCompany(u),'state')+" == 'approved'";
 const adjustmentHead="root.child('campaignRankingV1').child($cid).child('head/id')";
-const adjustmentReason=str(1,240)+" && newData.val().matches(/.*[^ \\t\\r\\n].*/)";
+const adjustmentReason=str(1,240)+" && newData.val().matches(/.*[A-Za-z0-9].*/)";
 const decisionNode="newData.child('decision')";
 const initAdjustment=admin+" && "+adjustmentActive+" && !data.exists() && newData.exists() && $op.matches(/^[a-f0-9]{32}$/) && "+v('newData','by')+" == auth.uid && "+adjustmentTargetOK(adjustmentTarget)+" && "+adjustmentHead+".exists() && "+v('newData','version')+" == "+adjustmentHead+".val() && (("+adjustmentTarget+" == auth.uid && !"+decisionNode+".exists()) || ("+adjustmentTarget+" != auth.uid && "+decisionNode+".exists() && "+v(decisionNode,'state')+" == 'approved' && "+v(decisionNode,'by')+" == auth.uid))";
 const parentPlayer=v('data.parent()','player'),parentAuthor=v('data.parent()','by');
