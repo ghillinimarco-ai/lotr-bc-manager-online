@@ -76,6 +76,22 @@
   }
   return results;
  }
+ // The server record is authoritative; only the immutable decision grants points.
+ function flattenAdjustments(tree){
+  return Object.entries(tree||{}).map(([op,a])=>{
+   const player=id(a.player),author=id(a.by),companyId=id(a.companyId),version=id(a.version);
+   const reason=typeof a.reason==='string'?a.reason.trim():'',points=int(a.points,-999,999);
+   if(companyId!==player||!points||!reason||reason.length>240)throw Error('Movimento amministrativo non valido.');
+   const at=int(a.at,1,Number.MAX_SAFE_INTEGER),d=a.decision;
+   let decision=null;
+   if(d){
+    const by=id(d.by),state=opt(d.state,['approved','rejected']),why=typeof d.reason==='string'?d.reason.trim():'';
+    if(!why||why.length>240||(author===player?by===author:by!==author||state!=='approved'))throw Error('Decisione amministrativa incoerente.');
+    decision={by,state,reason:why,at:int(d.at,at,Number.MAX_SAFE_INTEGER)};
+   }else if(author!==player)throw Error('Movimento diretto senza decisione.');
+   return {id:id(op),player,companyId,by:author,at,version,points,reason,state:decision?.state??'pending',decision};
+  });
+ }
  const resultId=v=>typeof v==='string'&&v.includes('/')?v.split('/').length===3?v.split('/').map(id).join('/'):(()=>{throw Error('Identificativo incontro non valido.');})():id(v);
  function calculate({players,results,adjustments=[],versions,ordering}){
   if(!Array.isArray(players)||!Array.isArray(results)||!Array.isArray(adjustments)||!versions||typeof versions!=='object')throw Error('Registro non valido.');
@@ -158,5 +174,5 @@
   const pairs=[['A','B',7,2],['B','C',3,2],['C','A',4,4],['E','A',2,1]];
   return {players,results:pairs.map(([from,to,scoreFrom,scoreTo],i)=>({id:'m'+i,kind:'official',state:'final',version:'v1',from,to,fromCompany:'c'+from,toCompany:'c'+to,scoreFrom,scoreTo}))};
  }
- return Object.freeze({normalizeTable,normalizeOrdering,normalizeSettings,settingsFromVersion,score,calculate,flattenLedger,statistics,honors,sample});
+ return Object.freeze({normalizeTable,normalizeOrdering,normalizeSettings,settingsFromVersion,score,calculate,flattenLedger,flattenAdjustments,statistics,honors,sample});
 });

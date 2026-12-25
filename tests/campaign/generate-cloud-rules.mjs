@@ -304,6 +304,28 @@ for(const role of ['host','guest']){
  finish['.validate']+=" && (!"+oSource+".child('rankingVersion').exists() || !newData.parent().child('"+other+"').exists() || "+ledger(finishRoot,'$roomId')+".exists())";
 }
 matchRule.offline.$uid['.validate']+=" && (!"+oldReservation+".child('rankingVersion').exists() || !("+offlineFinal("newData.parent().parent()")+") || "+ledger(offlineRoot,'$id')+".exists())";
+// 24.7C2: append-only public adjustments. A direct award to another player
+// is recorded with its decision atomically; self proposals require a distinct admin.
+const adjustmentActive=v(meta,'status')+" == 'active'";
+const adjustmentTarget=v('newData','player');
+const adjustmentTargetOK=u=>active(u)+" && "+v(oldMember(u),'kind')+" == 'player' && "+v(oldCompany(u),'state')+" == 'approved'";
+const adjustmentHead="root.child('campaignRankingV1').child($cid).child('head/id')";
+const adjustmentReason=str(1,240)+" && newData.val().matches(/.*[^\\s].*/)";
+const decisionNode="newData.child('decision')";
+const initAdjustment=admin+" && "+adjustmentActive+" && !data.exists() && newData.exists() && $op.matches(/^[a-f0-9]{32}$/) && "+v('newData','by')+" == auth.uid && "+adjustmentTargetOK(adjustmentTarget)+" && "+adjustmentHead+".exists() && "+v('newData','version')+" == "+adjustmentHead+".val() && (("+adjustmentTarget+" == auth.uid && !"+decisionNode+".exists()) || ("+adjustmentTarget+" != auth.uid && "+decisionNode+".exists() && "+v(decisionNode,'state')+" == 'approved' && "+v(decisionNode,'by')+" == auth.uid))";
+const parentPlayer=v('data.parent()','player'),parentAuthor=v('data.parent()','by');
+rules.campaignRankingAdjustmentsV1={$cid:{'.read':member,$op:{
+ '.write':initAdjustment,
+ '.validate':fields('player','companyId','by','at','version','points','reason')+" && "+v('newData','companyId')+" == "+adjustmentTarget+" && (data.exists() || "+v('newData','at')+" == now)",
+ player:val(str(1,128)+" && newData.val().matches(/^[A-Za-z0-9_-]{1,128}$/)"),
+ companyId:val(str(1,128)),by:val(str(1,128)),at:val(int(1,9007199254740991)),version:val(rankingId),
+ points:val(int(-999,999)+" && newData.val() != 0"),reason:val(adjustmentReason),
+ decision:{
+  '.write':admin+" && "+adjustmentActive+" && data.parent().exists() && !data.exists() && newData.exists() && "+parentAuthor+" == "+parentPlayer+" && auth.uid != "+parentAuthor+" && ("+v('newData','state')+" == 'rejected' || ("+adjustmentTargetOK(parentPlayer)+"))",
+  '.validate':fields('state','by','at','reason')+" && "+v('newData','by')+" == auth.uid && "+v('newData','at')+" == now",
+  state:val(enumOf('approved','rejected')),by:val(str(1,128)),at:val(int(1,9007199254740991)),reason:val(adjustmentReason),...noOther
+ },...noOther
+}}};
 // Join consecutive literal child paths. RTDB child('a/b') is equivalent
 // to child('a').child('b'); do not touch variables, operators or quoted values.
 const literalPath=/\.child\('([A-Za-z0-9_]+(?:\/[A-Za-z0-9_]+)*)'\)\.child\('([A-Za-z0-9_]+(?:\/[A-Za-z0-9_]+)*)'\)/g;

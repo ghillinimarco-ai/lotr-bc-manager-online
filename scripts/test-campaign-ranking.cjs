@@ -65,3 +65,30 @@ test('statistics respect replacement identity and use original version for major
  const v2={...t,majorThreshold:9};const rows=R.statistics({...f,versions:{v1:t,v2},results:f.results.map((r,i)=>i===0?{...r,version:'v2'}:r)});
  assert.equal(rows.find(r=>r.id==='A').majorWins,0);
 });
+
+const movement=(player='A',by='B',points=4)=>({player,companyId:player,by,points,reason:'Evento',version:'v1',at:10});
+test('direct adjustment is approved only with matching immutable author decision',()=>{
+ const a=movement();const r=R.flattenAdjustments({one:{...a,decision:{by:'B',state:'approved',reason:'Evento',at:10}}});
+ assert.equal(r[0].state,'approved');assert.equal(get(calc({adjustments:r}),'A').adjustment,4);
+ assert.throws(()=>R.flattenAdjustments({one:a}));
+ assert.throws(()=>R.flattenAdjustments({one:{...a,decision:{by:'A',state:'approved',reason:'Evento',at:10}}}));
+});
+test('self proposal remains pending until distinct decision; rejected never counts',()=>{
+ const a=movement('A','A',-3);const pending=R.flattenAdjustments({one:a});
+ assert.equal(pending[0].state,'pending');assert.equal(get(calc({adjustments:pending}),'A').adjustment,0);
+ assert.throws(()=>R.flattenAdjustments({one:{...a,decision:{by:'A',state:'approved',reason:'Evento',at:11}}}));
+ const rejected=R.flattenAdjustments({one:{...a,decision:{by:'B',state:'rejected',reason:'No',at:11}}});
+ assert.equal(get(calc({adjustments:rejected}),'A').adjustment,0);
+ const accepted=R.flattenAdjustments({one:{...a,decision:{by:'B',state:'approved',reason:'Sì',at:11}}});
+ assert.equal(get(calc({adjustments:accepted}),'A').adjustment,-3);
+});
+test('compensating movement preserves results, no new game or rank for zero games',()=>{
+ const a=movement('A','B',5),b=movement('A','B',-5),d=movement('D','B',8);
+ const approved=x=>({...x,decision:{by:x.by,state:'approved',reason:x.reason,at:x.at}});
+ const adj=R.flattenAdjustments({one:approved(a),two:approved(b),three:approved(d)});
+ const r=calc({adjustments:adj});assert.deepEqual(get(r,'A'),get(calc(),'A'));assert.equal(get(r,'D').rank,null);assert.equal(get(r,'D').played,0);assert.equal(get(r,'D').adjustment,8);
+});
+test('invalid movements fail closed and stats/honors remain independent',()=>{
+ const a=movement('A','A');for(const bad of [{...a,points:0},{...a,points:1000},{...a,reason:' '},{...a,companyId:'B'}])assert.throws(()=>R.flattenAdjustments({one:bad}));
+ const f=statFixture();const before=R.statistics(f);assert.deepEqual(R.statistics({...f,adjustments:[{id:'one',...a,state:'approved'}]}),before);
+});

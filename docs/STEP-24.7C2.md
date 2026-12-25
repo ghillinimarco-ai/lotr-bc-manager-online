@@ -1,0 +1,21 @@
+# Step 24.7C2 — Bonus, penalità e rettifiche alla classifica
+25 dicembre 2026: 24.7C1 approvato (8/8). Solo ramo feature/campaign-step24 e ambiente isolato.
+
+- D14: registro condiviso append-only campaignRankingAdjustmentsV1/cid/operationId. ID casuale a 128 bit, destinatario/identità della compagnia (attualmente posto giocatore), punti interi non nulli da -999 a +999, motivo pubblico obbligatorio (1–240 caratteri), autore, versione regolamento corrente al momento della proposta e timestamp server. Nessun dato sensibile delle armate.
+- Solo amministratori attivi in campagna attiva con regolamento pubblicato possono proporre movimenti a giocatori attivi con compagnia approvata. Un movimento verso altro giocatore è approvato contestualmente; un movimento verso sé stesso è una proposta senza effetto, decidibile (approva/rifiuta con motivazione, timestamp e autore) solo da un altro amministratore ancora autorizzato. Fondatore incluso. Un solo amministratore non può autoattribuirsi punti. Delega puntuale e rettifica effettiva dei roster restano allo Step 24.11.
+- Proposte e decisioni sono immutabili, non cancellabili; una correzione avviene mediante nuovo movimento compensativo motivato. Una decisione non può essere riscritta; un destinatario non più attivo non può ricevere approvazione, può essere rifiutato. Campagne sospese e terminali in sola lettura per i movimenti; le proposte pendenti non generano punti.
+- Retry sul medesimo ID e medesimo contenuto restituisce il record precedente, mentre contenuto difforme viene rifiutato. Dopo errore incerto mantenere il modulo per riprovare con lo stesso ID; prima di ricreare una proposta da un'altra schermata/dispositivo, rileggere lo storico.
+- Semantica già approvata nel simulatore 24.7A: totale punti = somma risultati + movimenti approvati; media = media punti battaglia + movimenti approvati (non divisi per le partite); migliori N = somma migliori N risultati + movimenti approvati (non occupano posti N). Nessuna nuova partita, nessun accesso alla classifica senza minimo partite, nessuna variazione di PV, V/P/S, progressioni, statistiche o albo. Ritirati/espulsi conservano i movimenti storici, esclusi dalla classifica attiva; futura identità compagnia stabile/sostituzioni in 24.11.
+- Regole esistenti identiche nelle tre varianti, aggiunto soltanto nuovo percorso. Remote 254241 byte, margine 7903 rispetto a 262144. Test su emulatori e autorizzazione esplicita obbligatori prima del deploy. Nessun APK o intervento produzione.
+
+## Collaudo manuale
+1. Aprire campagna C1 con regolamento e risultati: classifica e statistiche identiche, storico movimenti vuoto. Verificare assenza di errori con due dispositivi.
+2. Admin registra +3 per altro giocatore con motivo e conferma; entrambi vedono movimento approvato, autore/data/versione, incremento separato dai punti battaglia.
+3. Registrare -2; verificare totale netto +1, storico di entrambi e nessuna modifica a risultati, roster, progressioni/statistiche/albo.
+4. Provare valore zero, motivo vuoto, giocatore non idoneo; nessun movimento. Giocatore semplice e osservatore non possono scrivere.
+5. Admin giocatore propone +4 per sé: rimane in attesa, nessun punto, nessun proprio pulsante di approvazione; altro giocatore senza ruolo admin non può decidere.
+6. Fondatore nomina secondo admin; da secondo dispositivo approvare la richiesta con motivazione. Verificare +4 solo dopo decisione, autore e approvatore distinti, impossibilità di decidere di nuovo.
+7. Proporre altra rettifica propria e farla rifiutare con motivazione: resta visibile senza punti. Registrare compensazione di un precedente movimento errato, mantenendo storico.
+8. Passare a media e migliori N (nuove versioni del regolamento): il netto dei movimenti si aggiunge dopo il calcolo, non entra nelle partite conteggiate; verificare minimo partite e giocatori a zero incontri.
+9. Rientrare e aggiornare entrambi i dispositivi: nessun duplicato. Campagna conclusa/archiviata, anche con proposta pendente: sola lettura, punti già approvati e storico conservati, pendenti senza effetto.
+10. Regressione C1/B2 e v25: amichevoli, battaglia ufficiale, doppia conferma, dopobattaglia indipendente, armate personali, statistiche e albo.

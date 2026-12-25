@@ -35,6 +35,13 @@ try{
  await assert.rejects(other.cloud.getRankingConfig(allowedCampaign));
  await assert.rejects(other.cloud.publishRanking(allowedCampaign,version.id,ranking));
  await assert.rejects(second.cloud.publishRanking(allowedCampaign,version.id,ranking));
+ const op='a'.repeat(32);
+ const movement=await allowed.cloud.createRankingAdjustment(allowedCampaign,op,version.id,second.uid,2,'Bonus');
+ assert.equal(movement.state,'approved');
+ assert.equal((await second.cloud.getRankingAdjustments(allowedCampaign))[0].points,2);
+ await assert.rejects(other.cloud.getRankingAdjustments(allowedCampaign));
+ await assert.rejects(other.cloud.createRankingAdjustment(allowedCampaign,'b'.repeat(32),version.id,second.uid,2,'No'));
+ await assert.rejects(set(ref(second.db,'campaignRankingAdjustmentsV1/'+allowedCampaign+'/'+op+'/points'),5));
  const appointment=await allowed.cloud.requestOfficial(allowedCampaign,second.uid);
  await second.cloud.respondOfficial(appointment,'accepted');
  assert.equal((await allowed.cloud.getOfficial(appointment)).state,'accepted');
@@ -56,6 +63,6 @@ try{
  await allowed.cloud.cancelReservation(appointment);
  assert.equal(await allowed.cloud.getOfficialLock(allowedCampaign),null);
  assert.equal(await second.cloud.getOfficialLock(allowedCampaign),null);
- console.log('REMOTE TEST ALLOWLIST: 24 passed');
+ console.log('REMOTE TEST ALLOWLIST: 29 passed');
 }finally{clients.forEach(c=>c.dispose());for(const app of apps){goOffline(getDatabase(app));await deleteApp(app);}}
 process.exit(0);

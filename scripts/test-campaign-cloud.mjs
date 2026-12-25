@@ -361,6 +361,48 @@ try{
     const arec=await A.cloud.getCompany(full),ar=await A.cloud.commitOfficial(gameInvite,apost,arec.summary);
     ok('guest registration releases only guest; host newer lock intact',ar.revision===2&&ar.scoreFor===3&&(await A.cloud.getOfficialLock(full))===null&&(await F.cloud.getOfficialLock(full))===newLock);
     ok('both immutable receipts retained',(await A.cloud.getReservation(gameInvite)).receipts[F.uid].matchId===osa.match.id&&(await A.cloud.getReservation(gameInvite)).receipts[A.uid].matchId===osa.match.id);
+    // 24.7C2: immutable audit ledger, roles, explicit independent decisions.
+    {
+    const mp='campaignRankingAdjustmentsV1/'+full,op=n=>n.toString(16).padStart(32,'0'),v2=secondRanking.id;
+    ok('existing campaign has empty movement ledger without migration',(await F.cloud.getRankingAdjustments(full)).length===0);
+    await denied('outsider cannot read adjustments',()=>X.cloud.getRankingAdjustments(full));
+    await denied('no enumeration of adjustments',()=>get(ref(F.db,'campaignRankingAdjustmentsV1')));
+    await denied('participant cannot register adjustment',()=>A.cloud.createRankingAdjustment(full,op(1),v2,F.uid,2,'Bonus'));
+    await denied('zero adjustment rejected',()=>F.cloud.createRankingAdjustment(full,op(1),v2,A.uid,0,'Bonus'));
+    await denied('blank reason rejected',()=>F.cloud.createRankingAdjustment(full,op(1),v2,A.uid,2,' '));
+    await denied('stale version cannot register adjustment',()=>F.cloud.createRankingAdjustment(full,op(1),firstRanking.id,A.uid,2,'Bonus'));
+    await denied('target must be active approved player',()=>F.cloud.createRankingAdjustment(full,op(1),v2,X.uid,2,'Bonus'));
+    const direct=await F.cloud.createRankingAdjustment(full,op(1),v2,A.uid,2,'Bonus');
+    ok('direct award is approved atomically with author and server time',direct.state==='approved'&&direct.decision.by===F.uid&&direct.points===2&&direct.at>0);
+    ok('retry returns same movement, no duplication',(await F.cloud.createRankingAdjustment(full,op(1),v2,A.uid,2,'Bonus')).id===direct.id&&(await A.cloud.getRankingAdjustments(full)).length===1);
+    await denied('same operation ID with different amount rejected',()=>F.cloud.createRankingAdjustment(full,op(1),v2,A.uid,3,'Bonus'));
+    await denied('approved movement cannot be edited',()=>set(ref(F.db,mp+'/'+op(1)+'/points'),99));
+    await denied('approved movement cannot be deleted',()=>set(ref(F.db,mp+'/'+op(1)),null));
+    await denied('decision cannot be overwritten',()=>set(ref(F.db,mp+'/'+op(1)+'/decision'),{state:'rejected',by:F.uid,at:time,reason:'No'}));
+    const directRaw={player:F.uid,companyId:F.uid,by:F.uid,version:v2,points:3,reason:'Self',at:time,decision:{state:'approved',by:F.uid,at:time,reason:'Self'}};
+    await denied('direct self approval rejected by server',()=>set(ref(F.db,mp+'/'+op(2)),directRaw));
+    await denied('spoof author rejected',()=>set(ref(F.db,mp+'/'+op(2)),{...directRaw,player:A.uid,companyId:A.uid,by:A.uid}));
+    await denied('nonzero and valid reason enforced directly',()=>set(ref(F.db,mp+'/'+op(2)),{...directRaw,player:A.uid,companyId:A.uid,points:0,reason:' '}));
+    await denied('forged company identity rejected',()=>set(ref(F.db,mp+'/'+op(2)),{...directRaw,player:A.uid,companyId:F.uid}));
+    const self=await F.cloud.createRankingAdjustment(full,op(2),v2,F.uid,-3,'Penalità');
+    ok('self proposal is pending with no decision',self.state==='pending'&&self.decision===null);
+    await denied('author cannot decide own proposal',()=>F.cloud.decideRankingAdjustment(full,op(2),'approved','Sì'));
+    await denied('ordinary participant cannot decide',()=>A.cloud.decideRankingAdjustment(full,op(2),'approved','Sì'));
+    await F.cloud.setAdmin(full,A.uid,true);
+    const approved=await A.cloud.decideRankingAdjustment(full,op(2),'approved','Verificato');
+    ok('distinct admin approval persists with immutable author and decision',approved.state==='approved'&&approved.by===F.uid&&approved.decision.by===A.uid&&approved.points===-3);
+    ok('decision replay is idempotent',(await A.cloud.decideRankingAdjustment(full,op(2),'approved','Verificato')).state==='approved');
+    await denied('second decision rejected',()=>A.cloud.decideRankingAdjustment(full,op(2),'rejected','No'));
+    await F.cloud.createRankingAdjustment(full,op(3),v2,F.uid,5,'Proposta');
+    const rejected=await A.cloud.decideRankingAdjustment(full,op(3),'rejected','Non dovuto');
+    ok('rejection recorded without scoring approval',rejected.state==='rejected'&&rejected.decision.reason==='Non dovuto');
+    const correction=await F.cloud.createRankingAdjustment(full,op(4),v2,A.uid,-2,'Compensa movimento precedente');
+    ok('compensation appends without mutating original',correction.points===-2&&(await A.cloud.getRankingAdjustments(full)).find(x=>x.id===op(1)).points===2);
+    await F.cloud.createRankingAdjustment(full,op(5),v2,F.uid,1,'In attesa');
+    await F.cloud.setAdmin(full,A.uid,false);
+    await denied('revoked admin cannot decide pending movement',()=>A.cloud.decideRankingAdjustment(full,op(5),'approved','Sì'));
+    await F.cloud.setAdmin(full,A.uid,true);
+    }
     // Closing a campaign with pending reservations is an explicit, audited,
     // admin-only terminal transition. No lock or confirmed receipt is erased.
     const fpBefore=await F.cloud.getRoster(full);
@@ -373,6 +415,9 @@ try{
     const closed=await F.cloud.getMeta(full);
     await denied('closed campaign ranking is read-only',()=>F.cloud.publishRanking(full,secondRanking.id,rankingSettings));
     ok('closed ranking history readable',(await A.cloud.getRankingConfig(full)).head.id===secondRanking.id);
+    await denied('closed campaign disallows new adjustment',()=>F.cloud.createRankingAdjustment(full,'6'.padStart(32,'0'),secondRanking.id,A.uid,1,'No'));
+    await denied('closed campaign disallows pending decision',()=>A.cloud.decideRankingAdjustment(full,'5'.padStart(32,'0'),'approved','No'));
+    ok('closed campaign preserves movement ledger',(await A.cloud.getRankingAdjustments(full)).length===5);
     ok('forced closure recorded with actor and reason',closed.status==='concluded'&&closed.closure.by===F.uid&&closed.closure.reason==='Participant absent');
     await denied('cannot reopen sealed reservation',()=>F.cloud.openOfficial(next,'create'));
     await denied('cannot cancel sealed reservation',()=>F.cloud.cancelReservation(next));

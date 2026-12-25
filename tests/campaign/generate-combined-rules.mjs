@@ -8,7 +8,7 @@ const cloud=JSON.parse(fs.readFileSync('tests/campaign/cloud.rules.json','utf8')
 const compact=expression=>expression.replace(/('(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*"|\/(?:\\.|[^/\\\n])+\/[a-z]*)|[ \t\r\n]+/g,(raw,literal)=>literal||'');
 const map=value=>typeof value==='string'?compact(value):value&&typeof value==='object'?Object.fromEntries(Object.entries(value).map(([k,v])=>[k,map(v)])):value;
 const combined=map({".read":false,".write":false,accountBackups:production.accountBackups,connectionChecks:production.connectionChecks});
-for(const key of ['campaignCloudV1','campaignIndexV1','campaignFriendlySessionsV1','campaignFriendlyRoomsV1','campaignOfficialInvitesV1','campaignOfficialControlV1','campaignRankingV1','campaignResultLedgerV1']){
+for(const key of ['campaignCloudV1','campaignIndexV1','campaignFriendlySessionsV1','campaignFriendlyRoomsV1','campaignOfficialInvitesV1','campaignOfficialControlV1','campaignRankingV1','campaignResultLedgerV1','campaignRankingAdjustmentsV1']){
  if(Object.hasOwn(production,key)||!cloud[key])throw Error('Collisione o percorso mancante: '+key);
  combined[key]=map(cloud[key]);
 }

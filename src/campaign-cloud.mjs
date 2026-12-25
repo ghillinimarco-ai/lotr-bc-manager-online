@@ -194,6 +194,39 @@ export function createCampaignCloud(database,auth,expectedUid){
         requireSettledConnection();
         return ranking.flattenLedger(raw);
     }
+    const adjustmentsPath=cid=>'campaignRankingAdjustmentsV1/'+key(cid);
+    async function getRankingAdjustments(cid){
+        requireSettledConnection();
+        const raw=await read(adjustmentsPath(cid));requireSettledConnection();
+        return ranking.flattenAdjustments(raw);
+    }
+    const adjustmentPoints=v=>{integer(v,-999,999);if(!v)throw Error('Inserisci un valore diverso da zero.');return v;};
+    async function createRankingAdjustment(cid,op,version,player,points,reason){
+        requireSettledConnection();key(op);key(version);key(player,UID);points=adjustmentPoints(points);reason=name(reason,240);
+        const p=adjustmentsPath(cid)+'/'+op;
+        const matches=a=>a?.by===uid&&a.player===player&&a.companyId===player&&a.version===version&&a.points===points&&a.reason===reason;
+        const old=await read(p);
+        if(old){if(matches(old))return ranking.flattenAdjustments({[op]:old})[0];throw Error('Identificativo movimento già utilizzato.');}
+        const value={player,companyId:player,by:uid,at:serverTimestamp(),version,points,reason};
+        if(player!==uid)value.decision={state:'approved',by:uid,at:serverTimestamp(),reason};
+        try{await write({[p]:value});}
+        catch(e){if(!connected||gate.pending||!matches(await read(p).catch(()=>null)))throw e;}
+        requireSettledConnection();const saved=await read(p);
+        if(!matches(saved))throw Error('Movimento ancora in verifica. Rileggi lo storico prima di riprovare.');
+        return ranking.flattenAdjustments({[op]:saved})[0];
+    }
+    async function decideRankingAdjustment(cid,op,state,reason){
+        requireSettledConnection();key(op);one(state,['approved','rejected']);reason=name(reason,240);
+        const p=adjustmentsPath(cid)+'/'+op,old=await read(p);
+        const matches=d=>d?.by===uid&&d.state===state&&d.reason===reason;
+        if(!old)throw Error('Movimento non disponibile.');
+        if(old.decision){if(matches(old.decision))return ranking.flattenAdjustments({[op]:old})[0];throw Error('Movimento già deciso. Aggiorna lo storico.');}
+        try{await write({[p+'/decision']:{state,by:uid,at:serverTimestamp(),reason}});}
+        catch(e){if(!connected||gate.pending||!matches((await read(p).catch(()=>null))?.decision))throw e;}
+        requireSettledConnection();const saved=await read(p);
+        if(!matches(saved?.decision))throw Error('Decisione ancora in verifica. Rileggi lo storico.');
+        return ranking.flattenAdjustments({[op]:saved})[0];
+    }
     // Explicit recovery for matches already confirmed in B1. Unversioned
     // and sealed campaigns remain untouched; normal B2 confirmation is atomic.
     async function recoverRankingResult(c){
@@ -378,7 +411,7 @@ export function createCampaignCloud(database,auth,expectedUid){
         if(next.cancelFrom&&next.cancelTo){next.state='cancelled';changes[lockPath(c.campaignId,c.from)]=null;changes[lockPath(c.campaignId,c.to)]=null;}
         await write(changes);return getReservation(c);
     }
-    return Object.freeze({getRankingConfig,getRankingLedger,recoverRankingResult,publishRanking,create,issueInvite,revokeInvite,join,list,changeStatus,getClosureInfo,forceConclude,setAdmin,leave,submitCompany,reviewCompany,getCompany,getRoster,friendlyCopy,requestOfficial,respondOfficial,subscribeOfficial,getOfficial,reserveOfficial,cancelReservation,getReservation,getOfficialLock,subscribeOfficialLock,subscribeReservation,openOfficial,subscribeOfficialRoom,commitOfficial,getOfficialReceipt,prepareOfficialOffline,declareOffline,withdrawOffline,offlineAgreed,commitOffline:(c,post,summary)=>commitOfficial(c,post,summary,true),
+    return Object.freeze({getRankingConfig,getRankingLedger,getRankingAdjustments,createRankingAdjustment,decideRankingAdjustment,recoverRankingResult,publishRanking,create,issueInvite,revokeInvite,join,list,changeStatus,getClosureInfo,forceConclude,setAdmin,leave,submitCompany,reviewCompany,getCompany,getRoster,friendlyCopy,requestOfficial,respondOfficial,subscribeOfficial,getOfficial,reserveOfficial,cancelReservation,getReservation,getOfficialLock,subscribeOfficialLock,subscribeReservation,openOfficial,subscribeOfficialRoom,commitOfficial,getOfficialReceipt,prepareOfficialOffline,declareOffline,withdrawOffline,offlineAgreed,commitOffline:(c,post,summary)=>commitOfficial(c,post,summary,true),
         getMeta:cid=>read(campaignPath(cid)+'/meta'),getMembers:cid=>read(campaignPath(cid)+'/members'),
         getAdmission:cid=>read(campaignPath(cid)+'/admission'),getMiddle:async(cid,u)=>JSON.parse(await read(campaignPath(cid)+'/middle/'+key(u,UID))),
         subscribeMembers:(cid,fn,err)=>listen(campaignPath(cid)+'/members',fn,err),dispose});
