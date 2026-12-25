@@ -383,6 +383,7 @@ try{
     await denied('direct self approval rejected by server',()=>set(ref(F.db,mp+'/'+op(2)),directRaw));
     await denied('spoof author rejected',()=>set(ref(F.db,mp+'/'+op(2)),{...directRaw,player:A.uid,companyId:A.uid,by:A.uid}));
     await denied('nonzero and valid reason enforced directly',()=>set(ref(F.db,mp+'/'+op(2)),{...directRaw,player:A.uid,companyId:A.uid,points:0,reason:' '}));
+    await denied('whitespace-only reason denied directly',()=>set(ref(F.db,mp+'/'+op(2)),{...directRaw,player:A.uid,companyId:A.uid,reason:' \t\n'}));
     await denied('forged company identity rejected',()=>set(ref(F.db,mp+'/'+op(2)),{...directRaw,player:A.uid,companyId:F.uid}));
     const self=await F.cloud.createRankingAdjustment(full,op(2),v2,F.uid,-3,'Penalità');
     ok('self proposal is pending with no decision',self.state==='pending'&&self.decision===null);
