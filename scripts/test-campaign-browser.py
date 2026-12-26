@@ -13,6 +13,16 @@ if not chrome: raise RuntimeError('Chromium/Chrome not installed')
 server=subprocess.Popen(['python','-m','http.server','8076','--bind','127.0.0.1','--directory',str(root)],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
 def codes():
     return json.load(urllib.request.urlopen('http://127.0.0.1:9099/emulator/v1/projects/demo-bc-campaign/oobCodes'))['oobCodes']
+def export_pdf(page,button,prefix):
+    with page.expect_download() as download:
+        page.get_by_role('button',name=button,exact=True).click()
+    file=download.value
+    assert file.suggested_filename.startswith(prefix) and file.suggested_filename.endswith('.pdf')
+    data=Path(file.path()).read_bytes()
+    assert data.startswith(b'%PDF-1.4') and b'startxref' in data
+    page.locator('[data-pdf-status]').wait_for()
+    assert 'PDF pronto:' in page.locator('[data-pdf-status]').inner_text()
+    return data
 try:
   with sync_playwright() as pw:
     browser=pw.chromium.launch(executable_path=chrome,headless=True,args=['--no-sandbox','--no-proxy-server'])
@@ -374,6 +384,9 @@ try:
     assert not a.locator('form[data-cloud-form=rankingDecision]').count()
     a.get_by_text('PV 5 – 3 · Punti campagna 3 – 1',exact=True).wait_for()
 
+    rank_pdf=export_pdf(a,'Esporta PDF classifica','classifica-')
+    assert b'Classifica attiva' in rank_pdf and b'Fuori classifica' in rank_pdf
+    assert b'Proposta propria' not in rank_pdf
     # Chronicle projection before any progression: authoritative result, not private draft.
     a.get_by_role('button',name='Cronache',exact=True).click()
     a.get_by_role('heading',name='Diario di gioco').wait_for()
@@ -388,6 +401,9 @@ try:
     a.locator('[data-chronicle-event=narrative]').get_by_text('<b>Il ponte resistette.</b>',exact=True).wait_for()
     assert not a.locator('[data-chronicle-event=narrative] b').count()
     assert not a.locator('form[data-cloud-form=narrative]').count()
+    diary_pdf=export_pdf(a,'Esporta PDF cronache','cronache-diario-')
+    assert b'Il ponte resistette.' in diary_pdf and b'Risultato ufficiale' in diary_pdf
+    assert b'Proposta propria' not in diary_pdf
     a.get_by_role('button',name='Audit condiviso',exact=True).click()
     a.locator('[data-chronicle-event=proposal]').get_by_text('Proposta propria',exact=True).wait_for()
     a.locator('[data-chronicle-event=approved]').get_by_text('Bonus collaudo grafico',exact=True).wait_for()
@@ -396,6 +412,10 @@ try:
     filt.get_by_role('button',name='Applica filtri').click()
     a.get_by_text('1 evento · Pagina 1 di 1',exact=True).wait_for()
     assert a.locator('[data-chronicle-event]').count()==1
+    audit_pdf=export_pdf(a,'Esporta PDF cronache','cronache-audit-')
+    assert b'Proposta propria' in audit_pdf and b'Il ponte resistette.' not in audit_pdf
+    assert b'Bonus collaudo grafico' not in audit_pdf
+    print('CAMPAIGN PDF UI PASSED: ranking, diary, filtered audit',flush=True)
     a.get_by_role('button',name='Notifiche',exact=True).click()
     nc=a.locator('[data-notification]').filter(has_text='Risultato ufficiale confermato')
     nc.get_by_role('button',name='Segna come letta').click()
@@ -505,6 +525,8 @@ try:
       pg.get_by_role('button',name='Audit condiviso',exact=True).click()
       pg.locator('[data-chronicle-event=closure]').get_by_text('Giocatore non disponibile',exact=True).wait_for()
       assert not pg.locator('form[data-cloud-form=rankingAdjustment]').count()
+    archived_pdf=export_pdf(b,'Esporta PDF cronache','cronache-audit-')
+    assert b'Giocatore non disponibile' in archived_pdf and b'Archiviata' in archived_pdf
     print('CHRONICLE UI PASSED: both clients, confirmed-only game, shared audit, filters, archived read-only',flush=True)
     print('FORCED CLOSURE UI PASSED: reason, sealed reservation, retained history, archived',flush=True)
     print('OFFICIAL COMMIT PASSED: both graphical postbattles persisted independently, second re-entry after first revision, history retained',flush=True)

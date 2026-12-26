@@ -191,3 +191,42 @@ test('company read mark stable after revision increase; invite state transitions
  assert(second.find(x=>x.type==='companyApproved').read);
  assert.notEqual(first.find(x=>x.type==='invite').id,R.notificationRows({...base,invites:[{...base.invites[0],state:'declined'}]}).find(x=>x.type==='invite').id);
 });
+
+test('PDF ranking is a public projection with exact ranks, approved points and no private fields',()=>{
+ const f=diaryFixture();f.meta.name='Campagna (test)';f.meta.status='archived';f.members.A.state='active';f.members.A.name='Éowyn';
+ const input={...f,config:{head:{id:'v1'},versions:f.versions},at:30},copy=JSON.stringify(input);
+ const report=R.rankingReport(input),json=JSON.stringify(report);
+ assert(json.includes('Posizione 1 · Éowyn'));assert(json.includes('4 punti classifica'));assert(json.includes('Ritirato'));
+ for(const secret of ['SECRET','privateEmail','Chiusura','Proposta propria','companyId'])assert(!json.includes(secret));
+ assert.equal(JSON.stringify(input),copy);
+ const pdf=Buffer.from(R.reportPdf(report)).toString('ascii');assert(pdf.startsWith('%PDF-1.4'));assert(pdf.includes('Classifica attiva'));assert(pdf.includes('Fuori classifica'));assert(pdf.includes('\\311owyn'));
+});
+test('PDF chronicles export all filtered pages, keep game and audit separate, and never serialize ids',()=>{
+ const f=diaryFixture(),r=f.results[0];f.meta.name='Campagna';f.meta.status='active';
+ f.results=Array.from({length:25},(_,i)=>({...r,id:'event'+i,at:30+i}));
+ const events=R.chronicle(f),base={meta:f.meta,members:f.members,events,at:60};
+ const game=R.chronicleReport({...base,filters:{view:'game',type:'result',person:'A',page:2}});
+ assert.equal(game.sections[1].rows.length,25);assert(!JSON.stringify(game).includes('event0'));assert(!JSON.stringify(game).includes('Chiusura'));assert.equal(game.sections[0].rows[0].title,'25 eventi');
+ const audit=R.chronicleReport({...base,filters:{view:'audit',type:'closure'}});
+ assert.equal(audit.sections[1].rows.length,1);assert(audit.sections[1].rows[0].lines.includes('Chiusura'));assert(!JSON.stringify(audit).includes('Punti campagna'));
+ const empty=R.chronicleReport({...base,filters:{view:'game',type:'result',person:'C'}});
+ assert.equal(empty.sections[1].rows.length,0);assert(Buffer.from(R.reportPdf(empty)).includes('Nessun elemento.'));
+});
+test('PDF layout paginates long contents, escapes PDF syntax and has valid ASCII stream offsets',()=>{
+ const rows=Array.from({length:40},(_,i)=>({title:'Evento '+i,lines:[('Lungo (test) \\ testo ★ ').repeat(65)]}));
+ const pdf=Buffer.from(R.reportPdf({title:'Cronache',campaign:'Campagna (test)',subtitle:'Archivio',sections:[{title:'Diario di gioco',rows}]})).toString('ascii');
+ assert(pdf.includes('\\050test\\051'));assert(pdf.includes('\\134'));assert(pdf.includes('[U+2605]'));assert(pdf.includes('Evento 39'));
+ const start=Number(/startxref\n(\d+)/.exec(pdf)[1]);assert.equal(pdf.slice(start,start+4),'xref');
+ const xref=pdf.slice(start).split('\n'),count=Number(xref[1].split(' ')[1]);for(let i=1;i<count;i++){const off=Number(xref[i+2].slice(0,10));assert(pdf.slice(off).startsWith(i+' 0 obj'));}
+ for(const match of pdf.matchAll(/<< \/Length (\d+) >>\nstream\n/g)){const begin=match.index+match[0].length;assert.equal(pdf.slice(begin+Number(match[1]),begin+Number(match[1])+9),'endstream');}
+ assert(Number(/\/Count (\d+)/.exec(pdf)[1])>5);
+});
+test('empty ranking PDF remains valid, honor roll remains disabled unless enabled',()=>{
+ const f=diaryFixture();f.meta.name='Campagna';f.meta.status='active';f.members.A.state='active';
+ const base={...f,at:60};
+ const empty=R.rankingReport({...base,config:{head:null,versions:{}}});
+ assert(Buffer.from(R.reportPdf(empty)).includes('Nessun regolamento classifica pubblicato'));
+ const current={head:{id:'v1'},versions:f.versions};
+ assert(!R.rankingReport({...base,config:current}).sections.some(x=>x.title==='Albo d’onore'));
+ assert(R.rankingReport({...base,config:{...current,versions:{v1:{...f.versions.v1,honorRoll:true}}}}).sections.some(x=>x.title==='Albo d’onore'));
+});

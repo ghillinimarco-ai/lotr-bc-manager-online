@@ -225,13 +225,98 @@
   if(meta.closure)add('audit:closure','audit','closure',meta.closure.at,[meta.closure.by],{reason:reason(meta.closure.reason)});
   return unique(events,e=>e).sort((a,b)=>b.at-a.at||compareId(a.id,b.id));
  }
- function chroniclePage(events,{view='game',type='',person='',page=1}={}){
-  opt(view,['game','audit']);int(page,1,Number.MAX_SAFE_INTEGER);
+ function chronicleFiltered(events,{view='game',type='',person=''}={}){
+  opt(view,['game','audit']);
   const allowed=view==='game'?['created','joined','result','narrative','adjustment']:['version','proposal','approved','rejected','closure'];
   if(type)opt(type,allowed);if(person)id(person);
-  const rows=events.filter(e=>e.view===view&&(!type||e.type===type)&&(!person||e.people.includes(person)));
+  return events.filter(e=>e.view===view&&(!type||e.type===type)&&(!person||e.people.includes(person)));
+ }
+ function chroniclePage(events,{view='game',type='',person='',page=1}={}){
+  int(page,1,Number.MAX_SAFE_INTEGER);
+  const rows=chronicleFiltered(events,{view,type,person});
   const pages=Math.max(1,Math.ceil(rows.length/10)),current=Math.min(page,pages);
   return {rows:rows.slice((current-1)*10,current*10),total:rows.length,page:current,pages};
+ }
+ // 24.8D: portable read-only reports, explicit allowlist of public fields.
+ const chronicleTypes=Object.freeze({created:'Creazione campagna',joined:'Ingresso partecipante',result:'Risultato ufficiale',narrative:'Resoconto narrativo',adjustment:'Bonus o penalità approvati',version:'Regolamento pubblicato',proposal:'Rettifica proposta',approved:'Rettifica approvata',rejected:'Rettifica rifiutata',closure:'Chiusura forzata'});
+ const displayName=(members,u)=>members[u]?.name||'Partecipante storico';
+ const signed=n=>(n>0?'+':'')+n;
+ const fmt=n=>new Intl.NumberFormat('it-IT',{maximumFractionDigits:2}).format(n);
+ const date=at=>new Date(at).toLocaleString('it-IT');
+ function chronicleText(e,members){
+  const name=u=>displayName(members,u);let text='',extra='',battle='';
+  if(e.type==='created')text='Fondata da '+name(e.people[0]);
+  else if(e.type==='joined')text=name(e.people[0])+' · '+({player:'Giocatore',observer:'Osservatore',organizer:'Organizzatore'}[e.role]);
+  else if(e.type==='result'){text=name(e.people[0])+' – '+name(e.people[1]);extra='PV '+e.scoreFrom+' – '+e.scoreTo+' · Punti campagna '+e.pointsFrom+' – '+e.pointsTo+' · '+(e.source==='online'?'Online':'Offline');}
+  else if(e.type==='narrative'){text='Scritto da '+name(e.author)+' · '+name(e.people[0])+' – '+name(e.people[1]);extra=e.text;battle='Incontro del '+date(e.battleAt)+' · PV '+e.scoreFrom+' – '+e.scoreTo+' · '+(e.source==='online'?'Online':'Offline');}
+  else if(e.type==='adjustment')text=name(e.people[0])+' · '+signed(e.points)+' punti classifica';
+  else if(e.type==='version')text='Pubblicato da '+name(e.people[0]);
+  else if(e.type==='closure'){text='Disposta da '+name(e.people[0]);extra=e.reason;}
+  else if(['proposal','approved','rejected'].includes(e.type)){text=name(e.target)+' · '+signed(e.points)+' punti · Proposto da '+name(e.author)+(e.decider?' · '+(e.type==='approved'?'Approvato da ':'Rifiutato da ')+name(e.decider):'');extra=e.reason;}
+  else throw Error('Evento non riconosciuto.');
+  return {title:chronicleTypes[e.type],text,extra,battle,date:date(e.at)+(e.version?' · V'+e.version:'')};
+ }
+ const statusText=s=>({preparation:'Preparazione',active:'Attiva',suspended:'Sospesa',concluded:'Conclusa',archived:'Archiviata'}[s]||'Stato non disponibile');
+ function chronicleReport({meta,members,events,filters,at}){
+  const {view='game',type='',person=''}=filters||{};
+  const selected=chronicleFiltered(events,{view,type,person});
+  const label=view==='game'?'Diario di gioco':'Audit condiviso';
+  return {title:'Cronache - '+label,campaign:meta.name,subtitle:statusText(meta.status)+' · Esportato '+date(at),sections:[
+   {title:'Filtri e contenuto',rows:[{title:selected.length+' eventi',lines:['Tipo: '+(type?chronicleTypes[type]:'Tutti'),'Partecipante: '+(person?displayName(members,person):'Tutti'),'Tutte le pagine del filtro selezionato. Solo informazioni condivise della campagna.']}]},
+   {title:label,rows:selected.map(e=>{const x=chronicleText(e,members);return {title:x.title,lines:[x.text,x.extra,x.date,x.battle].filter(Boolean)};})}
+  ]};
+ }
+ function rankingReport({meta,members,config,results,adjustments,at}){
+  const current=config.versions?.[config.head?.id];
+  const base={title:'Classifica campagna',campaign:meta.name,subtitle:statusText(meta.status)+' · Esportato '+date(at)};
+  if(!current)return {...base,sections:[{title:'Classifica',rows:[{title:'Nessun regolamento classifica pubblicato',lines:['Gli incontri senza versione restano storici non classificati.']}]}]};
+  const {ordering}=settingsFromVersion(current),versions=Object.fromEntries(Object.entries(config.versions).map(([k,v])=>[k,settingsFromVersion(v).table]));
+  const players=Object.entries(members).filter(([,m])=>m.kind==='player').map(([id,m])=>({id,companyId:id,state:m.state}));
+  const rank=calculate({players,results,adjustments,versions,ordering}),stats=statistics({players,results,versions,ordering});
+  const name=u=>displayName(members,u),state=r=>r.state==='withdrawn'?'Ritirato':r.state==='expelled'?'Espulso':'Non classificato';
+  const row=r=>({title:(r.rank===null?state(r):'Posizione '+r.rank)+' · '+name(r.id),lines:[fmt(r.value.numerator/r.value.denominator)+' punti classifica · '+r.played+' partite',r.wins+' V · '+r.draws+' P · '+r.losses+' S · Differenza PV '+r.difference,'Totale punti campagna '+r.battlePoints+' · Bonus/penalità '+signed(r.adjustment)]});
+  const sections=[{title:'Regolamento classifica',rows:[{title:'Versione corrente V'+current.seq,lines:[({total:'Totale',average:'Media',best:'Migliori N'}[ordering.method])+(ordering.method==='best'?' '+ordering.bestN:'')+' · Minimo partite '+ordering.minPlayed,'Solo risultati ufficiali definitivi e movimenti approvati. Nessuna bozza o amichevole.']}]},
+   {title:'Classifica attiva',rows:rank.ranked.map(row)},{title:'Fuori classifica',rows:rank.unranked.map(row)},
+   {title:'Statistiche individuali',rows:stats.map(r=>({title:name(r.id),lines:[r.played+' partite ('+r.online+' online / '+r.offline+' offline) · '+r.wins+' V / '+r.draws+' P / '+r.losses+' S','PV segnati '+r.scored+' · PV subiti '+r.against+' · Differenza '+r.difference,'Vittorie maggiori '+r.majorWins+' · Sconfitte maggiori '+r.majorLosses,'Media punti campagna '+(r.averagePoints===null?'—':fmt(r.averagePoints))+' · Media PV '+(r.averageScored===null?'—':fmt(r.averageScored))]}))}];
+  if(current.honorRoll===true)sections.push({title:'Albo d’onore',rows:honors(stats).map(h=>({title:h.label,lines:[h.players.map(name).join(', ')+' · '+h.value]}))});
+  return {...base,sections};
+ }
+ // Minimal vector PDF, no network/fonts/dependencies. PDF commands contain ASCII
+ // only; WinAnsi characters are octal escaped, other codepoints are visibly identified.
+ const special={'€':128,'‘':145,'’':146,'“':147,'”':148,'•':149,'–':150,'—':151,'…':133,'Œ':140,'œ':156,'Š':138,'š':154,'Ž':142,'ž':158,'Ÿ':159,'™':153};
+ const portable=s=>Array.from(String(s??'').normalize('NFC'),ch=>{const n=ch.codePointAt(0);return ch==='\n'?'\n':n===9||n===13?' ':n>=32&&n<=126||n>=160&&n<=255||Object.hasOwn(special,ch)?ch:n<32?' ':'[U+'+n.toString(16).toUpperCase()+']';}).join('');
+ const pdfLiteral=s=>Array.from(s,ch=>{const n=special[ch]??ch.charCodeAt(0);return n<32||n>126||'()\\'.includes(ch)?'\\'+n.toString(8).padStart(3,'0'):ch;}).join('');
+ function reportPdf(report){
+  const W=595,H=842,M=39,limit=785,pages=[];let cmds,y;
+  const rect=(x,t,w,h,c)=>cmds.push(c+' rg '+x+' '+(H-t-h)+' '+w+' '+h+' re f');
+  const text=(x,t,s,sz,bold=false,c='0.11 0.17 0.15')=>cmds.push('BT /'+(bold?'F2':'F1')+' '+sz+' Tf '+c+' rg '+x+' '+(H-t)+' Td ('+pdfLiteral(s)+') Tj ET');
+  // Conservative Helvetica glyph estimates in em; leave margin for bold and accents.
+  const glyph=ch=> /[ilI.,:;! '|]/.test(ch)?.40:/[mwMW@%]/.test(ch)?1.05:/[A-Z0-9]/.test(ch)?.80:/[a-z]/.test(ch)?.65:.95;
+  function wrap(s,max){const lines=[];for(const p of portable(s).split('\n')){let rest=p;while(rest){let width=0,end=0,space=-1;for(;end<rest.length;end++){const w=glyph(rest[end]);if(width+w>max)break;width+=w;if(rest[end]===' ')space=end;}if(end===rest.length){lines.push(rest);break;}const cut=space>0?space:Math.max(1,end);lines.push(rest.slice(0,cut));rest=rest.slice(cut).replace(/^ +/,'');}if(!p)lines.push('');}return lines;}
+  function page(){cmds=[];pages.push(cmds);rect(0,0,W,H,'0.98 0.97 0.94');rect(22,22,W-44,64,'0.09 0.16 0.13');rect(22,84,W-44,2,'0.72 0.58 0.32');
+   text(M,43,'BATTLE COMPANY MANAGER ONLINE',9,true,'0.91 0.79 0.48');
+   text(M,67,portable(report.title),17,true,'1 0.98 0.89');y=100;
+   for(const line of wrap(report.campaign,44)){text(M,y,line,11,true);y+=14;}
+   for(const line of wrap(report.subtitle,68)){text(M,y,line,9);y+=13;}y+=8;
+   rect(M,802,W-2*M,1,'0.72 0.58 0.32');text(M,817,'Campagne online · Pagina '+pages.length,9);}
+  function ensure(h){if(y+h>limit)page();}
+  function section(title){ensure(45);rect(M,y,W-2*M,25,'0.14 0.25 0.19');text(M+8,y+17,title,12,true,'1 0.98 0.89');y+=34;}
+  page();
+  for(const s of report.sections){section(s.title);if(!s.rows.length){ensure(17);text(M+8,y+10,'Nessun elemento.',10);y+=23;continue;}
+   for(const row of s.rows){const lines=[...wrap(row.title,45).map(v=>({v,b:true})),...row.lines.flatMap(v=>wrap(v,49).map(v=>({v,b:false})))];
+    ensure(Math.min(45,lines.length*14+10));for(let i=0;i<lines.length;i++){
+     if(y+16>limit){page();section(s.title+' (segue)');text(M+8,y,'(continua)',9,true);y+=14;}
+     text(M+8,y+12,lines[i].v,10,lines[i].b);y+=14;
+    }y+=8;
+   }
+  }
+  const objs=['','<< /Type /Catalog /Pages 2 0 R >>','', '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>','<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>'],kids=[];
+  for(const p of pages){const pn=objs.length,stream=p.join('\n')+'\n';kids.push(pn+' 0 R');
+   objs.push('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents '+(pn+1)+' 0 R >>','<< /Length '+stream.length+' >>\nstream\n'+stream+'endstream');}
+  objs[2]='<< /Type /Pages /Kids ['+kids.join(' ')+'] /Count '+pages.length+' >>';
+  let out='%PDF-1.4\n',offsets=[];for(let i=1;i<objs.length;i++){offsets.push(out.length);out+=i+' 0 obj\n'+objs[i]+'\nendobj\n';}
+  const xref=out.length;out+='xref\n0 '+objs.length+'\n0000000000 65535 f \n'+offsets.map(n=>String(n).padStart(10,'0')+' 00000 n \n').join('')+'trailer\n<< /Size '+objs.length+' /Root 1 0 R >>\nstartxref\n'+xref+'\n%%EOF\n';
+  return Uint8Array.from(out,c=>c.charCodeAt(0));
  }
  // 24.8C: notifications are projections, never authority or private copies.
  const noticeKey=v=>{if(typeof v!=='string'||!/^[A-Za-z0-9_~-]{1,450}$/.test(v))throw Error('Notifica non valida.');return v;};
@@ -282,5 +367,5 @@
   const pairs=[['A','B',7,2],['B','C',3,2],['C','A',4,4],['E','A',2,1]];
   return {players,results:pairs.map(([from,to,scoreFrom,scoreTo],i)=>({id:'m'+i,kind:'official',state:'final',version:'v1',from,to,fromCompany:'c'+from,toCompany:'c'+to,scoreFrom,scoreTo}))};
  }
- return Object.freeze({normalizeTable,normalizeOrdering,normalizeSettings,settingsFromVersion,score,calculate,flattenLedger,flattenAdjustments,flattenNarratives,narrativeText,statistics,honors,chronicle,chroniclePage,noticeKey,notificationRows,notificationPage,sample});
+ return Object.freeze({normalizeTable,normalizeOrdering,normalizeSettings,settingsFromVersion,score,calculate,flattenLedger,flattenAdjustments,flattenNarratives,narrativeText,statistics,honors,chronicle,chroniclePage,chronicleTypes,chronicleText,chronicleReport,rankingReport,reportPdf,noticeKey,notificationRows,notificationPage,sample});
 });
