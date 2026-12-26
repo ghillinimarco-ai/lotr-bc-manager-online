@@ -177,7 +177,7 @@ export function createCampaignCloud(database,auth,expectedUid){
         const previous=old.versions?.[old.head?.id];
         // Omitted text retains the prior narrative; the editor sends an explicit empty string to clear it in a NEW version.
         if(Object.hasOwn(settings,'narrativeRules')||Object.hasOwn(previous||{},'narrativeRules'))
-            version.narrativeRules=ranking.normalizeNarrativeRules(Object.hasOwn(settings,'narrativeRules')?settings.narrativeRules:previous.narrativeRules);
+            version.narrativeRules=ranking.normalizeNarrativeRules(Object.hasOwn(settings,'narrativeRules')?settings.narrativeRules:ranking.displayNarrativeRules(previous.narrativeRules));
         try{
             await write({[p+'/head']:{id,seq},[p+'/versions/'+id]:version});
         }catch(e){

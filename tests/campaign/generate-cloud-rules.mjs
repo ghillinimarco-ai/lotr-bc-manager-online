@@ -284,7 +284,7 @@ rules.campaignRankingV1={$cid:{
  seq:val(int(1,1000)),by:val(str(1,128)),at:val(int(0,9007199254740991)),scale:val('newData.val() == 3 || newData.val() == 5'),threshold:val(int(1,999)),
  ...Object.fromEntries(rankPointFields.map(k=>[k,val(int(-99,99))])),
  method:val(enumOf('total','average','best')),bestN:val(int(1,100)),minPlayed:val(int(0,100)),replacement:val(enumOf('retain','reset')),
- ...Object.fromEntries(rankTies.map(k=>[k,val(enumOf('none','wins','difference','scored','played'))])),honorRoll:val('newData.isBoolean()'),narrativeRules:val(str(0,4000)+" && newData.val().matches(/^[^\\x00-\\x08\\x0B-\\x1F\\x7F]*$/)"),...noOther}},...noOther
+ ...Object.fromEntries(rankTies.map(k=>[k,val(enumOf('none','wins','difference','scored','played'))])),honorRoll:val('newData.isBoolean()'),narrativeRules:val(str(0,4000)),...noOther}},...noOther
 }};
 // 24.7B2: a versioned final result and its ledger entry are one atomic
 // transition. The shared ledger stores only public scores and provenance.

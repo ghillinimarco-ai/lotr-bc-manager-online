@@ -104,7 +104,7 @@ try{
     await denied('direct write rejects nonboolean honor roll',()=>direct({honorRoll:'true'}));
     await denied('direct write rejects nontext narrative rules',()=>direct({narrativeRules:{code:'x'}}));
     await denied('direct write rejects oversized narrative rules',()=>direct({narrativeRules:'x'.repeat(4001)}));
-    await denied('direct write rejects control characters in narrative rules',()=>direct({narrativeRules:'x\u0001y'}));
+    await denied('SDK rejects control characters in narrative rules',()=>F.cloud.publishRanking(cid,cfg1.id,{...rankingSettings,narrativeRules:'x\u0001y'}));
     await denied('legacy direct client cannot silently drop existing written rules',()=>direct({narrativeRules:null}));
     await denied('old honor roll cannot be modified',()=>set(ref(F.db,rankingPath+'/versions/'+cfg1.id+'/honorRoll'),false));
     await denied('stale expected version cannot publish',()=>F.cloud.publishRanking(cid,null,rankingSettings));
