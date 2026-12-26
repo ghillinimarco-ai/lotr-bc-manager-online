@@ -77,6 +77,7 @@ const SHELL=[
     'js/campaign-friendly.js',
     'js/campaign-offline.js',
     'js/campaign-ranking.js',
+    'js/campaign-rule-presets.js',
     'js/campaign-cloud-ui.js',
     'js/campaign-test-entry.js',
     'js/campaign-friendly-bridge.js',

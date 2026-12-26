@@ -5,10 +5,9 @@ const fs=require('node:fs');
 // Every unknown path, removal, critical/shared code or uncertain base => full.
 // Only permit independently tested domain modules and campaign presentation.
 const domain=new Set([
-  'www/js/campaign-rule-presets.js',
   'scripts/test-campaign-rule-presets.cjs'
 ]);
-const presentation=new Set(['www/css/campaign.css','www/css/campaign-friendly.css']);
+const presentation=new Set(['www/css/campaign.css','www/css/campaign-friendly.css','www/js/campaign-rule-presets.js']);
 const tests=new Set([
   'scripts/test-campaign-core.mjs','scripts/test-campaign-demo.cjs',
   'scripts/test-campaign-members.cjs','scripts/test-campaign-qr.cjs',

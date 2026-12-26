@@ -4,8 +4,8 @@ Decisione concordata il 26 dicembre 2026. La baseline approvata è il commit c9e
 
 | Profilo | Quando | Verifiche |
 |---|---|---|
-| campaign-domain | Push sul ramo campagna, base verde verificata, solo modulo isolato preset/test di dominio noti | Validazione, tutti i test unitari campagna/core, generazione e confronto regole, test accessi remoti su emulatore, audit completo e produzione npm, build e risorse PWA |
-| campaign-ui | Stesse condizioni, modifica a CSS campagna | Tutto il dominio più repository cloud su emulatore e test browser due client |
+| campaign-domain | Push sul ramo campagna, base verde verificata, solo test di dominio noti | Validazione, tutti i test unitari campagna/core, generazione e confronto regole, test accessi remoti su emulatore, audit completo e produzione npm, build e risorse PWA |
+| campaign-ui | Stesse condizioni, modifica a CSS campagna o modulo preset (integrato nella UI dal 24.9A) | Tutto il dominio più repository cloud su emulatore e test browser due client |
 | full | Default; dispatch manuale, main, altro ramo, modifiche critiche/incerte, file non riconosciuti, base non verde, rimozioni, CI | Tutte le suite precedenti, incluso gioco, online, backup, regole fondamenta, amichevoli, repository cloud, browser e accessi remoti dove già previsti |
 
 Il selettore confronta l'intero push (prima/dopo), richiede antenato disponibile e ultimo run Deploy PWA del commit precedente riuscito. Incertezza, API non disponibile, push forzato e diff non classificato ricadono su full. Fetch limitato: un push lungo senza base disponibile esegue full. Main non può chiedere un profilo ridotto. La selezione viene resa visibile nel log e nel riepilogo Actions. I controlli nuovi del selettore sono eseguiti sempre; i nuovi test unitari campaign-*.cjs rientrano nella suite.

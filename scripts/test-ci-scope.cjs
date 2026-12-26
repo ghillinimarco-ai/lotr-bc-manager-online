@@ -5,7 +5,7 @@ const {classify,select}=require('./campaign-ci-scope.cjs');
 const base={ref:'refs/heads/feature/campaign-step24',event:'push',basePassed:true,changes:[['M','scripts/test-campaign-ranking.cjs']]};
 const scope=overrides=>classify({...base,...overrides});
 test('isolated campaign tests use domain suite',()=>assert.equal(scope({}),'campaign-domain'));
-test('preset domain and test use targeted suite',()=>assert.equal(scope({changes:[['A','www/js/campaign-rule-presets.js'],['A','scripts/test-campaign-rule-presets.cjs']]}),'campaign-domain'));
+test('preset module and tests use UI integration profile',()=>assert.equal(scope({changes:[['A','www/js/campaign-rule-presets.js'],['A','scripts/test-campaign-rule-presets.cjs']]}),'campaign-ui'));
 test('campaign CSS includes browser integration',()=>assert.equal(scope({changes:[['M','www/css/campaign.css'],['M','docs/STEP-24.9A.md']]}),'campaign-ui'));
 test('mixed known files select wider UI profile',()=>assert.equal(scope({changes:[...base.changes,['M','www/css/campaign-friendly.css']]}),'campaign-ui'));
 test('main and other branches are always full',()=>{for(const ref of ['refs/heads/main','refs/heads/other'])assert.equal(scope({ref}),'full')});

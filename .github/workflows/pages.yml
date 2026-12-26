@@ -189,6 +189,7 @@ jobs:
             js/campaign-company.js \
             js/campaign-offline.js \
             js/campaign-ranking.js \
+            js/campaign-rule-presets.js \
             js/storage-bootstrap.js
           do
             if [ ! -s "site/$file" ]; then
