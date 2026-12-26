@@ -247,7 +247,7 @@ try{
     await F.cloud.revokeInvite(code);
     await denied('revoked invite cannot be read by outsider',()=>get(ref(L.db,p+'/invites/'+token)));
     // Verify alternative configured visibility and approval modes using real client-created campaigns.
-    const full=await F.cloud.create({name:'Full visibility',founderPlayer:true,companyApproval:false,visibility:'full',companies:'new',lateJoin:true,limit:3},'Founder');
+    const full=await F.cloud.create({name:'Full visibility',founderPlayer:true,companyApproval:false,visibility:'full',companies:'new',lateJoin:true,limit:3,spectators:true},'Founder');
     await F.cloud.changeStatus(full,'active');
     await A.cloud.join(await F.cloud.issueInvite(full,{maxUses:1}),'Alice');
     ok('late entry when explicitly enabled',(await F.cloud.getAdmission(full)).players===2);
@@ -404,6 +404,30 @@ try{
     await denied('revoked admin cannot decide pending movement',()=>A.cloud.decideRankingAdjustment(full,op(5),'approved','Sì'));
     await F.cloud.setAdmin(full,A.uid,true);
     }
+    // 24.8B: new store, author identity and authoritative result only.
+    const storyKey=[F.uid,A.uid,gameInvite.id].join('/'),storyPath='campaignNarrativesV1/'+full+'/'+storyKey;
+    await O.cloud.join(await F.cloud.issueInvite(full,{kind:'observer',maxUses:1}),'Observer');
+    ok('legacy campaign has empty narrative store',(await F.cloud.getNarratives(full)).length===0);
+    await denied('outsider cannot read narratives',()=>X.cloud.getNarratives(full));
+    await denied('no narrative enumeration',()=>get(ref(F.db,'campaignNarrativesV1')));
+    await denied('observer cannot write narrative',()=>set(ref(O.db,storyPath+'/'+O.uid),{text:'No',at:time}));
+    await denied('other player cannot write narrative',()=>set(ref(B.db,storyPath+'/'+B.uid),{text:'No',at:time}));
+    await denied('spoof opponent author',()=>set(ref(F.db,storyPath+'/'+A.uid),{text:'No',at:time}));
+    await denied('missing final result',()=>set(ref(F.db,'campaignNarrativesV1/'+full+'/'+F.uid+'/'+A.uid+'/'+'f'.repeat(32)+'/'+F.uid),{text:'No',at:time}));
+    await denied('direct blank body',()=>set(ref(F.db,storyPath+'/'+F.uid),{text:' ',at:time}));
+    await denied('direct oversized body',()=>set(ref(F.db,storyPath+'/'+F.uid),{text:'a'.repeat(1501),at:time}));
+    await denied('direct additional fields',()=>set(ref(F.db,storyPath+'/'+F.uid),{text:'No',at:time,points:99}));
+    await denied('forged date',()=>set(ref(F.db,storyPath+'/'+F.uid),{text:'No',at:1}));
+    const beforeStories=await F.cloud.getRankingLedger(full),story=await F.cloud.publishNarrative(full,storyKey,'Il ponte\n resistette.');
+    ok('author publishes server-dated narrative',story.text==='Il ponte resistette.'&&story.at>=beforeStories[0].at);
+    ok('same-author retry is idempotent',JSON.stringify(await F.cloud.publishNarrative(full,storyKey,'Il ponte resistette.'))===JSON.stringify(story));
+    await denied('different content cannot replace narrative',()=>F.cloud.publishNarrative(full,storyKey,'Diverso'));
+    await denied('author cannot edit direct',()=>set(ref(F.db,storyPath+'/'+F.uid+'/text'),'No'));
+    await denied('author cannot delete direct',()=>set(ref(F.db,storyPath+'/'+F.uid),null));
+    await denied('admin cannot alter another author',()=>set(ref(F.db,storyPath+'/'+A.uid),{text:'Spacciato',at:time}));
+    await A.cloud.publishNarrative(full,storyKey,'La ritirata.');
+    ok('both narratives shared with player and observer',(await O.cloud.getNarratives(full)).length===2&&JSON.stringify(await A.cloud.getNarratives(full))===JSON.stringify(await F.cloud.getNarratives(full)));
+    ok('no result mutation from narratives',JSON.stringify(await F.cloud.getRankingLedger(full))===JSON.stringify(beforeStories));
     // Closing a campaign with pending reservations is an explicit, audited,
     // admin-only terminal transition. No lock or confirmed receipt is erased.
     const fpBefore=await F.cloud.getRoster(full);
@@ -427,6 +451,7 @@ try{
     ok('closure retains previous revision and receipts',JSON.stringify(await F.cloud.getRoster(full))===JSON.stringify(fpBefore)&&!!(await F.cloud.getReservation(gameInvite)).receipts[F.uid]);
     await F.cloud.changeStatus(full,'archived');
     ok('archive possible despite retained historical locks',(await F.cloud.getMeta(full)).status==='archived');
+    ok('archived narratives readable',(await O.cloud.getNarratives(full)).length===2);
     
     // Offline double-consent and atomic independent application.
     const off=await F.cloud.create({name:'Offline validation',founderPlayer:true,companyApproval:false,visibility:'summary',limit:2},'Founder');
@@ -493,7 +518,12 @@ try{
     await F.cloud.commitOffline(rankedOff,rankF,(await F.cloud.getCompany(off)).summary);
     await A.cloud.commitOffline(rankedOff,rankA,(await A.cloud.getCompany(off)).summary);
     ok('two independent postbattles do not duplicate ledger',(await F.cloud.getRankingLedger(off)).length===1);
+    const offStory=oLedger[0].id;
+    await F.cloud.publishNarrative(off,offStory,'La battaglia offline.');
+    ok('confirmed offline result supports narrative',(await A.cloud.getNarratives(off))[0].resultId===offStory);
     await F.cloud.changeStatus(off,'concluded');
+    await denied('closed campaign disallows first narrative by other combatant',()=>A.cloud.publishNarrative(off,offStory,'Non ora'));
+    ok('closed campaign preserves existing narrative',(await A.cloud.getNarratives(off)).length===1);
     const middle=await F.cloud.create({name:'Middle visibility',founderPlayer:true,companyApproval:false,visibility:'middle',limit:2},'Founder');
     await A.cloud.join(await F.cloud.issueInvite(middle,{maxUses:1}),'Alice');
     await F.cloud.submitCompany(middle,armyG,sumG,'new');

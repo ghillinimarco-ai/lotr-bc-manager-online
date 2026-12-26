@@ -380,6 +380,14 @@ try:
     a.locator('[data-chronicle-event=result]').get_by_text('PV 5 – 3 · Punti campagna 3 – 1 · Online',exact=True).wait_for()
     assert a.locator('[data-chronicle-event=adjustment]').count()==1
     assert not a.get_by_text('Proposta propria',exact=True).count()
+    a.get_by_text('Scrivi resoconto narrativo',exact=True).click()
+    nf=a.locator('form[data-cloud-form=narrative]')
+    nf.locator('textarea').fill('<b>Il ponte resistette.</b>')
+    nf.locator('input[name=confirm]').check()
+    nf.get_by_role('button',name='Pubblica resoconto').click()
+    a.locator('[data-chronicle-event=narrative]').get_by_text('<b>Il ponte resistette.</b>',exact=True).wait_for()
+    assert not a.locator('[data-chronicle-event=narrative] b').count()
+    assert not a.locator('form[data-cloud-form=narrative]').count()
     a.get_by_role('button',name='Audit condiviso',exact=True).click()
     a.locator('[data-chronicle-event=proposal]').get_by_text('Proposta propria',exact=True).wait_for()
     a.locator('[data-chronicle-event=approved]').get_by_text('Bonus collaudo grafico',exact=True).wait_for()
@@ -478,6 +486,8 @@ try:
       pg.get_by_role('button',name='Cronache',exact=True).click()
       pg.get_by_role('heading',name='Diario di gioco').wait_for()
       assert pg.locator('[data-chronicle-event=result]').count()==1
+      pg.locator('[data-chronicle-event=narrative]').get_by_text('<b>Il ponte resistette.</b>',exact=True).wait_for()
+      assert not pg.locator('form[data-cloud-form=narrative]').count()
       pg.get_by_role('button',name='Audit condiviso',exact=True).click()
       pg.locator('[data-chronicle-event=closure]').get_by_text('Giocatore non disponibile',exact=True).wait_for()
       assert not pg.locator('form[data-cloud-form=rankingAdjustment]').count()

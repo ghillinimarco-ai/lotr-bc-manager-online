@@ -135,3 +135,27 @@ test('independent approved self movement is timestamped at decision only in game
  const x=R.chronicle(f);assert.equal(R.chroniclePage(x,{type:'adjustment'}).rows[0].at,20);
  const audit=R.chroniclePage(x,{view:'audit',person:'B'});assert.equal(audit.rows.length,1);assert.equal(audit.rows[0].decider,'B');
 });
+
+test('narratives are separate public game events tied to the historical result and both participants',()=>{
+ const f=diaryFixture(),stories={A:{B:{m:{A:{text:'Il ponte resistette.',at:20},B:{text:'La ritirata.',at:21}}}}};
+ f.narratives=R.flattenNarratives(stories);const events=R.chronicle(f),rows=R.chroniclePage(events,{type:'narrative'}).rows;
+ assert.equal(rows.length,2);assert.equal(rows[0].author,'B');assert.equal(rows[0].battleAt,15);assert.equal(rows[0].version,1);assert.equal(rows[0].scoreFrom,6);
+ assert.equal(R.chroniclePage(events,{type:'narrative',person:'A'}).total,2);
+ assert.equal(R.chroniclePage(events,{type:'narrative',person:'C'}).total,0);
+ assert.equal(R.chroniclePage(events,{view:'audit'}).total,6);
+ assert.deepEqual(R.chronicle({...f,narratives:[...f.narratives,...f.narratives]}),events);
+ assert.equal(R.chroniclePage(events,{type:'result'}).total,1);
+});
+test('narratives reject invalid authors, missing results, pre-result dates and extra fields',()=>{
+ const f=diaryFixture(),record={text:'Testo',at:20};
+ for(const tree of [{A:{B:{m:{C:record}}}},{A:{A:{m:{A:record}}}},{A:{B:{m:{A:{...record,private:'x'}}}}},{A:{B:{m:{A:{...record,text:' '}}}}}])assert.throws(()=>R.flattenNarratives(tree));
+ const n=R.flattenNarratives({A:{B:{m:{A:record}}}})[0];
+ for(const invalid of [{...n,resultId:'A/B/missing'},{...n,at:14},{...n,by:'C'},{...n,id:'fake'}])assert.throws(()=>R.chronicle({...f,narratives:[invalid]}));
+ assert.throws(()=>R.chronicle({...f,narratives:[n,{...n,text:'Diverso'}]}));
+});
+test('narrative input is bounded and normalized, markup stays literal text',()=>{
+ assert.equal(R.narrativeText('  Il ponte\n  resistette. '),'Il ponte resistette.');
+ assert.equal(R.narrativeText('<b>Test</b>'),'<b>Test</b>');
+ assert.equal(R.narrativeText('a'.repeat(1500)).length,1500);
+ for(const text of [' ','★','a'.repeat(1501),null])assert.throws(()=>R.narrativeText(text));
+});

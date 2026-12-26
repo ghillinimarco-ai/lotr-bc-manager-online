@@ -326,6 +326,14 @@ rules.campaignRankingAdjustmentsV1={$cid:{'.read':member,$op:{
   state:val(enumOf('approved','rejected')),by:val(str(1,128)),at:val(int(1,9007199254740991)),reason:val(adjustmentReason),...noOther
  },...noOther
 }}};
+// 24.8B: one immutable, voluntarily shared narrative by each combatant.
+const narrativeLedger="root.child('campaignResultLedgerV1').child($cid).child($from).child($to).child($id)";
+rules.campaignNarrativesV1={$cid:{'.read':member,$from:{$to:{$id:{$uid:{
+ '.write':member+" && "+v(actor,'kind')+" == 'player' && "+v(meta,'status')+" == 'active' && auth.uid == $uid && ($from == auth.uid || $to == auth.uid) && $from != $to && $id.matches(/^[a-f0-9]{32}$/) && "+narrativeLedger+".exists() && !data.exists() && newData.exists()",
+ '.validate':fields('text','at')+" && "+v('newData','at')+" == now",
+ text:val(str(1,1500)+" && newData.val().matches(/.*[A-Za-z0-9].*/)"),
+ at:val(int(1,9007199254740991)),...noOther
+}}}}}};
 // Join consecutive literal child paths. RTDB child('a/b') is equivalent
 // to child('a').child('b'); do not touch variables, operators or quoted values.
 const literalPath=/\.child\('([A-Za-z0-9_]+(?:\/[A-Za-z0-9_]+)*)'\)\.child\('([A-Za-z0-9_]+(?:\/[A-Za-z0-9_]+)*)'\)/g;

@@ -76,6 +76,23 @@
   }
   return results;
  }
+ // Append-only narratives are separate from scores and private company data.
+ function narrativeText(value){
+  if(typeof value!=='string')throw Error('Resoconto non valido.');
+  const text=value.trim().replace(/\s+/g,' ');
+  if(text.length>1500||!/[A-Za-z0-9]/.test(text))throw Error('Inserisci un resoconto di 1–1500 caratteri con almeno una lettera A-Z o una cifra.');
+  return text;
+ }
+ function flattenNarratives(tree){
+  const rows=[];
+  for(const [from,targets] of Object.entries(tree||{}))for(const [to,encounters] of Object.entries(targets))for(const [match,authors] of Object.entries(encounters))for(const [by,n] of Object.entries(authors)){
+   id(from);id(to);id(match);id(by);
+   if(from===to||![from,to].includes(by)||!n||Object.keys(n).length!==2||typeof n.text!=='string'||n.text.length>1500||!/^.*[A-Za-z0-9].*$/.test(n.text))throw Error('Resoconto storico incoerente.');
+   const resultId=from+'/'+to+'/'+match;
+   rows.push({id:resultId+'/'+by,resultId,from,to,by,text:n.text,at:int(n.at,1,8640000000000000)});
+  }
+  return rows;
+ }
  // The server record is authoritative; only the immutable decision grants points.
  function flattenAdjustments(tree){
   return Object.entries(tree||{}).map(([op,a])=>{
@@ -170,7 +187,7 @@
  }
  // 24.8A: read-only projection of already-shared, server-dated records.
  // Do not infer missing dates, expose private roster fields or create events.
- function chronicle({meta,members,results,versions,adjustments}){
+ function chronicle({meta,members,results,versions,adjustments,narratives=[]}){
   const events=[];
   const time=v=>int(v,1,8640000000000000);
   const known=u=>{id(u);if(!Object.hasOwn(members,u))throw Error('Partecipante storico non disponibile.');return u;};
@@ -183,6 +200,12 @@
    const version=rev(r.version),table=settingsFromVersion(versions[r.version]).table;
    if(r.from===r.to)throw Error('Risultato storico incoerente.');
    add('game:result:'+resultId(r.id),'game','result',r.at,[r.from,r.to],{source:opt(r.source,['online','offline']),version,scoreFrom:int(r.scoreFrom,0,999),scoreTo:int(r.scoreTo,0,999),pointsFrom:score(table,r.scoreFrom,r.scoreTo).points,pointsTo:score(table,r.scoreTo,r.scoreFrom).points});
+  }
+  const finalResults=new Map(events.filter(e=>e.type==='result').map(e=>[e.id.slice('game:result:'.length),e]));
+  for(const n of narratives){
+   const parts=n.resultId.split('/'),r=finalResults.get(n.resultId);
+   if(parts.length!==3||!r||parts[0]!==n.from||parts[1]!==n.to||r.people[0]!==n.from||r.people[1]!==n.to||![n.from,n.to].includes(n.by)||n.id!==n.resultId+'/'+n.by||n.at<r.at||typeof n.text!=='string'||n.text.length>1500||!/^.*[A-Za-z0-9].*$/.test(n.text))throw Error('Resoconto senza risultato storico coerente.');
+   add('game:narrative:'+n.id,'game','narrative',n.at,r.people,{author:n.by,text:n.text,resultId:n.resultId,version:r.version,scoreFrom:r.scoreFrom,scoreTo:r.scoreTo,battleAt:r.at,source:r.source});
   }
   for(const [v,r] of Object.entries(versions))add('audit:version:'+id(v),'audit','version',r.at,[r.by],{version:rev(v)});
   const reason=v=>{if(typeof v!=='string'||!v.trim()||v.length>240)throw Error('Motivazione storica incoerente.');return v;};
@@ -204,7 +227,7 @@
  }
  function chroniclePage(events,{view='game',type='',person='',page=1}={}){
   opt(view,['game','audit']);int(page,1,Number.MAX_SAFE_INTEGER);
-  const allowed=view==='game'?['created','joined','result','adjustment']:['version','proposal','approved','rejected','closure'];
+  const allowed=view==='game'?['created','joined','result','narrative','adjustment']:['version','proposal','approved','rejected','closure'];
   if(type)opt(type,allowed);if(person)id(person);
   const rows=events.filter(e=>e.view===view&&(!type||e.type===type)&&(!person||e.people.includes(person)));
   const pages=Math.max(1,Math.ceil(rows.length/10)),current=Math.min(page,pages);
@@ -216,5 +239,5 @@
   const pairs=[['A','B',7,2],['B','C',3,2],['C','A',4,4],['E','A',2,1]];
   return {players,results:pairs.map(([from,to,scoreFrom,scoreTo],i)=>({id:'m'+i,kind:'official',state:'final',version:'v1',from,to,fromCompany:'c'+from,toCompany:'c'+to,scoreFrom,scoreTo}))};
  }
- return Object.freeze({normalizeTable,normalizeOrdering,normalizeSettings,settingsFromVersion,score,calculate,flattenLedger,flattenAdjustments,statistics,honors,chronicle,chroniclePage,sample});
+ return Object.freeze({normalizeTable,normalizeOrdering,normalizeSettings,settingsFromVersion,score,calculate,flattenLedger,flattenAdjustments,flattenNarratives,narrativeText,statistics,honors,chronicle,chroniclePage,sample});
 });

@@ -194,6 +194,28 @@ export function createCampaignCloud(database,auth,expectedUid){
         requireSettledConnection();
         return ranking.flattenLedger(raw);
     }
+    const narrativePath=cid=>'campaignNarrativesV1/'+key(cid);
+    async function getNarratives(cid){
+        requireSettledConnection();
+        const raw=await read(narrativePath(cid));requireSettledConnection();
+        return ranking.flattenNarratives(raw);
+    }
+    async function publishNarrative(cid,resultId,rawText){
+        requireSettledConnection();
+        const parts=typeof resultId==='string'?resultId.split('/'):[];
+        if(parts.length!==3)throw Error('Incontro non valido.');
+        const [from,to,match]=parts;key(from,UID);key(to,UID);key(match);
+        if(from===to||![from,to].includes(uid))throw Error('Solo i giocatori dell’incontro possono pubblicare un resoconto.');
+        const text=ranking.narrativeText(rawText),p=narrativePath(cid)+'/'+resultId+'/'+uid;
+        const old=await read(p);
+        if(old){if(old.text===text)return old;throw Error('Resoconto già pubblicato e non modificabile.');}
+        if(!(await read(ledgerPath(cid)+'/'+resultId)))throw Error('Risultato ufficiale non disponibile.');
+        try{await write({[p]:{text,at:serverTimestamp()}});}
+        catch(e){if(!connected||gate.pending||(await read(p).catch(()=>null))?.text!==text)throw e;}
+        requireSettledConnection();const saved=await read(p);requireSettledConnection();
+        if(saved?.text!==text||!Number.isSafeInteger(saved.at))throw Error('Pubblicazione ancora in verifica. Aggiorna le cronache.');
+        return saved;
+    }
     const adjustmentsPath=cid=>'campaignRankingAdjustmentsV1/'+key(cid);
     async function getRankingAdjustments(cid){
         requireSettledConnection();
@@ -412,7 +434,7 @@ export function createCampaignCloud(database,auth,expectedUid){
         if(next.cancelFrom&&next.cancelTo){next.state='cancelled';changes[lockPath(c.campaignId,c.from)]=null;changes[lockPath(c.campaignId,c.to)]=null;}
         await write(changes);return getReservation(c);
     }
-    return Object.freeze({getRankingConfig,getRankingLedger,getRankingAdjustments,createRankingAdjustment,decideRankingAdjustment,recoverRankingResult,publishRanking,create,issueInvite,revokeInvite,join,list,changeStatus,getClosureInfo,forceConclude,setAdmin,leave,submitCompany,reviewCompany,getCompany,getRoster,friendlyCopy,requestOfficial,respondOfficial,subscribeOfficial,getOfficial,reserveOfficial,cancelReservation,getReservation,getOfficialLock,subscribeOfficialLock,subscribeReservation,openOfficial,subscribeOfficialRoom,commitOfficial,getOfficialReceipt,prepareOfficialOffline,declareOffline,withdrawOffline,offlineAgreed,commitOffline:(c,post,summary)=>commitOfficial(c,post,summary,true),
+    return Object.freeze({getRankingConfig,getRankingLedger,getNarratives,publishNarrative,getRankingAdjustments,createRankingAdjustment,decideRankingAdjustment,recoverRankingResult,publishRanking,create,issueInvite,revokeInvite,join,list,changeStatus,getClosureInfo,forceConclude,setAdmin,leave,submitCompany,reviewCompany,getCompany,getRoster,friendlyCopy,requestOfficial,respondOfficial,subscribeOfficial,getOfficial,reserveOfficial,cancelReservation,getReservation,getOfficialLock,subscribeOfficialLock,subscribeReservation,openOfficial,subscribeOfficialRoom,commitOfficial,getOfficialReceipt,prepareOfficialOffline,declareOffline,withdrawOffline,offlineAgreed,commitOffline:(c,post,summary)=>commitOfficial(c,post,summary,true),
         getMeta:cid=>read(campaignPath(cid)+'/meta'),getMembers:cid=>read(campaignPath(cid)+'/members'),
         getAdmission:cid=>read(campaignPath(cid)+'/admission'),getMiddle:async(cid,u)=>JSON.parse(await read(campaignPath(cid)+'/middle/'+key(u,UID))),
         subscribeMembers:(cid,fn,err)=>listen(campaignPath(cid)+'/members',fn,err),dispose});

@@ -63,6 +63,18 @@ try{
  await allowed.cloud.cancelReservation(appointment);
  assert.equal(await allowed.cloud.getOfficialLock(allowedCampaign),null);
  assert.equal(await second.cloud.getOfficialLock(allowedCampaign),null);
- console.log('REMOTE TEST ALLOWLIST: 29 passed');
+ // Synthetic finalized ledger seeded by emulator owner, to isolate allowlist tests.
+ const resultKey=[allowed.uid,second.uid,appointment.id].join('/'),ledgerPath='campaignResultLedgerV1/'+allowedCampaign+'/'+resultKey;
+ const seeded=await fetch('http://'+h+'/'+ledgerPath+'.json?ns='+ns,{method:'PUT',headers:{Authorization:'Bearer owner','Content-Type':'application/json'},body:JSON.stringify({version:version.id,source:'offline',matchId:appointment.id,scoreFrom:7,scoreTo:0,at:Date.now()})});
+ assert.ok(seeded.ok);
+ assert.deepEqual(await allowed.cloud.getNarratives(allowedCampaign),[]);
+ await allowed.cloud.publishNarrative(allowedCampaign,resultKey,'Un resoconto.');
+ assert.equal((await second.cloud.getNarratives(allowedCampaign))[0].text,'Un resoconto.');
+ await assert.rejects(other.cloud.getNarratives(allowedCampaign));
+ await assert.rejects(set(ref(other.db,'campaignNarrativesV1/'+allowedCampaign+'/'+resultKey+'/'+other.uid),{text:'No',at:{'.sv':'timestamp'}}));
+ await assert.rejects(set(ref(second.db,'campaignNarrativesV1/'+allowedCampaign+'/'+resultKey+'/'+allowed.uid+'/text'),'No'));
+ await second.cloud.publishNarrative(allowedCampaign,resultKey,'Altro resoconto.');
+ assert.equal((await allowed.cloud.getNarratives(allowedCampaign)).length,2);
+ console.log('REMOTE TEST ALLOWLIST: 36 passed');
 }finally{clients.forEach(c=>c.dispose());for(const app of apps){goOffline(getDatabase(app));await deleteApp(app);}}
 process.exit(0);
