@@ -1,0 +1,17 @@
+'use strict';
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const {classify,select}=require('./campaign-ci-scope.cjs');
+const base={ref:'refs/heads/feature/campaign-step24',event:'push',basePassed:true,changes:[['M','scripts/test-campaign-ranking.cjs']]};
+const scope=overrides=>classify({...base,...overrides});
+test('isolated campaign tests use domain suite',()=>assert.equal(scope({}),'campaign-domain'));
+test('preset domain and test use targeted suite',()=>assert.equal(scope({changes:[['A','www/js/campaign-rule-presets.js'],['A','scripts/test-campaign-rule-presets.cjs']]}),'campaign-domain'));
+test('campaign CSS includes browser integration',()=>assert.equal(scope({changes:[['M','www/css/campaign.css'],['M','docs/STEP-24.9A.md']]}),'campaign-ui'));
+test('mixed known files select wider UI profile',()=>assert.equal(scope({changes:[...base.changes,['M','www/css/campaign-friendly.css']]}),'campaign-ui'));
+test('main and other branches are always full',()=>{for(const ref of ['refs/heads/main','refs/heads/other'])assert.equal(scope({ref}),'full')});
+test('manual dispatch always full',()=>assert.equal(scope({event:'workflow_dispatch'}),'full'));
+test('failed or unverified base always full',()=>assert.equal(scope({basePassed:false}),'full'));
+test('unknown, critical and shared paths force full',()=>{for(const path of ['src/campaign-cloud.mjs','www/js/campaign-ranking.js','www/js/campaign-cloud-ui.js','www/js/online-match.js','www/js/custom-scenarios.js','database.rules.json','tests/campaign/cloud.rules.json','package-lock.json','www/index.html','www/sw.js','.github/workflows/pages.yml','scripts/campaign-ci-scope.cjs','new.js'])assert.equal(scope({changes:[...base.changes,['M',path]]}),'full',path)});
+test('deletion or rename always full',()=>{for(const status of ['D','R100','T'])assert.equal(scope({changes:[[status,'www/css/campaign.css']]}),'full')});
+test('empty or documentation-only diff always full',()=>{for(const changes of [[],null,[['M','docs/test.md']]])assert.equal(scope({changes}),'full')});
+test('missing event data falls back to full',()=>assert.equal(select({GITHUB_REF:base.ref,GITHUB_EVENT_NAME:'push'}),'full'));

@@ -24,26 +24,51 @@ jobs:
 
     permissions:
       contents: read
+      actions: read
 
     steps:
       - uses: actions/checkout@v5
         with:
           persist-credentials: false
+          fetch-depth: 2
 
       - uses: actions/setup-node@v5
         with:
           node-version: '24'
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      - name: Seleziona perimetro collaudo
+        id: scope
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          scope=full
+          if [[ "$GITHUB_REF" == refs/heads/feature/campaign-step24 && "$GITHUB_EVENT_NAME" == push ]]; then
+            if ! scope=$(node scripts/campaign-ci-scope.cjs); then scope=full; fi
+          fi
+          case "$scope" in full|campaign-domain|campaign-ui) ;; *) scope=full ;; esac
+          echo "mode=$scope" >> "$GITHUB_OUTPUT"
+          echo "### Perimetro collaudo: $scope" >> "$GITHUB_STEP_SUMMARY"
+          echo "CI scope: $scope"
+
+      - name: Verifica selettore CI
+        run: node --test scripts/test-ci-scope.cjs
 
       - name: Valida codice applicazione
         run: node scripts/validate-code.cjs
 
       - name: Test game rules
+        if: steps.scope.outputs.mode == 'full'
         run: node scripts/test-rules.cjs
 
       - name: Installa dipendenze bloccate
         run: npm ci --no-audit --engine-strict
 
       - name: Test connessione online
+        if: steps.scope.outputs.mode == 'full'
         run: npm run test:online
 
       - uses: actions/setup-java@v5
@@ -52,24 +77,34 @@ jobs:
           java-version: '21'
 
       - name: Test sicurezza backup su emulatore Firebase
+        if: steps.scope.outputs.mode == 'full'
         run: npx --yes firebase-tools@14.19.1 emulators:exec --only database --project demo-bc-backup "node scripts/test-backup-rules.mjs"
 
-      - name: Test fondamenta campagna (isolato)
+      - name: Test dominio campagne (tutti i profili)
+        run: node --test scripts/test-campaign-*.cjs scripts/test-campaign-core.mjs
+
+      - name: Verifica regole fondamenta (isolato)
         run: |
-          node --test scripts/test-campaign-core.mjs scripts/test-campaign-demo.cjs scripts/test-campaign-members.cjs scripts/test-campaign-qr.cjs scripts/test-campaign-company.cjs scripts/test-campaign-friendly-bridge.cjs scripts/test-campaign-offline.cjs scripts/test-campaign-ranking.cjs
           node tests/campaign/generate-rules.mjs
           git diff --exit-code -- tests/campaign/database.rules.json
+
+      - name: Test integrazione fondamenta (isolato)
+        if: steps.scope.outputs.mode == 'full'
+        run: |
           npx --yes firebase-tools@14.19.1 emulators:exec --config tests/campaign/firebase-online.json --only auth,database --project demo-bc-campaign "node scripts/test-campaign-rules.mjs && node scripts/test-campaign-friendly-online.mjs"
 
-      - name: Test repository cloud campagne (isolato)
+      - name: Verifica regole cloud campagne (isolato)
         run: |
           node tests/campaign/generate-cloud-rules.mjs
           git diff --exit-code -- tests/campaign/cloud.rules.json
           node tests/campaign/generate-combined-rules.mjs
-          npx --yes firebase-tools@14.19.1 emulators:exec --config tests/campaign/firebase-combined.json --only auth,database --project demo-bc-campaign "node scripts/test-campaign-cloud.mjs"
+
+      - name: Test repository cloud campagne (isolato)
+        if: steps.scope.outputs.mode != 'campaign-domain'
+        run: npx --yes firebase-tools@14.19.1 emulators:exec --config tests/campaign/firebase-combined.json --only auth,database --project demo-bc-campaign "node scripts/test-campaign-cloud.mjs"
 
       - name: Test motore grafico amichevole online (isolato)
-        if: github.ref == 'refs/heads/feature/campaign-step24'
+        if: github.ref == 'refs/heads/feature/campaign-step24' && steps.scope.outputs.mode != 'campaign-domain'
         run: |
           python -m pip install playwright==1.62.0
           npx --yes firebase-tools@14.19.1 emulators:exec --config tests/campaign/firebase-combined.json --only auth,database --project demo-bc-campaign "python scripts/test-campaign-browser.py"
