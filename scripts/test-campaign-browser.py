@@ -396,6 +396,16 @@ try:
     filt.get_by_role('button',name='Applica filtri').click()
     a.get_by_text('1 evento · Pagina 1 di 1',exact=True).wait_for()
     assert a.locator('[data-chronicle-event]').count()==1
+    a.get_by_role('button',name='Notifiche',exact=True).click()
+    nc=a.locator('[data-notification]').filter(has_text='Risultato ufficiale confermato')
+    nc.get_by_role('button',name='Segna come letta').click()
+    nc.get_by_text('Letta',exact=False).wait_for()
+    a.get_by_role('button',name='Da leggere',exact=True).click()
+    a.get_by_role('button',name='Tutte',exact=True).wait_for()
+    assert not a.locator('[data-notification]').filter(has_text='Risultato ufficiale confermato').count()
+    a.get_by_role('button',name='Tutte',exact=True).click()
+    nc.get_by_text('Letta',exact=False).wait_for()
+    print('NOTIFICATION UI PASSED: read, filter, re-read',flush=True)
     a.get_by_role('button',name='Battaglie',exact=True).click()
     a.get_by_role('button',name='Apri dopobattaglia').click()
     fa=a.frame_locator('#bcCampaignPreview iframe')
@@ -483,6 +493,10 @@ try:
     a.get_by_role('button',name='Archivia campagna').click()
     a.get_by_text('Archiviata · Libera',exact=True).wait_for()
     for pg in (a,b):
+      pg.get_by_role('button',name='Notifiche',exact=True).click()
+      n=pg.locator('[data-notification]').filter(has_text='Risultato ufficiale confermato')
+      n.get_by_text('Letta' if pg==a else 'Da leggere',exact=False).wait_for()
+      assert not pg.locator('[data-notification]').filter(has_text='Incontro ufficiale · Accettato').count()
       pg.get_by_role('button',name='Cronache',exact=True).click()
       pg.get_by_role('heading',name='Diario di gioco').wait_for()
       assert pg.locator('[data-chronicle-event=result]').count()==1

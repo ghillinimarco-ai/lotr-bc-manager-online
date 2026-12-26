@@ -1,0 +1,19 @@
+# Step 24.8C — Centro notifiche interno
+26 dicembre 2026: 24.8B approvato (9/9). E04: notifiche interne derivate, non un sistema push o chat.
+
+- Nuova sezione Notifiche nella navigazione della singola campagna. Lettura esplicita, senza monitoraggio in background di tutte le campagne. Conteggio da leggere, filtro Tutte/Da leggere, pagine da 10, segna singola o pagina come letta, collegamento alla sezione operativa. Aggiorna dopo eventi di altri utenti. Nessuna notifica modifica lo stato della fonte.
+- Fonti autorizzate: nuovi iscritti per amministratori, compagnie in approvazione per amministratori, esito propria compagnia, inviti ufficiali e amichevoli ricevuti e risposta al mittente, nuovi regolamenti, propri risultati ufficiali finali, resoconti dell'avversario, bonus/penalità propri approvati, proposta propria di altro amministratore da decidere, rifiuto propria rettifica, chiusura forzata. Le sfide chiuse amichevoli non restano tra le richieste operative; a campagna conclusa/archiviata le sfide e richieste operative non si mostrano. I risultati restano consultabili. Solo fonti con data persistita mostrano la data; per risposta alla sfida si indica la data dell'invito, non una data di risposta inventata. Notifiche sui turni seguiranno l'implementazione della modalità a turni.
+- Non vengono scritti testi delle notifiche nel database: proiezione da fonti già server-autorizzate, nessuna lettura di roster, note, immagini o email; testo narrativo e motivazioni delle fonti condivise non vengono copiati nei messaggi. Se l'accesso non è disponibile o non c'è connessione, visualizzazione rifiutata. Gli eventi sono deduplicati per ID stabile, esiti diversi hanno ID distinti. Per la richiesta a revisione di una compagnia l'ID contiene la revisione; approvazione non si ripete per progressione.
+- Nuovo percorso `campaignNotificationReadV1/cid/uid/id`: solo booleano true, lettura e scrittura soltanto del proprio UID membro attivo autorizzato (anche in archivio), senza enumerazione altrui. Flag idempotenti e sincronizzati tra dispositivi in cui si accede con lo stesso account, separati per campagna e giocatore. Nessun reset globale; i flag non conferiscono accesso ad altri record. Nessuna migrazione dei dati esistenti.
+- La navigazione e le notifiche non avviano azioni automaticamente. Nessun push, email, chat, aggiornamento globale o servizio a pagamento. PDF a sottopasso 24.8D. Nessun APK o deploy in produzione.
+
+## Checklist manuale
+1. Aprire Notifiche da campagna nuova o esistente; conteggio, filtro Tutte/Da leggere, aggiornamento e navigazione.
+2. Invitare un giocatore con compagnia da approvare: amministratore vede richiesta; altro membro no. Approvare/rifiutare e controllare il relativo messaggio solo sul proprio account.
+3. Proporre una battaglia ufficiale a un altro giocatore: ricevente vede la richiesta, mittente vede accettazione o rifiuto dopo aggiornamento. Fare lo stesso in modalità amichevole.
+4. Pubblicare regolamento, confermare risultato ufficiale e pubblicare un resoconto: notifiche pertinenti, punteggi invariati e nessuna bozza o dato riservato.
+5. Bonus/penalità e rettifica: notifiche per destinatario o amministratore che deve decidere, esito del rifiuto per titolare.
+6. Segnare una notifica come letta, filtrare, aggiornare e rientrare dallo stesso account (anche su altro dispositivo). Stato persistente, altro account non cambia.
+7. Con più di dieci notifiche, controllare paginazione e segna pagina come letta; nessuna duplicazione, solo la pagina visibile cambia.
+8. Come osservatore leggere le notifiche pertinenti senza richieste riservate. Provare senza connessione: non si può confermare lettura o consultare risultati di una richiesta non verificata.
+9. Concludere/archiviare una campagna: storico notifiche ancora disponibile, richieste operative rimosse e nessuna azione sulla campagna. Regressione cronache, classifica, gestione e battaglie.

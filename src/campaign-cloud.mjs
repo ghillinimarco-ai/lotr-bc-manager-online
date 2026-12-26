@@ -216,6 +216,53 @@ export function createCampaignCloud(database,auth,expectedUid){
         if(saved?.text!==text||!Number.isSafeInteger(saved.at))throw Error('Pubblicazione ancora in verifica. Aggiorna le cronache.');
         return saved;
     }
+    const notificationPath=cid=>'campaignNotificationReadV1/'+key(cid)+'/'+uid;
+    async function getNotificationRead(cid){
+        requireSettledConnection();const raw=await read(notificationPath(cid))||{};requireSettledConnection();return raw;
+    }
+    async function markNotificationsRead(cid,ids){
+        requireSettledConnection();if(!Array.isArray(ids)||ids.length<1||ids.length>10)throw Error('Seleziona da 1 a 10 notifiche.');
+        const marks={};for(const id of ids)marks[notificationPath(cid)+'/'+ranking.noticeKey(id)]=true;
+        await write(marks);requireSettledConnection();return getNotificationRead(cid);
+    }
+    // Explicit, one-campaign foreground snapshot; never subscribe or scan other campaigns.
+    async function getNotificationSnapshot(cid){
+        requireSettledConnection();
+        const p=campaignPath(cid),[meta,members]=await Promise.all([read(p+'/meta'),read(p+'/members')]);
+        const actor=members?.[uid];if(!meta||actor?.state!=='active')throw Error('Accesso non disponibile.');
+        const own=await getCompany(cid,uid),companies=own?{[uid]:own}:{},invites=[];
+        const active=['preparation','active'].includes(meta.status),eligible=active&&actor.kind==='player'&&own?.state==='approved';
+        if(actor.admin||eligible){
+            await Promise.all(Object.keys(members).filter(u=>u!==uid&&members[u].state==='active'&&members[u].kind==='player').map(async other=>{
+                try{const c=await getCompany(cid,other);if(c)companies[other]=c;}
+                catch(e){if(!/permission.denied|permission_denied/i.test(String(e)))throw e;}
+            }));
+        }
+        if(eligible){
+            const pairs=Object.keys(companies).filter(u=>u!==uid&&companies[u].state==='approved').flatMap(other=>[[uid,other],[other,uid]]);
+            const kinds=meta.status==='active'&&meta.mode==='free'?['official','friendly']:['friendly'];
+            const paths=pairs.flatMap(([from,to])=>kinds.map(kind=>({from,to,kind})));
+            // A bounded batch keeps network concurrency under control on mobile.
+            for(let start=0;start<paths.length;start+=8)await Promise.all(paths.slice(start,start+8).map(async({from,to,kind})=>{
+                const path=kind==='official'?officialPair(cid,from,to):'campaignFriendlySessionsV1/'+[key(cid),key(from,UID),key(to,UID)].join('/');
+                const rows=await read(path)||{};
+                for(const [id,r] of Object.entries(rows)){
+                    key(id);
+                    if(kind==='friendly'&&r.state==='accepted'&&from===uid){
+                        const state=await read('campaignFriendlyRoomsV1/'+[cid,from,to,id,'state'].join('/'));
+                        if(state==='closed')continue;
+                    }
+                    invites.push({kind,from,to,id,state:r.state,createdAt:r.createdAt});
+                }
+            }));
+        }
+        const narratives=await getNarratives(cid),[results,adjustments,marks]=await Promise.all([getRankingLedger(cid),getRankingAdjustments(cid),getNotificationRead(cid)]);
+        const config=await getRankingConfig(cid),[freshMeta,freshMembers]=await Promise.all([read(p+'/meta'),read(p+'/members')]);
+        requireSettledConnection();
+        if(freshMeta.status!==meta.status||JSON.stringify(freshMembers)!==JSON.stringify(members))throw Error('Campagna aggiornata. Riprova.');
+        const events=ranking.chronicle({meta:freshMeta,members:freshMembers,results,versions:config.versions||{},adjustments,narratives});
+        return ranking.notificationRows({uid,meta:freshMeta,members:freshMembers,companies,invites,events,adjustments,read:marks});
+    }
     const adjustmentsPath=cid=>'campaignRankingAdjustmentsV1/'+key(cid);
     async function getRankingAdjustments(cid){
         requireSettledConnection();
@@ -434,7 +481,7 @@ export function createCampaignCloud(database,auth,expectedUid){
         if(next.cancelFrom&&next.cancelTo){next.state='cancelled';changes[lockPath(c.campaignId,c.from)]=null;changes[lockPath(c.campaignId,c.to)]=null;}
         await write(changes);return getReservation(c);
     }
-    return Object.freeze({getRankingConfig,getRankingLedger,getNarratives,publishNarrative,getRankingAdjustments,createRankingAdjustment,decideRankingAdjustment,recoverRankingResult,publishRanking,create,issueInvite,revokeInvite,join,list,changeStatus,getClosureInfo,forceConclude,setAdmin,leave,submitCompany,reviewCompany,getCompany,getRoster,friendlyCopy,requestOfficial,respondOfficial,subscribeOfficial,getOfficial,reserveOfficial,cancelReservation,getReservation,getOfficialLock,subscribeOfficialLock,subscribeReservation,openOfficial,subscribeOfficialRoom,commitOfficial,getOfficialReceipt,prepareOfficialOffline,declareOffline,withdrawOffline,offlineAgreed,commitOffline:(c,post,summary)=>commitOfficial(c,post,summary,true),
+    return Object.freeze({getRankingConfig,getRankingLedger,getNarratives,publishNarrative,getNotificationRead,markNotificationsRead,getNotificationSnapshot,getRankingAdjustments,createRankingAdjustment,decideRankingAdjustment,recoverRankingResult,publishRanking,create,issueInvite,revokeInvite,join,list,changeStatus,getClosureInfo,forceConclude,setAdmin,leave,submitCompany,reviewCompany,getCompany,getRoster,friendlyCopy,requestOfficial,respondOfficial,subscribeOfficial,getOfficial,reserveOfficial,cancelReservation,getReservation,getOfficialLock,subscribeOfficialLock,subscribeReservation,openOfficial,subscribeOfficialRoom,commitOfficial,getOfficialReceipt,prepareOfficialOffline,declareOffline,withdrawOffline,offlineAgreed,commitOffline:(c,post,summary)=>commitOfficial(c,post,summary,true),
         getMeta:cid=>read(campaignPath(cid)+'/meta'),getMembers:cid=>read(campaignPath(cid)+'/members'),
         getAdmission:cid=>read(campaignPath(cid)+'/admission'),getMiddle:async(cid,u)=>JSON.parse(await read(campaignPath(cid)+'/middle/'+key(u,UID))),
         subscribeMembers:(cid,fn,err)=>listen(campaignPath(cid)+'/members',fn,err),dispose});

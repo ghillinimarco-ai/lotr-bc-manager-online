@@ -159,3 +159,35 @@ test('narrative input is bounded and normalized, markup stays literal text',()=>
  assert.equal(R.narrativeText('a'.repeat(1500)).length,1500);
  for(const text of [' ','★','a'.repeat(1501),null])assert.throws(()=>R.narrativeText(text));
 });
+
+test('notifications project relevant authoritative events without private text',()=>{
+ const f=diaryFixture();f.meta.status='active';f.members.A.state='active';f.members.A.admin=true;f.members.B.state='active';f.members.C.state='active';
+ f.narratives=R.flattenNarratives({A:{B:{m:{B:{text:'SECRET NARRATIVE',at:20}}}}});
+ const events=R.chronicle(f);
+ const n=R.notificationRows({...f,events,uid:'A',companies:{B:{state:'pending',revision:1,reason:'SECRET REASON'}},invites:[{kind:'official',from:'B',to:'A',id:'m2',state:'requested',createdAt:30},{kind:'friendly',from:'B',to:'C',id:'alien',state:'requested',createdAt:30}]});
+ for(const type of ['result','narrative','companyPending','invite','joined'])assert(n.some(x=>x.type===type),type);
+ assert(!n.some(x=>x.id.includes('alien')));assert(!JSON.stringify(n).includes('SECRET'));
+ assert.equal(n.find(x=>x.type==='companyPending').at,null);
+ const observer=R.notificationRows({...f,events,uid:'C',companies:{B:{state:'pending',revision:1}}});
+ assert(observer.some(x=>x.type==='version'));assert(!observer.some(x=>['result','companyPending','narrative','proposal'].includes(x.type)));
+});
+test('read marks are per projection, stable, paginate and exclude inactive members',()=>{
+ const f=diaryFixture();f.meta.status='archived';f.members.A.state='active';f.members.B.state='active';
+ const events=R.chronicle(f),base={...f,events,uid:'B'};
+ const rows=R.notificationRows(base),marked=R.notificationRows({...base,read:{[rows[0].id]:true}});
+ assert.equal(marked.filter(x=>x.read).length,1);assert.equal(R.notificationPage(marked,{unreadOnly:true}).total,rows.length-1);
+ assert(!marked.some(x=>x.type==='invite'||x.type==='proposal'));
+ assert.throws(()=>R.notificationRows({...base,uid:'C'}));
+ const many=Array.from({length:23},(_,i)=>({id:'m'+i,read:i===0}));
+ assert.equal(R.notificationPage(many,{page:2}).rows.length,10);
+ assert.equal(R.notificationPage(many,{page:8}).page,3);
+ assert.throws(()=>R.noticeKey('a/b'));assert.throws(()=>R.noticeKey('a'.repeat(451)));
+});
+test('company read mark stable after revision increase; invite state transitions have distinct keys',()=>{
+ const members={A:{state:'active',kind:'player'},B:{state:'active',kind:'player'}},meta={status:'active',companyApproval:true};
+ const base={uid:'A',members,meta,companies:{A:{state:'approved',revision:1}},invites:[{kind:'official',from:'A',to:'B',id:'m',state:'accepted',createdAt:5}]};
+ const first=R.notificationRows(base),second=R.notificationRows({...base,companies:{A:{state:'approved',revision:2}},read:{'company~approved~A':true}});
+ assert.equal(first.find(x=>x.type==='companyApproved').id,second.find(x=>x.type==='companyApproved').id);
+ assert(second.find(x=>x.type==='companyApproved').read);
+ assert.notEqual(first.find(x=>x.type==='invite').id,R.notificationRows({...base,invites:[{...base.invites[0],state:'declined'}]}).find(x=>x.type==='invite').id);
+});

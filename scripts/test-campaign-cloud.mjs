@@ -113,6 +113,25 @@ try{
     const sumA={name:armyA.name,faction:'Minas Tirith',rating:44,hasWanderer:false},sumG={name:armyG.name,faction:'Minas Tirith',rating:44,hasWanderer:false};
     await denied('observer cannot submit roster',()=>O.cloud.submitCompany(cid,armyA,sumA,'new'));
     await A.cloud.submitCompany(cid,armyA,sumA,'new');
+    const pendingNotice=(await F.cloud.getNotificationSnapshot(cid)).find(n=>n.type==='companyPending'&&n.person===A.uid);
+    ok('admin sees pending company without invented date',pendingNotice?.at===null);
+    ok('ordinary player sees no other pending request',!(await A.cloud.getNotificationSnapshot(cid)).some(n=>n.type==='companyPending'));
+    const ruleNotice=(await O.cloud.getNotificationSnapshot(cid)).find(n=>n.type==='version');
+    ok('observer sees shared regulation notification',!!ruleNotice);
+    const marksPath='campaignNotificationReadV1/'+cid+'/'+O.uid;
+    ok('empty initial personal read state',Object.keys(await O.cloud.getNotificationRead(cid)).length===0);
+    await O.cloud.markNotificationsRead(cid,[ruleNotice.id]);
+    ok('mark persisted and reflected on fresh snapshot',(await O.cloud.getNotificationSnapshot(cid)).find(n=>n.id===ruleNotice.id).read);
+    await O.cloud.markNotificationsRead(cid,[ruleNotice.id]);
+    ok('read mark replays idempotently',Object.keys(await O.cloud.getNotificationRead(cid)).length===1);
+    await denied('admin cannot read observer marks',()=>get(ref(F.db,marksPath)));
+    await denied('admin cannot write observer marks',()=>set(ref(F.db,marksPath+'/fake'),true));
+    await denied('outsider cannot read notice snapshot',()=>L.cloud.getNotificationSnapshot(cid));
+    await denied('outsider cannot create own marks in another campaign',()=>L.cloud.markNotificationsRead(cid,['fake']));
+    await denied('no enumeration of read marks',()=>get(ref(F.db,'campaignNotificationReadV1')));
+    await denied('cannot delete own read mark',()=>set(ref(O.db,marksPath+'/'+ruleNotice.id),null));
+    await denied('cannot write invalid marker type',()=>set(ref(O.db,marksPath+'/bad'),{read:true}));
+    await denied('cannot write invalid marker key',()=>set(ref(O.db,marksPath+'/bad key'),true));
     await G.cloud.submitCompany(cid,armyG,sumG,'existing');
     ok('companies submitted for approval by their own accounts',(await A.cloud.getCompany(cid)).state==='pending');
     await denied('administrator cannot self-approve own company',()=>A.cloud.reviewCompany(cid,A.uid,'approved'));
@@ -206,7 +225,9 @@ try{
     assert.deepEqual(await A.cloud.getRoster(cid),rosterA);
     ok('reservation and cancellation preserve company');
     const challenge=await A.api.request(cid,G.uid);
+    ok('friendly invite notification for receiver',(await G.cloud.getNotificationSnapshot(cid)).some(n=>n.type==='invite'&&n.kind==='friendly'&&n.state==='requested'));
     await G.api.respond(challenge,'accepted');
+    ok('friendly acceptance notification for sender',(await A.cloud.getNotificationSnapshot(cid)).some(n=>n.type==='invite'&&n.kind==='friendly'&&n.state==='accepted'));
     const a=await A.api.open(challenge,'create'),b=await G.api.open(challenge);rooms.push(a,b);
     let sa,sb,errors=[];a.subscribe(s=>sa=s,e=>errors.push(e));b.subscribe(s=>sb=s,e=>errors.push(e));
     await wait('cloud two connected players',()=>sa?.connected&&sb?.connected&&sa.guestOnline&&sb.hostOnline);
@@ -228,6 +249,7 @@ try{
     await a.close();await wait('closed',()=>sb.closed);await a.leave();await b.leave();
     assert.deepEqual(await A.cloud.getRoster(cid),rosterA);
     ok('official roster unchanged after the full network battle');
+    ok('closed friendly session no longer creates actionable notification',!(await A.cloud.getNotificationSnapshot(cid)).some(n=>n.type==='invite'&&n.kind==='friendly'&&n.state==='accepted'));
     assert.equal(errors.length,0);
     // New SDK instance for same authenticated user: data comes from cloud, no local profile switch.
     const recovered=await client('cloud-alice-second-device',true,A.user.email);
@@ -235,6 +257,8 @@ try{
     assert.deepEqual((await recovered.cloud.list()).map(x=>x.id),[cid]);assert.deepEqual(await recovered.cloud.getRoster(cid),rosterA);ok('campaign and roster recovered by a separate signed-in SDK client');
     ok('official agreement recovered by separate device',(await recovered.cloud.getOfficial(official)).state==='accepted');
     await F.cloud.leave(cid,G.uid,'Ritiro amministrativo');
+    await denied('expelled member cannot read notifications',()=>G.cloud.getNotificationSnapshot(cid));
+    await denied('expelled member cannot mark notifications',()=>G.cloud.markNotificationsRead(cid,['fake']));
     await denied('expelled member cannot read ranking rules',()=>G.cloud.getRankingConfig(cid));
     await denied('expelled participant cannot read campaign',()=>G.cloud.getMeta(cid));
     await denied('expelled participant cannot read own roster',()=>G.cloud.getRoster(cid));
@@ -259,7 +283,12 @@ try{
     assert.equal((await A.cloud.getRoster(full,F.uid)).name,armyG.name);ok('full visibility allows opponent full roster');
     const beforeOfficial=await A.cloud.getRoster(full);
     const gameInvite=await F.cloud.requestOfficial(full,A.uid,Date.now()+3600000);
+    const incoming=(await A.cloud.getNotificationSnapshot(full)).find(n=>n.type==='invite'&&n.kind==='official');
+    ok('official invite appears only for receiver while pending',incoming?.state==='requested'&&!(await F.cloud.getNotificationSnapshot(full)).some(n=>n.type==='invite'));
+    await A.cloud.markNotificationsRead(full,[incoming.id]);
     await A.cloud.respondOfficial(gameInvite,'accepted');
+    ok('accepted invitation visible to sender with distinct id',(await F.cloud.getNotificationSnapshot(full)).some(n=>n.type==='invite'&&n.state==='accepted'&&n.id!==incoming.id));
+    ok('accepted invitation no longer appears as pending to receiver',!(await A.cloud.getNotificationSnapshot(full)).some(n=>n.id===incoming.id));
     await denied('official room requires server reservation',()=>F.cloud.openOfficial(gameInvite,'create'));
     await denied('scheduled offline requires reservation',()=>F.cloud.prepareOfficialOffline(gameInvite));
     const firstRanking=await F.cloud.publishRanking(full,null,rankingSettings);
@@ -349,6 +378,7 @@ try{
     ok('receipt check is individual, guest still has no receipt',(await A.cloud.getOfficialReceipt(gameInvite))===null);
     await denied('unrelated account cannot reconcile receipt',()=>B.cloud.getOfficialReceipt(gameInvite));
     goOffline(receiptDevice.db);await wait('receipt device offline',()=>!receiptDevice.connected());
+    await denied('offline notification snapshot refuses cached success',()=>receiptDevice.cloud.getNotificationSnapshot(full));
     await denied('offline receipt check refuses cached success',()=>receiptDevice.cloud.getOfficialReceipt(gameInvite));
     goOnline(receiptDevice.db);await wait('receipt device reconnected',()=>receiptDevice.connected());
     ok('receipt check recovers after reconnect',JSON.stringify(await receiptDevice.cloud.getOfficialReceipt(gameInvite))===JSON.stringify(receipt));
@@ -426,6 +456,13 @@ try{
     await denied('author cannot delete direct',()=>set(ref(F.db,storyPath+'/'+F.uid),null));
     await denied('admin cannot alter another author',()=>set(ref(F.db,storyPath+'/'+A.uid),{text:'Spacciato',at:time}));
     await A.cloud.publishNarrative(full,storyKey,'La ritirata.');
+    const nF=await F.cloud.getNotificationSnapshot(full),nA=await A.cloud.getNotificationSnapshot(full),nO=await O.cloud.getNotificationSnapshot(full);
+    const nr=nF.find(n=>n.type==='result');
+    ok('confirmed result and opponent narrative are relevant',(!!nr&&nF.some(n=>n.type==='narrative'&&n.person===A.uid)&&nA.some(n=>n.type==='narrative'&&n.person===F.uid)));
+    ok('observer notices omit match-specific events',!nO.some(n=>['result','narrative','invite'].includes(n.type)));
+    await F.cloud.markNotificationsRead(full,[nr.id]);
+    ok('same result remains unread for opponent',(await F.cloud.getNotificationSnapshot(full)).find(n=>n.id===nr.id).read&&!(await A.cloud.getNotificationSnapshot(full)).find(n=>n.id===nr.id).read);
+    ok('second signed-in device for same UID sees mark',(await receiptDevice.cloud.getNotificationSnapshot(full)).find(n=>n.id===nr.id).read);
     ok('both narratives shared with player and observer',(await O.cloud.getNarratives(full)).length===2&&JSON.stringify(await A.cloud.getNarratives(full))===JSON.stringify(await F.cloud.getNarratives(full)));
     ok('no result mutation from narratives',JSON.stringify(await F.cloud.getRankingLedger(full))===JSON.stringify(beforeStories));
     // Closing a campaign with pending reservations is an explicit, audited,
@@ -452,6 +489,10 @@ try{
     await F.cloud.changeStatus(full,'archived');
     ok('archive possible despite retained historical locks',(await F.cloud.getMeta(full)).status==='archived');
     ok('archived narratives readable',(await O.cloud.getNarratives(full)).length===2);
+    const archiveNotice=await A.cloud.getNotificationSnapshot(full);
+    ok('archived notification snapshot retains historical result and closure but no actionable invitations',archiveNotice.some(n=>n.type==='closure')&&archiveNotice.some(n=>n.type==='result')&&!archiveNotice.some(n=>n.type==='invite'));
+    await A.cloud.markNotificationsRead(full,[archiveNotice.find(n=>n.type==='closure').id]);
+    ok('archived personal read state may update without campaign mutation',(await A.cloud.getMeta(full)).status==='archived');
     
     // Offline double-consent and atomic independent application.
     const off=await F.cloud.create({name:'Offline validation',founderPlayer:true,companyApproval:false,visibility:'summary',limit:2},'Founder');

@@ -334,6 +334,11 @@ rules.campaignNarrativesV1={$cid:{'.read':member,$from:{$to:{$id:{$uid:{
  text:val(str(1,1500)+" && newData.val().matches(/.*[A-Za-z0-9].*/)"),
  at:val(int(1,9007199254740991)),...noOther
 }}}}}};
+// 24.8C: private per-user flags only; no client-writable notifications.
+rules.campaignNotificationReadV1={$cid:{$uid:{
+ '.read':member+" && auth.uid == $uid",
+ $id:{'.write':member+" && auth.uid == $uid && $id.matches(/^[A-Za-z0-9_~-]{1,450}$/) && newData.val() == true",'.validate':'newData.isBoolean() && newData.val() == true'}
+}}};
 // Join consecutive literal child paths. RTDB child('a/b') is equivalent
 // to child('a').child('b'); do not touch variables, operators or quoted values.
 const literalPath=/\.child\('([A-Za-z0-9_]+(?:\/[A-Za-z0-9_]+)*)'\)\.child\('([A-Za-z0-9_]+(?:\/[A-Za-z0-9_]+)*)'\)/g;

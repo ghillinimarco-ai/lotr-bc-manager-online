@@ -75,6 +75,15 @@ try{
  await assert.rejects(set(ref(second.db,'campaignNarrativesV1/'+allowedCampaign+'/'+resultKey+'/'+allowed.uid+'/text'),'No'));
  await second.cloud.publishNarrative(allowedCampaign,resultKey,'Altro resoconto.');
  assert.equal((await allowed.cloud.getNarratives(allowedCampaign)).length,2);
- console.log('REMOTE TEST ALLOWLIST: 36 passed');
+ const notice=(await second.cloud.getNotificationSnapshot(allowedCampaign)).find(n=>n.type==='result');
+ assert.ok(notice);
+ await second.cloud.markNotificationsRead(allowedCampaign,[notice.id]);
+ assert.equal((await second.cloud.getNotificationSnapshot(allowedCampaign)).find(n=>n.id===notice.id).read,true);
+ assert.equal((await allowed.cloud.getNotificationSnapshot(allowedCampaign)).find(n=>n.id===notice.id).read,false);
+ await assert.rejects(other.cloud.getNotificationSnapshot(allowedCampaign));
+ await assert.rejects(other.cloud.markNotificationsRead(allowedCampaign,[notice.id]));
+ await assert.rejects(get(ref(allowed.db,'campaignNotificationReadV1/'+allowedCampaign+'/'+second.uid)));
+ await assert.rejects(set(ref(allowed.db,'campaignNotificationReadV1/'+allowedCampaign+'/'+second.uid+'/forged'),true));
+ console.log('REMOTE TEST ALLOWLIST: 43 passed');
 }finally{clients.forEach(c=>c.dispose());for(const app of apps){goOffline(getDatabase(app));await deleteApp(app);}}
 process.exit(0);

@@ -233,11 +233,54 @@
   const pages=Math.max(1,Math.ceil(rows.length/10)),current=Math.min(page,pages);
   return {rows:rows.slice((current-1)*10,current*10),total:rows.length,page:current,pages};
  }
+ // 24.8C: notifications are projections, never authority or private copies.
+ const noticeKey=v=>{if(typeof v!=='string'||!/^[A-Za-z0-9_~-]{1,450}$/.test(v))throw Error('Notifica non valida.');return v;};
+ function notificationRows({uid,meta,members,companies={},invites=[],events=[],adjustments=[],read={}}){
+  id(uid);const actor=members[uid];if(actor?.state!=='active')throw Error('Accesso non disponibile.');
+  const rows=[],active=['preparation','active'].includes(meta.status),isAdmin=actor.admin===true;
+  const add=(key,type,at,person,destination,detail={})=>{if(at!==null)int(at,1,8640000000000000);rows.push({id:noticeKey(key),type,at,person,destination,...detail,read:read[key]===true});};
+  for(const e of events){
+   const key=e.id.replace(/[:/]/g,'~'),mine=e.people.includes(uid);
+   if(e.type==='version'&&e.people[0]!==uid)add(key,'version',e.at,e.people[0],'ranking',{version:e.version});
+   else if(e.type==='result'&&mine)add(key,'result',e.at,e.people.find(x=>x!==uid),'chronicle',{scoreFrom:e.scoreFrom,scoreTo:e.scoreTo,version:e.version});
+   else if(e.type==='narrative'&&mine&&e.author!==uid)add(key,'narrative',e.at,e.author,'chronicle');
+   else if(e.type==='adjustment'&&mine)add(key,'adjustment',e.at,uid,'ranking',{points:e.points});
+   else if(e.type==='closure'&&e.people[0]!==uid)add(key,'closure',e.at,e.people[0],'manage');
+   else if(e.type==='joined'&&isAdmin&&e.people[0]!==uid)add(key,'joined',e.at,e.people[0],'manage');
+  }
+  for(const a of adjustments){
+   if(meta.status==='active'&&isAdmin&&a.state==='pending'&&a.by!==uid)add('adjustment~pending~'+id(a.id),'proposal',a.at,a.by,'ranking');
+   if(a.state==='rejected'&&a.player===uid)add('adjustment~rejected~'+id(a.id),'rejectedMovement',a.decision.at,a.decision.by,'ranking');
+  }
+  for(const [u,c] of Object.entries(companies)){
+   if(!c||!Object.hasOwn(members,u))continue;
+   id(u);const revision=int(c.revision,1,2147483647);
+   if(active&&isAdmin&&u!==uid&&members[u].state==='active'&&c.state==='pending')add('company~pending~'+u+'~'+revision,'companyPending',null,u,'manage');
+   if(u===uid&&meta.companyApproval&&c.state==='approved')add('company~approved~'+uid,'companyApproved',null,uid,'overview');
+   if(u===uid&&c.state==='rejected')add('company~rejected~'+uid+'~'+revision,'companyRejected',null,uid,'overview');
+  }
+  for(const c of invites){
+   if(!active||!['official','friendly'].includes(c.kind)||c.from===c.to||![c.from,c.to].includes(uid))continue;
+   const other=c.from===uid?c.to:c.from;if(members[other]?.state!=='active')continue;
+   if(c.kind==='official'&&meta.status!=='active')continue;
+   const incoming=c.to===uid,kind=id(c.kind),state=opt(c.state,['requested','accepted','declined','cancelled']);
+   if((incoming&&state==='requested')||(!incoming&&['accepted','declined'].includes(state))){
+    add('invite~'+kind+'~'+id(c.from)+'~'+id(c.to)+'~'+id(c.id)+'~'+state,'invite',c.createdAt,other,'battles',{kind,state,incoming,inviteDate:true});
+   }
+  }
+  return unique(rows,x=>x).sort((a,b)=>Number(a.read)-Number(b.read)||(b.at??-1)-(a.at??-1)||compareId(a.id,b.id));
+ }
+ function notificationPage(rows,{unreadOnly=false,page=1}={}){
+  int(page,1,Number.MAX_SAFE_INTEGER);
+  const unread=rows.filter(r=>!r.read).length,filtered=unreadOnly?rows.filter(r=>!r.read):rows;
+  const pages=Math.max(1,Math.ceil(filtered.length/10)),current=Math.min(page,pages);
+  return {unread,total:filtered.length,pages,page:current,rows:filtered.slice((current-1)*10,current*10)};
+ }
  // Fixed fictional fixtures for the administrator's local simulator only.
  function sample(){
   const players=['A','B','C','D','E'].map(id=>({id,companyId:'c'+id,state:id==='E'?'withdrawn':'active'}));
   const pairs=[['A','B',7,2],['B','C',3,2],['C','A',4,4],['E','A',2,1]];
   return {players,results:pairs.map(([from,to,scoreFrom,scoreTo],i)=>({id:'m'+i,kind:'official',state:'final',version:'v1',from,to,fromCompany:'c'+from,toCompany:'c'+to,scoreFrom,scoreTo}))};
  }
- return Object.freeze({normalizeTable,normalizeOrdering,normalizeSettings,settingsFromVersion,score,calculate,flattenLedger,flattenAdjustments,flattenNarratives,narrativeText,statistics,honors,chronicle,chroniclePage,sample});
+ return Object.freeze({normalizeTable,normalizeOrdering,normalizeSettings,settingsFromVersion,score,calculate,flattenLedger,flattenAdjustments,flattenNarratives,narrativeText,statistics,honors,chronicle,chroniclePage,noticeKey,notificationRows,notificationPage,sample});
 });
