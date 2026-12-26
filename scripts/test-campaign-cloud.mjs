@@ -83,7 +83,10 @@ try{
     await denied('no enumeration of ranking configurations',()=>get(ref(F.db,'campaignRankingV1')));
     await denied('ordinary participant cannot publish ranking rules',()=>A.cloud.publishRanking(cid,null,rankingSettings));
     await denied('observer cannot publish ranking rules',()=>O.cloud.publishRanking(cid,null,rankingSettings));
-    const cfg1=await F.cloud.publishRanking(cid,null,{...rankingSettings,honorRoll:true});
+    const written='Regola uno.\n<testo letterale> — seconda riga.';
+    const cfg1=await F.cloud.publishRanking(cid,null,{...rankingSettings,honorRoll:true,narrativeRules:written});
+    ok('member and observer read the same written rules',(await A.cloud.getRankingConfig(cid)).versions[cfg1.id].narrativeRules===written&&(await O.cloud.getRankingConfig(cid)).versions[cfg1.id].narrativeRules===written);
+    await denied('immutable narrative cannot be edited',()=>set(ref(F.db,rankingPath+'/versions/'+cfg1.id+'/narrativeRules'),'Alterato'));
     ok('optional honor roll is shared with observer',(await O.cloud.getRankingConfig(cid)).versions[cfg1.id].honorRoll===true);
     ok('founder publishes first immutable ranking version',cfg1.version.seq===1&&cfg1.version.majorWin===7);
     ok('observer and participant see same rules',(await O.cloud.getRankingConfig(cid)).head.id===cfg1.id&&(await A.cloud.getRankingConfig(cid)).versions[cfg1.id].threshold===3);
@@ -99,6 +102,10 @@ try{
     await denied('direct write rejects fabricated author',()=>direct({by:A.uid}));
     await denied('direct write rejects unknown fields',()=>direct({extra:true}));
     await denied('direct write rejects nonboolean honor roll',()=>direct({honorRoll:'true'}));
+    await denied('direct write rejects nontext narrative rules',()=>direct({narrativeRules:{code:'x'}}));
+    await denied('direct write rejects oversized narrative rules',()=>direct({narrativeRules:'x'.repeat(4001)}));
+    await denied('direct write rejects control characters in narrative rules',()=>direct({narrativeRules:'x\u0001y'}));
+    await denied('legacy direct client cannot silently drop existing written rules',()=>direct({narrativeRules:null}));
     await denied('old honor roll cannot be modified',()=>set(ref(F.db,rankingPath+'/versions/'+cfg1.id+'/honorRoll'),false));
     await denied('stale expected version cannot publish',()=>F.cloud.publishRanking(cid,null,rankingSettings));
     await denied('player cannot self-promote',()=>A.cloud.setAdmin(cid,A.uid,true));
@@ -106,6 +113,7 @@ try{
     const race=await Promise.allSettled([F.cloud.publishRanking(cid,cfg1.id,rankingSettings),A.cloud.publishRanking(cid,cfg1.id,{...rankingSettings,ordering:{...rankingSettings.ordering,method:'average'}})]);
     ok('two admins racing can publish exactly one new version',race.filter(x=>x.status==='fulfilled').length===1);
     const cfg2=(await F.cloud.getRankingConfig(cid));
+    ok('omitting narrative text preserves existing published rules',cfg2.versions[cfg2.head.id].narrativeRules===written);
     ok('new version may disable honor roll without changing past version',cfg2.versions[cfg2.head.id].honorRoll===false&&cfg2.versions[cfg1.id].honorRoll===true);
     ok('version history immutable and head advanced once',cfg2.head.seq===2&&Object.keys(cfg2.versions).length===2&&JSON.stringify(cfg2.versions[cfg1.id])===JSON.stringify(cfg1.version));
     const armyA=companyUtils.starter('Sentinelle','Minas_Tirith',false),armyG=companyUtils.starter('Custodi','Minas_Tirith',false);
@@ -291,11 +299,13 @@ try{
     ok('accepted invitation no longer appears as pending to receiver',!(await A.cloud.getNotificationSnapshot(full)).some(n=>n.id===incoming.id));
     await denied('official room requires server reservation',()=>F.cloud.openOfficial(gameInvite,'create'));
     await denied('scheduled offline requires reservation',()=>F.cloud.prepareOfficialOffline(gameInvite));
-    const firstRanking=await F.cloud.publishRanking(full,null,rankingSettings);
+    const firstRanking=await F.cloud.publishRanking(full,null,{...rankingSettings,narrativeRules:'Prima versione\nRegola A'});
     await F.cloud.reserveOfficial(gameInvite);
-    const secondRanking=await F.cloud.publishRanking(full,firstRanking.id,{...rankingSettings,table:{...rankingSettings.table,majorThreshold:4}});
+    const secondRanking=await F.cloud.publishRanking(full,firstRanking.id,{...rankingSettings,table:{...rankingSettings.table,majorThreshold:4},narrativeRules:'Seconda versione\nRegola B'});
     ok('existing reservation retains first ranking version after new settings',(await A.cloud.getReservation(gameInvite)).rankingVersion===firstRanking.id);
     const preparedF=await F.cloud.prepareOfficialOffline(gameInvite),preparedA=await A.cloud.prepareOfficialOffline(gameInvite);
+    ok('offline packages retain old immutable narrative snapshot for both players',JSON.stringify(preparedF.regulation)===JSON.stringify(preparedA.regulation)&&preparedF.regulation.id===firstRanking.id&&preparedF.regulation.seq===1&&preparedF.regulation.narrativeRules==='Prima versione\nRegola A');
+    ok('new narrative is current without modifying old version',(await A.cloud.getRankingConfig(full)).versions[secondRanking.id].narrativeRules==='Seconda versione\nRegola B'&&(await A.cloud.getRankingConfig(full)).versions[firstRanking.id].narrativeRules==='Prima versione\nRegola A');
     ok('scheduled preparation contains own canonical copy and opponent summary only',preparedF.uid===F.uid&&preparedF.copy.sourceRevision===1&&preparedF.copy.roster.name===armyG.name&&preparedF.opponent.name===armyA.name&&preparedA.copy.roster.name===armyA.name&&!Object.hasOwn(preparedF.opponent,'roster'));
     ok('download does not release locks or mutate roster',!!(await F.cloud.getOfficialLock(full))&&!!(await A.cloud.getOfficialLock(full))&&JSON.stringify(await A.cloud.getRoster(full))===JSON.stringify(beforeOfficial));
     await denied('outsider cannot download scheduled match',()=>X.cloud.prepareOfficialOffline(gameInvite));
@@ -372,6 +382,7 @@ try{
     await denied('unscheduled reservation cannot be downloaded for offline',()=>F.cloud.prepareOfficialOffline(next));
     const newLock=await F.cloud.getOfficialLock(full);
     ok('new reservation uses second ranking version',(await F.cloud.getReservation(next)).rankingVersion===secondRanking.id);
+    ok('new reservation points to new written rules',(await F.cloud.getRankingConfig(full)).versions[(await F.cloud.getReservation(next)).rankingVersion].narrativeRules==='Seconda versione\nRegola B');
     ok('host may reserve a different match while guest remains locked',!!newLock&&newLock.endsWith(next.id));
     const receiptDevice=await client('cloud-founder-receipt-device',true,F.user.email);
     ok('receipt recovered on a separate signed-in client after a newer lock',JSON.stringify(await receiptDevice.cloud.getOfficialReceipt(gameInvite))===JSON.stringify(receipt)&&(await F.cloud.getOfficialLock(full))===newLock);
@@ -570,6 +581,10 @@ try{
     await F.cloud.submitCompany(middle,armyG,sumG,'new');
     assert.ok(Array.isArray(await A.cloud.getMiddle(middle,F.uid)));ok('intermediate visibility allows only projected units');
     await denied('intermediate visibility blocks full roster',()=>A.cloud.getRoster(middle,F.uid));
+    const narrative1=await F.cloud.publishRanking(middle,null,{...rankingSettings,narrativeRules:'Regola temporanea'});
+    const narrative2=await F.cloud.publishRanking(middle,narrative1.id,{...rankingSettings,narrativeRules:''});
+    const narrativeHistory=await F.cloud.getRankingConfig(middle);
+    ok('explicit empty narrative creates new version without erasing old rules',narrative2.version.narrativeRules===''&&narrativeHistory.versions[narrative1.id].narrativeRules==='Regola temporanea');
     await F.cloud.changeStatus(middle,'concluded');ok('normal closure allowed without locks',(await F.cloud.getMeta(middle)).status==='concluded');
     const fake={meta:{...(await F.cloud.getMeta(middle)),createdAt:{'.sv':'timestamp'},owner:F.uid},admission:{players:1,observers:0,revision:0,lastUid:F.uid},members:{[F.uid]:{name:'Founder',kind:'player',state:'active',admin:true,reason:'',joinedAt:{'.sv':'timestamp'}},[L.uid]:{name:'Fake',kind:'player',state:'active',admin:true,reason:'',joinedAt:{'.sv':'timestamp'}}}};
     await denied('root creation cannot mint extra member or admin',()=>set(ref(F.db,'campaignCloudV1/'+'f'.repeat(32)),fake));

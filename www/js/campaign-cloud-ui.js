@@ -71,8 +71,10 @@ function create({cloud,transport,uid,label,rosterSource,identityValid=()=>true})
  }
  function rankingReservationHTML(c){
   const r=reservationStates.get(challengeKey(c));if(!r)return '';
-  const label=r.rankingVersion?(rankingVersions[r.rankingVersion]?'Versione '+rankingVersions[r.rankingVersion].seq:'Versione registrata · Aggiorna per consultarla'):'Nessuna versione (incontro senza regolamento classifica)';
-  return '<p>Regolamento classifica: '+esc(label)+'</p>'+(r.rankingVersion&&meta.status==='active'&&(r.receipts?.[uid]||cloud.offlineAgreed(c,r)||officialRoomStates.get(challengeKey(c))?.final)?btn('rankingRecover','Verifica punti classifica',challengeKey(c)):'');
+  const label=r.rankingVersion?(rankingVersions[r.rankingVersion]?'Versione '+rankingVersions[r.rankingVersion].seq:'Versione registrata · Aggiorna per consultarla'):'Nessuna versione (incontro senza regolamento pubblicato)';
+  const regulation=r.rankingVersion&&rankingVersions[r.rankingVersion];
+  const written=regulation?'<details><summary>Regole narrative della prenotazione</summary><p style="white-space:pre-wrap;overflow-wrap:anywhere" data-reservation-regulation>'+esc(regulation.narrativeRules||'Nessuna regola narrativa.')+'</p></details>':'';
+  return '<p>Regolamento campagna: '+esc(label)+'</p>'+written+(r.rankingVersion&&meta.status==='active'&&(r.receipts?.[uid]||cloud.offlineAgreed(c,r)||officialRoomStates.get(challengeKey(c))?.final)?btn('rankingRecover','Verifica punti classifica',challengeKey(c)):'');
  }
  function paintOfficial(){
   if(!alive()||view!=='detail'||section!=='battles')return;
@@ -117,7 +119,7 @@ function create({cloud,transport,uid,label,rosterSource,identityValid=()=>true})
    const terminal=['concluded','archived'].includes(meta.status),info=admin()&&!terminal?await cloud.getClosureInfo(cid):null;check();
    const closeTools=info?'<h3>Conclusione campagna</h3><p>'+info.pending+' compagnie con incontri ufficiali ancora impegnati.</p>'+(info.pending?btn('forceClose','Forza chiusura campagna','','cp-primary'):btn('normalClose','Concludi campagna')):'';
    const closureNote=meta.closure?'<p><strong>Chiusura forzata</strong> · '+esc(members[meta.closure.by]?.name||'Amministratore')+' · '+esc(new Date(meta.closure.at).toLocaleString('it-IT'))+' · '+esc(meta.closure.reason)+'</p>':'';
-   show(intro+btn('rankingConfig','Regolamento classifica')+(admin()&&root.BCCampaignRanking?btn('rankingPreview','Simula classifica'):'')+closeTools+closureNote+(admin()&&meta.status==='concluded'?btn('archive','Archivia campagna'):'')+(admin()&&meta.status==='preparation'?btn('activate','Avvia campagna','','cp-primary'):admin()&&meta.status==='suspended'?btn('activate','Riattiva campagna','','cp-primary'):'')+`<h3>Partecipanti e compagnie</h3>${admin()&&active()?btn('invite','Genera invito condivisibile','','cp-primary'):''}<div class="cp-member-grid">${people}</div>${player(uid)&&active()&&(!own||own.state==='rejected')?btn('enroll','Iscrivi armata personale selezionata','','cp-primary'):''}${own?.reason?`<p>${esc(own.reason)}</p>`:''}`);
+   show(intro+btn('rankingConfig','Regolamento campagna')+(admin()&&root.BCCampaignRanking?btn('rankingPreview','Simula classifica'):'')+closeTools+closureNote+(admin()&&meta.status==='concluded'?btn('archive','Archivia campagna'):'')+(admin()&&meta.status==='preparation'?btn('activate','Avvia campagna','','cp-primary'):admin()&&meta.status==='suspended'?btn('activate','Riattiva campagna','','cp-primary'):'')+`<h3>Partecipanti e compagnie</h3>${admin()&&active()?btn('invite','Genera invito condivisibile','','cp-primary'):''}<div class="cp-member-grid">${people}</div>${player(uid)&&active()&&(!own||own.state==='rejected')?btn('enroll','Iscrivi armata personale selezionata','','cp-primary'):''}${own?.reason?`<p>${esc(own.reason)}</p>`:''}`);
   }else if(section==='ranking'){
    await rankingLive(intro);
   }else if(section==='battles'){
@@ -245,7 +247,7 @@ function create({cloud,transport,uid,label,rosterSource,identityValid=()=>true})
   const h=notificationState,R=root.BCCampaignRanking;if(!h||h.cid!==cid)return;
   const data=R.notificationPage(h.rows,h);h.page=data.page;
   const name=u=>members[u]?.name||'Partecipante storico';
-  const labels={version:'Nuovo regolamento classifica',result:'Risultato ufficiale confermato',narrative:'Nuovo resoconto narrativo',adjustment:'Movimento punti approvato',closure:'Campagna chiusa forzatamente',joined:'Nuovo partecipante',proposal:'Rettifica in attesa di decisione',rejectedMovement:'Rettifica rifiutata',companyPending:'Compagnia da approvare',companyApproved:'Compagnia approvata',companyRejected:'Compagnia rifiutata'};
+  const labels={version:'Nuovo regolamento campagna',result:'Risultato ufficiale confermato',narrative:'Nuovo resoconto narrativo',adjustment:'Movimento punti approvato',closure:'Campagna chiusa forzatamente',joined:'Nuovo partecipante',proposal:'Rettifica in attesa di decisione',rejectedMovement:'Rettifica rifiutata',companyPending:'Compagnia da approvare',companyApproved:'Compagnia approvata',companyRejected:'Compagnia rifiutata'};
   const cards=data.rows.map(n=>{
    const label=n.type==='invite'?(n.kind==='official'?'Incontro ufficiale':'Sfida amichevole')+' · '+({requested:'Ricevuto',accepted:'Accettato',declined:'Rifiutato'}[n.state]):labels[n.type];
    const details=n.type==='version'?' · V'+n.version:n.type==='result'?' · PV '+n.scoreFrom+' – '+n.scoreTo:n.type==='adjustment'?' · '+(n.points>0?'+':'')+n.points+' punti':'';
@@ -430,24 +432,25 @@ function create({cloud,transport,uid,label,rosterSource,identityValid=()=>true})
   const methodLabel={total:'Totale',average:'Media',best:'Migliori N'};
   const tieLabel=Object.fromEntries(options);
   const card=(id,v)=>{const x=R.settingsFromVersion(v),p=x.table.points,o=x.ordering;
-   return '<article class="cp-member"><strong>Versione '+v.seq+(id===head?.id?' · Corrente':'')+'</strong><p>'+esc(new Date(v.at).toLocaleString('it-IT'))+' · '+esc(members[v.by]?.name||'Amministratore')+'</p><p>'+x.table.scale+' risultati · '+(x.table.scale===5?'Soglia '+x.table.majorThreshold+' · ':'')+'Punti '+esc(x.table.scale===5?[p.majorLoss,p.loss,p.draw,p.win,p.majorWin].join(' / '):[p.loss,p.draw,p.win].join(' / '))+'</p><p>'+esc(methodLabel[o.method])+(o.method==='best'?' '+o.bestN:'')+' · Minimo '+o.minPlayed+' · '+(o.replacement==='retain'?'Mantieni punti':'Azzera punti alla sostituzione')+'</p><p>Spareggi: '+esc(o.tieBreakers.map(t=>tieLabel[t]).join(', ')||'Nessuno')+'</p><p>Albo d’onore: '+(x.honorRoll?'Attivo':'Disattivato')+'</p></article>';
+   return '<article class="cp-member"><strong>Versione '+v.seq+(id===head?.id?' · Corrente':'')+'</strong><p>'+esc(new Date(v.at).toLocaleString('it-IT'))+' · '+esc(members[v.by]?.name||'Amministratore')+'</p><p>'+x.table.scale+' risultati · '+(x.table.scale===5?'Soglia '+x.table.majorThreshold+' · ':'')+'Punti '+esc(x.table.scale===5?[p.majorLoss,p.loss,p.draw,p.win,p.majorWin].join(' / '):[p.loss,p.draw,p.win].join(' / '))+'</p><p>'+esc(methodLabel[o.method])+(o.method==='best'?' '+o.bestN:'')+' · Minimo '+o.minPlayed+' · '+(o.replacement==='retain'?'Mantieni punti':'Azzera punti alla sostituzione')+'</p><p>Spareggi: '+esc(o.tieBreakers.map(t=>tieLabel[t]).join(', ')||'Nessuno')+'</p><p>Albo d’onore: '+(x.honorRoll?'Attivo':'Disattivato')+'</p><details'+(id===head?.id?' open':'')+'><summary>Regole narrative</summary><p style="white-space:pre-wrap;overflow-wrap:anywhere" data-regulation-text>'+esc(v.narrativeRules||'Nessuna regola narrativa.')+'</p></details></article>';
   };
   const editor=admin()&&active()?'<h3>'+ (current?'Pubblica una nuova versione':'Configura il regolamento')+'</h3><form data-cloud-form="rankingConfig" data-id="'+esc(head?.id||'')+'">'+
+   '<h4>Regole narrative della campagna</h4><label>Testo delle regole<textarea name="narrativeRules" rows="6" maxlength="4000">'+esc(current?.narrativeRules||'')+'</textarea></label><p>Testo condiviso con i partecipanti attivi e gli osservatori. Non modifica automaticamente il motore di gioco. Massimo 4000 caratteri; non inserire dati personali.</p><h4>Impostazioni automatiche della classifica</h4>'+
    select('scale','Sistema risultati',[[3,'3 risultati'],[5,'5 risultati']],table.scale)+input('threshold','Soglia risultato maggiore (solo 5 risultati)',table.majorThreshold??1,1,999)+
    input('majorLoss','Punti sconfitta maggiore',table.points.majorLoss??table.points.loss,-99,99)+input('loss','Punti sconfitta',table.points.loss,-99,99)+input('draw','Punti pareggio',table.points.draw,-99,99)+input('win','Punti vittoria',table.points.win,-99,99)+input('majorWin','Punti vittoria maggiore',table.points.majorWin??table.points.win,-99,99)+
    select('method','Ordinamento',[['total','Totale'],['average','Media'],['best','Migliori N']],ordering.method)+input('bestN','N (solo migliori N)',ordering.bestN??1,1,100)+input('minPlayed','Minimo partite',ordering.minPlayed,0,100)+
    [1,2,3,4].map((n)=>select('tie'+n,'Spareggio '+n,options,ordering.tieBreakers[n-1]||'none')).join('')+
    select('replacement','Punti dopo sostituzione compagnia',[['retain','Mantieni'],['reset','Azzera per la nuova compagnia']],ordering.replacement)+
    '<label><input type="checkbox" name="honorRoll"'+(honorRoll?' checked':'')+'> Abilita albo d’onore (solo riconoscimenti celebrativi)</label>'+
-   '<label><input type="checkbox" name="confirm" required> Confermo la pubblicazione: la versione precedente rimane nello storico.</label><button class="cp-primary">Pubblica regolamento classifica</button></form>':'<p>Regolamento in sola lettura.</p>';
-  show(btn('refresh','Torna alla gestione')+title('Regolamento classifica')+btn('rankingConfig','Aggiorna regolamento')+(message?'<p role="status">'+esc(message)+'</p>':'')+'<p>Le nuove prenotazioni conservano la versione corrente. La classifica usa i punteggi della versione associata a ogni risultato ufficiale definitivo. L’ordinamento segue la versione corrente.</p>'+
+   '<label><input type="checkbox" name="confirm" required> Confermo la pubblicazione: la versione precedente rimane nello storico.</label><button class="cp-primary">Pubblica regolamento campagna</button></form>':'<p>Regolamento in sola lettura.</p>';
+  show(btn('refresh','Torna alla gestione')+title('Regolamento campagna')+btn('rankingConfig','Aggiorna regolamento')+(message?'<p role="status">'+esc(message)+'</p>':'')+'<p>Le nuove prenotazioni conservano la versione corrente, incluse le regole narrative. Le prenotazioni già esistenti non vengono modificate. La classifica usa i punteggi della versione associata a ogni risultato ufficiale definitivo. L’ordinamento segue la versione corrente.</p>'+
    (current?'<h3>Versione corrente</h3>'+card(head.id,current):'<p>Nessun regolamento classifica pubblicato. Gli incontri senza versione restano storici non classificati.</p>')+editor+(admin()&&active()&&root.BCCampaignRulePresets?'<section data-ranking-presets></section>':'')+
    '<h3>Versioni precedenti</h3><div class="cp-member-grid">'+Object.entries(history).filter(([id])=>id!==head?.id).sort((a,b)=>b[1].seq-a[1].seq).map(([id,v])=>card(id,v)).join('')+'</div>');
   presetStatus();
  }
  async function rankingPublish(f){
   if(!admin()||!active()||!f.elements.confirm.checked)throw Error('Pubblicazione non disponibile.');
-  const saved=await cloud.publishRanking(cid,f.dataset.id||null,rankingDraft(f));check();await rankingConfig('Versione '+saved.version.seq+' pubblicata.');
+  const saved=await cloud.publishRanking(cid,f.dataset.id||null,{...rankingDraft(f),narrativeRules:f.elements.narrativeRules.value});check();await rankingConfig('Versione '+saved.version.seq+' pubblicata.');
  }
  async function rankingAdjustmentSubmit(f){
   if(!admin()||meta.status!=='active'||!f.elements.confirm.checked)throw Error('Movimento non disponibile.');

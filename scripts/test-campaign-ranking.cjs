@@ -230,3 +230,7 @@ test('empty ranking PDF remains valid, honor roll remains disabled unless enable
  assert(!R.rankingReport({...base,config:current}).sections.some(x=>x.title==='Albo d’onore'));
  assert(R.rankingReport({...base,config:{...current,versions:{v1:{...f.versions.v1,honorRoll:true}}}}).sections.some(x=>x.title==='Albo d’onore'));
 });
+
+test('written rules preserve multi-line text and safely normalize line endings',()=>{assert.equal(R.normalizeNarrativeRules('  Riga A\r\nRiga B <testo>  '),'Riga A\nRiga B <testo>');assert.equal(R.normalizeNarrativeRules(''),'');assert.equal(R.normalizeNarrativeRules('x'.repeat(4000)).length,4000);});
+test('written rules reject nontext, oversized or nonprinting control characters',()=>{for(const x of [null,1,{},'x'.repeat(4001),'x\u0001y'])assert.throws(()=>R.normalizeNarrativeRules(x));});
+test('regulation snapshot uses exact referenced version and legacy empty text',()=>{const id='c'.repeat(32);assert.deepEqual(R.regulationSnapshot(id,{seq:1}),{id,seq:1,narrativeRules:''});assert.deepEqual(R.regulationSnapshot(id,{seq:2,narrativeRules:'Test',by:'UID',at:10}),{id,seq:2,narrativeRules:'Test'});for(const v of [null,{seq:0},{seq:1001},{seq:1,narrativeRules:null}])assert.throws(()=>R.regulationSnapshot(id,v));assert.throws(()=>R.regulationSnapshot('bad',{seq:1}));});

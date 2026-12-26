@@ -74,14 +74,18 @@ try:
     a.get_by_text('Posizione 1 · Giocatore A',exact=True).wait_for()
     a.get_by_role('button',name='Torna alla gestione').click()
     print('RANKING SIMULATOR PASSED: fictional results, adjustment, validation, no persistence',flush=True)
-    a.get_by_role('button',name='Regolamento classifica',exact=True).click()
-    a.get_by_role('heading',name='Regolamento classifica',exact=True).wait_for()
+    a.get_by_role('button',name='Regolamento campagna',exact=True).click()
+    a.get_by_role('heading',name='Regolamento campagna',exact=True).wait_for()
     a.locator('input[name=majorWin]').fill('7')
+    written='Regola A\n<img src=x onerror=alert(1)> testo letterale'
+    a.locator('textarea[name=narrativeRules]').fill(written)
     a.locator('input[name=honorRoll]').check()
     a.locator('form[data-cloud-form=rankingConfig] input[name=confirm]').check()
-    a.get_by_role('button',name='Pubblica regolamento classifica').click()
+    a.get_by_role('button',name='Pubblica regolamento campagna').click()
     a.get_by_text('Versione 1 pubblicata.',exact=True).wait_for()
     a.get_by_text('Versione 1 · Corrente',exact=True).wait_for()
+    assert a.locator('[data-regulation-text]').inner_text()==written
+    assert not a.locator('[data-regulation-text] img').count()
     a.locator('[data-preset-name]').fill('Torneo di prova')
     a.get_by_role('button',name='Salva impostazioni correnti come modello').click()
     a.locator('[data-preset-status]').filter(has_text='Modello salvato solo su questo dispositivo.').wait_for()
@@ -90,6 +94,7 @@ try:
     a.get_by_role('button',name='Carica nel modulo').click()
     a.locator('[data-preset-status]').filter(has_text='Modello caricato nel modulo.').wait_for()
     assert a.locator('input[name=majorWin]').input_value()=='7'
+    assert a.locator('textarea[name=narrativeRules]').input_value()==written
     assert not a.locator('form[data-cloud-form=rankingConfig] input[name=confirm]').is_checked()
     with a.expect_download() as downloaded:
       a.get_by_role('button',name='Esporta JSON').click()
@@ -122,10 +127,12 @@ try:
       pg.get_by_role('button',name='Amichevole offline').wait_for()
       assert pg.locator('[data-cloud=section][data-id=battles]').get_attribute('aria-current')=='page'
     b.get_by_role('button',name='Gestisci campagna',exact=True).click()
-    b.get_by_role('button',name='Regolamento classifica',exact=True).click()
+    b.get_by_role('button',name='Regolamento campagna',exact=True).click()
     b.get_by_text('Versione 1 · Corrente',exact=True).wait_for()
-    assert not b.get_by_role('button',name='Pubblica regolamento classifica').count()
+    assert not b.get_by_role('button',name='Pubblica regolamento campagna').count()
     assert not b.locator('[data-ranking-presets]').count()
+    assert not b.locator('textarea[name=narrativeRules]').count()
+    assert b.locator('[data-regulation-text]').inner_text()==written
     b.get_by_role('button',name='Battaglie',exact=True).click()
     print('RANKING CONFIG UI PASSED: admin publish, other account read-only',flush=True)
     originalA=a.evaluate('cid=>test.roster(cid)',cid);originalB=b.evaluate('cid=>test.roster(cid)',cid)
@@ -148,8 +155,22 @@ try:
     officialA.get_by_role('button',name='Prepara battaglia (impegna compagnie)',exact=True).click()
     officialA.get_by_text('Battaglia preparata · Compagnie impegnate',exact=True).wait_for()
     officialB.get_by_text('Battaglia preparata · Compagnie impegnate',exact=True).wait_for()
-    a.get_by_text('Regolamento classifica: Versione 1',exact=True).wait_for()
-    b.get_by_text('Regolamento classifica: Versione 1',exact=True).wait_for()
+    a.get_by_text('Regolamento campagna: Versione 1',exact=True).wait_for()
+    b.get_by_text('Regolamento campagna: Versione 1',exact=True).wait_for()
+    # Publish a new narrative with identical scoring, after reservation. Both players keep the original snapshot.
+    a.get_by_role('button',name='Gestisci campagna',exact=True).click()
+    a.get_by_role('button',name='Regolamento campagna',exact=True).click()
+    a.locator('textarea[name=narrativeRules]').fill('Regola B — nuova versione')
+    a.locator('form[data-cloud-form=rankingConfig] input[name=confirm]').check()
+    a.get_by_role('button',name='Pubblica regolamento campagna').click()
+    a.get_by_text('Versione 2 pubblicata.',exact=True).wait_for()
+    assert a.locator('[data-regulation-text]').first.inner_text()=='Regola B — nuova versione'
+    a.get_by_role('button',name='Battaglie',exact=True).click()
+    b.get_by_role('button',name='Aggiorna',exact=True).click()
+    for pg in (a,b):
+      pg.get_by_text('Regolamento campagna: Versione 1',exact=True).wait_for()
+      pg.get_by_text('Regole narrative della prenotazione',exact=True).click()
+      assert pg.locator('[data-reservation-regulation]').inner_text()==written
     # Each player downloads their own reserved roster before disconnecting.
     for pg in (a,b):
       pg.get_by_role('button',name='Prepara per offline',exact=True).click()
@@ -158,6 +179,8 @@ try:
       pg.get_by_role('button',name='Consulta copia').click()
       pg.get_by_text('Copia prenotata · Non convalidata online',exact=True).wait_for()
       assert pg.get_by_role('heading',name='La tua compagnia',exact=True).is_visible()
+      assert pg.locator('[data-offline-regulation]').inner_text()==written
+      assert not pg.locator('[data-offline-regulation] img').count()
       assert not pg.locator('#app').is_visible()
       # The harness has no production service worker; fetch only the local static
       # shell first, then disconnect before any play or checkpoint.

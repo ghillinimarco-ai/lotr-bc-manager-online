@@ -174,6 +174,10 @@ export function createCampaignCloud(database,auth,expectedUid){
         if((old.head?.id??null)!==expectedId)throw Error('Regolamento modificato da un altro amministratore. Rileggi la versione corrente.');
         const seq=integer((old.head?.seq??0)+1,1,1000),id=uuid(),p=rankingPath(cid);
         const version={...config,seq,by:uid,at:serverTimestamp()};
+        const previous=old.versions?.[old.head?.id];
+        // Omitted text retains the prior narrative; the editor sends an explicit empty string to clear it in a NEW version.
+        if(Object.hasOwn(settings,'narrativeRules')||Object.hasOwn(previous||{},'narrativeRules'))
+            version.narrativeRules=ranking.normalizeNarrativeRules(Object.hasOwn(settings,'narrativeRules')?settings.narrativeRules:previous.narrativeRules);
         try{
             await write({[p+'/head']:{id,seq},[p+'/versions/'+id]:version});
         }catch(e){
@@ -357,9 +361,15 @@ export function createCampaignCloud(database,auth,expectedUid){
                 other.revision!==(uid===c.from?reservation.guestRevision:reservation.hostRevision)||
                 inv.hostRevision!==reservation.hostRevision||inv.guestRevision!==reservation.guestRevision)
                 throw Error('Prenotazione offline non disponibile o incontro già avviato.');
-            return {schema:1,uid,campaignId:c.campaignId,from:c.from,to:c.to,id:c.id,campaignName:meta.name,scheduledAt:inv.scheduledAt,
+            const prepared={schema:1,uid,campaignId:c.campaignId,from:c.from,to:c.to,id:c.id,campaignName:meta.name,scheduledAt:inv.scheduledAt,
                 hostRevision:reservation.hostRevision,guestRevision:reservation.guestRevision,rulesVersion:reservation.rulesVersion,reservedAt:reservation.createdAt,
                 own:companySummary.makeSummary(own.summary),opponent:companySummary.makeSummary(other.summary)};
+            if(reservation.rankingVersion){
+                const version=await read(rankingPath(c.campaignId)+'/versions/'+key(reservation.rankingVersion));
+                requireSettledConnection();
+                prepared.regulation=ranking.regulationSnapshot(reservation.rankingVersion,version);
+            }
+            return prepared;
         };
         const before=await inspect(),copy=await friendlyCopy(c.campaignId),after=await inspect();
         if(JSON.stringify(before)!==JSON.stringify(after)||copy.sourceRevision!==(uid===c.from?after.hostRevision:after.guestRevision))throw Error('La prenotazione è cambiata durante la preparazione.');

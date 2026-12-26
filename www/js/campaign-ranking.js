@@ -41,6 +41,19 @@
    method:order.method,bestN:order.bestN??1,minPlayed:order.minPlayed,replacement:order.replacement,
    tie1:tie[0]??'none',tie2:tie[1]??'none',tie3:tie[2]??'none',tie4:tie[3]??'none',honorRoll:input.honorRoll??false};
  }
+ // Optional written rules share the immutable ranking version. They are text,
+ // not an engine hook: no evaluation, HTML rendering or game-state changes.
+ function normalizeNarrativeRules(value){
+  if(typeof value!=='string')throw Error('Regole narrative non valide.');
+  const text=value.replace(/\r\n?/g,'\n').trim();
+  if(text.length>4000||/[\x00-\x08\x0B-\x1F\x7F]/.test(text))throw Error('Regole narrative non valide: massimo 4000 caratteri di testo.');
+  return text;
+ }
+ function regulationSnapshot(versionId,version){
+  if(typeof versionId!=='string'||!/^[a-f0-9]{32}$/.test(versionId)||!version||typeof version!=='object')throw Error('Versione regolamento non valida.');
+  const seq=int(version.seq,1,1000),narrativeRules=normalizeNarrativeRules(Object.hasOwn(version,'narrativeRules')?version.narrativeRules:'');
+  return {id:versionId,seq,narrativeRules};
+ }
  function settingsFromVersion(v){
   if(!v||typeof v!=='object')throw Error('Versione regolamento non valida.');
   const table={scale:v.scale,majorThreshold:v.threshold,points:{majorLoss:v.majorLoss,loss:v.loss,draw:v.draw,win:v.win,majorWin:v.majorWin}};
@@ -367,5 +380,5 @@
   const pairs=[['A','B',7,2],['B','C',3,2],['C','A',4,4],['E','A',2,1]];
   return {players,results:pairs.map(([from,to,scoreFrom,scoreTo],i)=>({id:'m'+i,kind:'official',state:'final',version:'v1',from,to,fromCompany:'c'+from,toCompany:'c'+to,scoreFrom,scoreTo}))};
  }
- return Object.freeze({normalizeTable,normalizeOrdering,normalizeSettings,settingsFromVersion,score,calculate,flattenLedger,flattenAdjustments,flattenNarratives,narrativeText,statistics,honors,chronicle,chroniclePage,chronicleTypes,chronicleText,chronicleReport,rankingReport,reportPdf,noticeKey,notificationRows,notificationPage,sample});
+ return Object.freeze({normalizeTable,normalizeOrdering,normalizeSettings,settingsFromVersion,normalizeNarrativeRules,regulationSnapshot,score,calculate,flattenLedger,flattenAdjustments,flattenNarratives,narrativeText,statistics,honors,chronicle,chroniclePage,chronicleTypes,chronicleText,chronicleReport,rankingReport,reportPdf,noticeKey,notificationRows,notificationPage,sample});
 });

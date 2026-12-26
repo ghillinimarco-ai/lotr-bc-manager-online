@@ -1,9 +1,9 @@
 /* Scheduled official offline preparation, candidate only. No Firebase, writes
  * to the main roster, or result submission. Authorized account scope is local. */
 (function(root,factory){
- const api=factory(typeof module==='object'&&module.exports?require('./campaign-company.js'):root.BCCampaignCompany);
+ const api=factory(typeof module==='object'&&module.exports?require('./campaign-company.js'):root.BCCampaignCompany,()=>typeof module==='object'&&module.exports?require('./campaign-ranking.js'):root.BCCampaignRanking);
  if(typeof module==='object'&&module.exports)module.exports=api;else root.BCCampaignOffline=api;
-})(typeof globalThis==='object'?globalThis:this,function(company){
+})(typeof globalThis==='object'?globalThis:this,function(company,getRanking){
  'use strict';
  const ID=/^[a-f0-9]{32}$/,UID=/^[A-Za-z0-9_-]{1,128}$/,PREFIX='bc.campaign.offline.prep.v1/',MAX=350*1024;
  const int=v=>Number.isSafeInteger(v)&&v>0;
@@ -27,6 +27,10 @@
   const value={schema:1,uid,campaignId:p.campaignId,from:p.from,to:p.to,id:p.id,campaignName:company.text(p.campaignName,80),scheduledAt:p.scheduledAt,
    hostRevision:p.hostRevision,guestRevision:p.guestRevision,rulesVersion:p.rulesVersion,reservedAt:p.reservedAt,own,opponent,
    copy:{temporary:true,sourceRevision:rev,roster:{name:snap.name,data:snap.data}}};
+  if(Object.hasOwn(p,'regulation')){
+   if(!p.regulation||Object.keys(p.regulation).length!==3||!['id','seq','narrativeRules'].every(k=>Object.hasOwn(p.regulation,k)))throw Error('Istantanea regolamento non valida.');
+   value.regulation=getRanking().regulationSnapshot(p.regulation.id,p.regulation);
+  }
   if(new TextEncoder().encode(JSON.stringify(value)).length>MAX)throw Error('Pacchetto offline troppo grande.');
   return value;
  }
@@ -101,7 +105,8 @@
     (rows.length?rows.map((p,i)=>'<article class="cp-member"><strong>'+esc(p.campaignName)+'</strong><p>'+esc(p.own.name)+' – '+esc(p.opponent.name)+'</p><p>'+esc(new Date(p.scheduledAt).toLocaleString('it-IT'))+' · Revisione '+p.copy.sourceRevision+'</p><button class="cp-primary" data-offline-row="'+i+'">Consulta copia</button></article>').join(''):'<p>Nessun incontro scaricato. Quando sei online, concorda un incontro con data e ora, prenotalo e seleziona Prepara per offline.</p>')+'</main>';
     for(const b of box.querySelectorAll('[data-offline-row]'))b.onclick=()=>detail(rows[Number(b.dataset.offlineRow)]);box.querySelector('[data-offline-close]').onclick=close;};
   const detail=p=>{const current=store.get(p);if(!current)return list();const data=current.copy.roster.data,units=[...data.h,...data.t].filter(u=>u.model);
-    box.innerHTML=header+'<main><button data-offline-back>Torna ai pacchetti</button><h2>'+esc(current.campaignName)+'</h2><p class="cp-state">Copia prenotata · Non convalidata online</p><p>'+esc(new Date(current.scheduledAt).toLocaleString('it-IT'))+' · Regolamento v'+current.rulesVersion+'</p>'+
+    box.innerHTML=header+'<main><button data-offline-back>Torna ai pacchetti</button><h2>'+esc(current.campaignName)+'</h2><p class="cp-state">Copia prenotata · Non convalidata online</p><p>'+esc(new Date(current.scheduledAt).toLocaleString('it-IT'))+'</p>'+
+    (current.regulation?'<article class="cp-member"><h3>Regolamento campagna · Versione '+current.regulation.seq+'</h3><p>Regole narrative della prenotazione (copia locale).</p><p style="white-space:pre-wrap;overflow-wrap:anywhere" data-offline-regulation>'+esc(current.regulation.narrativeRules||'Nessuna regola narrativa.')+'</p></article>':'<p>Versione del regolamento non inclusa in questa copia offline.</p>')+
     '<article class="cp-member"><h3>La tua compagnia</h3><strong>'+esc(current.own.name)+'</strong><p>'+esc(current.own.faction)+' · '+current.own.rating+' pt · Revisione '+current.copy.sourceRevision+'</p><ul>'+units.map(u=>'<li>'+esc(u.name)+' — '+esc(u.model)+'</li>').join('')+'</ul></article>'+
     '<article class="cp-member"><h3>Avversario</h3><strong>'+esc(current.opponent.name)+'</strong><p>'+esc(current.opponent.faction)+' · '+current.opponent.rating+' pt</p></article><p>La battaglia e il dopobattaglia rimangono su questo dispositivo fino alla registrazione. Quando sei online, apri Battaglie nella campagna e seleziona Convalida bozza offline.</p><button class="cp-primary" data-offline-play>Apri battaglia offline / Riprendi bozza</button><p role="alert" data-offline-error></p></main>';
     box.querySelector('[data-offline-back]').onclick=list;box.querySelector('[data-offline-close]').onclick=close;
