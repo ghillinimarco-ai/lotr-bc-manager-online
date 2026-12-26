@@ -92,3 +92,46 @@ test('invalid movements fail closed and stats/honors remain independent',()=>{
  const a=movement('A','A');for(const bad of [{...a,points:0},{...a,points:1000},{...a,reason:' '},{...a,companyId:'B'}])assert.throws(()=>R.flattenAdjustments({one:bad}));
  const f=statFixture();const before=R.statistics(f);assert.deepEqual(R.statistics({...f,adjustments:[{id:'one',...a,state:'approved'}]}),before);
 });
+
+const diaryFixture=()=>{
+ const members={A:{kind:'player',joinedAt:10,name:'A',privateEmail:'SECRET'},B:{kind:'player',joinedAt:11,name:'B',state:'withdrawn'},C:{kind:'observer',joinedAt:12}};
+ const version={...R.normalizeSettings({table:t,ordering:order}),seq:1,by:'A',at:13};
+ const results=R.flattenLedger({A:{B:{m:{version:'v1',source:'online',matchId:'m',scoreFrom:6,scoreTo:2,at:15}}}});
+ const adjustments=R.flattenAdjustments({one:{...movement('B','A',2),at:16,decision:{by:'A',state:'approved',reason:'Bonus',at:16}},two:{...movement('A','A',4),at:17},three:{...movement('A','A',-1),at:18,decision:{by:'B',state:'rejected',reason:'No',at:19}}});
+ return {meta:{createdAt:9,owner:'A',closure:{by:'A',at:25,reason:'Chiusura'}},members,results,versions:{v1:version},adjustments};
+};
+test('chronicle separates public game facts from shared audit and omits private fields',()=>{
+ const f=diaryFixture(),copy=JSON.stringify(f),events=R.chronicle(f),game=R.chroniclePage(events),audit=R.chroniclePage(events,{view:'audit'});
+ assert.equal(game.total,6);assert.equal(audit.total,6);assert.equal(game.rows.filter(r=>r.type==='adjustment').length,1);
+ assert.equal(audit.rows.filter(r=>r.type==='proposal').length,2);assert.equal(audit.rows.filter(r=>r.type==='rejected').length,1);
+ assert.equal(audit.rows.filter(r=>r.type==='closure').length,1);assert.equal(JSON.stringify(f),copy);assert(!JSON.stringify(events).includes('SECRET'));
+ assert(!game.rows.some(r=>r.reason));assert(game.rows.find(r=>r.type==='result').pointsFrom===4);
+});
+test('chronicle preserves historically versioned scores and ignores pending/friendly results',()=>{
+ const f=diaryFixture(),r=f.results[0];f.versions.v2={...f.versions.v1,seq:2,at:21,majorWin:9};
+ f.results.push({...r,id:'unconfirmed',state:'pending'},{...r,id:'casual',kind:'friendly'},r);
+ const events=R.chronicle(f),games=R.chroniclePage(events,{type:'result'});
+ assert.equal(games.total,1);assert.equal(games.rows[0].pointsFrom,4);assert.equal(games.rows[0].version,1);
+ assert.equal(R.chroniclePage(events,{person:'B',type:'result'}).total,1);
+ assert.equal(R.chroniclePage(events,{person:'C',type:'result'}).total,0);
+});
+test('chronicle stable paginated ordering, fixed ten cards, exact duplicates removed',()=>{
+ const f=diaryFixture(),r=f.results[0];f.results=Array.from({length:22},(_,i)=>({...r,id:'m'+i,at:30+i%3}));
+ const x=R.chronicle(f);assert.deepEqual(R.chronicle({...f,results:f.results.slice().reverse()}),x);
+ const pages=[1,2,3].map(page=>R.chroniclePage(x,{type:'result',page}));
+ assert.deepEqual(pages.map(p=>p.rows.length),[10,10,2]);assert.equal(new Set(pages.flatMap(p=>p.rows.map(e=>e.id))).size,22);
+ assert.equal(R.chroniclePage(x,{type:'result',page:99}).page,3);
+ assert.throws(()=>R.chroniclePage(x,{view:'game',type:'proposal'}));
+});
+test('chronicle fails closed on conflicting duplicates, missing historical versions or timestamps',()=>{
+ const f=diaryFixture(),r=f.results[0];
+ assert.throws(()=>R.chronicle({...f,results:[r,{...r,scoreFrom:7}]}));
+ assert.throws(()=>R.chronicle({...f,results:[{...r,version:'missing'}]}));
+ assert.throws(()=>R.chronicle({...f,results:[{...r,at:0}]}));
+});
+test('independent approved self movement is timestamped at decision only in game chronicle',()=>{
+ const f=diaryFixture(),a=movement('A','A',4);
+ f.adjustments=R.flattenAdjustments({self:{...a,decision:{by:'B',at:20,state:'approved',reason:'Sì'}}});
+ const x=R.chronicle(f);assert.equal(R.chroniclePage(x,{type:'adjustment'}).rows[0].at,20);
+ const audit=R.chroniclePage(x,{view:'audit',person:'B'});assert.equal(audit.rows.length,1);assert.equal(audit.rows[0].decider,'B');
+});

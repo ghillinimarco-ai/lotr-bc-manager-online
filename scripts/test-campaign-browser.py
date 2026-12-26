@@ -374,6 +374,20 @@ try:
     assert not a.locator('form[data-cloud-form=rankingDecision]').count()
     a.get_by_text('PV 5 – 3 · Punti campagna 3 – 1',exact=True).wait_for()
 
+    # Chronicle projection before any progression: authoritative result, not private draft.
+    a.get_by_role('button',name='Cronache',exact=True).click()
+    a.get_by_role('heading',name='Diario di gioco').wait_for()
+    a.locator('[data-chronicle-event=result]').get_by_text('PV 5 – 3 · Punti campagna 3 – 1 · Online',exact=True).wait_for()
+    assert a.locator('[data-chronicle-event=adjustment]').count()==1
+    assert not a.get_by_text('Proposta propria',exact=True).count()
+    a.get_by_role('button',name='Audit condiviso',exact=True).click()
+    a.locator('[data-chronicle-event=proposal]').get_by_text('Proposta propria',exact=True).wait_for()
+    a.locator('[data-chronicle-event=approved]').get_by_text('Bonus collaudo grafico',exact=True).wait_for()
+    filt=a.locator('form[data-cloud-form=chronicleFilter]')
+    filt.locator('select[name=type]').select_option('proposal')
+    filt.get_by_role('button',name='Applica filtri').click()
+    a.get_by_text('1 evento · Pagina 1 di 1',exact=True).wait_for()
+    assert a.locator('[data-chronicle-event]').count()==1
     a.get_by_role('button',name='Battaglie',exact=True).click()
     a.get_by_role('button',name='Apri dopobattaglia').click()
     fa=a.frame_locator('#bcCampaignPreview iframe')
@@ -460,6 +474,14 @@ try:
     assert len(b.evaluate('cid=>test.roster(cid)',cid)['prior']['battles'])==1
     a.get_by_role('button',name='Archivia campagna').click()
     a.get_by_text('Archiviata · Libera',exact=True).wait_for()
+    for pg in (a,b):
+      pg.get_by_role('button',name='Cronache',exact=True).click()
+      pg.get_by_role('heading',name='Diario di gioco').wait_for()
+      assert pg.locator('[data-chronicle-event=result]').count()==1
+      pg.get_by_role('button',name='Audit condiviso',exact=True).click()
+      pg.locator('[data-chronicle-event=closure]').get_by_text('Giocatore non disponibile',exact=True).wait_for()
+      assert not pg.locator('form[data-cloud-form=rankingAdjustment]').count()
+    print('CHRONICLE UI PASSED: both clients, confirmed-only game, shared audit, filters, archived read-only',flush=True)
     print('FORCED CLOSURE UI PASSED: reason, sealed reservation, retained history, archived',flush=True)
     print('OFFICIAL COMMIT PASSED: both graphical postbattles persisted independently, second re-entry after first revision, history retained',flush=True)
     print('BROWSER INTEGRATION PASSED: real two clients, graphical engine MVP, result, independent temporary and official histories',flush=True)

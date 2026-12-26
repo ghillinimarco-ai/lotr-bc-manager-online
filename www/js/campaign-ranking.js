@@ -168,11 +168,53 @@
    return value>0?[{key,label,value,players:eligible.filter(r=>r[key]===value).map(r=>r.id).sort(compareId)}]:[];
   });
  }
+ // 24.8A: read-only projection of already-shared, server-dated records.
+ // Do not infer missing dates, expose private roster fields or create events.
+ function chronicle({meta,members,results,versions,adjustments}){
+  const events=[];
+  const time=v=>int(v,1,8640000000000000);
+  const known=u=>{id(u);if(!Object.hasOwn(members,u))throw Error('Partecipante storico non disponibile.');return u;};
+  const rev=v=>{id(v);if(!Object.hasOwn(versions,v))throw Error('Versione storica non disponibile.');return int(versions[v].seq,1,1000);};
+  const add=(key,view,type,at,people,details={})=>events.push({id:key,view,type,at:time(at),people:[...new Set(people.map(known))],...details});
+  add('game:created','game','created',meta.createdAt,[meta.owner]);
+  for(const [u,m] of Object.entries(members))add('game:joined:'+u,'game','joined',m.joinedAt,[u],{role:opt(m.kind,['player','observer','organizer'])});
+  for(const r of results){
+   if(r?.kind!=='official'||r?.state!=='final')continue;
+   const version=rev(r.version),table=settingsFromVersion(versions[r.version]).table;
+   if(r.from===r.to)throw Error('Risultato storico incoerente.');
+   add('game:result:'+resultId(r.id),'game','result',r.at,[r.from,r.to],{source:opt(r.source,['online','offline']),version,scoreFrom:int(r.scoreFrom,0,999),scoreTo:int(r.scoreTo,0,999),pointsFrom:score(table,r.scoreFrom,r.scoreTo).points,pointsTo:score(table,r.scoreTo,r.scoreFrom).points});
+  }
+  for(const [v,r] of Object.entries(versions))add('audit:version:'+id(v),'audit','version',r.at,[r.by],{version:rev(v)});
+  const reason=v=>{if(typeof v!=='string'||!v.trim()||v.length>240)throw Error('Motivazione storica incoerente.');return v;};
+  for(const a of adjustments){
+   const version=rev(a.version),points=int(a.points,-999,999),key=id(a.id);
+   if(!points)throw Error('Movimento storico incoerente.');
+   const direct=a.by!==a.player,decision=a.decision;
+   if(direct&&(!decision||decision.state!=='approved'||decision.by!==a.by)||!direct&&decision?.by===a.by)throw Error('Decisione storica incoerente.');
+   if(!direct)add('audit:proposal:'+key,'audit','proposal',a.at,[a.player,a.by],{points,version,reason:reason(a.reason),target:a.player,author:a.by});
+   if(decision){
+    const type=opt(decision.state,['approved','rejected']);
+    if(decision.at<a.at)throw Error('Data decisione incoerente.');
+    add('audit:decision:'+key,'audit',type,decision.at,[a.player,a.by,decision.by],{points,version,reason:reason(decision.reason),direct,target:a.player,author:a.by,decider:decision.by});
+    if(type==='approved')add('game:adjustment:'+key,'game','adjustment',decision.at,[a.player],{points,version});
+   }
+  }
+  if(meta.closure)add('audit:closure','audit','closure',meta.closure.at,[meta.closure.by],{reason:reason(meta.closure.reason)});
+  return unique(events,e=>e).sort((a,b)=>b.at-a.at||compareId(a.id,b.id));
+ }
+ function chroniclePage(events,{view='game',type='',person='',page=1}={}){
+  opt(view,['game','audit']);int(page,1,Number.MAX_SAFE_INTEGER);
+  const allowed=view==='game'?['created','joined','result','adjustment']:['version','proposal','approved','rejected','closure'];
+  if(type)opt(type,allowed);if(person)id(person);
+  const rows=events.filter(e=>e.view===view&&(!type||e.type===type)&&(!person||e.people.includes(person)));
+  const pages=Math.max(1,Math.ceil(rows.length/10)),current=Math.min(page,pages);
+  return {rows:rows.slice((current-1)*10,current*10),total:rows.length,page:current,pages};
+ }
  // Fixed fictional fixtures for the administrator's local simulator only.
  function sample(){
   const players=['A','B','C','D','E'].map(id=>({id,companyId:'c'+id,state:id==='E'?'withdrawn':'active'}));
   const pairs=[['A','B',7,2],['B','C',3,2],['C','A',4,4],['E','A',2,1]];
   return {players,results:pairs.map(([from,to,scoreFrom,scoreTo],i)=>({id:'m'+i,kind:'official',state:'final',version:'v1',from,to,fromCompany:'c'+from,toCompany:'c'+to,scoreFrom,scoreTo}))};
  }
- return Object.freeze({normalizeTable,normalizeOrdering,normalizeSettings,settingsFromVersion,score,calculate,flattenLedger,flattenAdjustments,statistics,honors,sample});
+ return Object.freeze({normalizeTable,normalizeOrdering,normalizeSettings,settingsFromVersion,score,calculate,flattenLedger,flattenAdjustments,statistics,honors,chronicle,chroniclePage,sample});
 });
