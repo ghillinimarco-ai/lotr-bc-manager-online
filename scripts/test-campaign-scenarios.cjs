@@ -82,3 +82,16 @@ test('anti-repeat excludes only scenarios in group and fallback stays entirely i
  assert.deepEqual(result,{pool:[1,7,18],playedCount:3,fallback:true});
  assert.equal(drawFromStandardPool(result.pool,()=>2),18);
 });
+
+test('official custom snapshot preserves canonical definition including roles and rewards',async()=>{
+ const {normalizeCampaignScenario,customOfficialScenario}=await api;
+ const {definition,maxima}=normalizeCampaignScenario(sample()),payload=JSON.stringify(definition);
+ assert.deepEqual(customOfficialScenario({customScenarioSlot:'s1',customScenarioPayload:payload}),{slot:'s1',definition,maxima});
+ assert.equal(customOfficialScenario({scenarioIndex:1}),null);
+ assert.equal(customOfficialScenario({}),null);
+});
+test('custom snapshot fails closed for mixed, incomplete, malformed or noncanonical definitions',async()=>{
+ const {normalizeCampaignScenario,customOfficialScenario}=await api;
+ const payload=JSON.stringify(normalizeCampaignScenario(sample()).definition);
+ for(const r of [{customScenarioSlot:'s1'},{customScenarioPayload:payload},{customScenarioSlot:'s41',customScenarioPayload:payload},{customScenarioSlot:'s1',customScenarioPayload:'{}'},{customScenarioSlot:'s1',customScenarioPayload:' '+payload},{customScenarioSlot:'s1',customScenarioPayload:payload,scenarioIndex:1}])assert.throws(()=>customOfficialScenario(r));
+});

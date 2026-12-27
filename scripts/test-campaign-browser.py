@@ -651,6 +651,31 @@ try:
       pg.locator('[data-cloud=detail][data-id="'+cid+'"]').click()
       pg.get_by_role('button',name='Battaglie',exact=True).click()
     a.get_by_role('button',name='Proponi incontro').click()
+    a.locator('form[data-cloud-form=official] select[name=scenarioIndex]').select_option('custom:s1')
+    preview=a.locator('[data-official-custom-preview]')
+    preview.get_by_text('Scenario condiviso prova',exact=True).wait_for()
+    preview.get_by_text('Definizione scenario',exact=True).click()
+    preview.get_by_text('Testo <img src=x onerror=alert(1)>',exact=True).wait_for()
+    assert not preview.locator('img').count()
+    a.locator('form[data-cloud-form=official] button').click()
+    for pg in (a,b):
+      pg.locator('[data-official-custom]').get_by_text('Scenario personalizzato concordato: Scenario condiviso prova',exact=True).wait_for()
+    received=b.locator('[data-official] > article').filter(has_text='Scenario personalizzato concordato: Scenario condiviso prova')
+    sent=a.locator('[data-official] > article').filter(has_text='Scenario personalizzato concordato: Scenario condiviso prova')
+    received.get_by_role('button',name='Accetta',exact=True).click()
+    sent.get_by_role('button',name='Prepara battaglia (impegna compagnie)',exact=True).click()
+    for row in (sent,received):
+      row.get_by_text('Definizione conservata nella prenotazione.',exact=True).wait_for()
+      row.get_by_text('Scenario personalizzato concordato. Avvio online e offline non ancora disponibile in questa candidata.',exact=True).wait_for()
+      assert not row.get_by_role('button',name='Apri battaglia ufficiale').count()
+      assert not row.get_by_role('button',name='Prepara per offline').count()
+    sent.get_by_role('button',name='Richiedi annullamento',exact=True).click()
+    received.get_by_role('button',name='Conferma annullamento',exact=True).click()
+    for row in (sent,received):
+      row.get_by_text('Battaglia annullata da entrambi · Compagnie liberate',exact=True).wait_for()
+      row.get_by_text('Definizione conservata nella prenotazione.',exact=True).wait_for()
+    print('SHARED CUSTOM SCENARIO AGREEMENT PASSED: both clients see immutable definition, play guarded, mutual cancellation',flush=True)
+    a.get_by_role('button',name='Proponi incontro').click()
     a.locator('form[data-cloud-form=official]').wait_for()
     assert a.locator('select[name=scenarioIndex]').input_value()=='random-unique'
     assert a.locator('select[name=drawGroup]').input_value()=='table1'

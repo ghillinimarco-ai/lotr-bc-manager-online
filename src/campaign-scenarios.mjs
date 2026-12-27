@@ -98,6 +98,15 @@ export function catalogueRows(raw){
   }catch{return {slot,invalid:true};}
  }).sort((a,b)=>Number(a.slot.slice(1))-Number(b.slot.slice(1)));
 }
+// Official protocol v2: the immutable published slot AND exact canonical payload.
+export function customOfficialScenario(record){
+ if(!record||(!Object.hasOwn(record,'customScenarioSlot')&&!Object.hasOwn(record,'customScenarioPayload')))return null;
+ const slot=record.customScenarioSlot,payload=record.customScenarioPayload;
+ if(typeof slot!=='string'||!/^s(?:[1-9]|[1-3][0-9]|40)$/.test(slot)||record.scenarioIndex!==undefined)throw Error('Scenario concordato non valido.');
+ const {definition,maxima}=parseCampaignScenario(payload);
+ if(JSON.stringify(definition)!==payload)throw Error('Definizione concordata non canonica.');
+ return {slot,definition,maxima};
+}
 export function nextCatalogueSlot(rows){
  const used=new Set(rows.map(x=>x.slot));for(let i=1;i<=MAX_CATALOGUE;i++)if(!used.has("s"+i))return "s"+i;
  throw Error('Libreria campagna piena: massimo 40 pubblicazioni.');

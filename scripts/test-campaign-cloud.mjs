@@ -322,6 +322,43 @@ try{
       await A.cloud.cancelReservation(custom);await G.cloud.cancelReservation(custom);
     }
     ok('cancelled and unstarted invitations are not played scenarios',(await A.cloud.getPlayedStandardScenarios(cid,G.uid)).length===0);
+    // Step 24.9M: only published canonical custom snapshots can be agreed.
+    {
+      await denied('missing shared custom slot refused',()=>A.cloud.requestOfficial(cid,G.uid,0,'custom:s40'));
+      await denied('malformed catalogue slot refused',()=>A.cloud.requestOfficial(cid,G.uid,0,'custom:s2'));
+      await denied('custom appointment cannot carry standard draw group',()=>A.cloud.requestOfficial(cid,G.uid,0,'custom:s1','table1'));
+      const payload=JSON.stringify(cat.definition),pathFor=id=>'campaignOfficialInvitesV1/'+[cid,A.uid,G.uid,id].join('/');
+      const base={state:'requested',createdAt:time,scheduledAt:0,hostRevision:1,guestRevision:2};
+      const forge=fields=>set(ref(A.db,pathFor(crypto.randomUUID().replaceAll('-',''))),{...base,...fields});
+      await denied('direct appointment rejects nonexistent catalogue selection',()=>forge({customScenarioSlot:'s40',customScenarioPayload:payload}));
+      await denied('direct appointment rejects altered catalogue payload',()=>forge({customScenarioSlot:'s1',customScenarioPayload:'{}'}));
+      await denied('direct appointment rejects mixed standard and custom',()=>forge({customScenarioSlot:'s1',customScenarioPayload:payload,scenarioIndex:1}));
+      await denied('direct appointment rejects missing payload',()=>forge({customScenarioSlot:'s1'}));
+      await denied('direct appointment rejects missing slot',()=>forge({customScenarioPayload:payload}));
+      const custom=await A.cloud.requestOfficial(cid,G.uid,Date.now()+3600000,'custom:s1');
+      const path=pathFor(custom.id),inv=await G.cloud.getOfficial(custom);
+      ok('both players read identical official custom definition',inv.customScenarioPayload===payload&&inv.customScenarioSlot==='s1'&&JSON.stringify(await A.cloud.getOfficial(custom))===JSON.stringify(inv));
+      await denied('recipient cannot replace custom slot while accepting',()=>set(ref(G.db,path),{...inv,state:'accepted',customScenarioSlot:'s3',customScenarioPayload:JSON.stringify(scenario2.definition)}));
+      await denied('recipient cannot change custom definition while accepting',()=>set(ref(G.db,path),{...inv,state:'accepted',customScenarioPayload:'{}'}));
+      await denied('recipient cannot drop custom snapshot',()=>set(ref(G.db,path),{...inv,state:'accepted',customScenarioSlot:null,customScenarioPayload:null}));
+      await G.cloud.respondOfficial(custom,'accepted');
+      const match=matchPath(custom),key=[A.uid,G.uid,custom.id].join('/'),record={...initialReserve,id:custom.id};
+      const make=fields=>update(ref(A.db),{[match]:{...record,...fields},[lockA]:key,[lockG]:key});
+      await denied('old clients cannot reserve custom appointment as standard',()=>make({}));
+      await denied('wrong custom payload cannot be reserved even with both locks',()=>make({rulesVersion:2,customScenarioSlot:'s1',customScenarioPayload:'{}'}));
+      await denied('custom snapshot requires protocol v2',()=>make({customScenarioSlot:'s1',customScenarioPayload:payload}));
+      const r=await A.cloud.reserveOfficial(custom);
+      ok('reservation retains exact custom definition and protocol version',r.rulesVersion===2&&r.customScenarioSlot==='s1'&&r.customScenarioPayload===payload&&(await G.cloud.getReservation(custom)).customScenarioPayload===payload);
+      await denied('reserved custom snapshot immutable',()=>set(ref(A.db,match+'/customScenarioPayload'),'{}'));
+      await denied('custom reservation cannot launch standard SDK room',()=>A.cloud.openOfficial(custom,'create'));
+      await denied('custom reservation cannot download offline package',()=>G.cloud.prepareOfficialOffline(custom));
+      const room='campaignFriendlyRoomsV1/'+[cid,A.uid,G.uid,custom.id].join('/');
+      await denied('rules reject directly created standard room for custom reservation',()=>set(ref(A.db,room),{version:1,hostUid:A.uid,guestUid:G.uid,state:'open',createdAt:time,companies:{[A.uid]:sumA,[G.uid]:sumG}}));
+      await denied('rules reject offline result for custom reservation',()=>set(ref(A.db,match+'/offline/'+A.uid),{revision:r.hostRevision,scenario:'Chance Encounter',scenarioKey:'a'.repeat(64),scoreFor:1,scoreAgainst:0,at:time}));
+      ok('custom proposal cannot confer ranking results or mutate roster',!(await A.cloud.getPlayedStandardScenarios(cid,G.uid)).length&&JSON.stringify(await A.cloud.getRoster(cid))===JSON.stringify(rosterA));
+      await A.cloud.cancelReservation(custom);await G.cloud.cancelReservation(custom);
+      ok('mutual custom cancellation retains snapshot and frees both companies',(await G.cloud.getReservation(custom)).customScenarioPayload===payload&&(await G.cloud.getReservation(custom)).state==='cancelled'&&!(await A.cloud.getOfficialLock(cid))&&!(await G.cloud.getOfficialLock(cid)));
+    }
     // Step 24.9G: the optional agreement is frozen in invitation, reservation and online setup.
     {
       await denied('invalid assigned scenario rejected by client',()=>A.cloud.requestOfficial(cid,G.uid,0,19));
