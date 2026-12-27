@@ -73,7 +73,7 @@
             const timer=setTimeout(()=>{pending.delete(id);resolve(false);},5000);
             pending.set(id,ok=>{clearTimeout(timer);resolve(ok);});port.postMessage({type:'flush',request:id});
           })};
-          frame.contentWindow.postMessage({type:'bc-friendly-init',copy,code,scheduled:{id:scheduled.id,checkpoint:scheduled.checkpoint,opponent:scheduled.opponent}},'*',[channel.port2]);
+          frame.contentWindow.postMessage({type:'bc-friendly-init',copy,code,scheduled:{id:scheduled.id,checkpoint:scheduled.checkpoint,opponent:scheduled.opponent,scenarioIndex:scheduled.scenarioIndex,scenarioName:scheduled.scenarioName}},'*',[channel.port2]);
         }else frame.contentWindow.postMessage({type:'bc-friendly-init',copy,code},'*');
       }catch(e){dispose().catch(()=>{});throw e;}
     };

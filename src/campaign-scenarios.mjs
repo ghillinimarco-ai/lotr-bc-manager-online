@@ -1,5 +1,7 @@
 // Shared catalogue definitions are data only. No battle engine changes.
 import C from '../www/js/custom-scenarios.js';
+// Stable IDs correspond to the existing online engine’s indices (1–18).
+export const STANDARD_SCENARIOS=Object.freeze(["Chance Encounter", "Show of Strength", "The Wolves Attack", "Fog of War", "Tame the Beast", "Rescue", "Relic of Ages Past", "Seize Ground", "Sites of Power", "Plunder the Supplies", "Hoard of Treasures", "Scavenge the Battlefield", "Secure the Area", "Stand Your Ground", "Hold the Line", "Defend the Gate", "Seize the Outpost", "Baggage Train"]);
 export const MAX_CATALOGUE=40,MAX_SCENARIO_BYTES=32768;
 const bytes=s=>new TextEncoder().encode(s).length;
 const plain=v=>v&&typeof v==='object'&&!Array.isArray(v)&&Object.getPrototypeOf(v)===Object.prototype;

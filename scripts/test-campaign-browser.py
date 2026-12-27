@@ -209,6 +209,7 @@ try:
     b.get_by_role('button',name='Aggiorna').click()
     a.get_by_role('button',name='Proponi incontro').click()
     a.locator('input[name=scheduledAt]').fill((datetime.now()+timedelta(days=1)).strftime('%Y-%m-%dT%H:%M'))
+    a.locator('form[data-cloud-form=official] select[name=scenarioIndex]').select_option('1')
     a.locator('form[data-cloud-form=official] button').click()
     a.locator('[data-official]').get_by_text('Inviato · In attesa').wait_for()
     b.locator('[data-official]').get_by_role('button',name='Accetta',exact=True).click()
@@ -250,6 +251,7 @@ try:
       pg.get_by_text('Copia prenotata · Non convalidata online',exact=True).wait_for()
       assert pg.get_by_role('heading',name='La tua compagnia',exact=True).is_visible()
       assert pg.locator('[data-offline-regulation]').inner_text()==written
+      assert pg.locator('[data-offline-scenario]').inner_text()=='Scenario concordato: Chance Encounter'
       assert not pg.locator('[data-offline-regulation] img').count()
       assert not pg.locator('#app').is_visible()
       # The harness has no production service worker; fetch only the local static
@@ -262,6 +264,13 @@ try:
       pg.context.set_offline(True)
       child=pg.locator('#bcCampaignOffline iframe').element_handle().content_frame()
       assert child.evaluate("origin==='null'")
+      child.evaluate("S.adv={kind:'none',opp:BCCampaignOfflineOpponentRating};scenarioDialog()")
+      assert offline_frame.locator('#bcScenarioSelect').is_disabled()
+      assert offline_frame.locator('#bcScenarioSelect').input_value()=='Chance Encounter'
+      assert not offline_frame.locator('[data-a=skip]').count()
+      assert not offline_frame.locator('#bcScenarioTable').count()
+      offline_frame.get_by_role('button',name='Inizia battaglia',exact=True).click()
+      assert child.evaluate("S.adv.scenarioChosen && S.adv.scenario==='Chance Encounter'")
       child.evaluate("S.sc=[2,3];save()")
       offline_frame.get_by_text('Bozza locale salvata',exact=False).wait_for()
       pg.get_by_role('button',name='Esci e salva').click()
@@ -271,6 +280,7 @@ try:
       offline_frame.get_by_text('Bozza ufficiale offline ·',exact=False).wait_for()
       child=pg.locator('#bcCampaignOffline iframe').element_handle().content_frame()
       assert child.evaluate('S.sc')==[2,3]
+      assert child.evaluate("S.adv.scenarioChosen && S.adv.scenario==='Chance Encounter'")
       pg.get_by_role('button',name='Esci e salva').click()
       pg.get_by_text('Copia prenotata · Non convalidata online',exact=True).wait_for()
       pg.get_by_role('button',name='Torna alle armate').click()
@@ -288,7 +298,7 @@ try:
     a.evaluate("""()=>{
       const store=BCCampaignOffline.createStore(localStorage,Object.keys(localStorage).find(k=>k.startsWith('bc.campaign.offline.prep.v1/')).split('/')[1]);
       const p=store.list().rows[0],d=store.draft(p).db;
-      d.list[0].data.campaignHistory=[{id:'offline-'+p.id,scenario:'Test',score:[5,3],result:'w',units:[],xp:0,influence:0}];
+      d.list[0].data.campaignHistory=[{id:'offline-'+p.id,scenario:p.scenarioName,score:[5,3],result:'w',units:[],xp:0,influence:0}];
       store.writer(p)(d,{rating:p.own.rating,ready:true});
     }""")
     a.get_by_role('button',name='Convalida bozza offline').click()

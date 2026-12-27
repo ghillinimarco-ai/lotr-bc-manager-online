@@ -22,3 +22,33 @@ test('failed draft write leaves prior checkpoint untouched',()=>{const p=pkg(),m
 test('offline narrative snapshot preserved without server changes',()=>{const p={...pkg(),regulation:{id:'c'.repeat(32),seq:2,narrativeRules:'Prima riga\nSeconda riga'}},m=storage(),a=offline.createStore(m,'alice');a.save(p);assert.deepEqual(offline.createStore(m,'alice').get(p).regulation,p.regulation);assert.throws(()=>a.save({...p,regulation:{...p.regulation,seq:3}}));assert.deepEqual(a.get(p).regulation,p.regulation);});
 test('legacy offline package remains readable and is not overwritten by later snapshot',()=>{const p=pkg(),a=offline.createStore(storage(),'alice');a.save(p);assert.equal(a.get(p).regulation,undefined);assert.throws(()=>a.save({...p,regulation:{id:'c'.repeat(32),seq:1,narrativeRules:''}}));assert.equal(a.get(p).regulation,undefined);});
 test('offline snapshot rejects invalid identifiers, fields, size and revisions',()=>{const a=offline.createStore(storage(),'alice'),r={id:'c'.repeat(32),seq:1,narrativeRules:'Regola A'};for(const x of [{...r,id:'bad'},{...r,seq:0},{...r,seq:1001},{...r,narrativeRules:'x'.repeat(4001)},{...r,narrativeRules:42},{...r,uid:'private'},null])assert.throws(()=>a.save({...pkg(),regulation:x}));assert.equal(a.list().rows.length,0);});
+
+test('assigned offline package snapshot persists and is immutable',()=>{
+ const p={...pkg(),scenarioIndex:1,scenarioName:'Chance Encounter'},a=offline.createStore(storage(),'alice');
+ a.save(p);assert.equal(a.get(p).scenarioIndex,1);assert.equal(a.get(p).scenarioName,p.scenarioName);
+ assert.throws(()=>a.save({...p,scenarioIndex:2,scenarioName:'Show of Strength'}));
+ assert.equal(a.get(p).scenarioName,p.scenarioName);
+});
+test('offline assigned package rejects incomplete or malformed assignment',()=>{
+ const a=offline.createStore(storage(),'alice');
+ for(const patch of [{scenarioIndex:1},{scenarioName:'Test'},{scenarioIndex:19,scenarioName:'Test'},{scenarioIndex:1,scenarioName:''}])assert.throws(()=>a.save({...pkg(),...patch}));
+});
+test('assigned local checkpoint refuses wrong scenario and custom substitution',()=>{
+ const p={...pkg(),scenarioIndex:1,scenarioName:'Chance Encounter'},a=offline.createStore(storage(),'alice');a.save(p);
+ const d=db(p),w=a.writer(p);w(d);
+ d.list[0].data.adv={scenarioChosen:true,scenario:'Show of Strength'};assert.throws(()=>w(d));
+ d.list[0].data.adv.scenario=p.scenarioName;w(d);
+ d.list[0].data.campaignHistory=[{id:'offline-'+p.id,scenario:'Senza scenario'}];assert.throws(()=>w(d));
+ d.list[0].data.campaignHistory[0].scenario=p.scenarioName;d.list[0].data.campaignHistory[0].customScenario={};assert.throws(()=>w(d));
+ delete d.list[0].data.campaignHistory[0].customScenario;w(d);
+ assert.equal(a.draft(p).db.list[0].data.campaignHistory[0].scenario,p.scenarioName);
+});
+test('standard scenario names have consistent indices in catalogue, invitation and engine',async()=>{
+ const fs=require('node:fs'),path=require('node:path');
+ const {STANDARD_SCENARIOS}=await import('../src/campaign-scenarios.mjs');
+ const ui=fs.readFileSync(path.join(__dirname,'../www/js/campaign-cloud-ui.js'),'utf8');
+ const engine=fs.readFileSync(path.join(__dirname,'../www/js/post-battle.js'),'utf8');
+ const existing=engine.match(/var SCENARIOS=(\[[\s\S]*?\]);/)[1];
+ assert.deepEqual(STANDARD_SCENARIOS,[...existing.matchAll(/'([^']+)'/g)].map(m=>m[1]));
+ assert.deepEqual(STANDARD_SCENARIOS,JSON.parse(ui.match(/const standardNames=Object.freeze\((\[[^\n]+?\])\);/)[1]));
+});

@@ -126,8 +126,15 @@
         Object.defineProperty(w,'localStorage',{value:local});
         Object.defineProperty(w,'sessionStorage',{value:memoryStorage()});
         w.BCStorageRuntime=Object.freeze({active:true,takeInitial:()=>prepared.db,persist:db=>scheduled?sendDraft(db):sendPost(db),status:()=>({active:true})});
-        if(scheduled)w.BCCampaignOfflineOpponentRating=scheduled.opponent.rating;
+        if(scheduled){
+          w.BCCampaignOfflineOpponentRating=scheduled.opponent.rating;
+          if(scheduled.scenarioIndex!==undefined){
+            if(!Number.isInteger(scheduled.scenarioIndex)||scheduled.scenarioIndex<1||scheduled.scenarioIndex>18||typeof scheduled.scenarioName!=='string')throw Error('Scenario concordato non valido.');
+            w.BCCampaignOfflineScenario=scheduled.scenarioName;
+          }
+        }
         for(const name of modules)load(name,event.data.code?.[name]);
+        if(w.BCCampaignOfflineScenario&&(w.BCScenarios.names()[scheduled.scenarioIndex-1]!==w.BCCampaignOfflineScenario||S.adv?.scenarioChosen&&(S.adv.scenario!==w.BCCampaignOfflineScenario||S.adv.customScenario!=null)||S.campaignHistory?.some(h=>h.scenario!==w.BCCampaignOfflineScenario||h.customScenario!=null)))throw Error('Scenario non corrispondente alla prenotazione.');
         // company-init extends D with canonical equipment variants. Validate only
         // after that catalogue is complete, before connecting the lobby.
         for(const u of [...S.h,...S.t])if(u.model&&!Object.hasOwn(D.profiles,u.model))throw Error('Profilo non riconosciuto: '+u.model);
@@ -167,6 +174,7 @@
           w.endBattle=function(){
             if(S.campaignHistory?.length)return w.toast('Battaglia già conclusa in questa bozza.');
             if(!S.adv?.scenarioChosen)return w.infoBox(['Completa la scelta dello scenario prima di concludere.']);
+            if(w.BCCampaignOfflineScenario&&(S.adv.scenario!==w.BCCampaignOfflineScenario||S.adv.customScenario!=null))return w.infoBox(['Lo scenario deve corrispondere alla prenotazione.']);
             S.adv.historyId='offline-'+scheduled.id;
             return end.apply(this,arguments);
           };

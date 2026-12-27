@@ -293,7 +293,8 @@ try{
       const r=await A.cloud.reserveOfficial(agreed);
       ok('reservation retains agreed scenario',r.scenarioIndex===1&&(await G.cloud.getReservation(agreed)).scenarioIndex===1);
       await denied('reserved scenario immutable',()=>set(ref(A.db,match+'/scenarioIndex'),2));
-      await denied('scheduled agreed scenario cannot prepare offline yet',()=>A.cloud.prepareOfficialOffline(agreed));
+      const downloaded=await A.cloud.prepareOfficialOffline(agreed);
+      ok('scheduled agreed scenario downloadable before room opens',downloaded.scenarioIndex===1&&downloaded.scenarioName==='Chance Encounter');
       await denied('direct offline declaration cannot bypass agreed scenario',()=>set(ref(A.db,match+'/offline/'+A.uid),{revision:r.hostRevision,scenario:'Test',scenarioKey:'a'.repeat(64),scoreFor:1,scoreAgainst:0,at:{'.sv':'timestamp'}}));
       const one=(await A.cloud.openOfficial(agreed,'create')).session,two=(await G.cloud.openOfficial(agreed)).session;
       rooms.push(one,two);let x,y;one.subscribe(v=>x=v,()=>{});two.subscribe(v=>y=v,()=>{});
@@ -638,10 +639,18 @@ try{
     ok('offline retry idempotent',JSON.stringify(await F.cloud.commitOffline(encounter,fOff,fSum))===JSON.stringify(orF)&&(await F.cloud.getRoster(off)).prior.battles.length===1);
     ok('unversioned offline match is not awarded retroactive points',(await F.cloud.getRankingLedger(off)).length===0);
     const offVersion=await F.cloud.publishRanking(off,null,rankingSettings);
-    const rankedOff=await F.cloud.requestOfficial(off,A.uid,Date.now()+3600000);
+    const rankedOff=await F.cloud.requestOfficial(off,A.uid,Date.now()+3600000,1);
     await A.cloud.respondOfficial(rankedOff,'accepted');await F.cloud.reserveOfficial(rankedOff);
     const rpF=await F.cloud.prepareOfficialOffline(rankedOff),rpA=await A.cloud.prepareOfficialOffline(rankedOff);
-    const rankF=makeOffline(rpF,[7,3]),rankA=makeOffline(rpA,[3,7]),rankWrong=makeOffline(rpA,[4,7]);
+    ok('both offline packages retain same assigned index and name',rpF.scenarioIndex===1&&rpA.scenarioIndex===1&&rpF.scenarioName==='Chance Encounter'&&rpA.scenarioName===rpF.scenarioName);
+    const rankF=makeOffline(rpF,[7,3],rpF.scenarioName),rankA=makeOffline(rpA,[3,7],rpA.scenarioName),rankWrong=makeOffline(rpA,[4,7],rpA.scenarioName);
+    await denied('wrong scenario in offline SDK declaration rejected',()=>F.cloud.declareOffline(rankedOff,makeOffline(rpF,[7,3],'Show of Strength')));
+    const forged=JSON.parse(rankF.text);forged.campaignHistory[0].customScenario={definition:{name:rpF.scenarioName}};
+    await denied('custom definition using assigned name is rejected',()=>F.cloud.declareOffline(rankedOff,{...rankF,text:JSON.stringify(forged)}));
+    const assignedPath='campaignOfficialControlV1/'+off+'/matches/'+[F.uid,A.uid,rankedOff.id].join('/')+'/offline/'+F.uid;
+    const wrongHash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify({definition:null,scenario:'Show of Strength'})))),n=>n.toString(16).padStart(2,'0')).join('');
+    await denied('server rejects different standard scenario with valid hash',()=>set(ref(F.db,assignedPath),{revision:rpF.copy.sourceRevision,scenario:'Show of Strength',scenarioKey:wrongHash,scoreFor:7,scoreAgainst:3,at:{'.sv':'timestamp'}}));
+    await denied('server rejects assigned name with different definition hash',()=>set(ref(F.db,assignedPath),{revision:rpF.copy.sourceRevision,scenario:rpF.scenarioName,scenarioKey:wrongHash,scoreFor:7,scoreAgainst:3,at:{'.sv':'timestamp'}}));
     await F.cloud.declareOffline(rankedOff,rankF);
     ok('ranked offline single declaration no ledger',(await F.cloud.getRankingLedger(off)).length===0);
     await A.cloud.declareOffline(rankedOff,rankWrong);
@@ -654,6 +663,7 @@ try{
     const oLedger=await A.cloud.getRankingLedger(off);
     ok('atomic offline consent records verified version and scores',oLedger.length===1&&oLedger[0].version===offVersion.id&&oLedger[0].scoreFrom===7&&oLedger[0].scoreTo===3&&oLedger[0].source==='offline');
     ok('pending postbattle still locked after offline ledger',!!(await F.cloud.getOfficialLock(off))&&!!(await A.cloud.getOfficialLock(off)));
+    await denied('wrong scenario cannot commit even after mutual consent',()=>F.cloud.commitOffline(rankedOff,makeOffline(rpF,[7,3],'Show of Strength'),(fSum)));
     await F.cloud.commitOffline(rankedOff,rankF,(await F.cloud.getCompany(off)).summary);
     await A.cloud.commitOffline(rankedOff,rankA,(await A.cloud.getCompany(off)).summary);
     ok('two independent postbattles do not duplicate ledger',(await F.cloud.getRankingLedger(off)).length===1);

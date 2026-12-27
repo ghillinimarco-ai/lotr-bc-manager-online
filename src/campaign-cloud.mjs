@@ -4,7 +4,7 @@ import {createWriteGate,matchesPersonalIdentity,isCampaignTestDatabase,openFrien
 import company from '../www/js/campaign-company.js';
 import ranking from '../www/js/campaign-ranking.js';
 import companySummary from '../www/js/online-company.js';
-import {normalizeCampaignScenario,parseCampaignScenario,catalogueRows,nextCatalogueSlot,proposalRows,normalizeProposalReason} from './campaign-scenarios.mjs';
+import {STANDARD_SCENARIOS,normalizeCampaignScenario,parseCampaignScenario,catalogueRows,nextCatalogueSlot,proposalRows,normalizeProposalReason} from './campaign-scenarios.mjs';
 const ID=/^[a-f0-9]{32}$/, UID=/^[A-Za-z0-9_-]{1,128}$/;
 const uuid=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');
 const key=(value,re=ID)=>{if(typeof value!=='string'||!re.test(value))throw Error('Identificativo non valido.');return value;};
@@ -411,7 +411,6 @@ export function createCampaignCloud(database,auth,expectedUid){
             const [inv,reservation,meta,own,other,lock,room]=await Promise.all([
                 getOfficial(c),getReservation(c),read(p+'/meta'),getCompany(c.campaignId),getCompany(c.campaignId,opponent),getOfficialLock(c.campaignId),read(officialRoomPath(c))]);
             requireSettledConnection();
-            if(reservation?.scenarioIndex)throw Error('Lo scenario concordato in questo incontro è disponibile solo online.');
             if(inv?.state!=='accepted'||!Number.isSafeInteger(inv.scheduledAt)||inv.scheduledAt<=0)throw Error('Serve un incontro concordato con data e ora.');
             if(meta?.status!=='active'||meta.mode!=='free'||reservation?.state!=='reserved'||reservation.cancelFrom||reservation.cancelTo||reservation.receipts||lock!==id||room||
                 own?.state!=='approved'||other?.state!=='approved'||own.revision!==(uid===c.from?reservation.hostRevision:reservation.guestRevision)||
@@ -421,6 +420,11 @@ export function createCampaignCloud(database,auth,expectedUid){
             const prepared={schema:1,uid,campaignId:c.campaignId,from:c.from,to:c.to,id:c.id,campaignName:meta.name,scheduledAt:inv.scheduledAt,
                 hostRevision:reservation.hostRevision,guestRevision:reservation.guestRevision,rulesVersion:reservation.rulesVersion,reservedAt:reservation.createdAt,
                 own:companySummary.makeSummary(own.summary),opponent:companySummary.makeSummary(other.summary)};
+            if(reservation.scenarioIndex!==undefined){
+                const index=integer(reservation.scenarioIndex,1,18);
+                if(inv.scenarioIndex!==index)throw Error('Scenario della prenotazione non corrispondente.');
+                prepared.scenarioIndex=index;prepared.scenarioName=STANDARD_SCENARIOS[index-1];
+            }
             if(reservation.rankingVersion){
                 const version=await read(rankingPath(c.campaignId)+'/versions/'+key(reservation.rankingVersion));
                 requireSettledConnection();
@@ -444,10 +448,11 @@ export function createCampaignCloud(database,auth,expectedUid){
         return !!(a&&b&&a.scenario===b.scenario&&a.scenarioKey===b.scenarioKey&&a.scoreFor===b.scoreAgainst&&a.scoreAgainst===b.scoreFor);
     };
     const stableJSON=x=>JSON.stringify(x,(_k,v)=>v&&typeof v==='object'&&!Array.isArray(v)?Object.fromEntries(Object.keys(v).sort().map(k=>[k,v[k]])):v);
-    async function offlineDeclaration(c,post){
+    async function offlineDeclaration(c,post,reservation){
         const data=JSON.parse(post?.text||'null'),row=data?.campaignHistory?.[0];
         if(post?.id!==c.id||!Number.isSafeInteger(post.revision)||data?.campaignHistory?.length!==1||row?.id!=='offline-'+c.id||!Array.isArray(row.score)||row.score.length!==2)throw Error('Bozza offline non conclusa o non corrispondente.');
         const scenario=name(row.scenario,120),scoreFor=integer(row.score[0],0,999),scoreAgainst=integer(row.score[1],0,999);
+        if(reservation?.scenarioIndex&&(scenario!==STANDARD_SCENARIOS[reservation.scenarioIndex-1]||row.customScenario!=null))throw Error('Risultato diverso dallo scenario concordato.');
         const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(stableJSON({scenario,definition:row.customScenario?.definition??null})));
         const scenarioKey=Array.from(new Uint8Array(hash),b=>b.toString(16).padStart(2,'0')).join('');
         return {revision:post.revision,scenario,scenarioKey,scoreFor,scoreAgainst};
@@ -455,9 +460,8 @@ export function createCampaignCloud(database,auth,expectedUid){
     const sameDeclaration=(a,b)=>!!a&&!!b&&['revision','scenario','scenarioKey','scoreFor','scoreAgainst'].every(k=>a[k]===b[k]);
     async function declareOffline(c,post){
         requireSettledConnection();
-        const d=await offlineDeclaration(c,post),r=await getReservation(c);
+        const r=await getReservation(c),d=await offlineDeclaration(c,post,r);
         requireSettledConnection();
-        if(r?.scenarioIndex)throw Error('Incontro con scenario concordato: usa la battaglia online.');
         if(sameDeclaration(r?.offline?.[uid],d))return r;
         if(offlineAgreed(c,r)||r?.receipts||r?.state!=='reserved'||r.cancelFrom||r.cancelTo||d.revision!==(uid===c.from?r.hostRevision:r.guestRevision))throw Error('Dichiarazione non modificabile o prenotazione non valida.');
         const declaration={...d,at:serverTimestamp()};
@@ -501,7 +505,7 @@ export function createCampaignCloud(database,auth,expectedUid){
         const priorReceipt=verifiedReceipt(reservation,c,post);
         if(priorReceipt)return priorReceipt;
         const m=room?.battle,host=uid===c.from,revision=host?reservation?.hostRevision:reservation?.guestRevision;
-        const declared=offline?await offlineDeclaration(c,post):null;
+        const declared=offline?await offlineDeclaration(c,post,reservation):null;
         const matchId=offline?c.id:m?.id;
         const final=offline?!room&&offlineAgreed(c,reservation)&&sameDeclaration(reservation?.offline?.[uid],declared):!reservation?.offline&&!!m?.finish?.host&&!!m.finish.guest;
         if(reservation?.state!=='reserved'||reservation.cancelFrom||reservation.cancelTo||lock!==id||old?.state!=='approved'||old.revision!==revision||post?.revision!==revision||!final||post.id!==matchId)throw Error('Risultato non disponibile o revisione cambiata.');

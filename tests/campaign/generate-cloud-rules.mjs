@@ -1,5 +1,7 @@
 // Canonical campaign store + friendly transport, generated for emulator only.
 import fs from 'node:fs';
+import {createHash} from 'node:crypto';
+import {STANDARD_SCENARIOS} from '../../src/campaign-scenarios.mjs';
 import {checkedCompactCampaignPaths} from './compact-campaign-paths.mjs';
 const production=JSON.parse(fs.readFileSync('database.rules.json','utf8')).rules;
 const previous=JSON.parse(fs.readFileSync('tests/campaign/database.rules.json','utf8')).rules;
@@ -236,10 +238,16 @@ matchRule['.write']="!data.child('offline').exists() && !newData.child('offline'
 const offlineRoot='newData'+'.parent()'.repeat(8);
 const offlineGuard=pair+" && auth.uid == $uid && "+activeFree+" && "+v(appointment,'state')+" == 'accepted' && "+v(appointment,'scheduledAt')+" > 0 && "+v(oldReservation,'state')+" == 'reserved' && "+v(oldReservation,'cancelFrom')+" == false && "+v(oldReservation,'cancelTo')+" == false && "+bothLocked(control)+" && !"+oldReservation+".child('receipts').exists() && !"+oldRoom+".exists() && !"+officialRoom(offlineRoot,'$id')+".exists() && !("+offlineFinal(oldReservation)+") && "+v(oldCompany('$from'),'revision')+" == "+v(oldReservation,'hostRevision')+" && "+v(oldCompany('$to'),'revision')+" == "+v(oldReservation,'guestRevision');
 matchRule.offline={$uid:{
- '.write':offlineGuard+" && !"+oldReservation+".child('scenarioIndex').exists() && (data.exists() || newData.exists())",
+ '.write':offlineGuard+" && (data.exists() || newData.exists())",
  '.validate':fields('revision','scenario','scenarioKey','scoreFor','scoreAgainst','at')+" && "+v('newData','at')+" == now && (($uid == $from && "+v('newData','revision')+" == "+v(oldReservation,'hostRevision')+") || ($uid == $to && "+v('newData','revision')+" == "+v(oldReservation,'guestRevision')+"))",
  revision:val(int(1,2147483647)),scenario:val(str(1,120)),scenarioKey:val("newData.isString() && newData.val().matches(/^[a-f0-9]{64}$/)"),scoreFor:val(int(0,999)),scoreAgainst:val(int(0,999)),at:val(int(0,9007199254740991)),...noOther
 }};
+// A standard assignment is fixed by the reservation; require canonical name and hash (no custom definition).
+const assignedOffline=STANDARD_SCENARIOS.map((scenario,i)=>{
+ const hash=createHash('sha256').update(JSON.stringify({definition:null,scenario})).digest('hex');
+ return "(newData.parent().parent().child('scenarioIndex').val() == "+(i+1)+" && newData.child('scenario').val() == '"+scenario+"' && newData.child('scenarioKey').val() == '"+hash+"')";
+}).join(' || ');
+matchRule.offline.$uid['.validate']+=" && (!"+oldReservation+".child('scenarioIndex').exists() || ("+assignedOffline+"))";
 const offlineReceipt="(!"+oldRoom+".exists() && ("+offlineFinal(oldReservation)+") && "+v('newData','matchId')+" == $id)";
 const onlineResult="("+finalRoom(oldRoom)+" && "+v('newData','matchId')+" == "+v(oldBattle,'id')+")";
 const ownDeclaration=declaration(oldReservation,'$uid');

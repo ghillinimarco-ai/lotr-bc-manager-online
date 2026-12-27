@@ -204,10 +204,11 @@ function settleRewards(a,res){
 }
 function scenarioDialog(draft){
  var armyData=S,adv=S.adv;
- var names=SCENARIOS.flat().concat('Scenario personalizzato'),reward=rewardState(S),usedDice=false;
- var o=modal('<h3>Scenario della battaglia</h3><p>Seleziona lo scenario oppure determina la tabella e il risultato con due D6.</p><label>Scenario manuale</label><select id="bcScenarioSelect"><option value="">Scegli scenario</option>'+names.map(function(n){return '<option value="'+esc(n)+'">'+esc(n)+'</option>'}).join('')+'</select><div class="two bc-dialog-dice-pair"><div><label for="bcScenarioTable">Tabella (D6)</label><input id="bcScenarioTable" type="number" inputmode="numeric" min="1" max="6" step="1"></div><div><label for="bcScenarioRoll">Scenario (D6)</label><input id="bcScenarioRoll" type="number" inputmode="numeric" min="1" max="6" step="1"></div></div>'+(reward.vantage?'<label>Vantage Point · modificatore gratuito<select id="bcVantage"><option value="0">0</option><option value="-1">−1</option><option value="1">+1</option></select></label>':'')+'<div class="advrow"><button class="btn" data-a="dice">Usa i due risultati</button></div><div class="advrow"><button class="btn" data-a="skip">Senza scenario</button><button class="btn pri" data-a="ok">Inizia battaglia</button></div>',function(action,el){
+ var assigned=window.BCCampaignOfflineScenario||'',names=assigned?[assigned]:SCENARIOS.flat().concat('Scenario personalizzato'),reward=rewardState(S),usedDice=false;
+ var o=modal(assigned?'<h3>Scenario concordato</h3><p>Lo scenario è fissato dalla prenotazione.</p><label>Scenario<select id="bcScenarioSelect" disabled><option value="'+esc(assigned)+'">'+esc(assigned)+'</option></select></label><div class="advrow"><button class="btn pri" data-a="ok">Inizia battaglia</button></div>':'<h3>Scenario della battaglia</h3><p>Seleziona lo scenario oppure determina la tabella e il risultato con due D6.</p><label>Scenario manuale</label><select id="bcScenarioSelect"><option value="">Scegli scenario</option>'+names.map(function(n){return '<option value="'+esc(n)+'">'+esc(n)+'</option>'}).join('')+'</select><div class="two bc-dialog-dice-pair"><div><label for="bcScenarioTable">Tabella (D6)</label><input id="bcScenarioTable" type="number" inputmode="numeric" min="1" max="6" step="1"></div><div><label for="bcScenarioRoll">Scenario (D6)</label><input id="bcScenarioRoll" type="number" inputmode="numeric" min="1" max="6" step="1"></div></div>'+(reward.vantage?'<label>Vantage Point · modificatore gratuito<select id="bcVantage"><option value="0">0</option><option value="-1">−1</option><option value="1">+1</option></select></label>':'')+'<div class="advrow"><button class="btn" data-a="dice">Usa i due risultati</button></div><div class="advrow"><button class="btn" data-a="skip">Senza scenario</button><button class="btn pri" data-a="ok">Inizia battaglia</button></div>',function(action,el){
  if(S!==armyData||S.adv!==adv)return;
  var sel=el.querySelector('#bcScenarioSelect');
+ if(assigned&&(action!=='ok'||sel.value!==assigned))return toast('Scenario concordato non modificabile.');
  if(action==='dice'){
   if(sel.value==='Scenario personalizzato')return;
   var raw=Number(el.querySelector('#bcScenarioRoll').value),mod=Number(el.querySelector('#bcVantage')?.value||0);
@@ -244,8 +245,8 @@ function scenarioDialog(draft){
  }
  o.querySelector('#bcScenarioSelect').addEventListener('change',function(){usedDice=false;syncScenarioButton(o)});
  if(window.__tutChapter==='battle'){const custom=Array.from(o.querySelector('#bcScenarioSelect').options).find(x=>x.value==='Scenario personalizzato');if(custom)custom.disabled=true;}
- if(draft&&!window.__tutOpen)o.querySelector('#bcScenarioSelect').value='Scenario personalizzato';syncScenarioButton(o);
- if(window.BCDice)BCDice.attach(o,[{selector:'#bcScenarioTable',count:1},{selector:'#bcScenarioRoll',count:1}]);
+ if(!assigned&&draft&&!window.__tutOpen)o.querySelector('#bcScenarioSelect').value='Scenario personalizzato';syncScenarioButton(o);
+ if(!assigned&&window.BCDice)BCDice.attach(o,[{selector:'#bcScenarioTable',count:1},{selector:'#bcScenarioRoll',count:1}]);
  syncScenarioButton(o);
 }
 function scenarioHTML(){
