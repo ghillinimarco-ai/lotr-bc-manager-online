@@ -97,6 +97,34 @@ try{
     ok('malformed direct admin JSON quarantined without affecting valid row',(await A.cloud.getCampaignScenarios(cid))[1].invalid===true);
     const scenario2=await F.cloud.publishCampaignScenario(cid,{...scenario,name:'Versione distinta'});
     ok('new publication leaves old copy untouched',scenario2.slot==='s3'&&(await F.cloud.getCampaignScenarios(cid))[0].definition.name==='Scenario test');
+    {
+    const proposal={...scenario,id:'proposal',name:'Scenario proposto'},proposalPath='campaignScenarioProposalsV1/'+cid;
+    ok('legacy proposal register initially empty',(await A.cloud.getScenarioProposals(cid)).length===0);
+    await denied('outsider cannot read proposals',()=>L.cloud.getScenarioProposals(cid));
+    await denied('observer cannot submit scenario proposal',()=>O.cloud.proposeCampaignScenario(cid,proposal));
+    const proposed=await A.cloud.proposeCampaignScenario(cid,proposal);
+    const pp=proposalPath+'/'+proposed.slot;
+    ok('proposal pending, visible to admin and observer, not in catalogue',proposed.state==='pending'&&(await F.cloud.getScenarioProposals(cid))[0].definition.name===proposal.name&&(await O.cloud.getScenarioProposals(cid))[0].state==='pending'&&!(await F.cloud.getCampaignScenarios(cid)).some(r=>r.definition?.id==='proposal'));
+    await denied('duplicate pending proposal rejected',()=>A.cloud.proposeCampaignScenario(cid,proposal));
+    await denied('author cannot alter payload',()=>set(ref(A.db,pp+'/payload'),'{}'));
+    await denied('author cannot remove proposal',()=>set(ref(A.db,pp),null));
+    await denied('participant cannot decide proposal',()=>A.cloud.decideScenarioProposal(cid,proposed.slot,'approved','OK'));
+    await denied('observer cannot decide proposal',()=>O.cloud.decideScenarioProposal(cid,proposed.slot,'rejected','No'));
+    await denied('admin cannot approve without atomic catalogue copy',()=>set(ref(F.db,pp+'/decision'),{state:'approved',by:F.uid,at:time,slot:'s4',reason:'OK'}));
+    await denied('approval cannot point to existing catalogue copy',()=>set(ref(F.db,pp+'/decision'),{state:'approved',by:F.uid,at:time,slot:cat.slot,reason:'OK'}));
+    await denied('approval with different copied definition denied atomically',()=>update(ref(F.db),{[pp+'/decision']:{state:'approved',by:F.uid,at:time,slot:'s4',reason:'OK'},['campaignScenarioCatalogueV1/'+cid+'/s4']:{by:F.uid,at:time,payload:'{}'}}));
+    ok('denied atomic update left both sides unchanged',(await F.cloud.getScenarioProposals(cid))[0].state==='pending'&&(await F.cloud.getCampaignScenarios(cid)).length===3);
+    await denied('empty review reason denied',()=>F.cloud.decideScenarioProposal(cid,proposed.slot,'approved',' '));
+    const accepted=await F.cloud.decideScenarioProposal(cid,proposed.slot,'approved','Valido');
+    ok('approval publishes identical canonical copy and immutable decision',accepted.state==='approved'&&accepted.decision.slot==='s4'&&(await A.cloud.getCampaignScenarios(cid))[3].definition.id==='proposal'&&(await A.cloud.getScenarioProposals(cid))[0].decision.reason==='Valido');
+    await denied('admin cannot change decision',()=>set(ref(F.db,pp+'/decision/reason'),'Alterato'));
+    await denied('admin cannot delete decision',()=>set(ref(F.db,pp+'/decision'),null));
+    const proposed2=await A.cloud.proposeCampaignScenario(cid,{...proposal,id:'reject',name:'Altro'});
+    const rejected=await F.cloud.decideScenarioProposal(cid,proposed2.slot,'rejected','Da rivedere');
+    ok('rejection preserves reason and does not create catalogue copy',rejected.state==='rejected'&&rejected.decision.slot===''&&(await A.cloud.getCampaignScenarios(cid)).length===4);
+    await denied('invalid proposal slot denied',()=>set(ref(A.db,proposalPath+'/s41'),{by:A.uid,at:time,payload:'{}'}));
+    await denied('proposal cannot include initial decision',()=>set(ref(A.db,proposalPath+'/s3'),{by:A.uid,at:time,payload:'{}',decision:{state:'rejected',by:A.uid,at:time,slot:'',reason:'fake'}}));
+    }
     ok('unconfigured campaign does not silently acquire ranking rules',(await F.cloud.getRankingConfig(cid)).head===null);
     await denied('outsider cannot read ranking configuration',()=>L.cloud.getRankingConfig(cid));
     await denied('no enumeration of ranking configurations',()=>get(ref(F.db,'campaignRankingV1')));
@@ -287,6 +315,7 @@ try{
     await denied('expelled member cannot read notifications',()=>G.cloud.getNotificationSnapshot(cid));
     await denied('expelled member cannot mark notifications',()=>G.cloud.markNotificationsRead(cid,['fake']));
     await denied('expelled member cannot read ranking rules',()=>G.cloud.getRankingConfig(cid));
+    await denied('expelled member cannot read proposals',()=>G.cloud.getScenarioProposals(cid));
     await denied('expelled member cannot read scenarios',()=>G.cloud.getCampaignScenarios(cid));
     await denied('expelled participant cannot read campaign',()=>G.cloud.getMeta(cid));
     await denied('expelled participant cannot read own roster',()=>G.cloud.getRoster(cid));
@@ -507,6 +536,7 @@ try{
     await F.cloud.forceConclude(full,'Participant absent');
     const closed=await F.cloud.getMeta(full);
     await denied('closed campaign ranking is read-only',()=>F.cloud.publishRanking(full,secondRanking.id,rankingSettings));
+    await denied('closed campaign proposal register is read-only',()=>A.cloud.proposeCampaignScenario(full,scenario));
     await denied('closed campaign scenario catalogue is read-only',()=>F.cloud.publishCampaignScenario(full,scenario));
     ok('closed campaign scenario catalogue remains readable',Array.isArray(await A.cloud.getCampaignScenarios(full)));
     ok('closed ranking history readable',(await A.cloud.getRankingConfig(full)).head.id===secondRanking.id);

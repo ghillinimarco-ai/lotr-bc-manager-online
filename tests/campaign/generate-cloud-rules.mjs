@@ -349,6 +349,21 @@ rules.campaignScenarioCatalogueV1={$cid:{'.read':member,$slot:{
  '.validate':fields('by','at','payload')+" && "+v('newData','by')+" == auth.uid && "+v('newData','at')+" == now",
  by:val(str(1,128)),at:val(int(1,9007199254740991)),payload:val(str(2,32768)),...noOther
 }}};
+// 24.9E: append-only player proposals and exactly one administrative decision.
+const proposalSlot="$slot.matches(/^s([1-9]|[1-3][0-9]|40)$/)";
+const decisionSlot=v('newData','slot');
+const oldCatalogue="root.child('campaignScenarioCatalogueV1').child($cid).child("+decisionSlot+")";
+const newCatalogue="newData.parent().parent().parent().parent().child('campaignScenarioCatalogueV1').child($cid).child("+decisionSlot+")";
+rules.campaignScenarioProposalsV1={$cid:{'.read':member,$slot:{
+ '.write':member+" && "+editable+" && "+v(actor,'kind')+" == 'player' && "+proposalSlot+" && !data.exists() && newData.exists() && !newData.child('decision').exists()",
+ '.validate':fields('by','at','payload')+" && (data.exists() || ("+v('newData','by')+" == auth.uid && "+v('newData','at')+" == now))",
+ by:val(str(1,128)),at:val(int(1,9007199254740991)),payload:val(str(2,32768)),
+ decision:{
+  '.write':admin+" && "+editable+" && data.parent().exists() && !data.exists() && newData.exists() && "+v('data.parent()','by')+" != auth.uid",
+  '.validate':fields('state','by','at','slot','reason')+" && "+v('newData','by')+" == auth.uid && "+v('newData','at')+" == now && (("+v('newData','state')+" == 'rejected' && "+decisionSlot+" == '') || ("+v('newData','state')+" == 'approved' && "+decisionSlot+".matches(/^s([1-9]|[1-3][0-9]|40)$/) && !"+oldCatalogue+".exists() && "+v(newCatalogue,'payload')+" == "+v('data.parent()','payload')+" && "+v(newCatalogue,'by')+" == auth.uid && "+v(newCatalogue,'at')+" == now))",
+  state:val(enumOf('approved','rejected')),by:val(str(1,128)),at:val(int(1,9007199254740991)),slot:val(str(0,3)),reason:val(str(1,240)),...noOther
+ },...noOther
+}}};
 // Join consecutive literal child paths. RTDB child('a/b') is equivalent
 // to child('a').child('b'); do not touch variables, operators or quoted values.
 const literalPath=/\.child\('([A-Za-z0-9_]+(?:\/[A-Za-z0-9_]+)*)'\)\.child\('([A-Za-z0-9_]+(?:\/[A-Za-z0-9_]+)*)'\)/g;
@@ -357,5 +372,6 @@ function shorten(expression){
  do{old=expression;expression=expression.replace(literalPath,(_,a,b)=>".child('"+a+"/"+b+"')");}while(expression!==old);
  return expression;
 }
-const compactPaths=node=>Object.fromEntries(Object.entries(node).map(([k,v])=>[k,typeof v==='string'&&['.read','.write','.validate'].includes(k)?shorten(v):v&&typeof v==='object'?compactPaths(v):v]));
+const compact=expression=>expression.replace(/('(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*"|\/(?:\\.|[^/\\\n])+\/[a-z]*)|[ \t\r\n]+/g,(raw,literal)=>literal||'');
+const compactPaths=node=>Object.fromEntries(Object.entries(node).map(([k,v])=>[k,typeof v==='string'&&['.read','.write','.validate'].includes(k)?compact(shorten(v)):v&&typeof v==='object'?compactPaths(v):v]));
 fs.writeFileSync('tests/campaign/cloud.rules.json',JSON.stringify({rules:compactPaths(rules)})+'\n');

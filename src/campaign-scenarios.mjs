@@ -51,3 +51,25 @@ export function nextCatalogueSlot(rows){
  const used=new Set(rows.map(x=>x.slot));for(let i=1;i<=MAX_CATALOGUE;i++)if(!used.has("s"+i))return "s"+i;
  throw Error('Libreria campagna piena: massimo 40 pubblicazioni.');
 }
+
+// Proposals reuse the validated immutable definition; review is separate.
+export function proposalRows(raw){
+ if(raw==null)return [];
+ if(!plain(raw)||Object.keys(raw).length>MAX_CATALOGUE)throw Error('Registro proposte non valido.');
+ return Object.entries(raw).map(([slot,record])=>{
+  if(!/^s(?:[1-9]|[1-3][0-9]|40)$/.test(slot))throw Error('Posizione proposta non valida.');
+  try{
+   exact(record,['by','at','payload'],['decision']);
+   const row=catalogueRows({[slot]:{by:record.by,at:record.at,payload:record.payload}})[0];
+   if(row.invalid)throw Error('Definizione non valida.');
+   if(!Object.hasOwn(record,'decision'))return {...row,state:'pending'};
+   const d=record.decision;exact(d,['state','by','at','slot','reason']);
+   if(!['approved','rejected'].includes(d.state)||typeof d.by!=='string'||!/^[A-Za-z0-9_-]{1,128}$/.test(d.by)||d.by===row.by||!Number.isSafeInteger(d.at)||d.at<row.at||typeof d.reason!=='string'||d.reason.length>240||!d.reason.trim()||(d.state==='approved'?!/^s(?:[1-9]|[1-3][0-9]|40)$/.test(d.slot):d.slot!==''))throw Error('Decisione non valida.');
+   textSafe(d.reason);return {...row,state:d.state,decision:{...d}};
+  }catch{return {slot,invalid:true};}
+ }).sort((a,b)=>Number(a.slot.slice(1))-Number(b.slot.slice(1)));
+}
+export function normalizeProposalReason(reason){
+ if(typeof reason!=='string'||!reason.trim()||reason.trim().length>240)throw Error('Inserisci una motivazione (1–240 caratteri).');
+ textSafe(reason);return reason.trim();
+}

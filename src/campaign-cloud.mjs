@@ -4,7 +4,7 @@ import {createWriteGate,matchesPersonalIdentity,isCampaignTestDatabase,openFrien
 import company from '../www/js/campaign-company.js';
 import ranking from '../www/js/campaign-ranking.js';
 import companySummary from '../www/js/online-company.js';
-import {normalizeCampaignScenario,parseCampaignScenario,catalogueRows,nextCatalogueSlot} from './campaign-scenarios.mjs';
+import {normalizeCampaignScenario,parseCampaignScenario,catalogueRows,nextCatalogueSlot,proposalRows,normalizeProposalReason} from './campaign-scenarios.mjs';
 const ID=/^[a-f0-9]{32}$/, UID=/^[A-Za-z0-9_-]{1,128}$/;
 const uuid=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');
 const key=(value,re=ID)=>{if(typeof value!=='string'||!re.test(value))throw Error('Identificativo non valido.');return value;};
@@ -176,6 +176,41 @@ export function createCampaignCloud(database,auth,expectedUid){
         await write({[path]:{by:uid,at:serverTimestamp(),payload}});
         const saved=catalogueRows({[slot]:await read(path)})[0];
         if(saved?.invalid||saved.by!==uid||JSON.stringify(saved.definition)!==payload)throw Error('Pubblicazione ancora in verifica. Aggiorna la libreria.');
+        return saved;
+    }
+    const proposalPath=cid=>'campaignScenarioProposalsV1/'+key(cid);
+    async function getScenarioProposals(cid){
+        requireSettledConnection();const raw=await read(proposalPath(cid));requireSettledConnection();return proposalRows(raw);
+    }
+    async function proposeCampaignScenario(cid,definition){
+        requireSettledConnection();
+        const {definition:normalized}=normalizeCampaignScenario(definition),payload=JSON.stringify(normalized);
+        const [rows,catalogue]=await Promise.all([getScenarioProposals(cid),getCampaignScenarios(cid)]);
+        if(rows.some(r=>r.state!=='rejected'&&r.definition&&JSON.stringify(r.definition)===payload)||catalogue.some(r=>r.definition&&JSON.stringify(r.definition)===payload))throw Error('Scenario identico già proposto o pubblicato.');
+        if(rows.length>=40)throw Error('Registro proposte pieno (40).');
+        const slot=nextCatalogueSlot(rows),path=proposalPath(cid)+'/'+slot;
+        await write({[path]:{by:uid,at:serverTimestamp(),payload}});
+        const saved=proposalRows({[slot]:await read(path)})[0];
+        if(saved?.invalid||saved.by!==uid||JSON.stringify(saved.definition)!==payload)throw Error('Proposta ancora in verifica. Aggiorna la libreria.');
+        return saved;
+    }
+    async function decideScenarioProposal(cid,slot,state,reason){
+        requireSettledConnection();
+        if(!/^s(?:[1-9]|[1-3][0-9]|40)$/.test(slot)||!['approved','rejected'].includes(state))throw Error('Decisione non valida.');
+        reason=normalizeProposalReason(reason);
+        const path=proposalPath(cid)+'/'+slot, row=proposalRows({[slot]:await read(path)})[0];
+        if(row?.state!=='pending'||row.by===uid)throw Error('Proposta non disponibile per la decisione.');
+        const changes={},decision={state,by:uid,at:serverTimestamp(),slot:'',reason};
+        if(state==='approved'){
+            const rows=await getCampaignScenarios(cid),payload=JSON.stringify(row.definition);
+            if(rows.some(r=>r.definition&&JSON.stringify(r.definition)===payload))throw Error('Scenario identico già pubblicato.');
+            decision.slot=nextCatalogueSlot(rows);
+            changes[scenarioPath(cid)+'/'+decision.slot]={by:uid,at:serverTimestamp(),payload};
+        }
+        changes[path+'/decision']=decision;
+        await write(changes);
+        const saved=proposalRows({[slot]:await read(path)})[0];
+        if(saved?.state!==state||saved.decision.by!==uid)throw Error('Decisione ancora in verifica. Aggiorna la libreria.');
         return saved;
     }
     const rankingPath=cid=>'campaignRankingV1/'+key(cid);
@@ -510,7 +545,7 @@ export function createCampaignCloud(database,auth,expectedUid){
         if(next.cancelFrom&&next.cancelTo){next.state='cancelled';changes[lockPath(c.campaignId,c.from)]=null;changes[lockPath(c.campaignId,c.to)]=null;}
         await write(changes);return getReservation(c);
     }
-    return Object.freeze({getCampaignScenarios,publishCampaignScenario,parseCampaignScenario,normalizeCampaignScenario,getRankingConfig,getRankingLedger,getNarratives,publishNarrative,getNotificationRead,markNotificationsRead,getNotificationSnapshot,getRankingAdjustments,createRankingAdjustment,decideRankingAdjustment,recoverRankingResult,publishRanking,create,issueInvite,revokeInvite,join,list,changeStatus,getClosureInfo,forceConclude,setAdmin,leave,submitCompany,reviewCompany,getCompany,getRoster,friendlyCopy,requestOfficial,respondOfficial,subscribeOfficial,getOfficial,reserveOfficial,cancelReservation,getReservation,getOfficialLock,subscribeOfficialLock,subscribeReservation,openOfficial,subscribeOfficialRoom,commitOfficial,getOfficialReceipt,prepareOfficialOffline,declareOffline,withdrawOffline,offlineAgreed,commitOffline:(c,post,summary)=>commitOfficial(c,post,summary,true),
+    return Object.freeze({getScenarioProposals,proposeCampaignScenario,decideScenarioProposal,getCampaignScenarios,publishCampaignScenario,parseCampaignScenario,normalizeCampaignScenario,getRankingConfig,getRankingLedger,getNarratives,publishNarrative,getNotificationRead,markNotificationsRead,getNotificationSnapshot,getRankingAdjustments,createRankingAdjustment,decideRankingAdjustment,recoverRankingResult,publishRanking,create,issueInvite,revokeInvite,join,list,changeStatus,getClosureInfo,forceConclude,setAdmin,leave,submitCompany,reviewCompany,getCompany,getRoster,friendlyCopy,requestOfficial,respondOfficial,subscribeOfficial,getOfficial,reserveOfficial,cancelReservation,getReservation,getOfficialLock,subscribeOfficialLock,subscribeReservation,openOfficial,subscribeOfficialRoom,commitOfficial,getOfficialReceipt,prepareOfficialOffline,declareOffline,withdrawOffline,offlineAgreed,commitOffline:(c,post,summary)=>commitOfficial(c,post,summary,true),
         getMeta:cid=>read(campaignPath(cid)+'/meta'),getMembers:cid=>read(campaignPath(cid)+'/members'),
         getAdmission:cid=>read(campaignPath(cid)+'/admission'),getMiddle:async(cid,u)=>JSON.parse(await read(campaignPath(cid)+'/middle/'+key(u,UID))),
         subscribeMembers:(cid,fn,err)=>listen(campaignPath(cid)+'/members',fn,err),dispose});
