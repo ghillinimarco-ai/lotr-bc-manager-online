@@ -264,7 +264,8 @@ try:
       pg.context.set_offline(True)
       child=pg.locator('#bcCampaignOffline iframe').element_handle().content_frame()
       assert child.evaluate("origin==='null'")
-      child.evaluate("S.adv={kind:'none',opp:BCCampaignOfflineOpponentRating};scenarioDialog()")
+      child.evaluate("S.adv={kind:'none',opp:BCCampaignOfflineOpponentRating,mine:rH()+rT()+rW(),diff:0}")
+      offline_frame.locator('#tgo').click()
       assert offline_frame.locator('#bcScenarioSelect').is_disabled()
       assert offline_frame.locator('#bcScenarioSelect').input_value()=='Chance Encounter'
       assert not offline_frame.locator('[data-a=skip]').count()
