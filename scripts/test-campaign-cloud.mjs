@@ -279,6 +279,21 @@ try{
     await A.cloud.cancelReservation(loser);await G.cloud.cancelReservation(loser);
     assert.deepEqual(await A.cloud.getRoster(cid),rosterA);
     ok('reservation and cancellation preserve company');
+    // Step 24.9I: a draw at submission is an ordinary immutable proposal.
+    {
+      await denied('unknown random selection mode is not accepted',()=>A.cloud.requestOfficial(cid,G.uid,0,'lottery'));
+      const drawn=await A.cloud.requestOfficial(cid,G.uid,Date.now()+3600000,'random');
+      const path='campaignOfficialInvitesV1/'+[cid,A.uid,G.uid,drawn.id].join('/');
+      const inv=await G.cloud.getOfficial(drawn),index=inv.scenarioIndex;
+      ok('random proposal stores one valid standard index',Number.isInteger(index)&&index>=1&&index<=18&&(await A.cloud.getOfficial(drawn)).scenarioIndex===index);
+      await denied('random proposal cannot be redrawn by recipient',()=>set(ref(G.db,path),{...inv,state:'accepted',scenarioIndex:index%18+1}));
+      await G.cloud.respondOfficial(drawn,'accepted');
+      ok('random proposal persists through approval and reservation',(await A.cloud.reserveOfficial(drawn)).scenarioIndex===index&&(await G.cloud.getReservation(drawn)).scenarioIndex===index);
+      const pa=await A.cloud.prepareOfficialOffline(drawn),pg=await G.cloud.prepareOfficialOffline(drawn);
+      ok('both offline packages recover the identical randomly proposed scenario',pa.scenarioIndex===index&&pg.scenarioIndex===index&&pa.scenarioName===pg.scenarioName&&!!pa.scenarioName);
+      await A.cloud.cancelReservation(drawn);await G.cloud.cancelReservation(drawn);
+      ok('random proposal cancellation preserves index and frees both companies',(await G.cloud.getReservation(drawn)).scenarioIndex===index&&!(await A.cloud.getOfficialLock(cid))&&!(await G.cloud.getOfficialLock(cid)));
+    }
     // Step 24.9G: the optional agreement is frozen in invitation, reservation and online setup.
     {
       await denied('invalid assigned scenario rejected by client',()=>A.cloud.requestOfficial(cid,G.uid,0,19));

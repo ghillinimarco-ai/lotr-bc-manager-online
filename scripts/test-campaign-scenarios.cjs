@@ -11,3 +11,21 @@ test('bounded slots cannot be forged or expanded',async()=>{const {catalogueRows
 
 test('proposal parser preserves pending and decided copies, quarantines invalid metadata',async()=>{const {normalizeCampaignScenario,proposalRows}=await api;const d=normalizeCampaignScenario(sample()).definition, r={by:'player',at:10,payload:JSON.stringify(d)},decision={state:'approved',by:'admin',at:11,slot:'s2',reason:'OK'};assert.equal(proposalRows({s1:r})[0].state,'pending');assert.deepEqual(proposalRows({s1:{...r,decision}})[0].decision,decision);for(const bad of [{...decision,by:'player'},{...decision,slot:''},{...decision,reason:' '},{...decision,state:'rejected'}])assert.equal(proposalRows({s1:{...r,decision:bad}})[0].invalid,true);});
 test('reason normalized without allowing blanks, excessive length or controls',async()=>{const {normalizeProposalReason}=await api;assert.equal(normalizeProposalReason('  Va bene  '),'Va bene');for(const r of ['', ' ', 'x'.repeat(241),'a\u0001b'])assert.throws(()=>normalizeProposalReason(r));});
+
+test('standard scenario draw maps every accepted byte uniformly to the 18 indices',async()=>{
+ const {drawStandardScenario,STANDARD_SCENARIOS}=await api;
+ const counts=Array(STANDARD_SCENARIOS.length).fill(0);
+ for(let b=0;b<252;b++)counts[drawStandardScenario(()=>b)-1]++;
+ assert.deepEqual(counts,Array(18).fill(14));
+});
+test('standard scenario draw rejects biased tail, without returning an out-of-range index',async()=>{
+ const {drawStandardScenario}=await api;const sequence=[252,253,254,255,17];let calls=0;
+ assert.equal(drawStandardScenario(()=>sequence[calls++]),18);assert.equal(calls,5);
+ assert.equal(drawStandardScenario(()=>0),1);
+});
+test('standard scenario draw fails closed for invalid or exhausted entropy',async()=>{
+ const {drawStandardScenario}=await api;
+ for(const v of [-1,256,1.5,undefined,NaN])assert.throws(()=>drawStandardScenario(()=>v),/Sorteggio/);
+ let calls=0;assert.throws(()=>drawStandardScenario(()=>{calls++;return 255}),/Sorteggio/);assert.equal(calls,128);
+ assert.ok(Array.from({length:64},()=>drawStandardScenario()).every(i=>i>=1&&i<=18));
+});

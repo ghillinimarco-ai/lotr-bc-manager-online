@@ -2,6 +2,17 @@
 import C from '../www/js/custom-scenarios.js';
 // Stable IDs correspond to the existing online engine’s indices (1–18).
 export const STANDARD_SCENARIOS=Object.freeze(["Chance Encounter", "Show of Strength", "The Wolves Attack", "Fog of War", "Tame the Beast", "Rescue", "Relic of Ages Past", "Seize Ground", "Sites of Power", "Plunder the Supplies", "Hoard of Treasures", "Scavenge the Battlefield", "Secure the Area", "Stand Your Ground", "Hold the Line", "Defend the Gate", "Seize the Outpost", "Baggage Train"]);
+// Draw uniformly from the existing 18 standard indices. Rejection sampling
+// avoids modulo bias; no Math.random fallback if secure entropy is unavailable.
+export function drawStandardScenario(readByte=()=>crypto.getRandomValues(new Uint8Array(1))[0]){
+ const count=STANDARD_SCENARIOS.length,limit=256-256%count;
+ for(let attempt=0;attempt<128;attempt++){
+  const byte=readByte();
+  if(!Number.isInteger(byte)||byte<0||byte>255)throw Error('Sorteggio non disponibile.');
+  if(byte<limit)return byte%count+1;
+ }
+ throw Error('Sorteggio non disponibile. Riprova.');
+}
 export const MAX_CATALOGUE=40,MAX_SCENARIO_BYTES=32768;
 const bytes=s=>new TextEncoder().encode(s).length;
 const plain=v=>v&&typeof v==='object'&&!Array.isArray(v)&&Object.getPrototypeOf(v)===Object.prototype;

@@ -4,7 +4,7 @@ import {createWriteGate,matchesPersonalIdentity,isCampaignTestDatabase,openFrien
 import company from '../www/js/campaign-company.js';
 import ranking from '../www/js/campaign-ranking.js';
 import companySummary from '../www/js/online-company.js';
-import {STANDARD_SCENARIOS,normalizeCampaignScenario,parseCampaignScenario,catalogueRows,nextCatalogueSlot,proposalRows,normalizeProposalReason} from './campaign-scenarios.mjs';
+import {STANDARD_SCENARIOS,drawStandardScenario,normalizeCampaignScenario,parseCampaignScenario,catalogueRows,nextCatalogueSlot,proposalRows,normalizeProposalReason} from './campaign-scenarios.mjs';
 const ID=/^[a-f0-9]{32}$/, UID=/^[A-Za-z0-9_-]{1,128}$/;
 const uuid=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');
 const key=(value,re=ID)=>{if(typeof value!=='string'||!re.test(value))throw Error('Identificativo non valido.');return value;};
@@ -136,12 +136,15 @@ export function createCampaignCloud(database,auth,expectedUid){
     };
     const officialPath=c=>officialPair(c.campaignId,c.from,c.to)+'/'+key(c.id);
     async function requestOfficial(cid,to,scheduledAt=0,scenarioIndex=null){
-        if(scenarioIndex!==null)integer(scenarioIndex,1,18);
+        if(scenarioIndex!==null&&scenarioIndex!=='random')integer(scenarioIndex,1,18);
         integer(scheduledAt,0,Number.MAX_SAFE_INTEGER);
         if(scheduledAt&&(scheduledAt<=Date.now()||scheduledAt>Date.now()+31536000000))throw Error('Scegli una data futura entro un anno.');
         const c={campaignId:cid,from:uid,to,id:uuid()},p=officialPath(c);
         const [meta,a,b]=await Promise.all([read(campaignPath(cid)+'/meta'),getCompany(cid),getCompany(cid,to)]);
         if(meta?.status!=='active'||meta?.mode!=='free'||a?.state!=='approved'||b?.state!=='approved')throw Error('Serve una campagna libera attiva e due compagnie approvate.');
+        // Resolve only after the appointment has been validated. Persist the ordinary
+        // agreed index, never a request to roll again: acceptance and reservation freeze it.
+        if(scenarioIndex==='random')scenarioIndex=drawStandardScenario();
         await write({[p]:{state:'requested',createdAt:serverTimestamp(),scheduledAt,hostRevision:a.revision,guestRevision:b.revision,...(scenarioIndex===null?{}:{scenarioIndex})}});
         return c;
     }
