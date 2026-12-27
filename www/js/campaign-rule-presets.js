@@ -16,17 +16,18 @@
   if(!s||s.length>80||/[<>\x00-\x1f\x7f]/.test(s))throw Error('Nome modello non valido (massimo 80 caratteri, solo testo).');
   return s;
  }
- function create(title,settings,narrativeRules){
+ function create(title,settings,narrativeRules,scenarioPreference){
   const p={format:narrativeRules===undefined?FORMAT:FULL,version:VERSION,name:name(title),settings:R.normalizeSettings(settings)};
   if(narrativeRules!==undefined)p.narrativeRules=R.normalizeNarrativeRules(narrativeRules);
+  if(narrativeRules!==undefined&&scenarioPreference!==undefined)p.scenarioPreference=R.normalizeScenarioPreference(scenarioPreference);
   return p;
  }
  function normalize(value){
   const full=value?.format===FULL;
-  exact(value,full?['format','version','name','settings','narrativeRules']:['format','version','name','settings']);
+  exact(value,full?['format','version','name','settings','narrativeRules',...(Object.hasOwn(value,'scenarioPreference')?['scenarioPreference']:[])]:['format','version','name','settings']);
   if(![FORMAT,FULL].includes(value.format)||value.version!==VERSION)throw Error('Formato o versione del modello non supportati.');
   exact(value.settings,fields);
-  const preset=create(value.name,R.settingsFromVersion(value.settings),full?value.narrativeRules:undefined);
+  const preset=create(value.name,R.settingsFromVersion(value.settings),full?value.narrativeRules:undefined,full?value.scenarioPreference:undefined);
   if((full&&value.narrativeRules!==preset.narrativeRules)||fields.some(k=>value.settings[k]!==preset.settings[k]))throw Error('Impostazioni del modello non canoniche.');
   return preset;
  }

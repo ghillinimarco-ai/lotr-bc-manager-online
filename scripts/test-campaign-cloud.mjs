@@ -131,8 +131,10 @@ try{
     await denied('ordinary participant cannot publish ranking rules',()=>A.cloud.publishRanking(cid,null,rankingSettings));
     await denied('observer cannot publish ranking rules',()=>O.cloud.publishRanking(cid,null,rankingSettings));
     const written='Regola uno.\n<testo letterale> — seconda riga.';
-    const cfg1=await F.cloud.publishRanking(cid,null,{...rankingSettings,honorRoll:true,narrativeRules:written});
+    const cfg1=await F.cloud.publishRanking(cid,null,{...rankingSettings,honorRoll:true,narrativeRules:written,scenarioPreference:{mode:'random-unique',mask:65}});
     ok('member and observer read the same written rules',(await A.cloud.getRankingConfig(cid)).versions[cfg1.id].narrativeRules===written&&(await O.cloud.getRankingConfig(cid)).versions[cfg1.id].narrativeRules===written);
+    ok('member and observer read the same scenario preferences',(await A.cloud.getRankingConfig(cid)).versions[cfg1.id].scenarioPreference.mask===65&&(await O.cloud.getRankingConfig(cid)).versions[cfg1.id].scenarioPreference.mode==='random-unique');
+    await denied('immutable scenario preferences cannot be edited',()=>set(ref(F.db,rankingPath+'/versions/'+cfg1.id+'/scenarioPreference/mask'),1));
     await denied('immutable narrative cannot be edited',()=>set(ref(F.db,rankingPath+'/versions/'+cfg1.id+'/narrativeRules'),'Alterato'));
     ok('optional honor roll is shared with observer',(await O.cloud.getRankingConfig(cid)).versions[cfg1.id].honorRoll===true);
     ok('founder publishes first immutable ranking version',cfg1.version.seq===1&&cfg1.version.majorWin===7);
@@ -153,6 +155,13 @@ try{
     await denied('direct write rejects oversized narrative rules',()=>direct({narrativeRules:'x'.repeat(4001)}));
     await denied('SDK rejects control characters in narrative rules',()=>F.cloud.publishRanking(cid,cfg1.id,{...rankingSettings,narrativeRules:'x\u0001y'}));
     await denied('legacy direct client cannot silently drop existing written rules',()=>direct({narrativeRules:null}));
+    await denied('direct write rejects empty scenario group',()=>direct({scenarioPreference:{mode:'random',mask:0}}));
+    await denied('direct write rejects outside scenario group',()=>direct({scenarioPreference:{mode:'random',mask:262144}}));
+    await denied('direct write rejects unknown scenario mode',()=>direct({scenarioPreference:{mode:'manual',mask:1}}));
+    await denied('direct write rejects extra scenario preference field',()=>direct({scenarioPreference:{mode:'random',mask:1,extra:true}}));
+    await denied('direct write rejects incomplete scenario preference',()=>direct({scenarioPreference:{mode:'random'}}));
+    await denied('direct write rejects noncanonical off preference',()=>direct({scenarioPreference:{mode:'off',mask:1}}));
+    await denied('legacy direct client cannot drop published scenario preferences',()=>direct({scenarioPreference:null}));
     await denied('old honor roll cannot be modified',()=>set(ref(F.db,rankingPath+'/versions/'+cfg1.id+'/honorRoll'),false));
     await denied('stale expected version cannot publish',()=>F.cloud.publishRanking(cid,null,rankingSettings));
     await denied('player cannot self-promote',()=>A.cloud.setAdmin(cid,A.uid,true));
@@ -161,6 +170,7 @@ try{
     ok('two admins racing can publish exactly one new version',race.filter(x=>x.status==='fulfilled').length===1);
     const cfg2=(await F.cloud.getRankingConfig(cid));
     ok('omitting narrative text preserves existing published rules',cfg2.versions[cfg2.head.id].narrativeRules===written);
+    ok('omitting preferences retains previous shared preference',cfg2.versions[cfg2.head.id].scenarioPreference.mask===65&&cfg2.versions[cfg2.head.id].scenarioPreference.mode==='random-unique');
     ok('new version may disable honor roll without changing past version',cfg2.versions[cfg2.head.id].honorRoll===false&&cfg2.versions[cfg1.id].honorRoll===true);
     ok('version history immutable and head advanced once',cfg2.head.seq===2&&Object.keys(cfg2.versions).length===2&&JSON.stringify(cfg2.versions[cfg1.id])===JSON.stringify(cfg1.version));
     const armyA=companyUtils.starter('Sentinelle','Minas_Tirith',false),armyG=companyUtils.starter('Custodi','Minas_Tirith',false);

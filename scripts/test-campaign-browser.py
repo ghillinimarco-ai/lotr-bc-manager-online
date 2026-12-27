@@ -253,6 +253,10 @@ try:
     a.get_by_role('button',name='Gestisci campagna',exact=True).click()
     a.get_by_role('button',name='Regolamento campagna',exact=True).click()
     a.locator('textarea[name=narrativeRules]').fill('Regola B — nuova versione')
+    a.locator('select[name=scenarioPreferenceMode]').select_option('random-unique')
+    a.get_by_text('Gruppo di scenari standard',exact=True).click()
+    for i in range(7,19):
+      a.locator(f'input[name=preferenceMember][value="{i}"]').uncheck()
     a.locator('form[data-cloud-form=rankingConfig] input[name=confirm]').check()
     a.get_by_role('button',name='Pubblica regolamento campagna').click()
     a.get_by_text('Versione 2 pubblicata.',exact=True).wait_for()
@@ -647,8 +651,11 @@ try:
       pg.locator('[data-cloud=detail][data-id="'+cid+'"]').click()
       pg.get_by_role('button',name='Battaglie',exact=True).click()
     a.get_by_role('button',name='Proponi incontro').click()
-    a.locator('form[data-cloud-form=official] select[name=scenarioIndex]').select_option('random-unique')
-    a.locator('select[name=drawGroup]').select_option('table1')
+    a.locator('form[data-cloud-form=official]').wait_for()
+    assert a.locator('select[name=scenarioIndex]').input_value()=='random-unique'
+    assert a.locator('select[name=drawGroup]').input_value()=='table1'
+    assert a.get_by_text('Preferenza del regolamento V2 (modificabile prima dell’invio).').is_visible()
+    print('SHARED SCENARIO PREFERENCES PASSED: versioned administrator default applied to new proposal',flush=True)
     a.locator('form[data-cloud-form=official] button').click()
     a.locator('[data-scenario-draw]').wait_for()
     assert a.locator('[data-scenario-draw]').inner_text()=='Scenari già giocati esclusi: 1 · Scenari disponibili: 5'

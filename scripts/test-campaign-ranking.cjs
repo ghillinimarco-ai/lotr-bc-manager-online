@@ -247,3 +247,12 @@ test('regulation report supports legacy empty narrative and long literal text',(
  const args={meta:{name:'Campagna',status:'archived'},members:{},config:{head:{id,seq:1},versions:{[id]:version}},versionId:id,at:20};assert(JSON.stringify(R.regulationReport(args)).includes('Nessuna regola narrativa.'));
  version.narrativeRules='(test) <tag>\\\n'+'X'.repeat(3980);const pdf=Buffer.from(R.reportPdf(R.regulationReport(args))).toString('ascii');assert(pdf.includes('\\050test\\051'));assert(pdf.includes('<tag>'));assert(pdf.includes('continua'));assert(pdf.includes('Migliori N 2'));assert(pdf.includes('Soglia risultato maggiore: 4'));
 });
+
+test('legacy scenario preference is free and standard group is bounded',()=>{
+ assert.deepEqual(R.scenarioPreference({}),{mode:'off',mask:262143});
+ assert.deepEqual(R.scenarioPreferenceIndices({mode:'random',mask:65}),[1,7]);
+ assert.deepEqual(R.scenarioPreferenceIndices({mode:'random-unique',mask:258048}),[13,14,15,16,17,18]);
+});
+test('scenario preferences reject ambiguous, invalid and empty groups',()=>{
+ for(const value of [null,{},[],{mode:'manual',mask:1},{mode:'random',mask:0},{mode:'random',mask:262144},{mode:'random',mask:1.5},{mode:'random',mask:'1'},{mode:'off',mask:1},{mode:'random',mask:1,extra:true}])assert.throws(()=>R.normalizeScenarioPreference(value));
+});

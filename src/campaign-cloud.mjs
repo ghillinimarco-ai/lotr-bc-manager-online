@@ -265,6 +265,8 @@ export function createCampaignCloud(database,auth,expectedUid){
         // Omitted text retains the prior narrative; the editor sends an explicit empty string to clear it in a NEW version.
         if(Object.hasOwn(settings,'narrativeRules')||Object.hasOwn(previous||{},'narrativeRules'))
             version.narrativeRules=ranking.normalizeNarrativeRules(Object.hasOwn(settings,'narrativeRules')?settings.narrativeRules:ranking.displayNarrativeRules(previous.narrativeRules));
+        if(Object.hasOwn(settings,'scenarioPreference')||Object.hasOwn(previous||{},'scenarioPreference'))
+            version.scenarioPreference=ranking.normalizeScenarioPreference(Object.hasOwn(settings,'scenarioPreference')?settings.scenarioPreference:previous.scenarioPreference);
         try{
             await write({[p+'/head']:{id,seq},[p+'/versions/'+id]:version});
         }catch(e){

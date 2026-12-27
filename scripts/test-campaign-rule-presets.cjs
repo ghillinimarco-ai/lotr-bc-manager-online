@@ -25,3 +25,13 @@ test('explicit empty narrative differs from legacy ranking-only model',()=>{cons
 test('complete imports reject malformed narrative and unknown metadata',()=>{const p=P.create('Completo',settings,'test');for(const v of [{...p,narrativeRules:123},{...p,narrativeRules:' x '},{...p,narrativeRules:'x'.repeat(4001)},{...p,narrativeRules:'x\u0000'},{...p,uid:'private'}])assert.throws(()=>P.normalize(v));assert.throws(()=>P.normalize({...sample(),narrativeRules:'text'}));});
 test('full archive coexists with existing local legacy files',()=>{const m=mem(),a=P.archive(m,'A');a.save(sample());a.save(P.create('Completo',settings,'<tag>\nTest'));assert.deepEqual(P.archive(m,'A').list().map(p=>p.name),['Torneo','Completo']);assert.equal(a.get('Completo').narrativeRules,'<tag>\nTest');assert.throws(()=>a.save(P.create('Torneo',settings,'different')));assert.equal(a.get('Torneo').format,sample().format);});
 test('4000 escaped characters survive complete JSON roundtrip',()=>{const p=P.create('Completo',settings,'\\'.repeat(4000));assert.deepEqual(P.parse(P.serialize(p)),p);});
+
+test('complete preset preserves optional standard scenario preferences; legacy presets remain valid',()=>{
+ const pref={mode:'random-unique',mask:65},p=P.create('Con scenari',settings,'Test',pref);
+ assert.deepEqual(P.parse(P.serialize(p)),p);
+ assert.deepEqual(p.scenarioPreference,pref);
+ assert(!Object.hasOwn(P.create('Solo classifica',settings,undefined,pref),'scenarioPreference'));
+ assert(!Object.hasOwn(P.create('Vecchio completo',settings,'Test'),'scenarioPreference'));
+ assert.throws(()=>P.normalize({...p,scenarioPreference:{mode:'random',mask:0}}));
+ assert.throws(()=>P.normalize({...sample(),scenarioPreference:pref}));
+});

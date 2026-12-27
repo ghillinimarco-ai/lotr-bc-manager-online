@@ -55,6 +55,21 @@
   if(typeof value!=='string'||value.length>4000)throw Error('Regole narrative non valide.');
   return value.replace(/\r\n?/g,'\n').replace(/[\x00-\x08\x0B-\x1F\x7F]/g,'\uFFFD');
  }
+ // Optional shared draw defaults, limited to the 18 existing standard scenarios.
+ const ALL_SCENARIOS=262143;
+ function normalizeScenarioPreference(value){
+  if(!value||typeof value!=='object'||Array.isArray(value)||Object.keys(value).length!==2||!Object.hasOwn(value,'mode')||!Object.hasOwn(value,'mask'))throw Error('Preferenza scenari non valida.');
+  const mode=opt(value.mode,['off','random','random-unique']),mask=int(value.mask,1,ALL_SCENARIOS);
+  if(mode==='off'&&mask!==ALL_SCENARIOS)throw Error('Preferenza disattivata non canonica.');
+  return {mode,mask};
+ }
+ function scenarioPreference(version){
+  return Object.hasOwn(version||{},'scenarioPreference')?normalizeScenarioPreference(version.scenarioPreference):{mode:'off',mask:ALL_SCENARIOS};
+ }
+ function scenarioPreferenceIndices(value){
+  const {mask}=normalizeScenarioPreference(value);
+  return Array.from({length:18},(_,i)=>i+1).filter(i=>Boolean(mask&(1<<(i-1))));
+ }
  function regulationSnapshot(versionId,version){
   if(typeof versionId!=='string'||!/^[a-f0-9]{32}$/.test(versionId)||!version||typeof version!=='object')throw Error('Versione regolamento non valida.');
   const seq=int(version.seq,1,1000),narrativeRules=displayNarrativeRules(Object.hasOwn(version,'narrativeRules')?version.narrativeRules:'');
@@ -301,13 +316,14 @@
   return {...base,sections};
  }
  // One immutable published version, never draft data or private records.
- function regulationReport({meta,members,config,versionId,at}){
+ function regulationReport({meta,members,config,versionId,at,scenarioNames=[]}){
   const v=config.versions?.[versionId],snap=regulationSnapshot(versionId,v),{table,ordering,honorRoll}=settingsFromVersion(v),p=table.points;
   const labels={wins:'Vittorie',difference:'Differenza punti vittoria',scored:'Punti vittoria segnati',played:'Partite giocate'};
   const points=table.scale===5?['Sconfitta maggiore: '+p.majorLoss,'Sconfitta: '+p.loss,'Pareggio: '+p.draw,'Vittoria: '+p.win,'Vittoria maggiore: '+p.majorWin]:['Sconfitta: '+p.loss,'Pareggio: '+p.draw,'Vittoria: '+p.win];
   return {title:'Regolamento campagna',campaign:meta.name,subtitle:statusText(meta.status)+' · Esportato '+date(at),sections:[
    {title:'Versione pubblicata',rows:[{title:'Versione '+snap.seq+(config.head?.id===versionId?' · Corrente':' · Storica'),lines:['Pubblicata '+date(v.at),'Autore: '+displayName(members,v.by),'La versione non modifica le prenotazioni precedenti.']}]},
    {title:'Regole narrative',rows:[{title:'Testo condiviso',lines:[snap.narrativeRules||'Nessuna regola narrativa.']}]},
+   {title:'Preferenze scenari standard',rows:[{title:'Nuove proposte ufficiali',lines:[scenarioPreference(v).mode==='off'?'Nessuna preferenza condivisa.':(scenarioPreference(v).mode==='random-unique'?'Sorteggio anti-ripetizione':'Sorteggio standard')+' · Scenari: '+scenarioPreferenceIndices(scenarioPreference(v)).map(i=>scenarioNames[i-1]||'#'+i).join(', '),'Preferenza modificabile dai giocatori; non modifica gli incontri concordati.']}]},
    {title:'Impostazioni automatiche',rows:[{title:'Sistema a '+table.scale+' risultati',lines:[...(table.scale===5?['Soglia risultato maggiore: '+table.majorThreshold]:[]),...points]},{title:'Classifica',lines:[({total:'Totale',average:'Media',best:'Migliori N'}[ordering.method])+(ordering.method==='best'?' '+ordering.bestN:''),'Minimo partite: '+ordering.minPlayed,'Spareggi: '+(ordering.tieBreakers.map(t=>labels[t]).join(', ')||'Nessuno'),'Sostituzione compagnia: '+(ordering.replacement==='retain'?'Mantieni punti':'Azzera punti'),'Albo d’onore: '+(honorRoll?'Attivo':'Disattivato')]}]}
   ]};
  }
@@ -397,5 +413,5 @@
   const pairs=[['A','B',7,2],['B','C',3,2],['C','A',4,4],['E','A',2,1]];
   return {players,results:pairs.map(([from,to,scoreFrom,scoreTo],i)=>({id:'m'+i,kind:'official',state:'final',version:'v1',from,to,fromCompany:'c'+from,toCompany:'c'+to,scoreFrom,scoreTo}))};
  }
- return Object.freeze({normalizeTable,normalizeOrdering,normalizeSettings,settingsFromVersion,normalizeNarrativeRules,displayNarrativeRules,regulationSnapshot,score,calculate,flattenLedger,flattenAdjustments,flattenNarratives,narrativeText,statistics,honors,chronicle,chroniclePage,chronicleTypes,chronicleText,chronicleReport,rankingReport,regulationReport,reportPdf,noticeKey,notificationRows,notificationPage,sample});
+ return Object.freeze({normalizeTable,normalizeOrdering,normalizeSettings,settingsFromVersion,normalizeScenarioPreference,scenarioPreference,scenarioPreferenceIndices,normalizeNarrativeRules,displayNarrativeRules,regulationSnapshot,score,calculate,flattenLedger,flattenAdjustments,flattenNarratives,narrativeText,statistics,honors,chronicle,chroniclePage,chronicleTypes,chronicleText,chronicleReport,rankingReport,regulationReport,reportPdf,noticeKey,notificationRows,notificationPage,sample});
 });

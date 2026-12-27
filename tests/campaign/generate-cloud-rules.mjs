@@ -280,6 +280,8 @@ const rankingId="newData.isString() && newData.val().matches(/^[a-f0-9]{32}$/)";
 const currentRankHead="root.child('campaignRankingV1').child($cid).child('head')";
 const currentNarrative="root.child('campaignRankingV1').child($cid).child('versions').child("+v(currentRankHead,'id')+").child('narrativeRules')";
 const retainNarrative="(newData.child('narrativeRules').exists() || !"+currentRankHead+".exists() || !"+currentNarrative+".exists())";
+const currentPreference="root.child('campaignRankingV1').child($cid).child('versions').child("+v(currentRankHead,'id')+").child('scenarioPreference')";
+const retainPreference="(newData.child('scenarioPreference').exists() || !"+currentRankHead+".exists() || !"+currentPreference+".exists())";
 const rankWrite=admin+" && "+editable+" && newData.exists()";
 const nextSeq="((!data.exists() && newData.child('seq').val() == 1) || (data.exists() && newData.child('seq').val() == data.child('seq').val() + 1))";
 const rankPointFields=['majorLoss','loss','draw','win','majorWin'];
@@ -291,11 +293,11 @@ rules.campaignRankingV1={$cid:{
  head:{'.write':rankWrite+" && "+nextSeq+" && !"+oldHeadVersion+".exists() && "+headVersion+".exists() && "+v(headVersion,'seq')+" == "+v('newData','seq'),
  '.validate':fields('id','seq'),id:val(rankingId),seq:val(int(1,1000)),...noOther},
  versions:{$ver:{'.write':rankWrite+" && !data.exists() && $ver.matches(/^[a-f0-9]{32}$/) && "+v(nextHead,'id')+" == $ver && "+v(nextHead,'seq')+" == "+v('newData','seq'),
- '.validate':fields('seq','by','at','scale','threshold',...rankPointFields,'method','bestN','minPlayed','replacement',...rankTies)+" && "+v('newData','by')+" == auth.uid && "+v('newData','at')+" == now && "+sortedPoints+" && "+uniqueTies+" && "+retainNarrative,
+ '.validate':fields('seq','by','at','scale','threshold',...rankPointFields,'method','bestN','minPlayed','replacement',...rankTies)+" && "+v('newData','by')+" == auth.uid && "+v('newData','at')+" == now && "+sortedPoints+" && "+uniqueTies+" && "+retainNarrative+" && "+retainPreference,
  seq:val(int(1,1000)),by:val(str(1,128)),at:val(int(0,9007199254740991)),scale:val('newData.val() == 3 || newData.val() == 5'),threshold:val(int(1,999)),
  ...Object.fromEntries(rankPointFields.map(k=>[k,val(int(-99,99))])),
  method:val(enumOf('total','average','best')),bestN:val(int(1,100)),minPlayed:val(int(0,100)),replacement:val(enumOf('retain','reset')),
- ...Object.fromEntries(rankTies.map(k=>[k,val(enumOf('none','wins','difference','scored','played'))])),honorRoll:val('newData.isBoolean()'),narrativeRules:val(str(0,4000)),...noOther}},...noOther
+ ...Object.fromEntries(rankTies.map(k=>[k,val(enumOf('none','wins','difference','scored','played'))])),honorRoll:val('newData.isBoolean()'),narrativeRules:val(str(0,4000)),scenarioPreference:{'.validate':fields('mode','mask')+" && (newData.child('mode').val() != 'off' || newData.child('mask').val() == 262143)",mode:val(enumOf('off','random','random-unique')),mask:val(int(1,262143)),...noOther},...noOther}},...noOther
 }};
 // 24.7B2: a versioned final result and its ledger entry are one atomic
 // transition. The shared ledger stores only public scores and provenance.
