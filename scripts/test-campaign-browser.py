@@ -104,7 +104,10 @@ try:
     a.locator('[data-preset-file]').set_input_files({'name':'model.json','mimeType':'application/json','buffer':json.dumps(model).encode()})
     a.get_by_role('button',name='Importa nell’archivio').click()
     a.locator('[data-preset-status]').filter(has_text='Modello importato.').wait_for()
+    old_form=a.locator('form[data-cloud-form=rankingConfig]').element_handle()
     a.get_by_role('button',name='Aggiorna regolamento').click()
+    old_form.wait_for_element_state('hidden')
+    a.locator('#bcCampaignPreview[aria-busy=true]').wait_for(state='detached')
     a.locator('[data-preset-select] option',has_text='Importato').wait_for(state='attached')
     assert a.get_by_text('Versione 1 · Corrente',exact=True).count()==1
     assert not a.get_by_text('Versione 2 · Corrente',exact=True).count()
