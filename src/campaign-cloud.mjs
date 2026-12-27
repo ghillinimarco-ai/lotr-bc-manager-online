@@ -4,7 +4,7 @@ import {createWriteGate,matchesPersonalIdentity,isCampaignTestDatabase,openFrien
 import company from '../www/js/campaign-company.js';
 import ranking from '../www/js/campaign-ranking.js';
 import companySummary from '../www/js/online-company.js';
-import {STANDARD_SCENARIOS,confirmedStandardIndex,standardGroupIndices,standardDrawPool,drawFromStandardPool,normalizeCampaignScenario,parseCampaignScenario,catalogueRows,nextCatalogueSlot,proposalRows,normalizeProposalReason,customOfficialScenario} from './campaign-scenarios.mjs';
+import {STANDARD_SCENARIOS,confirmedStandardIndex,standardGroupIndices,standardDrawPool,drawFromStandardPool,normalizeCampaignScenario,parseCampaignScenario,catalogueRows,nextCatalogueSlot,proposalRows,normalizeProposalReason,customOfficialScenario,mixedDrawPool,drawMixed} from './campaign-scenarios.mjs';
 const ID=/^[a-f0-9]{32}$/, UID=/^[A-Za-z0-9_-]{1,128}$/;
 const uuid=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');
 const key=(value,re=ID)=>{if(typeof value!=='string'||!re.test(value))throw Error('Identificativo non valido.');return value;};
@@ -156,12 +156,29 @@ export function createCampaignCloud(database,auth,expectedUid){
         requireSettledConnection();
         return [...used].sort((a,b)=>a-b);
     }
+    async function getPlayedCustomScenarios(cid,to){
+        requireSettledConnection();
+        const histories=await Promise.all([[uid,to],[to,uid]].map(([a,b])=>read(officialPair(cid,a,b))));
+        const encounters=histories.flatMap((rows,i)=>Object.entries(rows||{}).filter(([,r])=>r?.state==='accepted'&&r.customScenarioSlot).map(([id])=>({campaignId:cid,from:i?to:uid,to:i?uid:to,id:key(id)})));
+        const used=new Set();
+        for(let i=0;i<encounters.length;i+=8){
+          await Promise.all(encounters.slice(i,i+8).map(async c=>{
+            const r=await getReservation(c);if(r?.state!=='reserved'||r.cancelFrom||r.cancelTo)return;
+            const custom=customOfficialScenario(r);if(!custom)return;
+            const room=r.offline?null:await read(officialRoomPath(c));
+            if(offlineAgreed(c,r)||room?.battle?.finish?.host&&room.battle.finish.guest)used.add('custom:'+custom.slot);
+          }));
+        }
+        requireSettledConnection();return [...used];
+    }
     async function requestOfficial(cid,to,scheduledAt=0,scenarioIndex=null,group='all'){
+        const rank=await getRankingConfig(cid),pref=ranking.scenarioPreference(rank.versions?.[rank.head?.id]);
+        if(pref.mode==='assigned'){const assigned=ranking.assignedScenario(pref);if(scenarioIndex!==assigned||group!=='all')throw Error('Scenario assegnato dal regolamento corrente. Aggiorna la proposta.');}
         const random=['random','random-unique'].includes(scenarioIndex);
         const custom=typeof scenarioIndex==='string'&&/^custom:s(?:[1-9]|[1-3][0-9]|40)$/.test(scenarioIndex);
         if(scenarioIndex!==null&&!random&&!custom)integer(scenarioIndex,1,18);
         if(!random&&group!=='all')throw Error('Il gruppo è disponibile solo per il sorteggio.');
-        const groupIndices=random?standardGroupIndices(group):null;
+        
         integer(scheduledAt,0,Number.MAX_SAFE_INTEGER);
         if(scheduledAt&&(scheduledAt<=Date.now()||scheduledAt>Date.now()+31536000000))throw Error('Scegli una data futura entro un anno.');
         const c={campaignId:cid,from:uid,to,id:uuid()},p=officialPath(c);
@@ -170,18 +187,20 @@ export function createCampaignCloud(database,auth,expectedUid){
         // Resolve only after the appointment has been validated. Persist the ordinary
         // agreed index, never a request to roll again: acceptance and reservation freeze it.
         let drawInfo,snapshot={};
-        if(custom){
+        if(random){
+            const catalogue=(group==='mixed'||Array.isArray(group)&&group.some(x=>typeof x==='string'))?await getCampaignScenarios(cid):[];
+            const played=scenarioIndex==='random-unique'?[...await getPlayedStandardScenarios(cid,to),...(catalogue.length?await getPlayedCustomScenarios(cid,to):[])]:[];
+            const all=mixedDrawPool([],group,catalogue).pool,{pool,playedCount,fallback}=mixedDrawPool(played,group,catalogue);
+            drawInfo={groupSize:all.length,eligibleCount:pool.length,playedCount,fallback:scenarioIndex==='random-unique'&&fallback,antiRepeat:scenarioIndex==='random-unique'};
+            scenarioIndex=drawMixed(pool);
+        }
+        if(typeof scenarioIndex==='string'&&scenarioIndex.startsWith('custom:')){
             requireSettledConnection();
             const slot=scenarioIndex.slice(7),row=(await getCampaignScenarios(cid)).find(r=>r.slot===slot);
             if(!row||row.invalid)throw Error('Scenario non pubblicato o non valido.');
             snapshot={customScenarioSlot:slot,customScenarioPayload:JSON.stringify(row.definition)};
             scenarioIndex=null;
         }
-        if(scenarioIndex==='random-unique'){
-            const {pool,playedCount,fallback}=standardDrawPool(await getPlayedStandardScenarios(cid,to),groupIndices);
-            scenarioIndex=drawFromStandardPool(pool);
-            drawInfo={playedCount,eligibleCount:pool.length,fallback,groupSize:groupIndices.length,antiRepeat:true};
-        }else if(scenarioIndex==='random'){scenarioIndex=drawFromStandardPool(groupIndices);drawInfo={groupSize:groupIndices.length,eligibleCount:groupIndices.length,antiRepeat:false};}
         await write({[p]:{state:'requested',createdAt:serverTimestamp(),scheduledAt,hostRevision:a.revision,guestRevision:b.revision,...(scenarioIndex===null?{}:{scenarioIndex}),...snapshot}});
         return drawInfo?{...c,drawInfo}:c;
     }
@@ -276,6 +295,7 @@ export function createCampaignCloud(database,auth,expectedUid){
             version.narrativeRules=ranking.normalizeNarrativeRules(Object.hasOwn(settings,'narrativeRules')?settings.narrativeRules:ranking.displayNarrativeRules(previous.narrativeRules));
         if(Object.hasOwn(settings,'scenarioPreference')||Object.hasOwn(previous||{},'scenarioPreference'))
             version.scenarioPreference=ranking.normalizeScenarioPreference(Object.hasOwn(settings,'scenarioPreference')?settings.scenarioPreference:previous.scenarioPreference);
+        if(version.scenarioPreference?.mode==='assigned'&&version.scenarioPreference.slot){const slot=version.scenarioPreference.slot;if(!(await getCampaignScenarios(cid)).some(r=>r.slot===slot&&!r.invalid))throw Error('Scenario assegnato non disponibile.');}
         try{
             await write({[p+'/head']:{id,seq},[p+'/versions/'+id]:version});
         }catch(e){
@@ -456,7 +476,7 @@ export function createCampaignCloud(database,auth,expectedUid){
             const [inv,reservation,meta,own,other,lock,room]=await Promise.all([
                 getOfficial(c),getReservation(c),read(p+'/meta'),getCompany(c.campaignId),getCompany(c.campaignId,opponent),getOfficialLock(c.campaignId),read(officialRoomPath(c))]);
             requireSettledConnection();
-            if(reservation?.rulesVersion===2||customOfficialScenario(reservation))throw Error('Scenario personalizzato concordato: il motore offline sarà disponibile in un sottopasso successivo.');
+            const custom=customOfficialScenario(reservation);
             if(inv?.state!=='accepted'||!Number.isSafeInteger(inv.scheduledAt)||inv.scheduledAt<=0)throw Error('Serve un incontro concordato con data e ora.');
             if(meta?.status!=='active'||meta.mode!=='free'||reservation?.state!=='reserved'||reservation.cancelFrom||reservation.cancelTo||reservation.receipts||lock!==id||room||
                 own?.state!=='approved'||other?.state!=='approved'||own.revision!==(uid===c.from?reservation.hostRevision:reservation.guestRevision)||
@@ -470,6 +490,10 @@ export function createCampaignCloud(database,auth,expectedUid){
                 const index=integer(reservation.scenarioIndex,1,18);
                 if(inv.scenarioIndex!==index)throw Error('Scenario della prenotazione non corrispondente.');
                 prepared.scenarioIndex=index;prepared.scenarioName=STANDARD_SCENARIOS[index-1];
+            }
+            if(custom){
+                if(inv.customScenarioSlot!==custom.slot||inv.customScenarioPayload!==reservation.customScenarioPayload)throw Error('Definizione concordata non corrispondente.');
+                prepared.customScenarioSlot=custom.slot;prepared.customScenarioPayload=reservation.customScenarioPayload;
             }
             if(reservation.rankingVersion){
                 const version=await read(rankingPath(c.campaignId)+'/versions/'+key(reservation.rankingVersion));
@@ -495,16 +519,17 @@ export function createCampaignCloud(database,auth,expectedUid){
     };
     const stableJSON=x=>JSON.stringify(x,(_k,v)=>v&&typeof v==='object'&&!Array.isArray(v)?Object.fromEntries(Object.keys(v).sort().map(k=>[k,v[k]])):v);
     async function offlineDeclaration(c,post,reservation){
-        if(reservation?.rulesVersion===2||customOfficialScenario(reservation))throw Error('Scenario personalizzato non ancora giocabile offline.');
+        const custom=customOfficialScenario(reservation);
         const data=JSON.parse(post?.text||'null'),row=data?.campaignHistory?.[0];
         if(post?.id!==c.id||!Number.isSafeInteger(post.revision)||data?.campaignHistory?.length!==1||row?.id!=='offline-'+c.id||!Array.isArray(row.score)||row.score.length!==2)throw Error('Bozza offline non conclusa o non corrispondente.');
         const scenario=name(row.scenario,120),scoreFor=integer(row.score[0],0,999),scoreAgainst=integer(row.score[1],0,999);
         if(reservation?.scenarioIndex&&(scenario!==STANDARD_SCENARIOS[reservation.scenarioIndex-1]||row.customScenario!=null))throw Error('Risultato diverso dallo scenario concordato.');
+        if(custom&&(scenario!==custom.definition.name||JSON.stringify(row.customScenario?.definition)!==reservation.customScenarioPayload||row.customScenario?.role!==(uid===c.from?'attacker':'defender')||scoreFor>custom.maxima[uid===c.from?'attacker':'defender']||scoreAgainst>custom.maxima[uid===c.from?'defender':'attacker']))throw Error('Risultato diverso dalla definizione concordata.');
         const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(stableJSON({scenario,definition:row.customScenario?.definition??null})));
         const scenarioKey=Array.from(new Uint8Array(hash),b=>b.toString(16).padStart(2,'0')).join('');
-        return {revision:post.revision,scenario,scenarioKey,scoreFor,scoreAgainst};
+        return {revision:post.revision,scenario,scenarioKey,scoreFor,scoreAgainst,...(custom?{customScenarioPayload:reservation.customScenarioPayload}:{})};
     }
-    const sameDeclaration=(a,b)=>!!a&&!!b&&['revision','scenario','scenarioKey','scoreFor','scoreAgainst'].every(k=>a[k]===b[k]);
+    const sameDeclaration=(a,b)=>!!a&&!!b&&['revision','scenario','scenarioKey','scoreFor','scoreAgainst','customScenarioPayload'].every(k=>a[k]===b[k]);
     async function declareOffline(c,post){
         requireSettledConnection();
         const r=await getReservation(c),d=await offlineDeclaration(c,post,r);
@@ -558,6 +583,8 @@ export function createCampaignCloud(database,auth,expectedUid){
         if(reservation?.state!=='reserved'||reservation.cancelFrom||reservation.cancelTo||lock!==id||old?.state!=='approved'||old.revision!==revision||post?.revision!==revision||!final||post.id!==matchId)throw Error('Risultato non disponibile o revisione cambiata.');
         const data=JSON.parse(post.text),row=data?.campaignHistory?.[0],score=offline?[declared.scoreFor,declared.scoreAgainst]:host?[m.hostScore.points,m.guestScore.points]:[m.guestScore.points,m.hostScore.points];
         if(data?.bc!==base.data.bc||data.campaignHistory?.length!==1||row?.id!==(offline?'offline-':'online-')+matchId||row.score?.length!==2||row.score.some((n,i)=>n!==score[i])||base.prior.battles.some(b=>b.id===row.id))throw Error('Bozza non corrispondente alla battaglia.');
+        const custom=customOfficialScenario(reservation);
+        if(custom&&(row.scenario!==custom.definition.name||JSON.stringify(row.customScenario?.definition)!==reservation.customScenarioPayload||row.customScenario?.role!==(host?'attacker':'defender')))throw Error('Storico non corrispondente alla definizione fissata.');
         const units=[...(data.h||[]),...(data.t||[]),...(data.wand&&data.ex?.w?[data.ex.w]:[])];
         if(data.recruitment||data.commandSuccession&&data.commandSuccession.pending||units.some(u=>u.inj||u.injTreatment||u.advPending>0||u.lvUp))throw Error('Risolvi prima ferite e avanzamenti in sospeso.');
         const snap=company.snapshot({name:base.name,data}),projection=companySummary.makeSummary(summary);
@@ -583,12 +610,12 @@ export function createCampaignCloud(database,auth,expectedUid){
     async function openOfficial(c,action='resume'){
         const [reservation,meta,a,b]=await Promise.all([getReservation(c),read(campaignPath(c.campaignId)+'/meta'),getCompany(c.campaignId,c.from),getCompany(c.campaignId,c.to)]);
         if(meta?.status!=='active'||meta?.mode!=='free'||reservation?.state!=='reserved'||reservation.cancelFrom||reservation.cancelTo||reservation.offline||reservation.receipts?.[uid]||a?.state!=='approved'||b?.state!=='approved'||(!reservation.receipts?.[c.from]&&a.revision!==reservation.hostRevision)||(!reservation.receipts?.[c.to]&&b.revision!==reservation.guestRevision))throw Error('Prenotazione ufficiale non disponibile.');
-        if(reservation.rulesVersion===2||customOfficialScenario(reservation))throw Error('Scenario personalizzato concordato: il motore online sarà disponibile in un sottopasso successivo.');
+        const custom=customOfficialScenario(reservation);
         const copy=await friendlyCopy(c.campaignId);
         if(copy.sourceRevision!==(uid===c.from?reservation.hostRevision:reservation.guestRevision))throw Error('Revisione compagnia non valida.');
         if(action==='create'&&uid!==c.from)throw Error('Il mittente deve aprire la stanza.');
         requireIdentity();
-        const session=await openFriendlyRoomOnEmulator({database,uid,auth},c,action,{[c.from]:a.summary,[c.to]:b.summary},'official',reservation.rankingVersion||null,reservation.scenarioIndex??null);
+        const session=await openFriendlyRoomOnEmulator({database,uid,auth},c,action,{[c.from]:a.summary,[c.to]:b.summary},'official',reservation.rankingVersion||null,reservation.scenarioIndex??null,custom);
         return {copy,session};
     }
     async function cancelReservation(c){
@@ -601,7 +628,7 @@ export function createCampaignCloud(database,auth,expectedUid){
         if(next.cancelFrom&&next.cancelTo){next.state='cancelled';changes[lockPath(c.campaignId,c.from)]=null;changes[lockPath(c.campaignId,c.to)]=null;}
         await write(changes);return getReservation(c);
     }
-    return Object.freeze({customOfficialScenario,getScenarioProposals,proposeCampaignScenario,decideScenarioProposal,getCampaignScenarios,publishCampaignScenario,parseCampaignScenario,normalizeCampaignScenario,getRankingConfig,getRankingLedger,getNarratives,publishNarrative,getNotificationRead,markNotificationsRead,getNotificationSnapshot,getRankingAdjustments,createRankingAdjustment,decideRankingAdjustment,recoverRankingResult,publishRanking,create,issueInvite,revokeInvite,join,list,changeStatus,getClosureInfo,forceConclude,setAdmin,leave,submitCompany,reviewCompany,getCompany,getRoster,friendlyCopy,getPlayedStandardScenarios,requestOfficial,respondOfficial,subscribeOfficial,getOfficial,reserveOfficial,cancelReservation,getReservation,getOfficialLock,subscribeOfficialLock,subscribeReservation,openOfficial,subscribeOfficialRoom,commitOfficial,getOfficialReceipt,prepareOfficialOffline,declareOffline,withdrawOffline,offlineAgreed,commitOffline:(c,post,summary)=>commitOfficial(c,post,summary,true),
+    return Object.freeze({customOfficialScenario,getScenarioProposals,proposeCampaignScenario,decideScenarioProposal,getCampaignScenarios,publishCampaignScenario,parseCampaignScenario,normalizeCampaignScenario,getRankingConfig,getRankingLedger,getNarratives,publishNarrative,getNotificationRead,markNotificationsRead,getNotificationSnapshot,getRankingAdjustments,createRankingAdjustment,decideRankingAdjustment,recoverRankingResult,publishRanking,create,issueInvite,revokeInvite,join,list,changeStatus,getClosureInfo,forceConclude,setAdmin,leave,submitCompany,reviewCompany,getCompany,getRoster,friendlyCopy,getPlayedStandardScenarios,getPlayedCustomScenarios,requestOfficial,respondOfficial,subscribeOfficial,getOfficial,reserveOfficial,cancelReservation,getReservation,getOfficialLock,subscribeOfficialLock,subscribeReservation,openOfficial,subscribeOfficialRoom,commitOfficial,getOfficialReceipt,prepareOfficialOffline,declareOffline,withdrawOffline,offlineAgreed,commitOffline:(c,post,summary)=>commitOfficial(c,post,summary,true),
         getMeta:cid=>read(campaignPath(cid)+'/meta'),getMembers:cid=>read(campaignPath(cid)+'/members'),
         getAdmission:cid=>read(campaignPath(cid)+'/admission'),getMiddle:async(cid,u)=>JSON.parse(await read(campaignPath(cid)+'/middle/'+key(u,UID))),
         subscribeMembers:(cid,fn,err)=>listen(campaignPath(cid)+'/members',fn,err),dispose});

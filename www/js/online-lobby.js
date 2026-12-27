@@ -40,7 +40,7 @@
     }
     const roomOwner=r=>typeof r?.personalUid==='string'&&r.personalUid?r.personalUid:null;
     const sameOwner=(record,identity)=>roomOwner(record)===(identity?.uid||null);
-    const ready=state=>!!state?.connected&&!state.pending&&!state.closed&&!state.identityLost;
+    const ready=state=>!!state?.connected&&!state.pending&&!state.closed&&!state.identityLost&&!state.invalidCustomMatch;
     const together=state=>ready(state)&&state.hostOnline&&state.guestOnline;
     const showInvite=state=>!state?.closed&&(!state?.connected||!state.hostOnline||!state.guestOnline);
     const ownConfirmed=state=>!!state?.match?.finish?.[state.role];
@@ -220,8 +220,11 @@
         }else html+='<p><strong>'+esc(optLabel(a.kind))+'</strong>'+(a.detail?' · '+esc(a.detail):'')+'</p>';
         if(a){
             html+='<h4>Scenario</h4>';
-            if(sc)html+='<p><strong>'+esc(sc.mode==='none'?'Senza scenario':names[sc.index-1])+'</strong>'+(sc.mode==='dice'?' · D6 '+sc.table+' / '+sc.roll:'')+'</p>';
-            else if(state.scenarioIndex){
+            if(sc)html+='<p><strong>'+esc(state.customScenario?.name||(sc.mode==='none'?'Senza scenario':names[sc.index-1]))+'</strong>'+(sc.mode==='dice'?' · D6 '+sc.table+' / '+sc.roll:'')+'</p>';
+            else if(state.customScenario){
+                html+='<p>Scenario personalizzato concordato: <strong>'+esc(state.customScenario.name)+'</strong> · '+(state.role==='host'?'Attaccante':'Difensore')+'</p>';
+                html+=roles.scenario===state.role&&available?button('scenario:assigned','Conferma scenario concordato','pri'):'<p class="mu">In attesa della conferma di '+participant(roles.scenario)+'.</p>';
+            }else if(state.scenarioIndex){
                 html+='<p>Scenario concordato: <strong>'+esc(names[state.scenarioIndex-1])+'</strong></p>';
                 html+=roles.scenario===state.role&&available?button('scenario:assigned','Conferma scenario concordato','pri'):'<p class="mu">In attesa della conferma di '+participant(roles.scenario)+'.</p>';
             }else if(roles.scenario===state.role&&available){
@@ -258,7 +261,7 @@
         }else if(action.startsWith('scenario:')){
             const mode=action.split(':')[1];
             if(mode==='manual'&&!scenarioIndex){error='Scegli uno scenario.';paint();return;}
-            if(mode==='assigned')operation=()=>target.selectScenario(id,'manual',state.scenarioIndex);
+            if(mode==='assigned')operation=()=>state.customScenario?target.selectScenario(id,'none',0):target.selectScenario(id,'manual',state.scenarioIndex);
             else if(mode==='dice'||mode==='random'){
                 const table=mode==='random'?root.BCOnlineSetup.d6(b=>crypto.getRandomValues(b)):tableDie;
                 const roll=mode==='random'?root.BCOnlineSetup.d6(b=>crypto.getRandomValues(b)):resultDie;
@@ -329,6 +332,13 @@
             '<p class="mu">I risultati sono visibili a entrambi. Non modificano automaticamente i contatori.</p></section>';
     }
     function scenarioScoreHTML(m,available){
+        if(state.customScenario){
+            const d=state.customScenario,C=root.BCCustomScenarios,M=root.BCOnlineMatch,role=state.role==='host'?'attacker':'defender',otherRole=role==='attacker'?'defender':'attacker';
+            const mine=m[state.role+'Score'],other=m[(state.role==='host'?'guest':'host')+'Score'],mv=M.customScore(mine,d,role,C),ov=M.customScore(other,d,otherRole,C);
+            if(!mv||!ov)return '<p class="warn">Punteggio personalizzato non valido.</p>';
+            const end=d.ending.type==='turns'?'Dopo '+d.ending.turns+' turni':d.ending.type==='quarter'?'Riduzione a un quarto':d.ending.type==='broken'?'Rotta · D6 '+d.ending.d6:d.ending.text;
+            return '<section class="card bc-online-scenario"><h3>'+esc(d.name)+'</h3><p>'+ (role==='attacker'?'Attaccante':'Difensore')+'</p><details data-bc-scenario-guide><summary>Definizione scenario</summary><p style="white-space:pre-wrap">'+esc(d.description)+'</p><p>'+esc(end)+'</p><p style="white-space:pre-wrap">'+esc(d.rules)+'</p><p>Influenza: '+esc(Object.entries(d.influence.table).map(([k,v])=>k+': '+v).join(' · '))+'</p></details><div class="bc-scenario-score"><div class="bc-scenario-score-row"><b>Criterio</b><b>Tu</b><b>Avv.</b></div>'+d.criteria.map((c,i)=>'<div class="bc-scenario-score-row"><label>'+esc(c.label)+'</label><select data-bc-online-criterion="'+i+'"'+(!available?' disabled':'')+'>'+C.scoreOptions(c,role).map(o=>'<option value="'+o.value+'"'+(mv[i]===o.value?' selected':'')+'>'+esc(o.label)+'</option>').join('')+'</select><output>'+ov[i]+'</output></div>').join('')+'</div><p>Totale sincronizzato: '+mine.points+' – '+other.points+'</p></section>';
+        }
         const index=state.setup?.scenario?.index||0,name=root.BCScenarios.names()[index-1],rows=root.BCScenarios.scoreRows(name);
         if(!rows)return '';
         const mine=m[state.role+'Score'],other=m[(state.role==='host'?'guest':'host')+'Score'];
@@ -347,7 +357,7 @@
     function matchHTML(){
         const m=state?.match;if(!m||state.closed)return '';
         const api=root.BCOnlineMatch,c=m.clock,owner=state.role==='host',available=together(state)&&companyMatches()&&!busy&&!api.locked(m),canPause=ready(state)&&companyMatches()&&!busy&&!api.locked(m)&&api.running(c),v=clockView(c),index=state.setup?.scenario?.index||0;
-        const score=(role,value)=>'<div class="bc-lobby-player"><strong>'+esc((role==='host'?state.hostCompany:state.guestCompany)?.name)+(state.role===role?' (tu)':'')+'</strong><b class="bc-match-score">'+value.points+'</b>'+(!index&&available&&state.role===role?'<div class="bc-match-controls">'+(value.points>0?button('match:minus','−'):'')+(value.points<999?button('match:plus','+'):'')+'</div>':'')+'</div>';
+        const score=(role,value)=>'<div class="bc-lobby-player"><strong>'+esc((role==='host'?state.hostCompany:state.guestCompany)?.name)+(state.role===role?' (tu)':'')+'</strong><b class="bc-match-score">'+value.points+'</b>'+(!index&&!state.customScenario&&available&&state.role===role?'<div class="bc-match-controls">'+(value.points>0?button('match:minus','−'):'')+(value.points<999?button('match:plus','+'):'')+'</div>':'')+'</div>';
         const ring='<div class="ringw"><svg viewBox="0 0 100 100" aria-hidden="true"><circle class="trk" cx="50" cy="50" r="45"/><circle data-bc-match-ring class="rg'+(v.over?' ov':'')+'" cx="50" cy="50" r="45" style="stroke-dasharray:282.74;stroke-dashoffset:'+282.74*(1-v.fraction)+'"/></svg><div class="tc"><div class="tv'+(v.over?' ov':'')+'" data-bc-match-time>'+v.text+'</div><small data-bc-match-label>'+(v.over?'Tempo scaduto':c.mode==='up'?'Trascorso':'Rimanente')+'</small></div></div>';
         return '<section class="card bc-match"><div class="card bc-match-clock'+(api.running(c)?' on':'')+'"><div class="bc-match-time">'+ring+'<span class="mu">'+(api.running(c)?'In corso':'In pausa')+(!ready(state)?' · ultimo stato ricevuto':'')+'</span>'+((available||canPause)&&owner?button(api.running(c)?'match:pause':'match:play',api.running(c)?'❚❚ Pausa':'▶ Avvia','pri'):'')+'</div><div class="bc-match-turn"><strong>Turno '+c.turn+'</strong>'+(available&&owner?'<div class="bc-match-controls">'+(c.turn>1?button('match:prev','Indietro'):'')+(c.turn<999?button('match:next','Turno successivo'):'')+'</div>':'')+'</div></div><h3>Punti vittoria</h3><div class="bc-lobby-players">'+score(state.role,m[state.role+'Score'])+score(state.role==='host'?'guest':'host',m[(state.role==='host'?'guest':'host')+'Score'])+'</div>'+scenarioScoreHTML(m,available)+'<p class="mu">'+(together(state)?'Il creatore gestisce tempo e turni. Ogni giocatore può aggiornare i propri PV.':ready(state)?'Avversario assente: lanci, PV e turni sospesi. Il creatore può mettere in pausa il tempo.':'Connessione o verifica in corso: tempo stimato, controlli sospesi.')+'</p>'+diceHTML(m,available)+finishHTML(m)+'</section>';
     }
@@ -433,7 +443,7 @@
         return '<h3>✦ '+(state?.match&&!closed?'Partita condivisa':'Sala d’attesa')+'</h3><p class="mu">'+(officialMode?'Battaglia ufficiale di campagna':friendlyMode?'Amichevole di campagna · nessuna progressione ufficiale':'Accesso: '+(personalIdentity?'Account personale':'Ospite'))+'</p>'+message+status+
             '<div class="bc-lobby-players">'+player('Giocatore 1',true,!!state?.hostOnline,state?.role==='host',state?.hostCompany)+
             player('Giocatore 2',!!state?.guestJoined,!!state?.guestOnline,state?.role==='guest',state?.guestCompany)+'</div>'+
-            (state?.match&&!closed?matchHTML()+'<details class="bc-lobby-plan"><summary>Scenario e vantaggio confermati</summary>'+planHTML()+'</details>':comparison()+planHTML())+
+            (state?.invalidCustomMatch?'<p class="warn">Punteggio personalizzato non valido: controlli bloccati, risultato non confermabile.</p>':state?.match&&!closed?matchHTML()+'<details class="bc-lobby-plan"><summary>Scenario e vantaggio confermati</summary>'+planHTML()+'</details>':comparison()+planHTML())+
             (selectionWarning?'<p role="status" class="warn">'+esc(selectionWarning)+'</p>':'')+
             (publishing?'<p role="status" class="mu">Aggiornamento compagnia in corso…</p>':'')+
             (companyError?'<p role="status" class="warn">'+esc(companyError)+'</p>'+button('sync','Riprova sincronizzazione'):'')+
@@ -448,6 +458,7 @@
         const setup=state.setup,own=ownCompany(),other=state.role==='host'?state.guestCompany:state.hostCompany;
         const mineLow=own.rating<other.rating,chosen=setup.advantage,kind=mineLow?chosen.kind:'none';
         const adv={kind,mine:own.rating,opp:other.rating,diff:Math.abs(own.rating-other.rating),mineLow,scenarioChosen:true,scenario:setup.scenario.mode==='none'?'':root.BCScenarios.names()[setup.scenario.index-1]};
+        if(state.customScenario){adv.scenario='Scenario personalizzato';adv.customScenario=root.BCCustomScenarios.battleSnapshot(state.customScenario,state.role==='host'?'attacker':'defender');}
         if(kind==='wd')adv.wd=adv.wdn=chosen.detail;
         if(kind==='tk')adv.kit=chosen.detail;
         return {key:'bc.online.units.v1.'+state.match.id,armyId:pinnedArmy,base:S,adv,evil:typeof SIDES!=='undefined'&&Object.values(SIDES.Male||{}).flat().includes(S.bc)};
@@ -824,7 +835,7 @@
         if(el.dataset.bcOnlineCriterion!==undefined){
             const row=Number(el.dataset.bcOnlineCriterion),value=Number(el.value),mine=state?.match?.[state.role+'Score'];
             if(!mine)return;
-            if(!mine.criteria&&mine.points>0){
+            if(!state.customScenario&&!mine.criteria&&mine.points>0){
                 const id=state.match.id,rev=mine.rev;
                 paint();root.confirmBox('Sostituire tutti i PV manuali precedenti con il totale dei criteri dello scenario?',()=>{if(state?.match?.id===id&&state.match[state.role+'Score'].rev===rev)matchAction('criterion',row,value);});
             }else matchAction('criterion',row,value);

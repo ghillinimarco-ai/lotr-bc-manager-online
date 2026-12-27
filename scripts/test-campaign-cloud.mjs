@@ -350,14 +350,47 @@ try{
       const r=await A.cloud.reserveOfficial(custom);
       ok('reservation retains exact custom definition and protocol version',r.rulesVersion===2&&r.customScenarioSlot==='s1'&&r.customScenarioPayload===payload&&(await G.cloud.getReservation(custom)).customScenarioPayload===payload);
       await denied('reserved custom snapshot immutable',()=>set(ref(A.db,match+'/customScenarioPayload'),'{}'));
-      await denied('custom reservation cannot launch standard SDK room',()=>A.cloud.openOfficial(custom,'create'));
-      await denied('custom reservation cannot download offline package',()=>G.cloud.prepareOfficialOffline(custom));
+      const pa=await A.cloud.prepareOfficialOffline(custom),pg=await G.cloud.prepareOfficialOffline(custom);
+      ok('custom offline packages recover exact snapshot',pa.rulesVersion===2&&pa.customScenarioPayload===payload&&pg.customScenarioPayload===payload);
       const room='campaignFriendlyRoomsV1/'+[cid,A.uid,G.uid,custom.id].join('/');
       await denied('rules reject directly created standard room for custom reservation',()=>set(ref(A.db,room),{version:1,hostUid:A.uid,guestUid:G.uid,state:'open',createdAt:time,companies:{[A.uid]:sumA,[G.uid]:sumG}}));
-      await denied('rules reject offline result for custom reservation',()=>set(ref(A.db,match+'/offline/'+A.uid),{revision:r.hostRevision,scenario:'Chance Encounter',scenarioKey:'a'.repeat(64),scoreFor:1,scoreAgainst:0,at:time}));
+      await denied('rules reject offline result missing custom payload',()=>set(ref(A.db,match+'/offline/'+A.uid),{revision:r.hostRevision,scenario:'Chance Encounter',scenarioKey:'a'.repeat(64),scoreFor:1,scoreAgainst:0,at:time}));
+      const draft={id:custom.id,revision:r.hostRevision,text:JSON.stringify({campaignHistory:[{id:'offline-'+custom.id,scenario:cat.definition.name,score:[0,0],customScenario:{definition:cat.definition,role:'attacker'}}]})};
+      await denied('offline declaration rejects mismatched role',()=>A.cloud.declareOffline(custom,{...draft,text:JSON.stringify({...JSON.parse(draft.text),campaignHistory:[{...JSON.parse(draft.text).campaignHistory[0],customScenario:{definition:cat.definition,role:'defender'}}]})}));
+      await A.cloud.declareOffline(custom,draft);
+      ok('custom declaration retains exact frozen payload',(await G.cloud.getReservation(custom)).offline[A.uid].customScenarioPayload===payload);
+      await A.cloud.withdrawOffline(custom);
+      const aCustom=(await A.cloud.openOfficial(custom,'create')).session,gCustom=(await G.cloud.openOfficial(custom,'resume')).session;
+      let ac,gc;aCustom.subscribe(s=>ac=s,e=>{throw e});gCustom.subscribe(s=>gc=s,e=>{throw e});
+      await wait('custom presence',()=>ac?.connected&&gc?.connected&&ac.guestOnline&&gc.hostOnline);
+      ok('both custom clients have exact definition',JSON.stringify(ac.customScenario)===payload&&JSON.stringify(gc.customScenario)===payload);
+      await aCustom.startSetup();await wait('custom setup',()=>gc?.setup?.id);const customId=ac.setup.id;
+      await aCustom.selectAdvantage(customId,'none');await wait('custom advantage',()=>gc.setup?.advantage);
+      await denied('standard selection rejected in custom room',()=>aCustom.selectScenario(customId,'manual',1));
+      await aCustom.selectScenario(customId,'none');await wait('custom scenario',()=>gc.setup?.scenario);
+      await aCustom.confirmSetup(customId);await wait('custom host ready',()=>gc.setup?.hostReady);
+      await gCustom.confirmSetup(customId);await wait('custom locked',()=>ac.setup?.locked);
+      await aCustom.startMatch(customId,'up',0);await wait('custom match',()=>gc?.match);
+      await denied('manual score rejected for custom room',()=>aCustom.scoreAction(1));
+      const first=cat.definition.criteria[0],value=first.side==='defender'?0:first.type==='progressive'?first.levels[0].points:first.points;
+      await aCustom.scoreCriterion(0,value);await wait('custom synchronized score',()=>gc.match?.hostScore.rev===1);
+      ok('custom criteria synchronized',gc.match.hostScore.points===value);
+      await denied('custom malformed direct score cannot be accepted',()=>set(ref(A.db,room+'/battle/hostScore'),{rev:2,points:1,customValues:'bad'}));
+      await aCustom.leave();await gCustom.leave();
       ok('custom proposal cannot confer ranking results or mutate roster',!(await A.cloud.getPlayedStandardScenarios(cid,G.uid)).length&&JSON.stringify(await A.cloud.getRoster(cid))===JSON.stringify(rosterA));
       await A.cloud.cancelReservation(custom);await G.cloud.cancelReservation(custom);
       ok('mutual custom cancellation retains snapshot and frees both companies',(await G.cloud.getReservation(custom)).customScenarioPayload===payload&&(await G.cloud.getReservation(custom)).state==='cancelled'&&!(await A.cloud.getOfficialLock(cid))&&!(await G.cloud.getOfficialLock(cid)));
+      const mixed=await A.cloud.requestOfficial(cid,G.uid,0,'random',['custom:s1']);
+      ok('custom-only mixed group freezes published slot',(await G.cloud.getOfficial(mixed)).customScenarioSlot==='s1');
+      await G.cloud.respondOfficial(mixed,'declined');
+      const assigned=await F.cloud.publishRanking(cid,(await F.cloud.getRankingConfig(cid)).head.id,{...rankingSettings,scenarioPreference:{mode:'assigned',mask:19,slot:'s1'}});
+      await denied('administrative assignment rejects incompatible SDK selection',()=>A.cloud.requestOfficial(cid,G.uid,0,1));
+      await denied('administrative assignment rejects direct incompatible proposal',()=>forge({scenarioIndex:1}));
+      const assignedInvite=await A.cloud.requestOfficial(cid,G.uid,0,'custom:s1');
+      ok('administrative assignment accepts only exact published slot',(await G.cloud.getOfficial(assignedInvite)).customScenarioSlot==='s1');
+      await F.cloud.publishRanking(cid,assigned.id,{...rankingSettings,scenarioPreference:{mode:'random-unique',mask:65}});
+      await G.cloud.respondOfficial(assignedInvite,'declined');
+
     }
     // Step 24.9G: the optional agreement is frozen in invitation, reservation and online setup.
     {

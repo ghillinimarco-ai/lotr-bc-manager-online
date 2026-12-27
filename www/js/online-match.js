@@ -23,18 +23,34 @@
         if(!validID(id)||!(mode==='up'&&duration===0||mode==='down'&&integer(duration,60000,14400000)&&duration%60000===0))throw Error('Configurazione tempo non valida.');
         return {id,clock:{rev:0,turn:1,mode,duration,acc:0,start:0,stop:0},hostScore:{rev:0,points:0},guestScore:{rev:0,points:0}};
     }
-    function read(raw,id,index=0){
+    function customScore(s,definition,role,C){
+        if(!s||!definition||!C||!['attacker','defender'].includes(role)||s.criteria!=null)return null;
+        if(s.customValues==null)return s.rev===0&&s.points===0?Array(definition.criteria.length).fill(0):null;
+        let values;try{values=JSON.parse(s.customValues);}catch(_){return null;}
+        if(!Array.isArray(values)||values.length!==definition.criteria.length||JSON.stringify(values)!==s.customValues)return null;
+        if(values.some((n,i)=>!C.scoreOptions(definition.criteria[i],role).some(v=>v.value===n))||values.reduce((a,b)=>a+b,0)!==s.points)return null;
+        return values;
+    }
+    function nextCustomCriterion(s,definition,role,row,value,C){
+        const values=customScore(s,definition,role,C);
+        if(!values||!integer(row,0,values.length-1)||!C.scoreOptions(definition.criteria[row],role).some(v=>v.value===value))throw Error('Criterio personalizzato non valido.');
+        values[row]=value;
+        return {rev:s.rev+1,points:values.reduce((a,b)=>a+b,0),customValues:JSON.stringify(values)};
+    }
+    function read(raw,id,index=0,definition=null,C=null){
         if(!raw||raw.id!==id)return null;
         try{
             initial(id,raw.clock.mode,raw.clock.duration);
             const c=raw.clock;
             if(!integer(c.rev,0,CAP)||!integer(c.turn,1,999)||!integer(c.acc,0,MAX)||!integer(c.start,0,Number.MAX_SAFE_INTEGER)||!integer(c.stop,0,Number.MAX_SAFE_INTEGER)||(c.stop!==0&&(!c.start||c.stop<c.start)))return null;
-            const score=s=>{
+            const score=(s,role)=>{
                 if(!s||!integer(s.rev,0,CAP)||!integer(s.points,0,999))return null;
+                if(definition){if(!customScore(s,definition,role,C))return null;return {...s};}
+                if(s.customValues!=null)return null;
                 if(s.criteria!=null){if(criteriaScore(s.criteria,index)!==s.points)return null;return {rev:s.rev,points:s.points,criteria:{...s.criteria}};}
                 return {rev:s.rev,points:s.points};
             };
-            const hostScore=score(raw.hostScore),guestScore=score(raw.guestScore);
+            const hostScore=score(raw.hostScore,'attacker'),guestScore=score(raw.guestScore,'defender');
             if(!hostScore||!guestScore)return null;
             const revisions={clockRev:c.rev,hostRev:hostScore.rev,guestRev:guestScore.rev};
             const finish={},applied={};
@@ -108,6 +124,6 @@
         }
         return faces;
     }
-    const api=Object.freeze({readDice,nextRollKey,rollFaces,locked,final,confirmation,result,initial,read,running,elapsed,nextClock,nextScore,nextCriterion,criteriaScore,options,format});
+    const api=Object.freeze({readDice,nextRollKey,rollFaces,locked,final,confirmation,result,initial,read,running,elapsed,nextClock,nextScore,nextCriterion,criteriaScore,customScore,nextCustomCriterion,options,format});
     if(typeof module==='object'&&module.exports)module.exports=api;else root.BCOnlineMatch=api;
 })(typeof window==='undefined'?globalThis:window);

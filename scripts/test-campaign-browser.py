@@ -666,15 +666,14 @@ try:
     sent.get_by_role('button',name='Prepara battaglia (impegna compagnie)',exact=True).click()
     for row in (sent,received):
       row.get_by_text('Definizione conservata nella prenotazione.',exact=True).wait_for()
-      row.get_by_text('Scenario personalizzato concordato. Avvio online e offline non ancora disponibile in questa candidata.',exact=True).wait_for()
-      assert not row.get_by_role('button',name='Apri battaglia ufficiale').count()
-      assert not row.get_by_role('button',name='Prepara per offline').count()
+      row.get_by_text('Battaglia preparata · Compagnie impegnate',exact=True).wait_for()
+    sent.get_by_role('button',name='Apri battaglia ufficiale',exact=True).wait_for()
     sent.get_by_role('button',name='Richiedi annullamento',exact=True).click()
     received.get_by_role('button',name='Conferma annullamento',exact=True).click()
     for row in (sent,received):
       row.get_by_text('Battaglia annullata da entrambi · Compagnie liberate',exact=True).wait_for()
       row.get_by_text('Definizione conservata nella prenotazione.',exact=True).wait_for()
-    print('SHARED CUSTOM SCENARIO AGREEMENT PASSED: both clients see immutable definition, play guarded, mutual cancellation',flush=True)
+    print('SHARED CUSTOM SCENARIO AGREEMENT PASSED: both clients see immutable definition, play enabled, mutual cancellation',flush=True)
     a.get_by_role('button',name='Proponi incontro').click()
     a.locator('form[data-cloud-form=official]').wait_for()
     assert a.locator('select[name=scenarioIndex]').input_value()=='random-unique'

@@ -48,6 +48,19 @@ export function drawFromStandardPool(pool,readByte=()=>crypto.getRandomValues(ne
  }
  throw Error('Sorteggio non disponibile. Riprova.');
 }
+export function mixedDrawPool(played=[],group='all',catalogue=[]){
+ const slots=catalogue.filter(r=>!r.invalid&&r.definition).map(r=>'custom:'+r.slot);
+ const all=group==='mixed'?allStandardIndices().concat(slots):Array.isArray(group)?[...group]:standardGroupIndices(group);
+ if(!all.length||all.length>58||new Set(all).size!==all.length||all.some(x=>!validIndex(x)&&!slots.includes(x)))throw Error('Gruppo scenari non valido.');
+ const unused=all.filter(x=>!played.includes(x));
+ return {pool:unused.length?unused:all,playedCount:all.length-unused.length,fallback:!unused.length};
+}
+export function drawMixed(pool,readByte=()=>crypto.getRandomValues(new Uint8Array(1))[0]){
+ if(!Array.isArray(pool)||!pool.length||pool.length>58||new Set(pool).size!==pool.length||pool.some(x=>!validIndex(x)&&!(typeof x==='string'&&/^custom:s(?:[1-9]|[1-3][0-9]|40)$/.test(x))))throw Error('Gruppo scenari non valido.');
+ const limit=256-256%pool.length;
+ for(let i=0;i<128;i++){const b=readByte();if(!Number.isInteger(b)||b<0||b>255)throw Error('Sorteggio non valido.');if(b<limit)return pool[b%pool.length];}
+ throw Error('Sorteggio non disponibile.');
+}
 export function drawStandardScenario(readByte){
  return drawFromStandardPool(allStandardIndices(),readByte);
 }

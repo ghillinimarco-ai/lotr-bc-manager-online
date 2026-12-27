@@ -95,3 +95,19 @@ test('custom snapshot fails closed for mixed, incomplete, malformed or noncanoni
  const payload=JSON.stringify(normalizeCampaignScenario(sample()).definition);
  for(const r of [{customScenarioSlot:'s1'},{customScenarioPayload:payload},{customScenarioSlot:'s41',customScenarioPayload:payload},{customScenarioSlot:'s1',customScenarioPayload:'{}'},{customScenarioSlot:'s1',customScenarioPayload:' '+payload},{customScenarioSlot:'s1',customScenarioPayload:payload,scenarioIndex:1}])assert.throws(()=>customOfficialScenario(r));
 });
+test('mixed groups allow only published valid slots and preserve fallback',async()=>{
+ const {mixedDrawPool,drawMixed,normalizeCampaignScenario}=await api;
+ const catalogue=[{slot:'s1',definition:normalizeCampaignScenario(sample()).definition},{slot:'s2',invalid:true}];
+ assert.deepEqual(mixedDrawPool([1],[1,'custom:s1'],catalogue).pool,['custom:s1']);
+ assert.equal(drawMixed(['custom:s1'],()=>0),'custom:s1');
+ assert.equal(mixedDrawPool(['custom:s1'],['custom:s1'],catalogue).fallback,true);
+ for(const group of [[],['custom:s2'],['custom:s40'],[1,1]])assert.throws(()=>mixedDrawPool([],group,catalogue));
+});
+test('custom online scores enforce role, criterion and exact total',()=>{
+ const C=require('../www/js/custom-scenarios.js'),M=require('../www/js/online-match.js'),d=C.normalize(sample());
+ const s=M.nextCustomCriterion({rev:0,points:0},d,'attacker',0,4,C);
+ assert.deepEqual(M.customScore(s,d,'attacker',C),[4,0,0]);assert.equal(M.customScore(s,d,'defender',C),null);
+ assert.equal(M.customScore({...s,points:5},d,'attacker',C),null);
+ assert.throws(()=>M.nextCustomCriterion(s,d,'attacker',1,3,C));
+ assert.throws(()=>M.nextCustomCriterion(s,d,'attacker',2,4,C));
+});

@@ -10,6 +10,7 @@ export function decodeInviteFrame(data,width,height){
 import companyUtils from '../www/js/online-company.js';
 import setupUtils from '../www/js/online-setup.js';
 import matchUtils from '../www/js/online-match.js';
+import customUtils from '../www/js/custom-scenarios.js';
 
 import { createCampaignCloud } from './campaign-cloud.mjs';
 import { createFriendlyCloudTransport } from './campaign-friendly-transport.mjs';
@@ -93,7 +94,7 @@ export function createWriteGate(changed=()=>{},limit=bounded){
 }
 const outstanding=new WeakMap();
 
-function stateFor(room, uid, connected, offset=0, pending=false) {
+function stateFor(room, uid, connected, offset=0, pending=false,custom=null) {
     const hasPresence = member => !!member && Object.values(room?.presence?.[member] || {}).some(value => value === true);
     return {
         closed: !room || room.state !== 'open',
@@ -104,7 +105,7 @@ function stateFor(room, uid, connected, offset=0, pending=false) {
         hostCompany: companyUtils.readSummary(room?.companies?.[room?.hostUid]),
         guestCompany: companyUtils.readSummary(room?.companies?.[room?.guestUid]),
         setup: setupUtils.readSetup(room?.setup,room?.hostUid,room?.guestUid),
-        match: matchUtils.read(room?.battle,room?.setup?.id,room?.setup?.scenario?.index),
+        match: matchUtils.read(room?.battle,room?.setup?.id,room?.setup?.scenario?.index,custom?.definition??null,customUtils),
         offset, connected, pending
     };
 }
@@ -133,7 +134,7 @@ async function openRoomSession({database,uid,auth},path,code,action,options,iden
             if (action === 'create' && uid===friendly.from) {
                 if (!(await bounded(get(roomRef))).exists()) {
                     try {
-                        await bounded(set(roomRef, {version:1,hostUid:friendly.from,guestUid:friendly.to,state:'open',
+                        await bounded(set(roomRef, {version:friendly.custom?2:1,hostUid:friendly.from,guestUid:friendly.to,state:'open',
                             createdAt:serverTimestamp(),companies:friendly.companies}));
                     } catch(error) {
                         // Only recover from a permission-denied concurrent creation.
@@ -157,7 +158,7 @@ async function openRoomSession({database,uid,auth},path,code,action,options,iden
         let room;
         try {room = (await bounded(get(roomRef))).val();}
         catch (error) {throw new Error('Stanza non disponibile: verifica il codice o chiedi un nuovo invito.');}
-        if (!room || room.state !== 'open' || (room.hostUid !== uid && room.guestUid !== uid)) {
+        if (!room || room.version!==(friendly?.custom?2:1) || room.state !== 'open' || (room.hostUid !== uid && room.guestUid !== uid)) {
             const error=new Error('Stanza non disponibile o già chiusa.');if(room?.state==='closed')error.code='ROOM_CLOSED';throw error;
         }
         requireIdentity();
@@ -173,7 +174,7 @@ async function openRoomSession({database,uid,auth},path,code,action,options,iden
         const presenceRef = ref(database, path + '/presence/' + uid + '/' + connectionId);
         let active = true, live = false, epoch = 0, current = room, notify = () => {}, fail = () => {};
         let identityLost=false, stopIdentity=()=>{}, listening = false, offset=0, roomVersion=0, beforeWrite=null, stopOffset=()=>{}, stopRoom = () => {}, stopConnected = () => {};
-        const snapshot=()=>({...stateFor(beforeWrite||current,uid,live&&!identityLost,offset,!!gate.pending),identityLost,scenarioIndex:friendly?.scenarioIndex??null});
+        const snapshot=()=>{const r=beforeWrite||current,s=stateFor(r,uid,live&&!identityLost,offset,!!gate.pending,friendly?.custom);return {...s,invalidCustomMatch:!!(friendly?.custom&&r?.battle&&!s.match),identityLost,scenarioIndex:friendly?.scenarioIndex??null,customScenario:friendly?.custom?.definition??null};};
         const emit = () => {if (active) notify(snapshot());};
         const gate=createWriteGate(()=>{
             if(gate.pending)outstanding.set(database,gate.pending);
@@ -263,6 +264,7 @@ async function openRoomSession({database,uid,auth},path,code,action,options,iden
         }
         async function selectScenario(id,mode,index=0,table=0,roll=0){
             requireOpenSetup(id);
+            if(friendly?.custom&&(mode!=='none'||index!==0||table!==0||roll!==0))throw Error('Scenario personalizzato concordato.');
             if(friendly?.scenarioIndex&&(mode!=='manual'||index!==friendly.scenarioIndex))throw Error('Scenario diverso da quello concordato.');
             await mutate(()=>set(ref(database,path+'/setup/scenario'),setupUtils.scenario(id,mode,index,table,roll)));
         }
@@ -286,7 +288,7 @@ async function openRoomSession({database,uid,auth},path,code,action,options,iden
         }
         async function scoreAction(delta){
             requireOpenSetup(current?.setup?.id);
-            if(!current.battle||current.battle.finish)throw Error('Battaglia non disponibile.');
+            if(friendly?.custom||!current.battle||current.battle.finish)throw Error('Battaglia non disponibile.');
             const key=current.hostUid===uid?'hostScore':'guestScore';
             await mutate(()=>set(ref(database,path+'/battle/'+key),matchUtils.nextScore(current.battle[key],delta)));
         }
@@ -294,11 +296,11 @@ async function openRoomSession({database,uid,auth},path,code,action,options,iden
             const m=currentMatch();
             if(matchUtils.locked(m))throw Error('Battaglia non disponibile.');
             const key=role()+'Score';
-            await mutate(()=>set(ref(database,path+'/battle/'+key),matchUtils.nextCriterion(m[key],current.setup.scenario.index,row,value)));
+            await mutate(()=>set(ref(database,path+'/battle/'+key),friendly?.custom?matchUtils.nextCustomCriterion(m[key],friendly.custom.definition,role()==='host'?'attacker':'defender',row,value,customUtils):matchUtils.nextCriterion(m[key],current.setup.scenario.index,row,value)));
         }
         function currentMatch(){
             requireOpenSetup(current?.setup?.id);
-            const m=matchUtils.read(current.battle,current.setup.id,current.setup.scenario?.index);
+            const m=matchUtils.read(current.battle,current.setup.id,current.setup.scenario?.index,friendly?.custom?.definition??null,customUtils);
             if(!m)throw Error('Battaglia non disponibile.');
             return m;
         }
@@ -389,7 +391,7 @@ export async function connectCampaignTest(config,uid){
 }
 // Internal integration gate: only Firebase Emulator Suite, never production.
 // The UI must not wire campaign friends through the ordinary personal lobby.
-export async function openFriendlyRoomOnEmulator(connection,challenge,action,proof,backend='prototype',rankingVersion=null,scenarioIndex=null) {
+export async function openFriendlyRoomOnEmulator(connection,challenge,action,proof,backend='prototype',rankingVersion=null,scenarioIndex=null,custom=null) {
     const {database,uid,auth}=connection;
     const {campaignId,from,to,id}=challenge;
     const key=/^[A-Za-z0-9_-]{1,128}$/;
@@ -400,9 +402,10 @@ export async function openFriendlyRoomOnEmulator(connection,challenge,action,pro
     requireIdentity();
     if(!['prototype','cloud','official'].includes(backend))throw Error('Repository non valido.');
     if(scenarioIndex!==null&&(backend!=='official'||!Number.isInteger(scenarioIndex)||scenarioIndex<1||scenarioIndex>18))throw Error('Scenario concordato non valido.');
+    if(custom&&(backend!=='official'||scenarioIndex!==null))throw Error('Scenario custom non valido.');
     const path=(backend!=='prototype'?'campaignFriendlyRoomsV1/':'friendlyRoomsPrototype/')+[campaignId,from,to,id].join('/');
     const companies=proof?{[from]:companyUtils.makeSummary(proof[from]),[to]:companyUtils.makeSummary(proof[to])}:null;
-    return openRoomSession(connection,path,id,action,{personalUid:uid},identityValid,requireIdentity,{from,to,companies,official:backend==='official',rankingVersion:backend==='official'?rankingVersion:null,scenarioIndex,ledgerKey:[campaignId,from,to,id].join('/')});
+    return openRoomSession(connection,path,id,action,{personalUid:uid},identityValid,requireIdentity,{from,to,companies,official:backend==='official',rankingVersion:backend==='official'?rankingVersion:null,scenarioIndex,custom,ledgerKey:[campaignId,from,to,id].join('/')});
 }
 
 export function inviteQR(url) {

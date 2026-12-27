@@ -256,3 +256,8 @@ test('legacy scenario preference is free and standard group is bounded',()=>{
 test('scenario preferences reject ambiguous, invalid and empty groups',()=>{
  for(const value of [null,{},[],{mode:'manual',mask:1},{mode:'random',mask:0},{mode:'random',mask:262144},{mode:'random',mask:1.5},{mode:'random',mask:'1'},{mode:'off',mask:1},{mode:'random',mask:1,extra:true}])assert.throws(()=>R.normalizeScenarioPreference(value));
 });
+test('administrative assignment canonical and distinct from group mask',()=>{
+ assert.equal(R.assignedScenario({mode:'assigned',mask:18}),18);
+ assert.equal(R.assignedScenario({mode:'assigned',mask:19,slot:'s40'}),'custom:s40');
+ for(const p of [{mode:'assigned',mask:19},{mode:'assigned',mask:20},{mode:'random',mask:19,slot:'s1'},{mode:'assigned',mask:19,slot:'s41'}])assert.throws(()=>R.normalizeScenarioPreference(p));
+});

@@ -52,3 +52,12 @@ test('standard scenario names have consistent indices in catalogue, invitation a
  assert.deepEqual(STANDARD_SCENARIOS,[...existing.matchAll(/'([^']+)'/g)].map(m=>m[1]));
  assert.deepEqual(STANDARD_SCENARIOS,JSON.parse(ui.match(/const standardNames=Object.freeze\((\[[^\n]+?\])\);/)[1]));
 });
+test('custom package version 2 recovers exact definition and rejects changed role',()=>{
+ const C=require('../www/js/custom-scenarios.js'),definition=C.normalize({format:'bc-custom-scenario',version:1,id:'sample',name:'Custom',description:'',ending:{type:'quarter'},criteria:[{label:'Goal',side:'attacker',type:'fixed',points:4}],rules:''});
+ const p={...pkg(),rulesVersion:2,customScenarioSlot:'s1',customScenarioPayload:JSON.stringify(definition)},a=offline.createStore(storage(),'alice');
+ assert.deepEqual(a.save(p).customScenarioPayload,p.customScenarioPayload);
+ const d=db(p);d.list[0].data.campaignHistory=[{id:'offline-'+p.id,scenario:'Custom',customScenario:{definition,role:'defender'}}];
+ assert.throws(()=>a.writer(p)(d));
+ d.list[0].data.campaignHistory[0].customScenario.role='attacker';a.writer(p)(d);
+ assert.equal(a.draft(p).db.list[0].data.campaignHistory[0].customScenario.role,'attacker');
+});

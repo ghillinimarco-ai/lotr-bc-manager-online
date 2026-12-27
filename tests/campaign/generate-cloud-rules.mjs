@@ -122,7 +122,10 @@ const customSelection="(!newData.child('customScenarioSlot').exists() || (newDat
 const customFields="(newData.child('customScenarioSlot').exists() == newData.child('customScenarioPayload').exists()) && (!newData.child('customScenarioSlot').exists() || !newData.child('scenarioIndex').exists())";
 const customSlot=val("newData.isString() && newData.val().matches(/^s([1-9]|[1-3][0-9]|40)$/)");
 const customPayload=val(str(2,32768));
-const request="!data.exists() && !"+counterpart(futureRoot,'campaignFriendlySessionsV1','$id')+".exists() && auth.uid == $from && "+v('newData','state')+" == 'requested' && "+v('newData','createdAt')+" == now && ("+v('newData','scheduledAt')+" == 0 || ("+v('newData','scheduledAt')+" > now && "+v('newData','scheduledAt')+" <= now + 31536000000)) && "+revisions+" && "+customSelection;
+const assignedHead="root.child('campaignRankingV1').child($cid).child('head/id')";
+const assignedPref="root.child('campaignRankingV1').child($cid).child('versions').child("+assignedHead+".val()).child('scenarioPreference')";
+const assignedGuard="(!"+assignedHead+".exists() || "+v(assignedPref,'mode')+" != 'assigned' || (("+v(assignedPref,'mask')+" <= 18 && newData.child('scenarioIndex').val() == "+v(assignedPref,'mask')+") || ("+v(assignedPref,'mask')+" == 19 && newData.child('customScenarioSlot').val() == "+v(assignedPref,'slot')+")))";
+const request="!data.exists() && !"+counterpart(futureRoot,'campaignFriendlySessionsV1','$id')+".exists() && auth.uid == $from && "+v('newData','state')+" == 'requested' && "+v('newData','createdAt')+" == now && ("+v('newData','scheduledAt')+" == 0 || ("+v('newData','scheduledAt')+" > now && "+v('newData','scheduledAt')+" <= now + 31536000000)) && "+revisions+" && "+customSelection+" && "+assignedGuard;
 const response="data.exists() && "+v('data','state')+" == 'requested' && "+stable+" && ((auth.uid == $from && "+v('newData','state')+" == 'cancelled') || (auth.uid == $to && ("+v('newData','state')+" == 'declined' || ("+v('newData','state')+" == 'accepted' && "+revisions+"))))";
 rules.campaignOfficialInvitesV1={$cid:{$from:{$to:{
  '.read':pair,
@@ -200,8 +203,24 @@ function rewriteRoomWrites(n,path=[]){
  }
 }
 rewriteRoomWrites(room);
-// Until the v2 engine exists, no room write can establish a playable custom match.
-room['.validate']+=" && !"+oSource+".child('customScenarioSlot').exists()";
+// The standard room stays version 1. Only a frozen custom reservation authorizes v2.
+const customRoom=oSource+".child('customScenarioSlot').exists()";
+room['.validate']+=" && (("+customRoom+" && newData.child('version').val() == 2) || (!"+customRoom+" && newData.child('version').val() == 1))";
+room.version=val('newData.val() == 1 || newData.val() == 2');
+room.setup.scenario['.validate']="(!"+customRoom+" || newData.child('mode').val() == 'none') && "+room.setup.scenario['.validate'];
+for(const side of ['hostScore','guestScore']){
+ const score=room.battle[side],branch="newData.child('customValues').exists()";
+ // Preserve all v1 rules; custom points require a separate canonical list.
+ const start=score['.write'].indexOf("((!data.child('criteria').exists()");
+ const end=score['.write'].indexOf(" && !",start);
+ if(start<0||end<0)throw Error('Score rule changed');
+ // Existing write condition is a single balanced parenthesized expression.
+ let depth=0,stop=start;for(;stop<score['.write'].length;stop++){if(score['.write'][stop]==='(')depth++;else if(score['.write'][stop]===')'&&--depth===0){stop++;break;}}
+ const old=score['.write'].slice(start,stop);
+ score['.write']=score['.write'].slice(0,start)+"((!"+customRoom+" && "+old+") || ("+customRoom+" && "+branch+"))"+score['.write'].slice(stop);
+ score['.validate']+=" && (("+customRoom+" && !newData.child('criteria').exists() && ((newData.child('rev').val() == 0 && !"+branch+") || (newData.child('rev').val() > 0 && "+branch+"))) || (!"+customRoom+" && !"+branch+"))";
+ score.customValues=val("newData.isString() && newData.val().length <= 201 && newData.val().matches(/^\\[([0-9]{1,3},){0,49}[0-9]{1,3}\\]$/)");
+}
 room.setup.scenario['.validate']="(!"+oSource+".child('scenarioIndex').exists() || (newData.child('mode').val() == 'manual' && newData.child('index').val() == "+v(oSource,'scenarioIndex')+")) && "+room.setup.scenario['.validate'];
 // Step 24.5C2. The immutable per-player receipt is the authorization link.
 // Its creation, own revision increment, roster change and own lock deletion
@@ -243,7 +262,7 @@ const offlineFinal=n=>{
 };
 matchRule['.write']="!data.child('offline').exists() && !newData.child('offline').exists() && ("+matchRule['.write']+")";
 const offlineRoot='newData'+'.parent()'.repeat(8);
-const offlineGuard=pair+" && !"+oldReservation+".child('customScenarioSlot').exists() && auth.uid == $uid && "+activeFree+" && "+v(appointment,'state')+" == 'accepted' && "+v(appointment,'scheduledAt')+" > 0 && "+v(oldReservation,'state')+" == 'reserved' && "+v(oldReservation,'cancelFrom')+" == false && "+v(oldReservation,'cancelTo')+" == false && "+bothLocked(control)+" && !"+oldReservation+".child('receipts').exists() && !"+oldRoom+".exists() && !"+officialRoom(offlineRoot,'$id')+".exists() && !("+offlineFinal(oldReservation)+") && "+v(oldCompany('$from'),'revision')+" == "+v(oldReservation,'hostRevision')+" && "+v(oldCompany('$to'),'revision')+" == "+v(oldReservation,'guestRevision');
+const offlineGuard=pair+" && auth.uid == $uid && "+activeFree+" && "+v(appointment,'state')+" == 'accepted' && "+v(appointment,'scheduledAt')+" > 0 && "+v(oldReservation,'state')+" == 'reserved' && "+v(oldReservation,'cancelFrom')+" == false && "+v(oldReservation,'cancelTo')+" == false && "+bothLocked(control)+" && !"+oldReservation+".child('receipts').exists() && !"+oldRoom+".exists() && !"+officialRoom(offlineRoot,'$id')+".exists() && !("+offlineFinal(oldReservation)+") && "+v(oldCompany('$from'),'revision')+" == "+v(oldReservation,'hostRevision')+" && "+v(oldCompany('$to'),'revision')+" == "+v(oldReservation,'guestRevision');
 matchRule.offline={$uid:{
  '.write':offlineGuard+" && (data.exists() || newData.exists())",
  '.validate':fields('revision','scenario','scenarioKey','scoreFor','scoreAgainst','at')+" && "+v('newData','at')+" == now && (($uid == $from && "+v('newData','revision')+" == "+v(oldReservation,'hostRevision')+") || ($uid == $to && "+v('newData','revision')+" == "+v(oldReservation,'guestRevision')+"))",
@@ -254,6 +273,8 @@ const assignedOffline=STANDARD_SCENARIOS.map((scenario,i)=>{
  const hash=createHash('sha256').update(JSON.stringify({definition:null,scenario})).digest('hex');
  return "(newData.parent().parent().child('scenarioIndex').val() == "+(i+1)+" && newData.child('scenario').val() == '"+scenario+"' && newData.child('scenarioKey').val() == '"+hash+"')";
 }).join(' || ');
+matchRule.offline.$uid.customScenarioPayload=customPayload;
+matchRule.offline.$uid['.validate']+=" && newData.child('customScenarioPayload').val() == "+v(oldReservation,'customScenarioPayload');
 matchRule.offline.$uid['.validate']+=" && (!"+oldReservation+".child('scenarioIndex').exists() || ("+assignedOffline+"))";
 const offlineReceipt="(!"+oldRoom+".exists() && ("+offlineFinal(oldReservation)+") && "+v('newData','matchId')+" == $id)";
 const onlineResult="("+finalRoom(oldRoom)+" && "+v('newData','matchId')+" == "+v(oldBattle,'id')+")";
@@ -304,7 +325,7 @@ rules.campaignRankingV1={$cid:{
  seq:val(int(1,1000)),by:val(str(1,128)),at:val(int(0,9007199254740991)),scale:val('newData.val() == 3 || newData.val() == 5'),threshold:val(int(1,999)),
  ...Object.fromEntries(rankPointFields.map(k=>[k,val(int(-99,99))])),
  method:val(enumOf('total','average','best')),bestN:val(int(1,100)),minPlayed:val(int(0,100)),replacement:val(enumOf('retain','reset')),
- ...Object.fromEntries(rankTies.map(k=>[k,val(enumOf('none','wins','difference','scored','played'))])),honorRoll:val('newData.isBoolean()'),narrativeRules:val(str(0,4000)),scenarioPreference:{'.validate':fields('mode','mask')+" && (newData.child('mode').val() != 'off' || newData.child('mask').val() == 262143)",mode:val(enumOf('off','random','random-unique')),mask:val(int(1,262143)),...noOther},...noOther}},...noOther
+ ...Object.fromEntries(rankTies.map(k=>[k,val(enumOf('none','wins','difference','scored','played'))])),honorRoll:val('newData.isBoolean()'),narrativeRules:val(str(0,4000)),scenarioPreference:{'.validate':fields('mode','mask')+" && (newData.child('mode').val() != 'off' || newData.child('mask').val() == 262143) && (((newData.child('mode').val() == 'assigned' && newData.child('mask').val() == 19 && newData.child('slot').exists()) || (!newData.child('slot').exists() && (newData.child('mode').val() != 'assigned' || newData.child('mask').val() <= 18))))",mode:val(enumOf('off','random','random-unique','assigned')),mask:val(int(1,262143)),slot:val(customSlot['.validate']+" && root.child('campaignScenarioCatalogueV1').child($cid).child(newData.val()).exists()"),...noOther},...noOther}},...noOther
 }};
 // 24.7B2: a versioned final result and its ledger entry are one atomic
 // transition. The shared ledger stores only public scores and provenance.
