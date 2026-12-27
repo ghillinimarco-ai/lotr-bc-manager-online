@@ -294,6 +294,7 @@ try{
       await A.cloud.cancelReservation(drawn);await G.cloud.cancelReservation(drawn);
       ok('random proposal cancellation preserves index and frees both companies',(await G.cloud.getReservation(drawn)).scenarioIndex===index&&!(await A.cloud.getOfficialLock(cid))&&!(await G.cloud.getOfficialLock(cid)));
     }
+    ok('cancelled and unstarted invitations are not played scenarios',(await A.cloud.getPlayedStandardScenarios(cid,G.uid)).length===0);
     // Step 24.9G: the optional agreement is frozen in invitation, reservation and online setup.
     {
       await denied('invalid assigned scenario rejected by client',()=>A.cloud.requestOfficial(cid,G.uid,0,19));
@@ -434,9 +435,16 @@ try{
     await denied('cannot forge ledger before consent',()=>set(ref(F.db,ledger),row));
     await oa.confirmFinish();await wait('official host confirmed',()=>osb.match.finish?.host);
     ok('one online confirmation awards no points',(await F.cloud.getRankingLedger(full)).length===0);
+    ok('single online confirmation is excluded from anti-repeat history',(await F.cloud.getPlayedStandardScenarios(full,A.uid)).length===0);
     await denied('direct second versioned confirmation without ledger rejected',()=>set(ref(A.db,gamePath+'/battle/finish/guest'),osa.match.finish.host));
     await ob.confirmFinish();await wait('official final',()=>osa.match.finish?.guest);
     ok('official result mutually confirmed and shared',osa.match.hostScore.points===5&&osa.match.guestScore.points===3);
+    ok('both invitation directions include confirmed free-selection online scenario',JSON.stringify(await F.cloud.getPlayedStandardScenarios(full,A.uid))==='[1]'&&JSON.stringify(await A.cloud.getPlayedStandardScenarios(full,F.uid))==='[1]');
+    const uniqueOnline=await A.cloud.requestOfficial(full,F.uid,0,'random-unique');
+    const uniqueOnlineInv=await F.cloud.getOfficial(uniqueOnline);
+    ok('anti-repeat online draw excludes confirmed scenario before postbattle',uniqueOnlineInv.scenarioIndex>=2&&uniqueOnlineInv.scenarioIndex<=18&&uniqueOnline.drawInfo.playedCount===1&&uniqueOnline.drawInfo.eligibleCount===17&&!uniqueOnline.drawInfo.fallback);
+    await F.cloud.respondOfficial(uniqueOnline,'declined');
+
     const finalLedger=await F.cloud.getRankingLedger(full);
     ok('online result recorded exactly once before either postbattle',finalLedger.length===1&&finalLedger[0].version===firstRanking.id&&finalLedger[0].scoreFrom===5&&finalLedger[0].scoreTo===3);
     ok('opponent sees identical shared ledger',JSON.stringify(await A.cloud.getRankingLedger(full))===JSON.stringify(finalLedger));
@@ -478,6 +486,7 @@ try{
     await denied('receipt cannot be deleted',()=>set(ref(F.db,rp),null));
     await B.cloud.join(await F.cloud.issueInvite(full,{maxUses:1}),'Bob');
     await B.cloud.submitCompany(full,armyA,sumA,'new');
+    ok('anti-repeat history is opponent-specific',(await F.cloud.getPlayedStandardScenarios(full,B.uid)).length===0);
     const next=await F.cloud.requestOfficial(full,B.uid);await B.cloud.respondOfficial(next,'accepted');await F.cloud.reserveOfficial(next);
     await denied('unscheduled reservation cannot be downloaded for offline',()=>F.cloud.prepareOfficialOffline(next));
     const newLock=await F.cloud.getOfficialLock(full);
@@ -677,6 +686,11 @@ try{
     await A.cloud.declareOffline(rankedOff,rankA);
     const oLedger=await A.cloud.getRankingLedger(off);
     ok('atomic offline consent records verified version and scores',oLedger.length===1&&oLedger[0].version===offVersion.id&&oLedger[0].scoreFrom===7&&oLedger[0].scoreTo===3&&oLedger[0].source==='offline');
+    ok('both clients include confirmed assigned offline standard',JSON.stringify(await F.cloud.getPlayedStandardScenarios(off,A.uid))==='[1]'&&JSON.stringify(await A.cloud.getPlayedStandardScenarios(off,F.uid))==='[1]');
+    const uniqueOffline=await A.cloud.requestOfficial(off,F.uid,Date.now()+3600000,'random-unique');
+    ok('anti-repeat offline draw excludes confirmed standard before receipts',(await F.cloud.getOfficial(uniqueOffline)).scenarioIndex!==1&&uniqueOffline.drawInfo.eligibleCount===17);
+    await F.cloud.respondOfficial(uniqueOffline,'declined');
+
     ok('pending postbattle still locked after offline ledger',!!(await F.cloud.getOfficialLock(off))&&!!(await A.cloud.getOfficialLock(off)));
     await denied('wrong scenario cannot commit even after mutual consent',()=>F.cloud.commitOffline(rankedOff,makeOffline(rpF,[7,3],'Show of Strength'),(fSum)));
     await F.cloud.commitOffline(rankedOff,rankF,(await F.cloud.getCompany(off)).summary);

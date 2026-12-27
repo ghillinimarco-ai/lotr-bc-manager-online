@@ -29,3 +29,34 @@ test('standard scenario draw fails closed for invalid or exhausted entropy',asyn
  let calls=0;assert.throws(()=>drawStandardScenario(()=>{calls++;return 255}),/Sorteggio/);assert.equal(calls,128);
  assert.ok(Array.from({length:64},()=>drawStandardScenario()).every(i=>i>=1&&i<=18));
 });
+
+test('anti-repeat pool excludes played indices, deduplicates and falls back only on exhaustion',async()=>{
+ const {standardDrawPool,drawFromStandardPool}=await api;
+ assert.deepEqual(standardDrawPool([1,1,18]),{pool:Array.from({length:16},(_,i)=>i+2),playedCount:2,fallback:false});
+ const all=Array.from({length:18},(_,i)=>i+1),last=standardDrawPool(all.slice(0,17));
+ assert.deepEqual(last,{pool:[18],playedCount:17,fallback:false});assert.equal(drawFromStandardPool(last.pool,()=>255),18);
+ assert.deepEqual(standardDrawPool(all),{pool:all,playedCount:18,fallback:true});
+ assert.throws(()=>standardDrawPool([0]));assert.throws(()=>drawFromStandardPool([1,1]));
+});
+test('anti-repeat draw is uniform over the remaining subset',async()=>{
+ const {drawFromStandardPool}=await api,pool=[2,7,18],counts=[0,0,0];
+ for(let byte=0;byte<255;byte++)counts[pool.indexOf(drawFromStandardPool(pool,()=>byte))]++;
+ assert.deepEqual(counts,[85,85,85]);let i=0;assert.equal(drawFromStandardPool(pool,()=>[255,2][i++]),18);
+});
+test('only mutually confirmed standard online matches count, not reservations or cancelled matches',async()=>{
+ const {confirmedStandardIndex}=await api,r={state:'reserved',from:'a',to:'b'},room={setup:{scenario:{mode:'manual',index:9}},battle:{finish:{host:{},guest:{}}}};
+ assert.equal(await confirmedStandardIndex(r,room),9);
+ assert.equal(await confirmedStandardIndex({...r,cancelFrom:true},room),null);
+ assert.equal(await confirmedStandardIndex({...r,state:'cancelled'},room),null);
+ assert.equal(await confirmedStandardIndex(r,{...room,battle:{finish:{host:{}}}}),null);
+ assert.equal(await confirmedStandardIndex(r,{...room,setup:{scenario:{mode:'none',index:0}}}),null);
+});
+test('offline anti-repeat distinguishes confirmed standard from custom names and discordant or partial results',async()=>{
+ const {confirmedStandardIndex}=await api;
+ const scenario='Chance Encounter',hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify({definition:null,scenario})))),n=>n.toString(16).padStart(2,'0')).join('');
+ const a={scenario,scenarioKey:hash,scoreFor:5,scoreAgainst:3},b={...a,scoreFor:3,scoreAgainst:5},r={state:'reserved',from:'a',to:'b'};
+ assert.equal(await confirmedStandardIndex({...r,offline:{a,b}},null),1);
+ assert.equal(await confirmedStandardIndex({...r,offline:{a}},null),null);
+ assert.equal(await confirmedStandardIndex({...r,offline:{a,b:{...b,scoreFor:4}}},null),null);
+ assert.equal(await confirmedStandardIndex({...r,offline:{a:{...a,scenarioKey:'a'.repeat(64)},b:{...b,scenarioKey:'a'.repeat(64)}}},null),null);
+});

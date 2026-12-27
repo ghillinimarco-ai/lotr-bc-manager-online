@@ -2,16 +2,43 @@
 import C from '../www/js/custom-scenarios.js';
 // Stable IDs correspond to the existing online engine’s indices (1–18).
 export const STANDARD_SCENARIOS=Object.freeze(["Chance Encounter", "Show of Strength", "The Wolves Attack", "Fog of War", "Tame the Beast", "Rescue", "Relic of Ages Past", "Seize Ground", "Sites of Power", "Plunder the Supplies", "Hoard of Treasures", "Scavenge the Battlefield", "Secure the Area", "Stand Your Ground", "Hold the Line", "Defend the Gate", "Seize the Outpost", "Baggage Train"]);
-// Draw uniformly from the existing 18 standard indices. Rejection sampling
-// avoids modulo bias; no Math.random fallback if secure entropy is unavailable.
-export function drawStandardScenario(readByte=()=>crypto.getRandomValues(new Uint8Array(1))[0]){
- const count=STANDARD_SCENARIOS.length,limit=256-256%count;
+const allStandardIndices=()=>STANDARD_SCENARIOS.map((_,i)=>i+1);
+const validIndex=i=>Number.isInteger(i)&&i>=1&&i<=STANDARD_SCENARIOS.length;
+// Only confirmed standard scenarios between the selected opponents count.
+// Custom scenarios with a standard name are distinguished by the definition hash.
+export async function confirmedStandardIndex(reservation,room){
+ if(reservation?.state!=='reserved'||reservation.cancelFrom||reservation.cancelTo)return null;
+ if(reservation.offline){
+  const a=reservation.offline[reservation.from],b=reservation.offline[reservation.to];
+  if(!a||!b||a.scenario!==b.scenario||a.scenarioKey!==b.scenarioKey||a.scoreFor!==b.scoreAgainst||a.scoreAgainst!==b.scoreFor)return null;
+  const index=STANDARD_SCENARIOS.indexOf(a.scenario)+1;
+  if(!validIndex(index))return null;
+  const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify({definition:null,scenario:a.scenario})));
+  const hash=Array.from(new Uint8Array(digest),n=>n.toString(16).padStart(2,'0')).join('');
+  return hash===a.scenarioKey?index:null;
+ }
+ if(!room?.battle?.finish?.host||!room.battle.finish.guest)return null;
+ const scenario=room.setup?.scenario;
+ return scenario?.mode!=='none'&&validIndex(scenario?.index)?scenario.index:null;
+}
+export function standardDrawPool(played=[]){
+ if(!Array.isArray(played)||played.some(i=>!validIndex(i)))throw Error('Storico scenari non valido.');
+ const used=new Set(played),all=allStandardIndices(),unused=all.filter(i=>!used.has(i));
+ return {pool:unused.length?unused:all,playedCount:used.size,fallback:!unused.length};
+}
+// Rejection sampling for any eligible pool avoids modulo bias; no Math.random.
+export function drawFromStandardPool(pool,readByte=()=>crypto.getRandomValues(new Uint8Array(1))[0]){
+ if(!Array.isArray(pool)||!pool.length||new Set(pool).size!==pool.length||pool.some(i=>!validIndex(i)))throw Error('Gruppo scenari non valido.');
+ const count=pool.length,limit=256-256%count;
  for(let attempt=0;attempt<128;attempt++){
   const byte=readByte();
   if(!Number.isInteger(byte)||byte<0||byte>255)throw Error('Sorteggio non disponibile.');
-  if(byte<limit)return byte%count+1;
+  if(byte<limit)return pool[byte%count];
  }
  throw Error('Sorteggio non disponibile. Riprova.');
+}
+export function drawStandardScenario(readByte){
+ return drawFromStandardPool(allStandardIndices(),readByte);
 }
 export const MAX_CATALOGUE=40,MAX_SCENARIO_BYTES=32768;
 const bytes=s=>new TextEncoder().encode(s).length;

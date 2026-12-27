@@ -4,7 +4,7 @@ import {createWriteGate,matchesPersonalIdentity,isCampaignTestDatabase,openFrien
 import company from '../www/js/campaign-company.js';
 import ranking from '../www/js/campaign-ranking.js';
 import companySummary from '../www/js/online-company.js';
-import {STANDARD_SCENARIOS,drawStandardScenario,normalizeCampaignScenario,parseCampaignScenario,catalogueRows,nextCatalogueSlot,proposalRows,normalizeProposalReason} from './campaign-scenarios.mjs';
+import {STANDARD_SCENARIOS,drawStandardScenario,confirmedStandardIndex,standardDrawPool,drawFromStandardPool,normalizeCampaignScenario,parseCampaignScenario,catalogueRows,nextCatalogueSlot,proposalRows,normalizeProposalReason} from './campaign-scenarios.mjs';
 const ID=/^[a-f0-9]{32}$/, UID=/^[A-Za-z0-9_-]{1,128}$/;
 const uuid=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');
 const key=(value,re=ID)=>{if(typeof value!=='string'||!re.test(value))throw Error('Identificativo non valido.');return value;};
@@ -135,8 +135,29 @@ export function createCampaignCloud(database,auth,expectedUid){
         return ['campaignOfficialInvitesV1',cid,from,to].join('/');
     };
     const officialPath=c=>officialPair(c.campaignId,c.from,c.to)+'/'+key(c.id);
+    // Read only the two invitation directions for this pair; neither friendly
+    // sessions nor other opponents influence this optional client-side policy.
+    async function getPlayedStandardScenarios(cid,to){
+        requireSettledConnection();
+        const directions=[[uid,to],[to,uid]];
+        const histories=await Promise.all(directions.map(([from,to])=>read(officialPair(cid,from,to))));
+        const encounters=directions.flatMap(([from,to],i)=>Object.entries(histories[i]||{}).filter(([,r])=>r?.state==='accepted').map(([id])=>({campaignId:cid,from,to,id:key(id)})));
+        const used=new Set();
+        for(let i=0;i<encounters.length&&used.size<STANDARD_SCENARIOS.length;i+=8){
+            requireSettledConnection();
+            const indices=await Promise.all(encounters.slice(i,i+8).map(async c=>{
+                const r=await getReservation(c);
+                if(r?.state!=='reserved'||r.cancelFrom||r.cancelTo)return null;
+                const room=r.offline?null:await read(officialRoomPath(c));
+                return confirmedStandardIndex(r,room);
+            }));
+            for(const index of indices)if(index!==null)used.add(index);
+        }
+        requireSettledConnection();
+        return [...used].sort((a,b)=>a-b);
+    }
     async function requestOfficial(cid,to,scheduledAt=0,scenarioIndex=null){
-        if(scenarioIndex!==null&&scenarioIndex!=='random')integer(scenarioIndex,1,18);
+        if(scenarioIndex!==null&&!['random','random-unique'].includes(scenarioIndex))integer(scenarioIndex,1,18);
         integer(scheduledAt,0,Number.MAX_SAFE_INTEGER);
         if(scheduledAt&&(scheduledAt<=Date.now()||scheduledAt>Date.now()+31536000000))throw Error('Scegli una data futura entro un anno.');
         const c={campaignId:cid,from:uid,to,id:uuid()},p=officialPath(c);
@@ -144,9 +165,14 @@ export function createCampaignCloud(database,auth,expectedUid){
         if(meta?.status!=='active'||meta?.mode!=='free'||a?.state!=='approved'||b?.state!=='approved')throw Error('Serve una campagna libera attiva e due compagnie approvate.');
         // Resolve only after the appointment has been validated. Persist the ordinary
         // agreed index, never a request to roll again: acceptance and reservation freeze it.
-        if(scenarioIndex==='random')scenarioIndex=drawStandardScenario();
+        let drawInfo;
+        if(scenarioIndex==='random-unique'){
+            const {pool,playedCount,fallback}=standardDrawPool(await getPlayedStandardScenarios(cid,to));
+            scenarioIndex=drawFromStandardPool(pool);
+            drawInfo={playedCount,eligibleCount:pool.length,fallback};
+        }else if(scenarioIndex==='random')scenarioIndex=drawStandardScenario();
         await write({[p]:{state:'requested',createdAt:serverTimestamp(),scheduledAt,hostRevision:a.revision,guestRevision:b.revision,...(scenarioIndex===null?{}:{scenarioIndex})}});
-        return c;
+        return drawInfo?{...c,drawInfo}:c;
     }
     async function respondOfficial(c,state){
         if(!((c.from===uid&&state==='cancelled')||(c.to===uid&&['accepted','declined'].includes(state))))throw Error('Azione non consentita.');
@@ -556,7 +582,7 @@ export function createCampaignCloud(database,auth,expectedUid){
         if(next.cancelFrom&&next.cancelTo){next.state='cancelled';changes[lockPath(c.campaignId,c.from)]=null;changes[lockPath(c.campaignId,c.to)]=null;}
         await write(changes);return getReservation(c);
     }
-    return Object.freeze({getScenarioProposals,proposeCampaignScenario,decideScenarioProposal,getCampaignScenarios,publishCampaignScenario,parseCampaignScenario,normalizeCampaignScenario,getRankingConfig,getRankingLedger,getNarratives,publishNarrative,getNotificationRead,markNotificationsRead,getNotificationSnapshot,getRankingAdjustments,createRankingAdjustment,decideRankingAdjustment,recoverRankingResult,publishRanking,create,issueInvite,revokeInvite,join,list,changeStatus,getClosureInfo,forceConclude,setAdmin,leave,submitCompany,reviewCompany,getCompany,getRoster,friendlyCopy,requestOfficial,respondOfficial,subscribeOfficial,getOfficial,reserveOfficial,cancelReservation,getReservation,getOfficialLock,subscribeOfficialLock,subscribeReservation,openOfficial,subscribeOfficialRoom,commitOfficial,getOfficialReceipt,prepareOfficialOffline,declareOffline,withdrawOffline,offlineAgreed,commitOffline:(c,post,summary)=>commitOfficial(c,post,summary,true),
+    return Object.freeze({getScenarioProposals,proposeCampaignScenario,decideScenarioProposal,getCampaignScenarios,publishCampaignScenario,parseCampaignScenario,normalizeCampaignScenario,getRankingConfig,getRankingLedger,getNarratives,publishNarrative,getNotificationRead,markNotificationsRead,getNotificationSnapshot,getRankingAdjustments,createRankingAdjustment,decideRankingAdjustment,recoverRankingResult,publishRanking,create,issueInvite,revokeInvite,join,list,changeStatus,getClosureInfo,forceConclude,setAdmin,leave,submitCompany,reviewCompany,getCompany,getRoster,friendlyCopy,getPlayedStandardScenarios,requestOfficial,respondOfficial,subscribeOfficial,getOfficial,reserveOfficial,cancelReservation,getReservation,getOfficialLock,subscribeOfficialLock,subscribeReservation,openOfficial,subscribeOfficialRoom,commitOfficial,getOfficialReceipt,prepareOfficialOffline,declareOffline,withdrawOffline,offlineAgreed,commitOffline:(c,post,summary)=>commitOfficial(c,post,summary,true),
         getMeta:cid=>read(campaignPath(cid)+'/meta'),getMembers:cid=>read(campaignPath(cid)+'/members'),
         getAdmission:cid=>read(campaignPath(cid)+'/admission'),getMiddle:async(cid,u)=>JSON.parse(await read(campaignPath(cid)+'/middle/'+key(u,UID))),
         subscribeMembers:(cid,fn,err)=>listen(campaignPath(cid)+'/members',fn,err),dispose});
