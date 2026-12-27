@@ -4,7 +4,7 @@ import {createWriteGate,matchesPersonalIdentity,isCampaignTestDatabase,openFrien
 import company from '../www/js/campaign-company.js';
 import ranking from '../www/js/campaign-ranking.js';
 import companySummary from '../www/js/online-company.js';
-import {STANDARD_SCENARIOS,drawStandardScenario,confirmedStandardIndex,standardDrawPool,drawFromStandardPool,normalizeCampaignScenario,parseCampaignScenario,catalogueRows,nextCatalogueSlot,proposalRows,normalizeProposalReason} from './campaign-scenarios.mjs';
+import {STANDARD_SCENARIOS,confirmedStandardIndex,standardGroupIndices,standardDrawPool,drawFromStandardPool,normalizeCampaignScenario,parseCampaignScenario,catalogueRows,nextCatalogueSlot,proposalRows,normalizeProposalReason} from './campaign-scenarios.mjs';
 const ID=/^[a-f0-9]{32}$/, UID=/^[A-Za-z0-9_-]{1,128}$/;
 const uuid=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');
 const key=(value,re=ID)=>{if(typeof value!=='string'||!re.test(value))throw Error('Identificativo non valido.');return value;};
@@ -156,8 +156,11 @@ export function createCampaignCloud(database,auth,expectedUid){
         requireSettledConnection();
         return [...used].sort((a,b)=>a-b);
     }
-    async function requestOfficial(cid,to,scheduledAt=0,scenarioIndex=null){
-        if(scenarioIndex!==null&&!['random','random-unique'].includes(scenarioIndex))integer(scenarioIndex,1,18);
+    async function requestOfficial(cid,to,scheduledAt=0,scenarioIndex=null,group='all'){
+        const random=['random','random-unique'].includes(scenarioIndex);
+        if(scenarioIndex!==null&&!random)integer(scenarioIndex,1,18);
+        if(!random&&group!=='all')throw Error('Il gruppo è disponibile solo per il sorteggio.');
+        const groupIndices=random?standardGroupIndices(group):null;
         integer(scheduledAt,0,Number.MAX_SAFE_INTEGER);
         if(scheduledAt&&(scheduledAt<=Date.now()||scheduledAt>Date.now()+31536000000))throw Error('Scegli una data futura entro un anno.');
         const c={campaignId:cid,from:uid,to,id:uuid()},p=officialPath(c);
@@ -167,10 +170,10 @@ export function createCampaignCloud(database,auth,expectedUid){
         // agreed index, never a request to roll again: acceptance and reservation freeze it.
         let drawInfo;
         if(scenarioIndex==='random-unique'){
-            const {pool,playedCount,fallback}=standardDrawPool(await getPlayedStandardScenarios(cid,to));
+            const {pool,playedCount,fallback}=standardDrawPool(await getPlayedStandardScenarios(cid,to),groupIndices);
             scenarioIndex=drawFromStandardPool(pool);
-            drawInfo={playedCount,eligibleCount:pool.length,fallback};
-        }else if(scenarioIndex==='random')scenarioIndex=drawStandardScenario();
+            drawInfo={playedCount,eligibleCount:pool.length,fallback,groupSize:groupIndices.length,antiRepeat:true};
+        }else if(scenarioIndex==='random'){scenarioIndex=drawFromStandardPool(groupIndices);drawInfo={groupSize:groupIndices.length,eligibleCount:groupIndices.length,antiRepeat:false};}
         await write({[p]:{state:'requested',createdAt:serverTimestamp(),scheduledAt,hostRevision:a.revision,guestRevision:b.revision,...(scenarioIndex===null?{}:{scenarioIndex})}});
         return drawInfo?{...c,drawInfo}:c;
     }

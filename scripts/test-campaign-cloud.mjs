@@ -294,6 +294,23 @@ try{
       await A.cloud.cancelReservation(drawn);await G.cloud.cancelReservation(drawn);
       ok('random proposal cancellation preserves index and frees both companies',(await G.cloud.getReservation(drawn)).scenarioIndex===index&&!(await A.cloud.getOfficialLock(cid))&&!(await G.cloud.getOfficialLock(cid)));
     }
+    // Step 24.9K: group validation and ordinary immutable result.
+    {
+      await denied('empty random group fails before sending',()=>A.cloud.requestOfficial(cid,G.uid,0,'random',[]));
+      await denied('duplicate random group members rejected',()=>A.cloud.requestOfficial(cid,G.uid,0,'random',[1,1]));
+      await denied('invalid table rejected',()=>A.cloud.requestOfficial(cid,G.uid,0,'random','table4'));
+      await denied('manual scenario cannot use a draw group',()=>A.cloud.requestOfficial(cid,G.uid,0,1,'table2'));
+      const table=await A.cloud.requestOfficial(cid,G.uid,0,'random','table2');
+      const index=(await G.cloud.getOfficial(table)).scenarioIndex;
+      ok('table draw constrained to six standard indices',index>=7&&index<=12&&table.drawInfo.groupSize===6);
+      await G.cloud.respondOfficial(table,'declined');
+      const custom=await A.cloud.requestOfficial(cid,G.uid,Date.now()+3600000,'random',[3,18]);
+      const choice=(await G.cloud.getOfficial(custom)).scenarioIndex;
+      ok('custom draw constrained to selected indices',[3,18].includes(choice)&&custom.drawInfo.groupSize===2);
+      await G.cloud.respondOfficial(custom,'accepted');await A.cloud.reserveOfficial(custom);
+      ok('custom group result freezes in downloaded packages',(await A.cloud.prepareOfficialOffline(custom)).scenarioIndex===choice&&(await G.cloud.prepareOfficialOffline(custom)).scenarioIndex===choice);
+      await A.cloud.cancelReservation(custom);await G.cloud.cancelReservation(custom);
+    }
     ok('cancelled and unstarted invitations are not played scenarios',(await A.cloud.getPlayedStandardScenarios(cid,G.uid)).length===0);
     // Step 24.9G: the optional agreement is frozen in invitation, reservation and online setup.
     {
@@ -444,6 +461,13 @@ try{
     const uniqueOnlineInv=await F.cloud.getOfficial(uniqueOnline);
     ok('anti-repeat online draw excludes confirmed scenario before postbattle',uniqueOnlineInv.scenarioIndex>=2&&uniqueOnlineInv.scenarioIndex<=18&&uniqueOnline.drawInfo.playedCount===1&&uniqueOnline.drawInfo.eligibleCount===17&&!uniqueOnline.drawInfo.fallback);
     await F.cloud.respondOfficial(uniqueOnline,'declined');
+    const grouped=await A.cloud.requestOfficial(full,F.uid,0,'random-unique',[1,7]);
+    ok('anti-repeat custom group excludes played index and preserves only eligible member',(await F.cloud.getOfficial(grouped)).scenarioIndex===7&&grouped.drawInfo.playedCount===1&&grouped.drawInfo.eligibleCount===1&&!grouped.drawInfo.fallback);
+    await F.cloud.respondOfficial(grouped,'declined');
+    const exhausted=await A.cloud.requestOfficial(full,F.uid,0,'random-unique',[1]);
+    ok('exhausted custom group falls back only to selected group',(await F.cloud.getOfficial(exhausted)).scenarioIndex===1&&exhausted.drawInfo.fallback&&exhausted.drawInfo.groupSize===1);
+    await F.cloud.respondOfficial(exhausted,'declined');
+
 
     const finalLedger=await F.cloud.getRankingLedger(full);
     ok('online result recorded exactly once before either postbattle',finalLedger.length===1&&finalLedger[0].version===firstRanking.id&&finalLedger[0].scoreFrom===5&&finalLedger[0].scoreTo===3);

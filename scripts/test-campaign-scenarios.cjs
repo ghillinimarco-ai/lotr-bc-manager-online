@@ -60,3 +60,25 @@ test('offline anti-repeat distinguishes confirmed standard from custom names and
  assert.equal(await confirmedStandardIndex({...r,offline:{a,b:{...b,scoreFor:4}}},null),null);
  assert.equal(await confirmedStandardIndex({...r,offline:{a:{...a,scenarioKey:'a'.repeat(64)},b:{...b,scenarioKey:'a'.repeat(64)}}},null),null);
 });
+
+test('standard draw groups are aligned to the three engine tables',async()=>{
+ const {standardGroupIndices,STANDARD_SCENARIOS}=await api;
+ assert.deepEqual(standardGroupIndices('all'),Array.from({length:18},(_,i)=>i+1));
+ const all=['table1','table2','table3'].flatMap(standardGroupIndices);
+ assert.deepEqual(all,standardGroupIndices('all'));
+ assert.deepEqual(all.map(i=>STANDARD_SCENARIOS[i-1]),STANDARD_SCENARIOS);
+ assert.deepEqual(standardGroupIndices('table2'),[7,8,9,10,11,12]);
+});
+test('custom group is validated, canonical, unique and independent',async()=>{
+ const {standardGroupIndices}=await api,input=[18,1,7],group=standardGroupIndices(input);
+ assert.deepEqual(group,[1,7,18]);input[0]=4;assert.deepEqual(group,[1,7,18]);
+ for(const bad of [[],[1,1],[0],[19],['1'],null,'custom','table4',{},[1.2]])assert.throws(()=>standardGroupIndices(bad),/gruppo/);
+});
+test('anti-repeat excludes only scenarios in group and fallback stays entirely inside group',async()=>{
+ const {standardDrawPool,drawFromStandardPool}=await api;
+ assert.deepEqual(standardDrawPool([1,7,8,18],'table2'),{pool:[9,10,11,12],playedCount:2,fallback:false});
+ assert.deepEqual(standardDrawPool([1,18],[1,7,18]),{pool:[7],playedCount:2,fallback:false});
+ const result=standardDrawPool([1,7,18],[18,1,7]);
+ assert.deepEqual(result,{pool:[1,7,18],playedCount:3,fallback:true});
+ assert.equal(drawFromStandardPool(result.pool,()=>2),18);
+});

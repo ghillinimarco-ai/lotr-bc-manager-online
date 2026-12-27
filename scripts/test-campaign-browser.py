@@ -209,13 +209,25 @@ try:
     b.get_by_role('button',name='Aggiorna').click()
     a.get_by_role('button',name='Proponi incontro').click()
     # Random draw at submission; both clients see the same proposal, prior to agreement.
+    assert not a.locator('[data-draw-group]').is_visible()
     a.locator('form[data-cloud-form=official] select[name=scenarioIndex]').select_option('random')
+    a.locator('select[name=drawGroup]').select_option('table2')
+    assert 'Relic of Ages Past' in a.locator('[data-draw-group-summary]').inner_text()
+    a.locator('select[name=drawGroup]').select_option('custom')
+    a.locator('form[data-cloud-form=official] button').click()
+    a.locator('[role=alert]').filter(has_text='Seleziona almeno uno scenario valido per il gruppo di sorteggio.').wait_for()
+    a.locator('input[name=drawMember][value="7"]').check()
+    a.locator('input[name=drawMember][value="12"]').check()
+    assert a.locator('[data-draw-count]').inner_text()=='Scenari selezionati: 2'
     a.locator('form[data-cloud-form=official] button').click()
     sent=a.locator('[data-official] article').filter(has_text='Inviato · In attesa')
     received=b.locator('[data-official] article').filter(has_text='Ricevuto · In attesa')
     sent.get_by_text('Scenario concordato:',exact=False).wait_for()
     received.get_by_text('Scenario concordato:',exact=False).wait_for()
     assert sent.get_by_text('Scenario concordato:',exact=False).inner_text()==received.get_by_text('Scenario concordato:',exact=False).inner_text()
+    assert sent.get_by_text('Scenario concordato:',exact=False).inner_text() in ['Scenario concordato: Relic of Ages Past','Scenario concordato: Scavenge the Battlefield']
+    assert a.locator('[data-scenario-draw]').inner_text()=='Sorteggio dal gruppo: 2 scenari.'
+    print('CUSTOM STANDARD DRAW GROUP PASSED: empty rejected, selected subset and shared proposal',flush=True)
     received.get_by_role('button',name='Rifiuta',exact=True).click()
     a.locator('[data-official]').get_by_text('Inviato · Rifiutato').wait_for()
     b.locator('[data-official]').get_by_text('Ricevuto · Rifiutato').wait_for()
@@ -636,15 +648,16 @@ try:
       pg.get_by_role('button',name='Battaglie',exact=True).click()
     a.get_by_role('button',name='Proponi incontro').click()
     a.locator('form[data-cloud-form=official] select[name=scenarioIndex]').select_option('random-unique')
+    a.locator('select[name=drawGroup]').select_option('table1')
     a.locator('form[data-cloud-form=official] button').click()
     a.locator('[data-scenario-draw]').wait_for()
-    assert a.locator('[data-scenario-draw]').inner_text()=='Scenari già giocati esclusi: 1 · Scenari disponibili: 17'
+    assert a.locator('[data-scenario-draw]').inner_text()=='Scenari già giocati esclusi: 1 · Scenari disponibili: 5'
     sent=a.locator('[data-official] article').filter(has_text='Inviato · In attesa')
     received=b.locator('[data-official] article').filter(has_text='Ricevuto · In attesa')
     sent.get_by_text('Scenario concordato:',exact=False).wait_for()
     received.get_by_text('Scenario concordato:',exact=False).wait_for()
     assert sent.get_by_text('Scenario concordato:',exact=False).inner_text()==received.get_by_text('Scenario concordato:',exact=False).inner_text()
-    assert 'Chance Encounter' not in sent.get_by_text('Scenario concordato:',exact=False).inner_text()
+    assert sent.get_by_text('Scenario concordato:',exact=False).inner_text().split(': ',1)[1] in ['Show of Strength','The Wolves Attack','Fog of War','Tame the Beast','Rescue']
     print('ANTI-REPEAT STANDARD SCENARIO PASSED: both clients see draw excluding confirmed match, cancelled excluded from history',flush=True)
     b.locator('[data-official]').get_by_role('button',name='Accetta',exact=True).click()
     a.locator('[data-official]').get_by_role('button',name='Prepara battaglia (impegna compagnie)',exact=True).click()

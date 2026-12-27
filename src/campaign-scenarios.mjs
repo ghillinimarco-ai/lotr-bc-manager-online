@@ -21,10 +21,21 @@ export async function confirmedStandardIndex(reservation,room){
  const scenario=room.setup?.scenario;
  return scenario?.mode!=='none'&&validIndex(scenario?.index)?scenario.index:null;
 }
-export function standardDrawPool(played=[]){
+// The three six-entry tables match the engine's existing order. A custom
+// group is a validated, independent subset of the same stable indices.
+export function standardGroupIndices(group='all'){
+ if(group==='all')return allStandardIndices();
+ if(['table1','table2','table3'].includes(group)){
+  const start=(Number(group.slice(-1))-1)*6;
+  return allStandardIndices().slice(start,start+6);
+ }
+ if(!Array.isArray(group)||!group.length||group.length>STANDARD_SCENARIOS.length||new Set(group).size!==group.length||group.some(i=>!validIndex(i)))throw Error('Seleziona almeno uno scenario valido per il gruppo di sorteggio.');
+ return [...group].sort((a,b)=>a-b);
+}
+export function standardDrawPool(played=[],group='all'){
  if(!Array.isArray(played)||played.some(i=>!validIndex(i)))throw Error('Storico scenari non valido.');
- const used=new Set(played),all=allStandardIndices(),unused=all.filter(i=>!used.has(i));
- return {pool:unused.length?unused:all,playedCount:used.size,fallback:!unused.length};
+ const used=new Set(played),all=standardGroupIndices(group),unused=all.filter(i=>!used.has(i));
+ return {pool:unused.length?unused:all,playedCount:all.length-unused.length,fallback:!unused.length};
 }
 // Rejection sampling for any eligible pool avoids modulo bias; no Math.random.
 export function drawFromStandardPool(pool,readByte=()=>crypto.getRandomValues(new Uint8Array(1))[0]){
