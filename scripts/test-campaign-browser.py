@@ -667,7 +667,27 @@ try:
     for row in (sent,received):
       row.get_by_text('Definizione conservata nella prenotazione.',exact=True).wait_for()
       row.get_by_text('Battaglia preparata · Compagnie impegnate',exact=True).wait_for()
-    sent.get_by_role('button',name='Apri battaglia ufficiale',exact=True).wait_for()
+    sent.get_by_role('button',name='Apri battaglia ufficiale',exact=True).click()
+    received.get_by_role('button',name='Entra nella battaglia ufficiale',exact=True).click()
+    fa=a.frame_locator('#bcCampaignPreview iframe');fb=b.frame_locator('#bcCampaignPreview iframe')
+    for pg in (a,b):
+      pg.wait_for_function('test.state()?.connected && test.state()?.hostOnline && test.state()?.guestOnline')
+    click(fa,'prepare')
+    a.wait_for_function('test.state()?.setup?.id')
+    b.wait_for_function('test.state()?.setup?.id')
+    ratings=a.evaluate('()=>[test.state().hostCompany.rating,test.state().guestCompany.rating]')
+    if ratings[0]==ratings[1]:click(fa,'adv:none')
+    else:click(fa if ratings[0]<ratings[1] else fb,'adv:infl')
+    click(fa,'scenario:assigned')
+    click(fa,'ready');click(fb,'ready');click(fa,'match:start')
+    for f in (fa,fb):
+      f.locator('[data-bc-online-criterion="0"]').wait_for()
+      assert not f.locator('[data-bc-lobby="match:plus"]').count()
+    fa.locator('[data-bc-online-criterion="0"]').select_option('4')
+    b.wait_for_function('test.state()?.match?.hostScore?.points===4')
+    fb.locator('[data-bc-online-criterion="0"]').select_option('4')
+    a.wait_for_function('test.state()?.match?.guestScore?.points===4')
+    for pg in (a,b):pg.get_by_role('button',name='Esci e torna alle battaglie').click()
     sent.get_by_role('button',name='Richiedi annullamento',exact=True).click()
     received.get_by_role('button',name='Conferma annullamento',exact=True).click()
     for row in (sent,received):

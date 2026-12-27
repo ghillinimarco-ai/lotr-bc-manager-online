@@ -51,7 +51,7 @@ export function drawFromStandardPool(pool,readByte=()=>crypto.getRandomValues(ne
 export function mixedDrawPool(played=[],group='all',catalogue=[]){
  const slots=catalogue.filter(r=>!r.invalid&&r.definition).map(r=>'custom:'+r.slot);
  const all=group==='mixed'?allStandardIndices().concat(slots):Array.isArray(group)?[...group]:standardGroupIndices(group);
- if(!all.length||all.length>58||new Set(all).size!==all.length||all.some(x=>!validIndex(x)&&!slots.includes(x)))throw Error('Gruppo scenari non valido.');
+ if(!all.length||all.length>58||new Set(all).size!==all.length||all.some(x=>!validIndex(x)&&!slots.includes(x)))throw Error('Seleziona almeno uno scenario valido per il gruppo di sorteggio.');
  const unused=all.filter(x=>!played.includes(x));
  return {pool:unused.length?unused:all,playedCount:all.length-unused.length,fallback:!unused.length};
 }
