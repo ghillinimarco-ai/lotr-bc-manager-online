@@ -564,6 +564,20 @@ try:
     diary_pdf=export_pdf(a,'Esporta PDF cronache','cronache-diario-')
     assert b'Il ponte resistette.' in diary_pdf and b'Risultato ufficiale' in diary_pdf
     assert b'Proposta propria' not in diary_pdf
+    a.get_by_text('Pubblica evento narrativo',exact=True).click()
+    sf=a.locator('form[data-cloud-form=storyEvent]')
+    sf.locator('textarea').fill('<b>Evento collaudo grafico</b>')
+    sf.locator('select[name=adjustment]').select_option(index=1)
+    sf.locator('input[name=confirm]').check()
+    sf.get_by_role('button',name='Pubblica evento').click()
+    story=a.locator('[data-chronicle-event=story]')
+    story.get_by_text('<b>Evento collaudo grafico</b>',exact=True).wait_for()
+    assert not story.locator('b').count()
+    story.get_by_text('Rettifica già approvata',exact=False).wait_for()
+    assert a.locator('[data-chronicle-event=adjustment]').count()==1
+    story_pdf=export_pdf(a,'Esporta PDF cronache','cronache-diario-')
+    assert b'Evento collaudo grafico' in story_pdf
+    print('CAMPAIGN STORY UI PASSED: linked approved adjustment, literal text, PDF',flush=True)
     a.get_by_role('button',name='Audit condiviso',exact=True).click()
     a.locator('[data-chronicle-event=proposal]').get_by_text('Proposta propria',exact=True).wait_for()
     a.locator('[data-chronicle-event=approved]').get_by_text('Bonus collaudo grafico',exact=True).wait_for()

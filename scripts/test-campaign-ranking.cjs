@@ -261,3 +261,24 @@ test('administrative assignment canonical and distinct from group mask',()=>{
  assert.equal(R.assignedScenario({mode:'assigned',mask:19,slot:'s40'}),'custom:s40');
  for(const p of [{mode:'assigned',mask:19},{mode:'assigned',mask:20},{mode:'random',mask:19,slot:'s1'},{mode:'assigned',mask:19,slot:'s41'}])assert.throws(()=>R.normalizeScenarioPreference(p));
 });
+
+test('admin story and existing approved adjustment appear in diary, PDF and all member notices without changing points',()=>{
+ const f=diaryFixture(),op='a'.repeat(32),event='b'.repeat(32);
+ f.adjustments[0].id=op;f.meta.status='active';f.members.A.state=f.members.B.state=f.members.C.state='active';
+ f.storyEvents=R.flattenStoryEvents({[event]:{by:'A',at:22,text:'<b>Viaggio</b>',adjustment:op}});
+ const events=R.chronicle(f),stories=R.chroniclePage(events,{type:'story',person:'B'});
+ assert.equal(stories.total,1);assert.equal(stories.rows[0].linked.points,2);assert.equal(R.chroniclePage(events,{type:'adjustment'}).total,1);
+ assert.equal(R.chroniclePage(events,{view:'audit'}).total,6);assert.equal(R.chronicleText(stories.rows[0],f.members).extra,'<b>Viaggio</b>');
+ const report=R.chronicleReport({...f,events,filters:{view:'game',type:'story'},at:25});assert(JSON.stringify(report).includes('Rettifica già approvata'));
+ assert(Buffer.from(R.reportPdf(report)).includes('Viaggio'));
+ for(const uid of ['B','C'])assert(R.notificationRows({...f,events,uid}).some(n=>n.type==='story'&&n.person==='A'));
+ assert(!R.notificationRows({...f,events,uid:'A'}).some(n=>n.type==='story'));
+});
+test('story ingestion rejects malformed, forged scoring fields, missing or rejected correction',()=>{
+ const f=diaryFixture(),event='b'.repeat(32),row={by:'A',at:22,text:'Viaggio'};
+ for(const v of [{...row,points:5},{...row,text:' '},{...row,adjustment:'bad'},{...row,at:0}])assert.throws(()=>R.flattenStoryEvents({[event]:v}));
+ assert.equal(R.chroniclePage(R.chronicle({...f,storyEvents:R.flattenStoryEvents({[event]:row})}),{type:'story'}).total,1);
+ assert.throws(()=>R.chronicle({...f,storyEvents:R.flattenStoryEvents({[event]:{...row,adjustment:'c'.repeat(32)}})}));
+ f.adjustments[2].id='d'.repeat(32);
+ assert.throws(()=>R.chronicle({...f,storyEvents:R.flattenStoryEvents({[event]:{...row,adjustment:'d'.repeat(32)}})}));
+});

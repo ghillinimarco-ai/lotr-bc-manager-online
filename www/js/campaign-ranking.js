@@ -130,6 +130,13 @@
   }
   return rows;
  }
+ // Administrative stories have no scoring authority; optional references point to approved adjustments only.
+ function flattenStoryEvents(tree){
+  return Object.entries(tree||{}).map(([key,row])=>{
+   if(!/^[a-f0-9]{32}$/.test(key)||!row||Object.keys(row).some(k=>!['by','at','text','adjustment'].includes(k))||typeof row.text!=='string'||row.text.length>1500||!/^.*[A-Za-z0-9].*$/.test(row.text)||row.adjustment!==undefined&&!/^[a-f0-9]{32}$/.test(row.adjustment))throw Error('Evento narrativo incoerente.');
+   return {id:key,by:id(row.by),at:int(row.at,1,8640000000000000),text:row.text,adjustment:row.adjustment||null};
+  });
+ }
  // The server record is authoritative; only the immutable decision grants points.
  function flattenAdjustments(tree){
   return Object.entries(tree||{}).map(([op,a])=>{
@@ -224,7 +231,7 @@
  }
  // 24.8A: read-only projection of already-shared, server-dated records.
  // Do not infer missing dates, expose private roster fields or create events.
- function chronicle({meta,members,results,versions,adjustments,narratives=[]}){
+ function chronicle({meta,members,results,versions,adjustments,narratives=[],storyEvents=[]}){
   const events=[];
   const time=v=>int(v,1,8640000000000000);
   const known=u=>{id(u);if(!Object.hasOwn(members,u))throw Error('Partecipante storico non disponibile.');return u;};
@@ -259,12 +266,17 @@
     if(type==='approved')add('game:adjustment:'+key,'game','adjustment',decision.at,[a.player],{points,version});
    }
   }
+  for(const story of storyEvents){
+   const linked=story.adjustment?adjustments.find(a=>a.id===story.adjustment&&a.decision?.state==='approved'):null;
+   if(story.adjustment&&(!linked||linked.decision.at>story.at))throw Error('Rettifica narrativa incoerente.');
+   add('game:story:'+id(story.id),'game','story',story.at,[story.by,...(linked?[linked.player]:[])],{author:story.by,text:story.text,linked:linked?{id:linked.id,target:linked.player,points:linked.points,version:rev(linked.version),at:linked.decision.at}:null});
+  }
   if(meta.closure)add('audit:closure','audit','closure',meta.closure.at,[meta.closure.by],{reason:reason(meta.closure.reason)});
   return unique(events,e=>e).sort((a,b)=>b.at-a.at||compareId(a.id,b.id));
  }
  function chronicleFiltered(events,{view='game',type='',person=''}={}){
   opt(view,['game','audit']);
-  const allowed=view==='game'?['created','joined','result','narrative','adjustment']:['version','proposal','approved','rejected','closure'];
+  const allowed=view==='game'?['created','joined','result','narrative','story','adjustment']:['version','proposal','approved','rejected','closure'];
   if(type)opt(type,allowed);if(person)id(person);
   return events.filter(e=>e.view===view&&(!type||e.type===type)&&(!person||e.people.includes(person)));
  }
@@ -275,7 +287,7 @@
   return {rows:rows.slice((current-1)*10,current*10),total:rows.length,page:current,pages};
  }
  // 24.8D: portable read-only reports, explicit allowlist of public fields.
- const chronicleTypes=Object.freeze({created:'Creazione campagna',joined:'Ingresso partecipante',result:'Risultato ufficiale',narrative:'Resoconto narrativo',adjustment:'Bonus o penalità approvati',version:'Regolamento pubblicato',proposal:'Rettifica proposta',approved:'Rettifica approvata',rejected:'Rettifica rifiutata',closure:'Chiusura forzata'});
+ const chronicleTypes=Object.freeze({created:'Creazione campagna',joined:'Ingresso partecipante',result:'Risultato ufficiale',narrative:'Resoconto narrativo',story:'Evento narrativo',adjustment:'Bonus o penalità approvati',version:'Regolamento pubblicato',proposal:'Rettifica proposta',approved:'Rettifica approvata',rejected:'Rettifica rifiutata',closure:'Chiusura forzata'});
  const displayName=(members,u)=>members[u]?.name||'Partecipante storico';
  const signed=n=>(n>0?'+':'')+n;
  const fmt=n=>new Intl.NumberFormat('it-IT',{maximumFractionDigits:2}).format(n);
@@ -286,6 +298,7 @@
   else if(e.type==='joined')text=name(e.people[0])+' · '+({player:'Giocatore',observer:'Osservatore',organizer:'Organizzatore'}[e.role]);
   else if(e.type==='result'){text=name(e.people[0])+' – '+name(e.people[1]);extra='PV '+e.scoreFrom+' – '+e.scoreTo+' · Punti campagna '+e.pointsFrom+' – '+e.pointsTo+' · '+(e.source==='online'?'Online':'Offline');}
   else if(e.type==='narrative'){text='Scritto da '+name(e.author)+' · '+name(e.people[0])+' – '+name(e.people[1]);extra=e.text;battle='Incontro del '+date(e.battleAt)+' · PV '+e.scoreFrom+' – '+e.scoreTo+' · '+(e.source==='online'?'Online':'Offline');}
+  else if(e.type==='story'){text='Pubblicato da '+name(e.author);extra=e.text;if(e.linked)battle='Rettifica già approvata · '+name(e.linked.target)+' · '+signed(e.linked.points)+' punti classifica · V'+e.linked.version+' · '+date(e.linked.at);}
   else if(e.type==='adjustment')text=name(e.people[0])+' · '+signed(e.points)+' punti classifica';
   else if(e.type==='version')text='Pubblicato da '+name(e.people[0]);
   else if(e.type==='closure'){text='Disposta da '+name(e.people[0]);extra=e.reason;}
@@ -378,6 +391,7 @@
    if(e.type==='version'&&e.people[0]!==uid)add(key,'version',e.at,e.people[0],'ranking',{version:e.version});
    else if(e.type==='result'&&mine)add(key,'result',e.at,e.people.find(x=>x!==uid),'chronicle',{scoreFrom:e.scoreFrom,scoreTo:e.scoreTo,version:e.version});
    else if(e.type==='narrative'&&mine&&e.author!==uid)add(key,'narrative',e.at,e.author,'chronicle');
+   else if(e.type==='story'&&e.author!==uid)add(key,'story',e.at,e.author,'chronicle');
    else if(e.type==='adjustment'&&mine)add(key,'adjustment',e.at,uid,'ranking',{points:e.points});
    else if(e.type==='closure'&&e.people[0]!==uid)add(key,'closure',e.at,e.people[0],'manage');
    else if(e.type==='joined'&&isAdmin&&e.people[0]!==uid)add(key,'joined',e.at,e.people[0],'manage');
@@ -416,5 +430,5 @@
   const pairs=[['A','B',7,2],['B','C',3,2],['C','A',4,4],['E','A',2,1]];
   return {players,results:pairs.map(([from,to,scoreFrom,scoreTo],i)=>({id:'m'+i,kind:'official',state:'final',version:'v1',from,to,fromCompany:'c'+from,toCompany:'c'+to,scoreFrom,scoreTo}))};
  }
- return Object.freeze({normalizeTable,normalizeOrdering,normalizeSettings,settingsFromVersion,normalizeScenarioPreference,scenarioPreference,assignedScenario,scenarioPreferenceIndices,normalizeNarrativeRules,displayNarrativeRules,regulationSnapshot,score,calculate,flattenLedger,flattenAdjustments,flattenNarratives,narrativeText,statistics,honors,chronicle,chroniclePage,chronicleTypes,chronicleText,chronicleReport,rankingReport,regulationReport,reportPdf,noticeKey,notificationRows,notificationPage,sample});
+ return Object.freeze({normalizeTable,normalizeOrdering,normalizeSettings,settingsFromVersion,normalizeScenarioPreference,scenarioPreference,assignedScenario,scenarioPreferenceIndices,normalizeNarrativeRules,displayNarrativeRules,regulationSnapshot,score,calculate,flattenLedger,flattenAdjustments,flattenNarratives,flattenStoryEvents,narrativeText,statistics,honors,chronicle,chroniclePage,chronicleTypes,chronicleText,chronicleReport,rankingReport,regulationReport,reportPdf,noticeKey,notificationRows,notificationPage,sample});
 });

@@ -378,6 +378,16 @@ rules.campaignNarrativesV1={$cid:{'.read':member,$from:{$to:{$id:{$uid:{
  text:val(str(1,1500)+" && newData.val().matches(/.*[A-Za-z0-9].*/)"),
  at:val(int(1,9007199254740991)),...noOther
 }}}}}};
+// 24.9R: shared append-only administrator events; existing adjustments remain authoritative.
+const eventAdjustment="root.child('campaignRankingAdjustmentsV1').child($cid).child(newData.val())";
+rules.campaignRankingV1.$cid.events={$id:{
+ '.write':admin+" && "+v(meta,'status')+" == 'active' && $id.matches(/^[a-f0-9]{32}$/) && !data.exists() && newData.exists()",
+ '.validate':fields('by','at','text')+" && "+v('newData','by')+" == auth.uid && "+v('newData','at')+" == now",
+ by:val(true),at:val(true),
+ text:val(str(1,1500)+" && newData.val().matches(/.*[A-Za-z0-9].*/)"),
+ adjustment:val("newData.isString() && newData.val().matches(/^[a-f0-9]{32}$/) && "+v(eventAdjustment+".child('decision')",'state')+" == 'approved'"),
+ ...noOther
+}};
 // 24.8C: private per-user flags only; no client-writable notifications.
 rules.campaignNotificationReadV1={$cid:{$uid:{
  '.read':member+" && auth.uid == $uid",

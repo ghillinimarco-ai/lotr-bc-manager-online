@@ -279,7 +279,7 @@ export function createCampaignCloud(database,auth,expectedUid){
         requireSettledConnection();
         const value=await read(rankingPath(cid));
         requireSettledConnection();
-        return value||{head:null,versions:{}};
+        return value?{head:value.head??null,versions:value.versions??{}}:{head:null,versions:{}};
     }
     async function publishRanking(cid,expectedId,settings){
         requireSettledConnection();
@@ -338,6 +338,23 @@ export function createCampaignCloud(database,auth,expectedUid){
         if(saved?.text!==text||!Number.isSafeInteger(saved.at))throw Error('Pubblicazione ancora in verifica. Aggiorna le cronache.');
         return saved;
     }
+    const storyPath=cid=>rankingPath(cid)+'/events';
+    async function getStoryEvents(cid){
+        requireSettledConnection();const raw=await read(storyPath(cid));requireSettledConnection();return ranking.flattenStoryEvents(raw);
+    }
+    async function publishStoryEvent(cid,rawText,adjustment=null){
+        requireSettledConnection();
+        const text=ranking.narrativeText(rawText),id=uuid(),p=storyPath(cid)+'/'+id;
+        const [meta,members]=await Promise.all([read(campaignPath(cid)+'/meta'),read(campaignPath(cid)+'/members')]);
+        if(meta?.status!=='active'||members?.[uid]?.state!=='active'||members[uid].admin!==true)throw Error('Solo amministratori di campagne attive.');
+        const row={by:uid,at:serverTimestamp(),text};
+        if(adjustment){key(adjustment);const approved=(await getRankingAdjustments(cid)).find(a=>a.id===adjustment&&a.state==='approved');if(!approved)throw Error('Rettifica approvata non disponibile.');row.adjustment=adjustment;}
+        try{await write({[p]:row});}catch(e){if(!connected||gate.pending||(await read(p).catch(()=>null))?.text!==text)throw e;}
+        requireSettledConnection();const saved=await read(p);requireSettledConnection();
+        const event=ranking.flattenStoryEvents({[id]:saved})[0];
+        if(event.by!==uid||event.text!==text||event.adjustment!==(adjustment||null))throw Error('Pubblicazione ancora in verifica. Aggiorna le cronache.');
+        return event;
+    }
     const notificationPath=cid=>'campaignNotificationReadV1/'+key(cid)+'/'+uid;
     async function getNotificationRead(cid){
         requireSettledConnection();const raw=await read(notificationPath(cid))||{};requireSettledConnection();return raw;
@@ -378,11 +395,11 @@ export function createCampaignCloud(database,auth,expectedUid){
                 }
             }));
         }
-        const narratives=await getNarratives(cid),[results,adjustments,marks]=await Promise.all([getRankingLedger(cid),getRankingAdjustments(cid),getNotificationRead(cid)]);
+        const [narratives,storyEvents]=await Promise.all([getNarratives(cid),getStoryEvents(cid)]),[results,adjustments,marks]=await Promise.all([getRankingLedger(cid),getRankingAdjustments(cid),getNotificationRead(cid)]);
         const config=await getRankingConfig(cid),[freshMeta,freshMembers]=await Promise.all([read(p+'/meta'),read(p+'/members')]);
         requireSettledConnection();
         if(freshMeta.status!==meta.status||JSON.stringify(freshMembers)!==JSON.stringify(members))throw Error('Campagna aggiornata. Riprova.');
-        const events=ranking.chronicle({meta:freshMeta,members:freshMembers,results,versions:config.versions||{},adjustments,narratives});
+        const events=ranking.chronicle({meta:freshMeta,members:freshMembers,results,versions:config.versions||{},adjustments,narratives,storyEvents});
         return ranking.notificationRows({uid,meta:freshMeta,members:freshMembers,companies,invites,events,adjustments,read:marks});
     }
     const adjustmentsPath=cid=>'campaignRankingAdjustmentsV1/'+key(cid);
@@ -628,7 +645,7 @@ export function createCampaignCloud(database,auth,expectedUid){
         if(next.cancelFrom&&next.cancelTo){next.state='cancelled';changes[lockPath(c.campaignId,c.from)]=null;changes[lockPath(c.campaignId,c.to)]=null;}
         await write(changes);return getReservation(c);
     }
-    return Object.freeze({customOfficialScenario,getScenarioProposals,proposeCampaignScenario,decideScenarioProposal,getCampaignScenarios,publishCampaignScenario,parseCampaignScenario,normalizeCampaignScenario,getRankingConfig,getRankingLedger,getNarratives,publishNarrative,getNotificationRead,markNotificationsRead,getNotificationSnapshot,getRankingAdjustments,createRankingAdjustment,decideRankingAdjustment,recoverRankingResult,publishRanking,create,issueInvite,revokeInvite,join,list,changeStatus,getClosureInfo,forceConclude,setAdmin,leave,submitCompany,reviewCompany,getCompany,getRoster,friendlyCopy,getPlayedStandardScenarios,getPlayedCustomScenarios,requestOfficial,respondOfficial,subscribeOfficial,getOfficial,reserveOfficial,cancelReservation,getReservation,getOfficialLock,subscribeOfficialLock,subscribeReservation,openOfficial,subscribeOfficialRoom,commitOfficial,getOfficialReceipt,prepareOfficialOffline,declareOffline,withdrawOffline,offlineAgreed,commitOffline:(c,post,summary)=>commitOfficial(c,post,summary,true),
+    return Object.freeze({customOfficialScenario,getScenarioProposals,proposeCampaignScenario,decideScenarioProposal,getCampaignScenarios,publishCampaignScenario,parseCampaignScenario,normalizeCampaignScenario,getRankingConfig,getRankingLedger,getNarratives,publishNarrative,getStoryEvents,publishStoryEvent,getNotificationRead,markNotificationsRead,getNotificationSnapshot,getRankingAdjustments,createRankingAdjustment,decideRankingAdjustment,recoverRankingResult,publishRanking,create,issueInvite,revokeInvite,join,list,changeStatus,getClosureInfo,forceConclude,setAdmin,leave,submitCompany,reviewCompany,getCompany,getRoster,friendlyCopy,getPlayedStandardScenarios,getPlayedCustomScenarios,requestOfficial,respondOfficial,subscribeOfficial,getOfficial,reserveOfficial,cancelReservation,getReservation,getOfficialLock,subscribeOfficialLock,subscribeReservation,openOfficial,subscribeOfficialRoom,commitOfficial,getOfficialReceipt,prepareOfficialOffline,declareOffline,withdrawOffline,offlineAgreed,commitOffline:(c,post,summary)=>commitOfficial(c,post,summary,true),
         getMeta:cid=>read(campaignPath(cid)+'/meta'),getMembers:cid=>read(campaignPath(cid)+'/members'),
         getAdmission:cid=>read(campaignPath(cid)+'/admission'),getMiddle:async(cid,u)=>JSON.parse(await read(campaignPath(cid)+'/middle/'+key(u,UID))),
         subscribeMembers:(cid,fn,err)=>listen(campaignPath(cid)+'/members',fn,err),dispose});

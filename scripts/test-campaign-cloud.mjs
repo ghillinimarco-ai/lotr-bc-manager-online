@@ -689,6 +689,26 @@ try{
     ok('second signed-in device for same UID sees mark',(await receiptDevice.cloud.getNotificationSnapshot(full)).find(n=>n.id===nr.id).read);
     ok('both narratives shared with player and observer',(await O.cloud.getNarratives(full)).length===2&&JSON.stringify(await A.cloud.getNarratives(full))===JSON.stringify(await F.cloud.getNarratives(full)));
     ok('no result mutation from narratives',JSON.stringify(await F.cloud.getRankingLedger(full))===JSON.stringify(beforeStories));
+    // 24.9R: administrative narrative events never create or modify adjustments.
+    const eventPath='campaignRankingV1/'+full+'/events',eventId='e'.repeat(32),eventRaw={by:F.uid,at:time,text:'Evento'};
+    const priorAdjustment=await F.cloud.getRankingAdjustments(full),priorConfig=await F.cloud.getRankingConfig(full),approvedRef=priorAdjustment.find(a=>a.state==='approved').id,pendingRef=priorAdjustment.find(a=>a.state==='pending').id,rejectedRef=priorAdjustment.find(a=>a.state==='rejected').id;
+    ok('legacy empty story collection',(await F.cloud.getStoryEvents(full)).length===0);
+    await denied('outsider cannot read stories',()=>X.cloud.getStoryEvents(full));
+    await denied('observer cannot create story',()=>set(ref(O.db,eventPath+'/'+eventId),{...eventRaw,by:O.uid}));
+    await denied('player cannot create story',()=>set(ref(B.db,eventPath+'/'+eventId),{...eventRaw,by:B.uid}));
+    await denied('forged author denied',()=>set(ref(F.db,eventPath+'/'+eventId),{...eventRaw,by:A.uid}));
+    await denied('forged timestamp denied',()=>set(ref(F.db,eventPath+'/'+eventId),{...eventRaw,at:1}));
+    await denied('blank story denied',()=>set(ref(F.db,eventPath+'/'+eventId),{...eventRaw,text:' '}));
+    await denied('added points forbidden',()=>set(ref(F.db,eventPath+'/'+eventId),{...eventRaw,points:90}));
+    await denied('missing adjustment reference denied',()=>set(ref(F.db,eventPath+'/'+eventId),{...eventRaw,adjustment:'f'.repeat(32)}));
+    await denied('pending adjustment reference denied',()=>set(ref(F.db,eventPath+'/'+eventId),{...eventRaw,adjustment:pendingRef}));
+    await denied('rejected adjustment reference denied',()=>set(ref(F.db,eventPath+'/'+eventId),{...eventRaw,adjustment:rejectedRef}));
+    const standalone=await F.cloud.publishStoryEvent(full,'Un viaggio.'),linked=await F.cloud.publishStoryEvent(full,'Bonus già approvato.',approvedRef);
+    ok('standalone and linked story visible to observer',(await O.cloud.getStoryEvents(full)).length===2&&linked.adjustment===approvedRef&&standalone.adjustment===null);
+    await denied('event edited denied',()=>set(ref(F.db,eventPath+'/'+standalone.id+'/text'),'Alterato'));
+    await denied('event deletion denied',()=>set(ref(F.db,eventPath+'/'+standalone.id),null));
+    ok('story events not included in regulation and do not alter points',JSON.stringify(await F.cloud.getRankingConfig(full))===JSON.stringify(priorConfig)&&JSON.stringify(await F.cloud.getRankingAdjustments(full))===JSON.stringify(priorAdjustment));
+    ok('observer receives story notice but creator does not',(await O.cloud.getNotificationSnapshot(full)).some(n=>n.type==='story')&&!(await F.cloud.getNotificationSnapshot(full)).some(n=>n.type==='story'));
     // Closing a campaign with pending reservations is an explicit, audited,
     // admin-only terminal transition. No lock or confirmed receipt is erased.
     const fpBefore=await F.cloud.getRoster(full);
@@ -703,6 +723,7 @@ try{
     await denied('closed campaign proposal register is read-only',()=>A.cloud.proposeCampaignScenario(full,scenario));
     await denied('closed campaign scenario catalogue is read-only',()=>F.cloud.publishCampaignScenario(full,scenario));
     ok('closed campaign scenario catalogue remains readable',Array.isArray(await A.cloud.getCampaignScenarios(full)));
+    await denied('closed campaign disallows story',()=>F.cloud.publishStoryEvent(full,'Non ora'));
     ok('closed ranking history readable',(await A.cloud.getRankingConfig(full)).head.id===secondRanking.id);
     await denied('closed campaign disallows new adjustment',()=>F.cloud.createRankingAdjustment(full,'6'.padStart(32,'0'),secondRanking.id,A.uid,1,'No'));
     await denied('closed campaign disallows pending decision',()=>A.cloud.decideRankingAdjustment(full,'5'.padStart(32,'0'),'approved','No'));

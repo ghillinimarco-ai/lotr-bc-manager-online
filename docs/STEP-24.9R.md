@@ -1,0 +1,13 @@
+# Step 24.9R — Eventi narrativi amministrativi
+27/12/2026 — N–Q approvati (11/11). Specifiche D12/D13: i resoconti dei giocatori restano invariati. Nuovi eventi amministrativi condivisi nel Diario di gioco, indipendenti da una battaglia, immutabili, datati dal server, visibili ai membri attivi anche osservatori. Solo admin di campagne attive possono pubblicare. Notifiche interne per tutti gli altri membri e filtro dedicato/PDF. Testo semplice (1–1500 caratteri, HTML letterale).
+Opzionalmente un evento collega una rettifica **già approvata** della medesima campagna; nessun punto o modifica delle compagnie è prodotto dall'evento. La rettifica originale resta in classifica e audit, con il flusso di conferma già approvato. Le rettifiche di roster/deleghe avanzate restano 24.11. Per correggere un racconto pubblicare un nuovo evento; non si riscrive il precedente.
+Percorso separato `campaignRankingV1/$cid/events` sotto la lettura condivisa già autorizzata; il regolamento restituito dal client esclude gli eventi, head/versioni invariati; eventuali vecchi client non mostrano gli eventi ma non alterano la classifica. Il record non consente campi di punteggio. Il riferimento facoltativo viene verificato sul server. Regole remote 261856 byte: 288 byte residui rispetto al limite 256 KiB; prima di nuovi ampliamenti sarà necessario ridurre/ristrutturare le regole in maniera verificata.
+## Collaudo manuale (dopo deploy)
+1. In una campagna attiva apri Cronache / Diario di gioco come amministratore. Pubblica un evento narrativo senza rettifica; verifica autore, data e testo.
+2. Dall'altro account (non amministratore) verifica l'evento in cronache e la notifica interna. Non deve comparire il modulo di pubblicazione; segna letta e verifica la persistenza.
+3. Prova testo vuoto o senza conferma, poi un testo con caratteri HTML: deve essere visualizzato letteralmente, non interpretato.
+4. Registra un bonus/penalità secondo il flusso già disponibile e concluso; pubblica un evento collegandolo a tale rettifica. Verifica nome, punti e versione storica; i punti non devono aggiungersi una seconda volta e la rettifica resta nell'audit.
+5. Filtra il Diario per Evento narrativo e per partecipante, esporta PDF e confronta i contenuti. L'audit rimane separato.
+6. Verifica un resoconto di battaglia ordinario, e che la pubblicazione degli eventi non sia disponibile se la campagna è sospesa/conclusa/archiviata; gli eventi precedenti restano leggibili.
+7. Controlla la leggibilità su smartphone e tablet, e che la classifica/compagnie già presenti non siano state modificate dalla pubblicazione narrativa.
+Gate: 24.9S solo dopo approvazione; nessuna produzione o APK.

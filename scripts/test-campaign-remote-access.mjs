@@ -100,6 +100,12 @@ try{
  await assert.rejects(other.cloud.markNotificationsRead(allowedCampaign,[notice.id]));
  await assert.rejects(get(ref(allowed.db,'campaignNotificationReadV1/'+allowedCampaign+'/'+second.uid)));
  await assert.rejects(set(ref(allowed.db,'campaignNotificationReadV1/'+allowedCampaign+'/'+second.uid+'/forged'),true));
- console.log('REMOTE TEST ALLOWLIST: 56 passed');
+ const event=await allowed.cloud.publishStoryEvent(allowedCampaign,'Evento di collaudo.');
+ assert.equal((await second.cloud.getStoryEvents(allowedCampaign))[0].id,event.id);
+ await assert.rejects(other.cloud.getStoryEvents(allowedCampaign));
+ await assert.rejects(second.cloud.publishStoryEvent(allowedCampaign,'Non admin.'));
+ await assert.rejects(other.cloud.publishStoryEvent(allowedCampaign,'Non autorizzato.'));
+ await assert.rejects(set(ref(allowed.db,'campaignRankingV1/'+allowedCampaign+'/events/'+event.id+'/text'),'Alterato'));
+ console.log('REMOTE TEST ALLOWLIST: 62 passed');
 }finally{clients.forEach(c=>c.dispose());for(const app of apps){goOffline(getDatabase(app));await deleteApp(app);}}
 process.exit(0);
