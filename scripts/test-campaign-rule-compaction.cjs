@@ -1,0 +1,45 @@
+'use strict';
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const modulePath='../tests/campaign/compact-campaign-paths.mjs';
+test('compatta solo il segmento wildcard della campagna e mantiene i riferimenti',async()=>{
+ const {checkedCompactCampaignPaths:compact,expandCampaignPaths:expand}=await import(modulePath);
+ const samples=[
+  ["root.child('campaignCloudV1').child($cid).child('meta/status').val()", "root.child('campaignCloudV1/'+$cid+'/meta/status').val()"],
+  ["newData.parent().child('campaignFriendlyRoomsV1').child($cid).child($match).exists()", "newData.parent().child('campaignFriendlyRoomsV1/'+$cid).child($match).exists()"],
+  ["root.child('campaignCloudV1').child($cid).child('members').child(auth.uid).val()==true", "root.child('campaignCloudV1/'+$cid+'/members').child(auth.uid).val()==true"],
+  ["root.child('campaignCloudV1').child($cid).exists()&&root.child('campaignCloudV1').child($cid).child('meta').exists()", "root.child('campaignCloudV1/'+$cid).exists()&&root.child('campaignCloudV1/'+$cid+'/meta').exists()"],
+ ];
+ for(const [a,b] of samples){assert.equal(compact(a),b);assert.equal(expand(b),a);}
+});
+test('non modifica letterali, regex, chiavi dinamiche non consentite, operatori o chiamate parent',async()=>{
+ const {checkedCompactCampaignPaths:compact}=await import(modulePath);
+ const unchanged=[
+  'newData.val()=="root.child(\'campaignCloudV1\').child($cid)"',
+  "newData.val().matches(/\\.child\\('campaignCloudV1'\\)\\.child\\(\\$cid\\)/)",
+  "root.child('accountBackups').child(auth.uid).child('closed').val()!=true",
+  "root.child('campaignCloudV1').child($other).child('meta').exists()",
+  "root.child('campaignCloudV1').child($cid2).exists()",
+  "root.child('campaignCloudV1').parent().child($cid).exists()",
+  "root.child('campaignCloudV1').child($cid+'x').exists()"
+ ];
+ for(const a of unchanged)assert.equal(compact(a),a);
+});
+test('le regole cloud e remote restano entro 256 KiB e mantengono le protezioni radice',async()=>{
+ const {compactCampaignPaths:compact,expandCampaignPaths:expand}=await import(modulePath);
+ for(const name of ['cloud','remote']){
+  const raw=fs.readFileSync('tests/campaign/'+name+'.rules.json','utf8');
+  assert.ok(Buffer.byteLength(raw)<=256*1024);
+  const {rules}=JSON.parse(raw);
+  assert.equal(rules['.read'],false);assert.equal(rules['.write'],false);
+  let num=0;
+  function verify(node){for(const [k,v] of Object.entries(node)){
+   if(typeof v==='string'&&['.read','.write','.validate'].includes(k)){
+    const expanded=expand(v);assert.equal(compact(expanded),v);if(expanded!==v)num++;
+   }else if(v&&typeof v==='object')verify(v);
+  }}
+  verify(rules);assert.ok(num>0);
+  if(name==='remote'){assert.deepEqual(rules.testAccess,{'.read':false,'.write':false});}
+ }
+});

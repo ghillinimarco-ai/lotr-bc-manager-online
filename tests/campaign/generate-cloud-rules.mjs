@@ -1,5 +1,6 @@
 // Canonical campaign store + friendly transport, generated for emulator only.
 import fs from 'node:fs';
+import {checkedCompactCampaignPaths} from './compact-campaign-paths.mjs';
 const production=JSON.parse(fs.readFileSync('database.rules.json','utf8')).rules;
 const previous=JSON.parse(fs.readFileSync('tests/campaign/database.rules.json','utf8')).rules;
 const rules={'.read':false,'.write':false,accountBackups:production.accountBackups,connectionChecks:production.connectionChecks};
@@ -373,5 +374,5 @@ function shorten(expression){
  return expression;
 }
 const compact=expression=>expression.replace(/('(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*"|\/(?:\\.|[^/\\\n])+\/[a-z]*)|[ \t\r\n]+/g,(raw,literal)=>literal||'');
-const compactPaths=node=>Object.fromEntries(Object.entries(node).map(([k,v])=>[k,typeof v==='string'&&['.read','.write','.validate'].includes(k)?compact(shorten(v)):v&&typeof v==='object'?compactPaths(v):v]));
+const compactPaths=node=>Object.fromEntries(Object.entries(node).map(([k,v])=>[k,typeof v==='string'&&['.read','.write','.validate'].includes(k)?checkedCompactCampaignPaths(compact(shorten(v))):v&&typeof v==='object'?compactPaths(v):v]));
 fs.writeFileSync('tests/campaign/cloud.rules.json',JSON.stringify({rules:compactPaths(rules)})+'\n');
