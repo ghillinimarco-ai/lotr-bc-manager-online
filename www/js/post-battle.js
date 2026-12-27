@@ -245,7 +245,7 @@ function scenarioDialog(draft){
  });
  function syncScenarioButton(el){
   const custom=el.querySelector('#bcScenarioSelect').value==='Scenario personalizzato';
-  el.querySelector('[data-a="ok"]').textContent=custom&&!lockedCustom?'Personalizza scenario':'Inizia battaglia';
+  el.querySelector('[data-a="ok"]').textContent=lockedCustom?'Inizia battaglia':custom?'Personalizza scenario':'Inizia battaglia';
   const controls=[el.querySelector('#bcScenarioTable')?.closest('.two'),el.querySelector('#bcVantage')?.closest('label'),el.querySelector('[data-a="dice"]')?.closest('.advrow'),el.querySelector('.bc-dice-launcher')];
   for(const node of controls)if(node){node.hidden=custom;node.style.display=custom?'none':'';}
   for(const id of ['bcScenarioTable','bcScenarioRoll','bcVantage']){const field=el.querySelector('#'+id);if(field){field.disabled=custom;if(custom)field.value=id==='bcVantage'?'0':''}}
