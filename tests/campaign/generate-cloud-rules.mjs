@@ -111,7 +111,7 @@ rules.campaignFriendlyRoomsV1=adapt(previous.friendlyRoomsPrototype);
 const eligible=u=>"root.child('accountBackups').child("+u+").child('closed').val() != true && "+active(u)+" && "+v(oldMember(u),'kind')+" == 'player' && "+v(oldCompany(u),'state')+" == 'approved'";
 const pair=member+" && ($from == auth.uid || $to == auth.uid) && $from != $to && "+eligible('$from')+" && "+eligible('$to');
 const activeFree=v(meta,'status')+" == 'active' && "+v(meta,'mode')+" == 'free'";
-const stable=['createdAt','scheduledAt','hostRevision','guestRevision'].map(p=>v('data',p)+' == '+v('newData',p)).join(' && ');
+const stable=['createdAt','scheduledAt','hostRevision','guestRevision','scenarioIndex'].map(p=>v('data',p)+' == '+v('newData',p)).join(' && ');
 const revisions=v('newData','hostRevision')+' == '+v(oldCompany('$from'),'revision')+' && '+v('newData','guestRevision')+' == '+v(oldCompany('$to'),'revision');
 const futureRoot='newData.parent().parent().parent().parent().parent()';
 const counterpart=(node,kind,id)=>node+".child('"+kind+"').child($cid).child($from).child($to).child("+id+")";
@@ -122,7 +122,7 @@ rules.campaignOfficialInvitesV1={$cid:{$from:{$to:{
  $id:{
   '.write':pair+" && "+activeFree+" && $id.matches(/^[a-f0-9]{32}$/) && newData.exists() && (("+request+") || ("+response+"))",
   '.validate':fields('state','createdAt','scheduledAt','hostRevision','guestRevision'),
-  state:val(enumOf('requested','accepted','declined','cancelled')),createdAt:val(int(0,9007199254740991)),scheduledAt:val(int(0,9007199254740991)),hostRevision:val(int(1,2147483647)),guestRevision:val(int(1,2147483647)),...noOther
+  state:val(enumOf('requested','accepted','declined','cancelled')),createdAt:val(int(0,9007199254740991)),scheduledAt:val(int(0,9007199254740991)),scenarioIndex:val(int(1,18)),hostRevision:val(int(1,2147483647)),guestRevision:val(int(1,2147483647)),...noOther
  }
 }}}};
 // A reservation and BOTH locks must appear in one multi-location update.
@@ -136,11 +136,11 @@ const appointment="root.child('campaignOfficialInvitesV1').child($cid).child($fr
 const bothLocked=node=>lock(node,'$from')+".val() == "+matchKey+" && "+lock(node,'$to')+".val() == "+matchKey;
 const bothFree=node=>"!"+lock(node,'$from')+".exists() && !"+lock(node,'$to')+".exists()";
 const rankingHead="root.child('campaignRankingV1').child($cid).child('head')";
-const noChange=['from','to','id','hostRevision','guestRevision','createdAt','rulesVersion','rankingVersion'].map(p=>v('newData',p)+' == '+v('data',p)).join(' && ');
+const noChange=['from','to','id','hostRevision','guestRevision','createdAt','rulesVersion','rankingVersion','scenarioIndex'].map(p=>v('newData',p)+' == '+v('data',p)).join(' && ');
 const participants=v('newData','from')+" == $from && "+v('newData','to')+" == $to && "+v('newData','id')+" == $id";
 const notCancelled=v('newData','cancelFrom')+" == false && "+v('newData','cancelTo')+" == false";
 const bothCancelled=v('newData','cancelFrom')+" == true && "+v('newData','cancelTo')+" == true";
-const reserve="!data.exists() && "+v('newData','rankingVersion')+" == "+v(rankingHead,'id')+" && "+pair+" && "+activeFree+" && "+v(appointment,'state')+" == 'accepted' && "+participants+" && "+revisions+" && "+v('newData','hostRevision')+" == "+v(appointment,'hostRevision')+" && "+v('newData','guestRevision')+" == "+v(appointment,'guestRevision')+" && "+v('newData','createdAt')+" == now && "+v('newData','state')+" == 'reserved' && "+notCancelled+" && "+bothFree(control)+" && "+bothLocked(futureControl);
+const reserve="!data.exists() && "+v('newData','scenarioIndex')+" == "+v(appointment,'scenarioIndex')+" && "+v('newData','rankingVersion')+" == "+v(rankingHead,'id')+" && "+pair+" && "+activeFree+" && "+v(appointment,'state')+" == 'accepted' && "+participants+" && "+revisions+" && "+v('newData','hostRevision')+" == "+v(appointment,'hostRevision')+" && "+v('newData','guestRevision')+" == "+v(appointment,'guestRevision')+" && "+v('newData','createdAt')+" == now && "+v('newData','state')+" == 'reserved' && "+notCancelled+" && "+bothFree(control)+" && "+bothLocked(futureControl);
 const ack="((auth.uid == $from && "+v('data','cancelFrom')+" == false && "+v('newData','cancelFrom')+" == true && "+v('newData','cancelTo')+" == "+v('data','cancelTo')+") || (auth.uid == $to && "+v('data','cancelTo')+" == false && "+v('newData','cancelTo')+" == true && "+v('newData','cancelFrom')+" == "+v('data','cancelFrom')+"))";
 const officialRoom=(node,id)=>counterpart(node,'campaignFriendlyRoomsV1',id);
 const finalRoom=n=>n+".child('battle').child('finish').child('host').exists() && "+n+".child('battle').child('finish').child('guest').exists()";
@@ -193,6 +193,7 @@ function rewriteRoomWrites(n,path=[]){
  }
 }
 rewriteRoomWrites(room);
+room.setup.scenario['.validate']="(!"+oSource+".child('scenarioIndex').exists() || (newData.child('mode').val() == 'manual' && newData.child('index').val() == "+v(oSource,'scenarioIndex')+")) && "+room.setup.scenario['.validate'];
 // Step 24.5C2. The immutable per-player receipt is the authorization link.
 // Its creation, own revision increment, roster change and own lock deletion
 // must be in the same multi-location update. Old locks cannot authorize
@@ -210,6 +211,7 @@ for(const k of ['rosters','middle']){
  node['.write']="("+node['.write']+") || (newData.exists() && "+postGrant+")";
 }
 const matchRule=rules.campaignOfficialControlV1.$cid.matches.$from.$to.$id;
+matchRule.scenarioIndex=val(int(1,18));
 matchRule.rankingVersion=val("newData.isString() && newData.val().matches(/^[a-f0-9]{32}$/)");
 matchRule['.write']=matchRule['.write'].replace('!data.exists() &&', "!data.exists() && !newData.child('receipts').exists() &&");
 matchRule['.write']=matchRule['.write'].replace("!(root.child('campaignFriendlyRoomsV1')","!data.child('receipts').exists() && !newData.child('receipts').exists() && !(root.child('campaignFriendlyRoomsV1')");
@@ -234,7 +236,7 @@ matchRule['.write']="!data.child('offline').exists() && !newData.child('offline'
 const offlineRoot='newData'+'.parent()'.repeat(8);
 const offlineGuard=pair+" && auth.uid == $uid && "+activeFree+" && "+v(appointment,'state')+" == 'accepted' && "+v(appointment,'scheduledAt')+" > 0 && "+v(oldReservation,'state')+" == 'reserved' && "+v(oldReservation,'cancelFrom')+" == false && "+v(oldReservation,'cancelTo')+" == false && "+bothLocked(control)+" && !"+oldReservation+".child('receipts').exists() && !"+oldRoom+".exists() && !"+officialRoom(offlineRoot,'$id')+".exists() && !("+offlineFinal(oldReservation)+") && "+v(oldCompany('$from'),'revision')+" == "+v(oldReservation,'hostRevision')+" && "+v(oldCompany('$to'),'revision')+" == "+v(oldReservation,'guestRevision');
 matchRule.offline={$uid:{
- '.write':offlineGuard+" && (data.exists() || newData.exists())",
+ '.write':offlineGuard+" && !"+oldReservation+".child('scenarioIndex').exists() && (data.exists() || newData.exists())",
  '.validate':fields('revision','scenario','scenarioKey','scoreFor','scoreAgainst','at')+" && "+v('newData','at')+" == now && (($uid == $from && "+v('newData','revision')+" == "+v(oldReservation,'hostRevision')+") || ($uid == $to && "+v('newData','revision')+" == "+v(oldReservation,'guestRevision')+"))",
  revision:val(int(1,2147483647)),scenario:val(str(1,120)),scenarioKey:val("newData.isString() && newData.val().matches(/^[a-f0-9]{64}$/)"),scoreFor:val(int(0,999)),scoreAgainst:val(int(0,999)),at:val(int(0,9007199254740991)),...noOther
 }};

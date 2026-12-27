@@ -221,7 +221,10 @@
         if(a){
             html+='<h4>Scenario</h4>';
             if(sc)html+='<p><strong>'+esc(sc.mode==='none'?'Senza scenario':names[sc.index-1])+'</strong>'+(sc.mode==='dice'?' · D6 '+sc.table+' / '+sc.roll:'')+'</p>';
-            else if(roles.scenario===state.role&&available){
+            else if(state.scenarioIndex){
+                html+='<p>Scenario concordato: <strong>'+esc(names[state.scenarioIndex-1])+'</strong></p>';
+                html+=roles.scenario===state.role&&available?button('scenario:assigned','Conferma scenario concordato','pri'):'<p class="mu">In attesa della conferma di '+participant(roles.scenario)+'.</p>';
+            }else if(roles.scenario===state.role&&available){
                 const dieSelect=(id,value)=>'<select id="'+id+'">'+[1,2,3,4,5,6].map(n=>'<option value="'+n+'"'+(n===value?' selected':'')+'>'+n+'</option>').join('')+'</select>';
                 html+='<label for="bcSetupScenario">Scenario ufficiale</label><select id="bcSetupScenario"><option value="0">Scegli scenario</option>'+names.map((n,i)=>'<option value="'+(i+1)+'"'+(scenarioIndex===i+1?' selected':'')+'>'+esc(n)+'</option>').join('')+'</select>'+button('scenario:manual','Conferma scenario','pri')+
                     '<div class="bc-lobby-dice"><label>Tabella D6'+dieSelect('bcSetupTable',tableDie)+'</label><label>Risultato D6'+dieSelect('bcSetupRoll',resultDie)+'</label></div>'+
@@ -255,7 +258,8 @@
         }else if(action.startsWith('scenario:')){
             const mode=action.split(':')[1];
             if(mode==='manual'&&!scenarioIndex){error='Scegli uno scenario.';paint();return;}
-            if(mode==='dice'||mode==='random'){
+            if(mode==='assigned')operation=()=>target.selectScenario(id,'manual',state.scenarioIndex);
+            else if(mode==='dice'||mode==='random'){
                 const table=mode==='random'?root.BCOnlineSetup.d6(b=>crypto.getRandomValues(b)):tableDie;
                 const roll=mode==='random'?root.BCOnlineSetup.d6(b=>crypto.getRandomValues(b)):resultDie;
                 const index=root.BCOnlineSetup.indexFromDice(table,roll);

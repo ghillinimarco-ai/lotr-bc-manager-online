@@ -173,7 +173,7 @@ async function openRoomSession({database,uid,auth},path,code,action,options,iden
         const presenceRef = ref(database, path + '/presence/' + uid + '/' + connectionId);
         let active = true, live = false, epoch = 0, current = room, notify = () => {}, fail = () => {};
         let identityLost=false, stopIdentity=()=>{}, listening = false, offset=0, roomVersion=0, beforeWrite=null, stopOffset=()=>{}, stopRoom = () => {}, stopConnected = () => {};
-        const snapshot=()=>({...stateFor(beforeWrite||current,uid,live&&!identityLost,offset,!!gate.pending),identityLost});
+        const snapshot=()=>({...stateFor(beforeWrite||current,uid,live&&!identityLost,offset,!!gate.pending),identityLost,scenarioIndex:friendly?.scenarioIndex??null});
         const emit = () => {if (active) notify(snapshot());};
         const gate=createWriteGate(()=>{
             if(gate.pending)outstanding.set(database,gate.pending);
@@ -263,6 +263,7 @@ async function openRoomSession({database,uid,auth},path,code,action,options,iden
         }
         async function selectScenario(id,mode,index=0,table=0,roll=0){
             requireOpenSetup(id);
+            if(friendly?.scenarioIndex&&(mode!=='manual'||index!==friendly.scenarioIndex))throw Error('Scenario diverso da quello concordato.');
             await mutate(()=>set(ref(database,path+'/setup/scenario'),setupUtils.scenario(id,mode,index,table,roll)));
         }
         async function confirmSetup(id){
@@ -388,7 +389,7 @@ export async function connectCampaignTest(config,uid){
 }
 // Internal integration gate: only Firebase Emulator Suite, never production.
 // The UI must not wire campaign friends through the ordinary personal lobby.
-export async function openFriendlyRoomOnEmulator(connection,challenge,action,proof,backend='prototype',rankingVersion=null) {
+export async function openFriendlyRoomOnEmulator(connection,challenge,action,proof,backend='prototype',rankingVersion=null,scenarioIndex=null) {
     const {database,uid,auth}=connection;
     const {campaignId,from,to,id}=challenge;
     const key=/^[A-Za-z0-9_-]{1,128}$/;
@@ -398,9 +399,10 @@ export async function openFriendlyRoomOnEmulator(connection,challenge,action,pro
     const requireIdentity=()=>{if(!identityValid())throw Object.assign(Error('Account cambiato.'),{code:'ROOM_IDENTITY'});};
     requireIdentity();
     if(!['prototype','cloud','official'].includes(backend))throw Error('Repository non valido.');
+    if(scenarioIndex!==null&&(backend!=='official'||!Number.isInteger(scenarioIndex)||scenarioIndex<1||scenarioIndex>18))throw Error('Scenario concordato non valido.');
     const path=(backend!=='prototype'?'campaignFriendlyRoomsV1/':'friendlyRoomsPrototype/')+[campaignId,from,to,id].join('/');
     const companies=proof?{[from]:companyUtils.makeSummary(proof[from]),[to]:companyUtils.makeSummary(proof[to])}:null;
-    return openRoomSession(connection,path,id,action,{personalUid:uid},identityValid,requireIdentity,{from,to,companies,official:backend==='official',rankingVersion:backend==='official'?rankingVersion:null,ledgerKey:[campaignId,from,to,id].join('/')});
+    return openRoomSession(connection,path,id,action,{personalUid:uid},identityValid,requireIdentity,{from,to,companies,official:backend==='official',rankingVersion:backend==='official'?rankingVersion:null,scenarioIndex,ledgerKey:[campaignId,from,to,id].join('/')});
 }
 
 export function inviteQR(url) {

@@ -279,6 +279,41 @@ try{
     await A.cloud.cancelReservation(loser);await G.cloud.cancelReservation(loser);
     assert.deepEqual(await A.cloud.getRoster(cid),rosterA);
     ok('reservation and cancellation preserve company');
+    // Step 24.9G: the optional agreement is frozen in invitation, reservation and online setup.
+    {
+      await denied('invalid assigned scenario rejected by client',()=>A.cloud.requestOfficial(cid,G.uid,0,19));
+      const agreed=await A.cloud.requestOfficial(cid,G.uid,Date.now()+3600000,1);
+      const path='campaignOfficialInvitesV1/'+[cid,A.uid,G.uid,agreed.id].join('/');
+      const inv=await G.cloud.getOfficial(agreed);
+      ok('recipient sees agreed scenario',inv.scenarioIndex===1);
+      await denied('recipient cannot change scenario while accepting',()=>set(ref(G.db,path),{...inv,state:'accepted',scenarioIndex:2}));
+      await G.cloud.respondOfficial(agreed,'accepted');
+      const match=matchPath(agreed),key=[A.uid,G.uid,agreed.id].join('/');
+      await denied('reservation cannot omit agreed scenario even with both locks',()=>update(ref(A.db),{[match]:{...initialReserve,id:agreed.id,hostRevision:inv.hostRevision,guestRevision:inv.guestRevision},[lockA]:key,[lockG]:key}));
+      const r=await A.cloud.reserveOfficial(agreed);
+      ok('reservation retains agreed scenario',r.scenarioIndex===1&&(await G.cloud.getReservation(agreed)).scenarioIndex===1);
+      await denied('reserved scenario immutable',()=>set(ref(A.db,match+'/scenarioIndex'),2));
+      await denied('scheduled agreed scenario cannot prepare offline yet',()=>A.cloud.prepareOfficialOffline(agreed));
+      await denied('direct offline declaration cannot bypass agreed scenario',()=>set(ref(A.db,match+'/offline/'+A.uid),{revision:r.hostRevision,scenario:'Test',scenarioKey:'a'.repeat(64),scoreFor:1,scoreAgainst:0,at:{'.sv':'timestamp'}}));
+      const one=(await A.cloud.openOfficial(agreed,'create')).session,two=(await G.cloud.openOfficial(agreed)).session;
+      rooms.push(one,two);let x,y;one.subscribe(v=>x=v,()=>{});two.subscribe(v=>y=v,()=>{});
+      await wait('agreed scenario presence',()=>x?.connected&&y?.connected&&x.guestOnline&&y.hostOnline);
+      ok('both clients recover scenario constraint',x.scenarioIndex===1&&y.scenarioIndex===1);
+      await one.startSetup();await wait('agreed scenario setup',()=>y.setup?.id);
+      const id=x.setup.id,room='campaignFriendlyRoomsV1/'+[cid,A.uid,G.uid,agreed.id].join('/');
+      await one.selectAdvantage(id,'none');await wait('agreed scenario advantage',()=>y.setup?.advantage);
+      await denied('SDK rejects a different scenario',()=>one.selectScenario(id,'manual',2));
+      await denied('direct database rejects a different scenario',()=>set(ref(A.db,room+'/setup/scenario'),{id,mode:'manual',index:2,roll:0,table:0}));
+      await denied('direct database rejects skipping agreed scenario',()=>set(ref(A.db,room+'/setup/scenario'),{id,mode:'none',index:0,roll:0,table:0}));
+      await one.selectScenario(id,'manual',1);await wait('agreed scenario received',()=>y.setup?.scenario);
+      ok('correct scenario shared by both',x.setup.scenario.index===1&&y.setup.scenario.index===1);
+      await one.leave();await two.leave();
+      const re=(await G.cloud.openOfficial(agreed)).session;rooms.push(re);
+      ok('re-entry preserves agreed scenario',re.snapshot().scenarioIndex===1&&re.snapshot().setup.scenario.index===1);
+      await re.leave();
+      await A.cloud.cancelReservation(agreed);await G.cloud.cancelReservation(agreed);
+      ok('mutual cancellation releases both locks without altering scenario',(await A.cloud.getReservation(agreed)).scenarioIndex===1&&!(await A.cloud.getOfficialLock(cid))&&!(await G.cloud.getOfficialLock(cid)));
+    }
     const challenge=await A.api.request(cid,G.uid);
     ok('friendly invite notification for receiver',(await G.cloud.getNotificationSnapshot(cid)).some(n=>n.type==='invite'&&n.kind==='friendly'&&n.state==='requested'));
     await G.api.respond(challenge,'accepted');

@@ -135,13 +135,14 @@ export function createCampaignCloud(database,auth,expectedUid){
         return ['campaignOfficialInvitesV1',cid,from,to].join('/');
     };
     const officialPath=c=>officialPair(c.campaignId,c.from,c.to)+'/'+key(c.id);
-    async function requestOfficial(cid,to,scheduledAt=0){
+    async function requestOfficial(cid,to,scheduledAt=0,scenarioIndex=null){
+        if(scenarioIndex!==null)integer(scenarioIndex,1,18);
         integer(scheduledAt,0,Number.MAX_SAFE_INTEGER);
         if(scheduledAt&&(scheduledAt<=Date.now()||scheduledAt>Date.now()+31536000000))throw Error('Scegli una data futura entro un anno.');
         const c={campaignId:cid,from:uid,to,id:uuid()},p=officialPath(c);
         const [meta,a,b]=await Promise.all([read(campaignPath(cid)+'/meta'),getCompany(cid),getCompany(cid,to)]);
         if(meta?.status!=='active'||meta?.mode!=='free'||a?.state!=='approved'||b?.state!=='approved')throw Error('Serve una campagna libera attiva e due compagnie approvate.');
-        await write({[p]:{state:'requested',createdAt:serverTimestamp(),scheduledAt,hostRevision:a.revision,guestRevision:b.revision}});
+        await write({[p]:{state:'requested',createdAt:serverTimestamp(),scheduledAt,hostRevision:a.revision,guestRevision:b.revision,...(scenarioIndex===null?{}:{scenarioIndex})}});
         return c;
     }
     async function respondOfficial(c,state){
@@ -381,6 +382,7 @@ export function createCampaignCloud(database,auth,expectedUid){
         if(lock)throw Error('La tua compagnia è già impegnata in un altro incontro ufficiale.');
         if(inv?.state!=='accepted')throw Error('Prima concorda l’incontro con l’avversario.');
         const record={from:c.from,to:c.to,id:c.id,state:'reserved',hostRevision:inv.hostRevision,guestRevision:inv.guestRevision,createdAt:serverTimestamp(),rulesVersion:1,cancelFrom:false,cancelTo:false};
+        if(inv.scenarioIndex!==undefined)record.scenarioIndex=integer(inv.scenarioIndex,1,18);
         if(rank.head?.id)record.rankingVersion=key(rank.head.id);
         await write({[p]:record,[lockPath(c.campaignId,c.from)]:id,[lockPath(c.campaignId,c.to)]:id});
         return getReservation(c);
@@ -409,6 +411,7 @@ export function createCampaignCloud(database,auth,expectedUid){
             const [inv,reservation,meta,own,other,lock,room]=await Promise.all([
                 getOfficial(c),getReservation(c),read(p+'/meta'),getCompany(c.campaignId),getCompany(c.campaignId,opponent),getOfficialLock(c.campaignId),read(officialRoomPath(c))]);
             requireSettledConnection();
+            if(reservation?.scenarioIndex)throw Error('Lo scenario concordato in questo incontro è disponibile solo online.');
             if(inv?.state!=='accepted'||!Number.isSafeInteger(inv.scheduledAt)||inv.scheduledAt<=0)throw Error('Serve un incontro concordato con data e ora.');
             if(meta?.status!=='active'||meta.mode!=='free'||reservation?.state!=='reserved'||reservation.cancelFrom||reservation.cancelTo||reservation.receipts||lock!==id||room||
                 own?.state!=='approved'||other?.state!=='approved'||own.revision!==(uid===c.from?reservation.hostRevision:reservation.guestRevision)||
@@ -454,6 +457,7 @@ export function createCampaignCloud(database,auth,expectedUid){
         requireSettledConnection();
         const d=await offlineDeclaration(c,post),r=await getReservation(c);
         requireSettledConnection();
+        if(r?.scenarioIndex)throw Error('Incontro con scenario concordato: usa la battaglia online.');
         if(sameDeclaration(r?.offline?.[uid],d))return r;
         if(offlineAgreed(c,r)||r?.receipts||r?.state!=='reserved'||r.cancelFrom||r.cancelTo||d.revision!==(uid===c.from?r.hostRevision:r.guestRevision))throw Error('Dichiarazione non modificabile o prenotazione non valida.');
         const declaration={...d,at:serverTimestamp()};
@@ -532,7 +536,7 @@ export function createCampaignCloud(database,auth,expectedUid){
         if(copy.sourceRevision!==(uid===c.from?reservation.hostRevision:reservation.guestRevision))throw Error('Revisione compagnia non valida.');
         if(action==='create'&&uid!==c.from)throw Error('Il mittente deve aprire la stanza.');
         requireIdentity();
-        const session=await openFriendlyRoomOnEmulator({database,uid,auth},c,action,{[c.from]:a.summary,[c.to]:b.summary},'official',reservation.rankingVersion||null);
+        const session=await openFriendlyRoomOnEmulator({database,uid,auth},c,action,{[c.from]:a.summary,[c.to]:b.summary},'official',reservation.rankingVersion||null,reservation.scenarioIndex??null);
         return {copy,session};
     }
     async function cancelReservation(c){
