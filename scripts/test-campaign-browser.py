@@ -108,6 +108,25 @@ try:
     a.locator('[data-preset-select] option',has_text='Importato').wait_for(state='attached')
     assert a.get_by_text('Versione 1 · Corrente',exact=True).count()==1
     assert not a.get_by_text('Versione 2 · Corrente',exact=True).count()
+    a.locator('[data-preset-name]').fill('Completo di prova')
+    a.get_by_role('button',name='Salva modello completo (con testo)',exact=True).click()
+    a.locator('[data-preset-status]').filter(has_text='Modello salvato solo su questo dispositivo.').wait_for()
+    a.locator('textarea[name=narrativeRules]').fill('Bozza non pubblicata')
+    a.locator('input[name=majorWin]').fill('11')
+    a.locator('form[data-cloud-form=rankingConfig] input[name=confirm]').check()
+    a.get_by_role('button',name='Carica nel modulo').click()
+    assert a.locator('textarea[name=narrativeRules]').input_value()==written
+    assert a.locator('input[name=majorWin]').input_value()=='7'
+    assert not a.locator('form[data-cloud-form=rankingConfig] input[name=confirm]').is_checked()
+    with a.expect_download() as downloaded:
+      a.get_by_role('button',name='Esporta JSON').click()
+    full_model=json.loads(Path(downloaded.value.path()).read_text())
+    assert full_model['narrativeRules']==written and full_model['format']=='bc-campaign-regulation-preset'
+    a.locator('textarea[name=narrativeRules]').fill('Bozza non pubblicata')
+    pdf=export_pdf(a,'Esporta PDF regolamento V1','regolamento-')
+    assert b'Regola A' in pdf and b'Bozza non pubblicata' not in pdf
+    a.locator('textarea[name=narrativeRules]').fill(written)
+    print('FULL REGULATION PRESET AND PDF PASSED: draft separated from published version',flush=True)
     print('RANKING PRESETS UI PASSED: save, load without publish, JSON export/import, persisted local archive',flush=True)
     a.get_by_role('button',name='Torna alla gestione').click()
     a.get_by_role('button',name='Genera invito condivisibile').click()
@@ -133,6 +152,7 @@ try:
     assert not b.locator('[data-ranking-presets]').count()
     assert not b.locator('textarea[name=narrativeRules]').count()
     assert b.locator('[data-regulation-text]').inner_text()==written
+    assert b'Regola A' in export_pdf(b,'Esporta PDF regolamento V1','regolamento-')
     b.get_by_role('button',name='Battaglie',exact=True).click()
     print('RANKING CONFIG UI PASSED: admin publish, other account read-only',flush=True)
     originalA=a.evaluate('cid=>test.roster(cid)',cid);originalB=b.evaluate('cid=>test.roster(cid)',cid)
@@ -165,6 +185,10 @@ try:
     a.get_by_role('button',name='Pubblica regolamento campagna').click()
     a.get_by_text('Versione 2 pubblicata.',exact=True).wait_for()
     assert a.locator('[data-regulation-text]').first.inner_text()=='Regola B — nuova versione'
+    old_pdf=export_pdf(a,'Esporta PDF regolamento V1','regolamento-')
+    new_pdf=export_pdf(a,'Esporta PDF regolamento V2','regolamento-')
+    assert b'Regola A' in old_pdf and b'Regola B' not in old_pdf
+    assert b'Regola B' in new_pdf and b'Regola A' not in new_pdf
     a.get_by_role('button',name='Battaglie',exact=True).click()
     b.get_by_role('button',name='Aggiorna',exact=True).click()
     for pg in (a,b):

@@ -300,6 +300,17 @@
   if(current.honorRoll===true)sections.push({title:'Albo d’onore',rows:honors(stats).map(h=>({title:h.label,lines:[h.players.map(name).join(', ')+' · '+h.value]}))});
   return {...base,sections};
  }
+ // One immutable published version, never draft data or private records.
+ function regulationReport({meta,members,config,versionId,at}){
+  const v=config.versions?.[versionId],snap=regulationSnapshot(versionId,v),{table,ordering,honorRoll}=settingsFromVersion(v),p=table.points;
+  const labels={wins:'Vittorie',difference:'Differenza punti vittoria',scored:'Punti vittoria segnati',played:'Partite giocate'};
+  const points=table.scale===5?['Sconfitta maggiore: '+p.majorLoss,'Sconfitta: '+p.loss,'Pareggio: '+p.draw,'Vittoria: '+p.win,'Vittoria maggiore: '+p.majorWin]:['Sconfitta: '+p.loss,'Pareggio: '+p.draw,'Vittoria: '+p.win];
+  return {title:'Regolamento campagna',campaign:meta.name,subtitle:statusText(meta.status)+' · Esportato '+date(at),sections:[
+   {title:'Versione pubblicata',rows:[{title:'Versione '+snap.seq+(config.head?.id===versionId?' · Corrente':' · Storica'),lines:['Pubblicata '+date(v.at),'Autore: '+displayName(members,v.by),'La versione non modifica le prenotazioni precedenti.']}]},
+   {title:'Regole narrative',rows:[{title:'Testo condiviso',lines:[snap.narrativeRules||'Nessuna regola narrativa.']}]},
+   {title:'Impostazioni automatiche',rows:[{title:'Sistema a '+table.scale+' risultati',lines:[...(table.scale===5?['Soglia risultato maggiore: '+table.majorThreshold]:[]),...points]},{title:'Classifica',lines:[({total:'Totale',average:'Media',best:'Migliori N'}[ordering.method])+(ordering.method==='best'?' '+ordering.bestN:''),'Minimo partite: '+ordering.minPlayed,'Spareggi: '+(ordering.tieBreakers.map(t=>labels[t]).join(', ')||'Nessuno'),'Sostituzione compagnia: '+(ordering.replacement==='retain'?'Mantieni punti':'Azzera punti'),'Albo d’onore: '+(honorRoll?'Attivo':'Disattivato')]}]}
+  ]};
+ }
  // Minimal vector PDF, no network/fonts/dependencies. PDF commands contain ASCII
  // only; WinAnsi characters are octal escaped, other codepoints are visibly identified.
  const special={'€':128,'‘':145,'’':146,'“':147,'”':148,'•':149,'–':150,'—':151,'…':133,'Œ':140,'œ':156,'Š':138,'š':154,'Ž':142,'ž':158,'Ÿ':159,'™':153};
@@ -386,5 +397,5 @@
   const pairs=[['A','B',7,2],['B','C',3,2],['C','A',4,4],['E','A',2,1]];
   return {players,results:pairs.map(([from,to,scoreFrom,scoreTo],i)=>({id:'m'+i,kind:'official',state:'final',version:'v1',from,to,fromCompany:'c'+from,toCompany:'c'+to,scoreFrom,scoreTo}))};
  }
- return Object.freeze({normalizeTable,normalizeOrdering,normalizeSettings,settingsFromVersion,normalizeNarrativeRules,displayNarrativeRules,regulationSnapshot,score,calculate,flattenLedger,flattenAdjustments,flattenNarratives,narrativeText,statistics,honors,chronicle,chroniclePage,chronicleTypes,chronicleText,chronicleReport,rankingReport,reportPdf,noticeKey,notificationRows,notificationPage,sample});
+ return Object.freeze({normalizeTable,normalizeOrdering,normalizeSettings,settingsFromVersion,normalizeNarrativeRules,displayNarrativeRules,regulationSnapshot,score,calculate,flattenLedger,flattenAdjustments,flattenNarratives,narrativeText,statistics,honors,chronicle,chroniclePage,chronicleTypes,chronicleText,chronicleReport,rankingReport,regulationReport,reportPdf,noticeKey,notificationRows,notificationPage,sample});
 });

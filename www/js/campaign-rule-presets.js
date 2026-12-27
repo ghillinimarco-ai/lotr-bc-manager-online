@@ -5,7 +5,7 @@
  else root.BCCampaignRulePresets=factory(root.BCCampaignRanking);
 })(typeof globalThis!=='undefined'?globalThis:this,function(R){
  'use strict';
- const FORMAT='bc-campaign-ranking-preset',VERSION=1,MAX=40,MAX_BYTES=16384;
+ const FORMAT='bc-campaign-ranking-preset',FULL='bc-campaign-regulation-preset',VERSION=1,MAX=40,MAX_BYTES=32768;
  const fields=['scale','threshold','majorLoss','loss','draw','win','majorWin','method','bestN','minPlayed','replacement','tie1','tie2','tie3','tie4','honorRoll'];
  function exact(obj,keys){
   if(!obj||typeof obj!=='object'||Array.isArray(obj)||Object.getPrototypeOf(obj)!==Object.prototype||Object.keys(obj).length!==keys.length||keys.some(k=>!Object.hasOwn(obj,k)))throw Error('Struttura modello non valida.');
@@ -16,20 +16,24 @@
   if(!s||s.length>80||/[<>\x00-\x1f\x7f]/.test(s))throw Error('Nome modello non valido (massimo 80 caratteri, solo testo).');
   return s;
  }
- function create(title,settings){
-  return {format:FORMAT,version:VERSION,name:name(title),settings:R.normalizeSettings(settings)};
+ function create(title,settings,narrativeRules){
+  const p={format:narrativeRules===undefined?FORMAT:FULL,version:VERSION,name:name(title),settings:R.normalizeSettings(settings)};
+  if(narrativeRules!==undefined)p.narrativeRules=R.normalizeNarrativeRules(narrativeRules);
+  return p;
  }
  function normalize(value){
-  exact(value,['format','version','name','settings']);
-  if(value.format!==FORMAT||value.version!==VERSION)throw Error('Formato o versione del modello non supportati.');
+  const full=value?.format===FULL;
+  exact(value,full?['format','version','name','settings','narrativeRules']:['format','version','name','settings']);
+  if(![FORMAT,FULL].includes(value.format)||value.version!==VERSION)throw Error('Formato o versione del modello non supportati.');
   exact(value.settings,fields);
-  const preset=create(value.name,R.settingsFromVersion(value.settings));
-  if(fields.some(k=>value.settings[k]!==preset.settings[k]))throw Error('Impostazioni del modello non canoniche.');
+  const preset=create(value.name,R.settingsFromVersion(value.settings),full?value.narrativeRules:undefined);
+  if((full&&value.narrativeRules!==preset.narrativeRules)||fields.some(k=>value.settings[k]!==preset.settings[k]))throw Error('Impostazioni del modello non canoniche.');
   return preset;
  }
  function parse(text){
   if(typeof text!=='string'||new TextEncoder().encode(text).length>MAX_BYTES)throw Error('File modello non valido o troppo grande.');
   let value;try{value=JSON.parse(text);}catch{throw Error('Il file non contiene JSON valido.');}
+  if(value?.format===FORMAT&&new TextEncoder().encode(text).length>16384)throw Error('File modello classifica troppo grande.');
   return normalize(value);
  }
  const serialize=p=>JSON.stringify(normalize(p),null,2)+'\n';

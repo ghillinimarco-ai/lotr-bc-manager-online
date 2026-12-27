@@ -236,3 +236,14 @@ test('written rules reject nontext, oversized or nonprinting control characters'
 test('regulation snapshot uses exact referenced version and legacy empty text',()=>{const id='c'.repeat(32);assert.deepEqual(R.regulationSnapshot(id,{seq:1}),{id,seq:1,narrativeRules:''});assert.deepEqual(R.regulationSnapshot(id,{seq:2,narrativeRules:'Test',by:'UID',at:10}),{id,seq:2,narrativeRules:'Test'});for(const v of [null,{seq:0},{seq:1001},{seq:1,narrativeRules:null}])assert.throws(()=>R.regulationSnapshot(id,v));assert.throws(()=>R.regulationSnapshot('bad',{seq:1}));});
 
 test('direct-write control characters are visibly replaced during safe consultation',()=>{assert.equal(R.displayNarrativeRules('A\u0001B\r\nC'),'A\uFFFDB\nC');assert.equal(R.regulationSnapshot('c'.repeat(32),{seq:1,narrativeRules:'A\u0001B'}).narrativeRules,'A\uFFFDB');});
+test('regulation PDF report selects published historical version only',()=>{
+ const old='a'.repeat(32),current='b'.repeat(32),base={...R.normalizeSettings({table:{scale:3,points:{loss:0,draw:1,win:3}},ordering:{method:'total',minPlayed:1,tieBreakers:['wins'],replacement:'retain'}}),seq:1,by:'owner',at:10,narrativeRules:'Regola storica\nSeconda riga'};
+ const input={meta:{name:'Campagna',status:'active'},members:{owner:{name:'Marco',email:'private@example.test'}},config:{head:{id:current,seq:2},versions:{[old]:base,[current]:{...base,seq:2,narrativeRules:'Regola corrente'}}},versionId:old,at:20};
+ const report=R.regulationReport(input),json=JSON.stringify(report);assert(json.includes('Versione 1'));assert(json.includes('Storica'));assert(json.includes('Regola storica'));assert(!json.includes('Regola corrente'));assert(!json.includes('private@example'));assert(!json.includes('Sconfitta maggiore'));assert(json.includes('Vittoria: 3'));
+ const pdf=Buffer.from(R.reportPdf(report)).toString('ascii');assert(pdf.startsWith('%PDF-1.4'));assert(pdf.includes('Regola storica'));assert(pdf.includes('Seconda riga'));assert.throws(()=>R.regulationReport({...input,versionId:'c'.repeat(32)}));
+});
+test('regulation report supports legacy empty narrative and long literal text',()=>{
+ const id='a'.repeat(32),version={...R.normalizeSettings({table:{scale:5,majorThreshold:4,points:{majorLoss:0,loss:1,draw:2,win:3,majorWin:4}},ordering:{method:'best',bestN:2,minPlayed:0,tieBreakers:[],replacement:'reset'},honorRoll:true}),seq:1,by:'owner',at:10};
+ const args={meta:{name:'Campagna',status:'archived'},members:{},config:{head:{id,seq:1},versions:{[id]:version}},versionId:id,at:20};assert(JSON.stringify(R.regulationReport(args)).includes('Nessuna regola narrativa.'));
+ version.narrativeRules='(test) <tag>\\\n'+'X'.repeat(3980);const pdf=Buffer.from(R.reportPdf(R.regulationReport(args))).toString('ascii');assert(pdf.includes('\\050test\\051'));assert(pdf.includes('<tag>'));assert(pdf.includes('continua'));assert(pdf.includes('Migliori N 2'));assert(pdf.includes('Soglia risultato maggiore: 4'));
+});
