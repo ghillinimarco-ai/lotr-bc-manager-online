@@ -4,6 +4,7 @@ import {createWriteGate,matchesPersonalIdentity,isCampaignTestDatabase,openFrien
 import company from '../www/js/campaign-company.js';
 import ranking from '../www/js/campaign-ranking.js';
 import companySummary from '../www/js/online-company.js';
+import {normalizeCampaignScenario,parseCampaignScenario,catalogueRows,nextCatalogueSlot} from './campaign-scenarios.mjs';
 const ID=/^[a-f0-9]{32}$/, UID=/^[A-Za-z0-9_-]{1,128}$/;
 const uuid=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');
 const key=(value,re=ID)=>{if(typeof value!=='string'||!re.test(value))throw Error('Identificativo non valido.');return value;};
@@ -159,6 +160,24 @@ export function createCampaignCloud(database,auth,expectedUid){
     const getOfficialLock=cid=>read(lockPath(cid,uid));
     const subscribeOfficialLock=(cid,fn,err)=>listen(lockPath(cid,uid),fn,err);
     const subscribeReservation=(c,fn,err)=>listen(matchPath(c),fn,err);
+    const scenarioPath=cid=>'campaignScenarioCatalogueV1/'+key(cid);
+    async function getCampaignScenarios(cid){
+        requireSettledConnection();
+        const raw=await read(scenarioPath(cid));
+        requireSettledConnection();
+        return catalogueRows(raw);
+    }
+    async function publishCampaignScenario(cid,definition){
+        requireSettledConnection();
+        const {definition:normalized}=normalizeCampaignScenario(definition);
+        const rows=await getCampaignScenarios(cid),payload=JSON.stringify(normalized);
+        if(rows.some(r=>r.definition&&JSON.stringify(r.definition)===payload))throw Error('Scenario identico già pubblicato.');
+        const slot=nextCatalogueSlot(rows),path=scenarioPath(cid)+'/'+slot;
+        await write({[path]:{by:uid,at:serverTimestamp(),payload}});
+        const saved=catalogueRows({[slot]:await read(path)})[0];
+        if(saved?.invalid||saved.by!==uid||JSON.stringify(saved.definition)!==payload)throw Error('Pubblicazione ancora in verifica. Aggiorna la libreria.');
+        return saved;
+    }
     const rankingPath=cid=>'campaignRankingV1/'+key(cid);
     async function getRankingConfig(cid){
         requireSettledConnection();
@@ -491,7 +510,7 @@ export function createCampaignCloud(database,auth,expectedUid){
         if(next.cancelFrom&&next.cancelTo){next.state='cancelled';changes[lockPath(c.campaignId,c.from)]=null;changes[lockPath(c.campaignId,c.to)]=null;}
         await write(changes);return getReservation(c);
     }
-    return Object.freeze({getRankingConfig,getRankingLedger,getNarratives,publishNarrative,getNotificationRead,markNotificationsRead,getNotificationSnapshot,getRankingAdjustments,createRankingAdjustment,decideRankingAdjustment,recoverRankingResult,publishRanking,create,issueInvite,revokeInvite,join,list,changeStatus,getClosureInfo,forceConclude,setAdmin,leave,submitCompany,reviewCompany,getCompany,getRoster,friendlyCopy,requestOfficial,respondOfficial,subscribeOfficial,getOfficial,reserveOfficial,cancelReservation,getReservation,getOfficialLock,subscribeOfficialLock,subscribeReservation,openOfficial,subscribeOfficialRoom,commitOfficial,getOfficialReceipt,prepareOfficialOffline,declareOffline,withdrawOffline,offlineAgreed,commitOffline:(c,post,summary)=>commitOfficial(c,post,summary,true),
+    return Object.freeze({getCampaignScenarios,publishCampaignScenario,parseCampaignScenario,normalizeCampaignScenario,getRankingConfig,getRankingLedger,getNarratives,publishNarrative,getNotificationRead,markNotificationsRead,getNotificationSnapshot,getRankingAdjustments,createRankingAdjustment,decideRankingAdjustment,recoverRankingResult,publishRanking,create,issueInvite,revokeInvite,join,list,changeStatus,getClosureInfo,forceConclude,setAdmin,leave,submitCompany,reviewCompany,getCompany,getRoster,friendlyCopy,requestOfficial,respondOfficial,subscribeOfficial,getOfficial,reserveOfficial,cancelReservation,getReservation,getOfficialLock,subscribeOfficialLock,subscribeReservation,openOfficial,subscribeOfficialRoom,commitOfficial,getOfficialReceipt,prepareOfficialOffline,declareOffline,withdrawOffline,offlineAgreed,commitOffline:(c,post,summary)=>commitOfficial(c,post,summary,true),
         getMeta:cid=>read(campaignPath(cid)+'/meta'),getMembers:cid=>read(campaignPath(cid)+'/members'),
         getAdmission:cid=>read(campaignPath(cid)+'/admission'),getMiddle:async(cid,u)=>JSON.parse(await read(campaignPath(cid)+'/middle/'+key(u,UID))),
         subscribeMembers:(cid,fn,err)=>listen(campaignPath(cid)+'/members',fn,err),dispose});

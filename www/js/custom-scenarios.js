@@ -105,5 +105,6 @@
   return normalize(JSON.parse(json));
  }
  function serialize(v){return JSON.stringify(normalize(v),null,2)}
- window.BCCustomScenarios=Object.freeze({VERSION,FORMAT,normalize,allowedPoints,scoreOptions,maxima,totals,battleSnapshot,battleTotals,normalizeInfluence,resolveInfluence,parse,serialize});
+ const api=Object.freeze({VERSION,FORMAT,normalize,allowedPoints,scoreOptions,maxima,totals,battleSnapshot,battleTotals,normalizeInfluence,resolveInfluence,parse,serialize});
+ if(typeof module==='object'&&module.exports)module.exports=api;else window.BCCustomScenarios=api;
 })();

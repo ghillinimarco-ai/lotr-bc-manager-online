@@ -342,6 +342,13 @@ rules.campaignNotificationReadV1={$cid:{$uid:{
  '.read':member+" && auth.uid == $uid",
  $id:{'.write':member+" && auth.uid == $uid && $id.matches(/^[A-Za-z0-9_~-]{1,450}$/) && newData.val() == true",'.validate':'newData.isBoolean() && newData.val() == true'}
 }}};
+// 24.9D: bounded append-only catalogue of plain-data custom scenario copies.
+ // RTDB cannot parse JSON strings; clients must validate and quarantine malformed definitions.
+rules.campaignScenarioCatalogueV1={$cid:{'.read':member,$slot:{
+ '.write':admin+" && "+editable+" && $slot.matches(/^s([1-9]|[1-3][0-9]|40)$/) && !data.exists() && newData.exists()",
+ '.validate':fields('by','at','payload')+" && "+v('newData','by')+" == auth.uid && "+v('newData','at')+" == now",
+ by:val(str(1,128)),at:val(int(1,9007199254740991)),payload:val(str(2,32768)),...noOther
+}}};
 // Join consecutive literal child paths. RTDB child('a/b') is equivalent
 // to child('a').child('b'); do not touch variables, operators or quoted values.
 const literalPath=/\.child\('([A-Za-z0-9_]+(?:\/[A-Za-z0-9_]+)*)'\)\.child\('([A-Za-z0-9_]+(?:\/[A-Za-z0-9_]+)*)'\)/g;

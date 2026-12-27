@@ -29,6 +29,12 @@ try{
  await allowed.cloud.submitCompany(allowedCampaign,army,summary,'new');
  await second.cloud.submitCompany(allowedCampaign,army,summary,'new');
  await allowed.cloud.changeStatus(allowedCampaign,'active');
+ const scenario={format:'bc-custom-scenario',version:1,id:'test',name:'Scenario remoto',description:'',ending:{type:'quarter'},criteria:[{label:'Obiettivo',side:'both',type:'fixed',points:4}],rules:''};
+ const published=await allowed.cloud.publishCampaignScenario(allowedCampaign,scenario);
+ assert.equal((await second.cloud.getCampaignScenarios(allowedCampaign))[0].definition.name,scenario.name);
+ await assert.rejects(other.cloud.getCampaignScenarios(allowedCampaign));
+ await assert.rejects(second.cloud.publishCampaignScenario(allowedCampaign,scenario));
+ await assert.rejects(set(ref(allowed.db,'campaignScenarioCatalogueV1/'+allowedCampaign+'/'+published.slot+'/payload'),'{}'));
  const ranking={table:{scale:5,majorThreshold:3,points:{majorLoss:0,loss:1,draw:2,win:3,majorWin:7}},ordering:{method:'total',bestN:2,minPlayed:1,tieBreakers:['wins'],replacement:'retain'}};
  const version=await allowed.cloud.publishRanking(allowedCampaign,null,{...ranking,narrativeRules:'Regole condivise\nRiga 2'});
  assert.equal((await second.cloud.getRankingConfig(allowedCampaign)).head.id,version.id);
@@ -87,6 +93,6 @@ try{
  await assert.rejects(other.cloud.markNotificationsRead(allowedCampaign,[notice.id]));
  await assert.rejects(get(ref(allowed.db,'campaignNotificationReadV1/'+allowedCampaign+'/'+second.uid)));
  await assert.rejects(set(ref(allowed.db,'campaignNotificationReadV1/'+allowedCampaign+'/'+second.uid+'/forged'),true));
- console.log('REMOTE TEST ALLOWLIST: 46 passed');
+ console.log('REMOTE TEST ALLOWLIST: 51 passed');
 }finally{clients.forEach(c=>c.dispose());for(const app of apps){goOffline(getDatabase(app));await deleteApp(app);}}
 process.exit(0);
