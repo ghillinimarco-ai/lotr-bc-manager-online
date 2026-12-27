@@ -155,7 +155,8 @@ const ack="((auth.uid == $from && "+v('data','cancelFrom')+" == false && "+v('ne
 const officialRoom=(node,id)=>counterpart(node,'campaignFriendlyRoomsV1',id);
 const finalRoom=n=>n+".child('battle').child('finish').child('host').exists() && "+n+".child('battle').child('finish').child('guest').exists()";
 const cancel="!("+finalRoom(officialRoom('root','$id'))+") && !("+finalRoom(officialRoom(futureControl+".parent().parent()",'$id'))+") && data.exists() && "+v('data','state')+" == 'reserved' && "+noChange+" && "+ack+" && "+bothLocked(control)+" && (("+bothCancelled+" && "+v('newData','state')+" == 'cancelled' && "+bothFree(futureControl)+") || (!("+bothCancelled+") && "+v('newData','state')+" == 'reserved' && "+bothLocked(futureControl)+"))";
-const mkMatch=(node,k)=>node+".child('matches').child("+k+")";
+// Keep the known wildcard match path canonical for reversible compaction.
+const mkMatch=(node,k)=>node+".child('matches')"+(k===matchKey?".child($from).child($to).child($id)":".child("+k+")");
 const lc='newData.parent().parent()';
 const oldLockMatch=mkMatch(control,'data.val()'),nextLockMatch=mkMatch(lc,'newData.val()'),releasedMatch=mkMatch(lc,'data.val()');
 const matchParticipant=(n,u)=>"("+v(n,'from')+" == "+u+" || "+v(n,'to')+" == "+u+")";

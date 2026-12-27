@@ -43,3 +43,26 @@ test('le regole cloud e remote restano entro 256 KiB e mantengono le protezioni 
   if(name==='remote'){assert.deepEqual(rules.testAccess,{'.read':false,'.write':false});}
  }
 });
+test('compatta le chiavi wildcard degli incontri senza alterare il percorso o i dati',async()=>{
+ const {checkedCompactCampaignPaths:compact,expandCampaignPaths:expand}=await import(modulePath);
+ const samples=[
+  ["root.child('campaignOfficialControlV1').child($cid).child('matches').child($from).child($to).child($id).child('state').val()", "root.child('campaignOfficialControlV1/'+$cid+'/matches').child($from+'/'+$to+'/'+$id+'/state').val()"],
+  ["newData.parent().child($roomId).child('setup/scenario/index').val()", "newData.parent().child($roomId+'/setup/scenario/index').val()"],
+  ["root.child('members').child($uid).child('state').val()", "root.child('members').child($uid+'/state').val()"],
+  ["root.child($from).child($to).child(auth.uid).exists()", "root.child($from+'/'+$to).child(auth.uid).exists()"]
+ ];
+ for(const [a,b] of samples){assert.equal(compact(a),b);assert.equal(expand(b),a);}
+});
+test('non interpreta wildcard in testo o dati e preserva espressioni dinamiche',async()=>{
+ const {checkedCompactCampaignPaths:compact}=await import(modulePath);
+ for(const a of [
+  'data.val()=="root.child($from).child($to)"',
+  "data.val().matches(/\\.child\\(\\$uid\\)\\.child\\(.*\\)/)",
+  "root.child($uid2).child('state').val()",
+  "root.child($other).child('state').val()",
+  "root.child($uid).child(data.val()).exists()",
+  "root.child($from).parent().child($to).exists()",
+  "root.child(auth.uid).child('state').val()",
+  "data.val()==$from+'/'+$to+'/'+$id"
+ ])assert.equal(compact(a),a);
+});

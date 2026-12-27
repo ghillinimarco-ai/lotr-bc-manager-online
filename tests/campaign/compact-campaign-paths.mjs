@@ -8,7 +8,7 @@ const chain = new RegExp(
 );
 const quotedOrRegex = /'(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*"|\/(?:\\.|[^/\\\n])+\/[a-z]*/g;
 const scanner = new RegExp(chain.source+'|('+quotedOrRegex.source+')','g');
-export function compactCampaignPaths(expression) {
+function compactCidPaths(expression) {
   return expression.replace(scanner,(raw,before,after,literal)=>
     literal ?? ".child('"+before+"/'+$cid"+(after?"+'/"+after+"'":"")+")"
   );
@@ -19,10 +19,41 @@ const compressed = new RegExp(
   "\\.child\\('("+segment+")/'\\+\\$cid(?:\\+'/("+segment+")')?\\)", 'g'
 );
 const reverseScanner = new RegExp(compressed.source+'|('+quotedOrRegex.source+')','g');
-export function expandCampaignPaths(expression) {
+function expandCidPaths(expression) {
   return expression.replace(reverseScanner,(raw,before,after,literal)=>
     literal ?? ".child('"+before+"').child($cid)"+(after?".child('"+after+"')":"")
   );
+}
+// 24.10A: also combine adjacent *actual wildcard keys* in match paths,
+// optionally followed by one static path. No auth UID or record values are
+// concatenated. Each wildcard matches one nonempty RTDB key (no slash).
+const wildcard = "\\$(?:from|to|roomId|uid|id)";
+const wildcardChild = "\\.child\\(("+wildcard+")\\)";
+const tailChildren = "(?:\\.child\\("+wildcard+"\\))*(?:\\.child\\('"+segment+"'\\))?";
+const matchChain = new RegExp(wildcardChild+"("+tailChildren+")", "g");
+const matchScanner = new RegExp(matchChain.source+"|("+quotedOrRegex.source+")","g");
+export function compactMatchPaths(expression) {
+  return expression.replace(matchScanner,(raw,first,tail,literal)=>{
+    if(literal!==undefined||!tail)return raw;
+    const tokens=[first,...Array.from(tail.matchAll(/\.child\(([^)]+)\)/g),m=>m[1])];
+    return ".child("+tokens.reduce((path,token)=>path+(token.startsWith("'")?"+'/"+token.slice(1):"+'/'+"+token),tokens.shift())+")";
+  });
+}
+const expandedMatchChain = new RegExp("\\.child\\(("+wildcard+")((?:\\+'/'\\+"+wildcard+")*(?:\\+'/("+segment+")')?)\\)","g");
+const expandedMatchScanner = new RegExp(expandedMatchChain.source+"|("+quotedOrRegex.source+")","g");
+export function expandMatchPaths(expression) {
+  return expression.replace(expandedMatchScanner,(raw,first,tail,after,literal)=>{
+    if(literal!==undefined||!tail)return raw;
+    const keys=Array.from(tail.matchAll(new RegExp("\\+'/'\\+("+wildcard+")","g")),m=>m[1]);
+    return ".child("+first+")"+keys.map(key=>".child("+key+")").join("")+(after?".child('"+after+"')":"");
+  });
+}
+
+export function compactCampaignPaths(expression) {
+  return compactMatchPaths(compactCidPaths(expression));
+}
+export function expandCampaignPaths(expression) {
+  return expandCidPaths(expandMatchPaths(expression));
 }
 export function checkedCompactCampaignPaths(expression) {
   const result=compactCampaignPaths(expression);
