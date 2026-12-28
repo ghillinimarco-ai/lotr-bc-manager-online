@@ -736,7 +736,7 @@ export function createCampaignCloud(database,auth,expectedUid){
         for(const [tid,r] of Object.entries(fixtures))for(const [fid,g] of Object.entries(r.games||{})){
             const turn=turns.rounds[tid],current=turns.head?.id===tid&&!turn?.closed;
             const c=g.link?decodeFixtureLink(cid,g.link):null;
-            const result=c?ledger.find(x=>x.id===matchKey(c)):null;
+            const result=c?ledger.find(x=>x.id===g.link):null;
             rows.push({turnId:tid,fixtureId:fid,seq:turn?.seq,current,...g,match:c,result,status:!g.b?'rest':result?'confirmed':c?'linked':'scheduled'});
         }
         const own=rows.filter(r=>r.match&&[r.a,r.b].includes(uid)&&!r.result);
