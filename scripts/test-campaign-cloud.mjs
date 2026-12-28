@@ -1071,6 +1071,64 @@ try{
     await F.cloud.closeTurn(eCid,eTid,'Fine turno misto');
     ok('confirmed ledger retained after closure',(await F.cloud.getRankingLedger(eCid)).length===1);
     }
+    // G: end-to-end regression across consecutive turns, archival and account isolation.
+    {
+      const restId=Object.keys(cdRr.games).find(id=>!cdRr.games[id].b);
+      await denied('G rest cannot be administratively decided',()=>F.cloud.decideTurnFixture(randomCid,randomTid,restId,'Test'));
+      for(const [id,g] of Object.entries(cdRr.games))if(g.b)await F.cloud.decideTurnFixture(randomCid,randomTid,id,'Non disputato nel primo turno');
+      const history=(await F.cloud.getTurnFixtures(randomCid))[randomTid].games;
+      await F.cloud.closeTurn(randomCid,randomTid,'Fine primo sorteggio');
+      const closed=(await O.cloud.getTurnFixtures(randomCid))[randomTid];
+      ok('G random closure preserves all games and rests',JSON.stringify(closed.games)===JSON.stringify(history)&&!closed.slots);
+      const n=(await F.cloud.openTurn(randomCid,1,randomTid)).head.id;
+      await F.cloud.generateRandomFixtures(randomCid,n);
+      const rounds=await O.cloud.getTurnFixtures(randomCid),next=rounds[n];
+      ok('G independent second random turn with balanced rests',Object.values(next.games).filter(g=>!g.b).length===3&&Object.values(next.games).filter(g=>g.b).length===3&&Object.values(next.slots).every(x=>Object.keys(x).length===3));
+      ok('G old random history unchanged after new draw',JSON.stringify(rounds[randomTid].games)===JSON.stringify(history)&&!rounds[randomTid].slots);
+      await denied('G cannot regenerate closed draw',()=>F.cloud.generateRandomFixtures(randomCid,randomTid));
+      await denied('G cannot mutate historical date',()=>F.cloud.scheduleTurnFixture(randomCid,randomTid,Object.keys(history).find(id=>history[id].b),eDate,'Test'));
+      for(const [id,g] of Object.entries(next.games))if(g.b)await F.cloud.decideTurnFixture(randomCid,n,id,'Non disputato nel secondo turno');
+      await F.cloud.closeTurn(randomCid,n,'Fine secondo sorteggio');
+      await F.cloud.changeStatus(randomCid,'concluded');await F.cloud.changeStatus(randomCid,'archived');
+      ok('G archived random calendar contains both closed rounds',Object.keys((await O.cloud.getTurns(randomCid)).rounds).length===2&&(await O.cloud.getTurnCalendar(randomCid)).length===12);
+      ok('G rests and decisions still generate zero points',(await F.cloud.getRankingLedger(randomCid)).length===0);
+      await denied('G archived calendar cannot reopen',()=>F.cloud.openTurn(randomCid,1,n));
+      const [offerCid,offerTid]=await calendarCampaign('free',1,[A,B]);
+      await F.cloud.offerFixture(offerCid,offerTid,A.uid,eDate);
+      await F.cloud.closeTurn(offerCid,offerTid,'Proposta rimasta in sospeso');
+      await denied('G expired free offer cannot be accepted',()=>A.cloud.acceptFixtureOffer(offerCid,offerTid,F.uid));
+      await denied('G expired free offer cannot be withdrawn',()=>F.cloud.withdrawFixtureOffer(offerCid,offerTid,F.uid));
+      const offerNext=(await F.cloud.openTurn(offerCid,1,offerTid)).head.id;
+      await F.cloud.offerFixture(offerCid,offerNext,B.uid,eDate);
+      await B.cloud.acceptFixtureOffer(offerCid,offerNext,F.uid);
+      const of=await O.cloud.getTurnFixtures(offerCid);
+      ok('G expired offer never consumes new turn slots',!of[offerTid].slots&&!of[offerTid].games&&Object.keys(of[offerNext].games).length===1&&of[offerNext].slots[B.uid].s1===of[offerNext].slots[F.uid].s1);
+      const ledgerBefore=await F.cloud.getRankingLedger(eCid);
+      const oldGames=(await F.cloud.getTurnFixtures(eCid))[eTid].games;
+      const secondTurn=(await F.cloud.openTurn(eCid,1,eTid)).head.id;
+      await F.cloud.addManualFixture(eCid,secondTurn,F.uid,A.uid,eDate);
+      const secondId=Object.keys((await F.cloud.getTurnFixtures(eCid))[secondTurn].games)[0],link={turnId:secondTurn,fixtureId:secondId};
+      const stale=await F.cloud.requestOfficial(eCid,A.uid,eDate,1,'all',link);
+      await F.cloud.scheduleTurnFixture(eCid,secondTurn,secondId,eDate+60000,'Prima proroga');
+      await F.cloud.scheduleTurnFixture(eCid,secondTurn,secondId,eDate,'Ripristino data');
+      await denied('G restoring an old date never revives superseded invitation',()=>A.cloud.respondOfficial(stale,'accepted'));
+      const fresh=await F.cloud.requestOfficial(eCid,A.uid,eDate,1,'all',link);
+      await A.cloud.respondOfficial(fresh,'accepted');
+      await F.cloud.decideTurnFixture(eCid,secondTurn,secondId,'Non disputato');
+      await denied('G decided second round cannot start reservation',()=>A.cloud.reserveOfficial(fresh));
+      await F.cloud.closeTurn(eCid,secondTurn,'Secondo turno chiuso');
+      const noticesA=await A.cloud.getNotificationSnapshot(eCid),noticesB=await B.cloud.getNotificationSnapshot(eCid);
+      const na=noticesA.find(x=>x.type==='turnClosed'&&noticesB.some(y=>y.id===x.id&&!y.read)&&!x.read);
+      ok('G shared closure notification arrives unread to both players',!!na);
+      await A.cloud.markNotificationsRead(eCid,[na.id]);
+      ok('G turn notification read status is per account',(await A.cloud.getNotificationSnapshot(eCid)).find(x=>x.id===na.id).read&&!(await B.cloud.getNotificationSnapshot(eCid)).find(x=>x.id===na.id).read);
+      await F.cloud.changeStatus(eCid,'concluded');await F.cloud.changeStatus(eCid,'archived');
+      ok('G archived mixed turn preserves original ledger exactly',JSON.stringify(await O.cloud.getRankingLedger(eCid))===JSON.stringify(ledgerBefore));
+      ok('G archived mixed turn preserves old fixture history',JSON.stringify((await O.cloud.getTurnFixtures(eCid))[eTid].games)===JSON.stringify(oldGames));
+      const audit=await O.cloud.getTurnEvents(eCid);
+      ok('G shared audit preserves both rounds and both date changes',audit.filter(x=>x.type==='turnClosed').length===2&&audit.filter(x=>x.type==='turnDate'&&x.seq===2).length===2);
+      await denied('G outsider cannot read archived calendar audit',()=>X.cloud.getTurnEvents(eCid));
+    }
     assert.equal(await ownerRead('accountBackups'),null);ok('no personal backup created or changed');
     console.log('CAMPAIGN CLOUD SDK INTEGRATION: '+passed+' passed');
 }finally{

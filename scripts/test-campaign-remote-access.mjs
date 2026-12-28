@@ -144,6 +144,28 @@ try{
  await allowed.cloud.scheduleTurnFixture(cal,ct,ck,100);
  assert.equal((await second.cloud.getTurnFixtures(cal))[ct].games[ck].date,100);
  await assert.rejects(set(ref(other.db,'campaignTurnFixturesV1/'+cal+'/'+ct+'/slots/'+second.uid+'/s2'),ck));
- console.log('REMOTE TEST ALLOWLIST: 83 passed');
+ // G: same production-shaped remote allowlist, closure and historical isolation.
+ let gChecks=0;
+ const gDeny=async fn=>{await assert.rejects(fn);gChecks++;};
+ const gOk=value=>{assert.ok(value);gChecks++;};
+ const gp='campaignTurnFixturesV1/'+cal+'/'+ct+'/games/'+ck;
+ await gDeny(()=>other.cloud.decideTurnFixture(cal,ct,ck,'Test'));
+ await gDeny(()=>other.cloud.getTurnEvents(cal));
+ await gDeny(()=>second.cloud.decideTurnFixture(cal,ct,ck,'Test'));
+ await gDeny(()=>second.cloud.closeTurn(cal,ct,'Test'));
+ await gDeny(()=>allowed.cloud.closeTurn(cal,ct,'Incompleto'));
+ await allowed.cloud.decideTurnFixture(cal,ct,ck,'Non disputato');
+ gOk((await second.cloud.getTurnFixtures(cal))[ct].games[ck].decision.reason==='Non disputato');
+ gOk((await allowed.cloud.getRankingLedger(cal)).length===0);
+ await gDeny(()=>set(ref(allowed.db,gp+'/decision/reason'),'Alterato'));
+ await allowed.cloud.closeTurn(cal,ct,'Fine calendario');
+ const closed=(await second.cloud.getTurnFixtures(cal))[ct];
+ gOk(!closed.slots&&closed.games[ck].decision.reason==='Non disputato'&&closed.games[ck].date===100);
+ await gDeny(()=>set(ref(allowed.db,gp+'/date'),200));
+ await gDeny(()=>other.cloud.getTurnEvents(cal));
+ const next=(await allowed.cloud.openTurn(cal,1,ct)).head.id;
+ gOk(next!==ct&&!(await second.cloud.getTurnFixtures(cal))[next]);
+ gOk((await second.cloud.getTurnEvents(cal)).filter(x=>x.type==='turnClosed').length===1);
+ console.log('REMOTE TEST ALLOWLIST: '+(83+gChecks)+' passed');
 }finally{clients.forEach(c=>c.dispose());for(const app of apps){goOffline(getDatabase(app));await deleteApp(app);}}
 process.exit(0);
