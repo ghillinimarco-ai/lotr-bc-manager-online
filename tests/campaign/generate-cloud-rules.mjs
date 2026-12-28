@@ -112,8 +112,17 @@ rules.campaignFriendlyRoomsV1=adapt(previous.friendlyRoomsPrototype);
 // Official invitations remain separate from temporary friendly sessions.
 const eligible=u=>"root.child('accountBackups').child("+u+").child('closed').val() != true && "+active(u)+" && "+v(oldMember(u),'kind')+" == 'player' && "+v(oldCompany(u),'state')+" == 'approved'";
 const pair=member+" && ($from == auth.uid || $to == auth.uid) && $from != $to && "+eligible('$from')+" && "+eligible('$to');
-const activeFree=v(meta,'status')+" == 'active' && "+v(meta,'mode')+" == 'free'";
-const stable=['createdAt','scheduledAt','hostRevision','guestRevision','scenarioIndex','customScenarioSlot','customScenarioPayload'].map(p=>v('data',p)+' == '+v('newData',p)).join(' && ');
+// The only entry point to official play is a validated invitation. In turns
+// mode its fixture and reciprocal link must be created/updated atomically.
+const officialActive=v(meta,'status')+" == 'active'";
+const freeMode=v(meta,'mode')+" == 'free'";
+const officialTurnRoot="root.child('campaignTurnsV1').child($cid)";
+const openLinkedTurn=n=>v(officialTurnRoot,'head/id')+" == "+v(n,'turnId')+" && !"+officialTurnRoot+".child('rounds').child("+v(n,'turnId')+").child('closed').exists()";
+const linkedFixture=(base,n)=>base+".child('campaignTurnFixturesV1').child($cid).child("+v(n,'turnId')+").child('games').child("+v(n,'fixtureId')+")";
+const freeInvite=n=>"("+freeMode+" && !"+n+".child('turnId').exists())";
+const turnInvite=n=>"("+v(meta,'mode')+" == 'turns' && "+n+".child('turnId').exists() && "+openLinkedTurn(n)+")";
+const inviteMode=n=>"("+freeInvite(n)+" || "+turnInvite(n)+")";
+const stable=['createdAt','scheduledAt','hostRevision','guestRevision','scenarioIndex','customScenarioSlot','customScenarioPayload','turnId','fixtureId'].map(p=>v('data',p)+' == '+v('newData',p)).join(' && ');
 const revisions=v('newData','hostRevision')+' == '+v(oldCompany('$from'),'revision')+' && '+v('newData','guestRevision')+' == '+v(oldCompany('$to'),'revision');
 const futureRoot='newData.parent().parent().parent().parent().parent()';
 const counterpart=(node,kind,id)=>node+".child('"+kind+"').child($cid).child($from).child($to).child("+id+")";
@@ -125,14 +134,21 @@ const customPayload=val(str(2,32768));
 const assignedHead="root.child('campaignRankingV1').child($cid).child('head/id')";
 const assignedPref="root.child('campaignRankingV1').child($cid).child('versions').child("+assignedHead+".val()).child('scenarioPreference')";
 const assignedGuard="(!"+assignedHead+".exists() || "+v(assignedPref,'mode')+" != 'assigned' || (("+v(assignedPref,'mask')+" <= 18 && newData.child('scenarioIndex').val() == "+v(assignedPref,'mask')+") || ("+v(assignedPref,'mask')+" == 19 && newData.child('customScenarioSlot').val() == "+v(assignedPref,'slot')+")))";
-const request="!data.exists() && !"+counterpart(futureRoot,'campaignFriendlySessionsV1','$id')+".exists() && auth.uid == $from && "+v('newData','state')+" == 'requested' && "+v('newData','createdAt')+" == now && ("+v('newData','scheduledAt')+" == 0 || ("+v('newData','scheduledAt')+" > now && "+v('newData','scheduledAt')+" <= now + 31536000000)) && "+revisions+" && "+customSelection+" && "+assignedGuard;
-const response="data.exists() && "+v('data','state')+" == 'requested' && "+stable+" && ((auth.uid == $from && "+v('newData','state')+" == 'cancelled') || (auth.uid == $to && ("+v('newData','state')+" == 'declined' || ("+v('newData','state')+" == 'accepted' && "+revisions+"))))";
+const inviteGame=linkedFixture('root','newData'),inviteFutureGame=linkedFixture(futureRoot,'newData');
+const inviteMatchKey="$from + '/' + $to + '/' + $id";
+const scheduledFree="("+v('newData','scheduledAt')+" == 0 || ("+v('newData','scheduledAt')+" > now && "+v('newData','scheduledAt')+" <= now + 31536000000))";
+const fixtureParticipants="(("+v(inviteGame,'a')+" == $from && "+v(inviteGame,'b')+" == $to) || ("+v(inviteGame,'a')+" == $to && "+v(inviteGame,'b')+" == $from))";
+const scheduledTurn=turnInvite('newData')+" && "+fixtureParticipants+" && "+v(inviteGame,'date')+" == "+v('newData','scheduledAt')+" && "+v(inviteFutureGame,'date')+" == "+v('newData','scheduledAt')+" && "+v(inviteFutureGame,'link')+" == "+inviteMatchKey+" && "+v(inviteGame,'link')+" != "+inviteMatchKey+" && (newData.child('scenarioIndex').exists() || newData.child('customScenarioSlot').exists())";
+const turnIdField=val("newData.isString() && newData.val().matches(/^[a-f0-9]{32}$/)");
+const linkedFields="(newData.child('turnId').exists() == newData.child('fixtureId').exists())";
+const request="!data.exists() && !"+counterpart(futureRoot,'campaignFriendlySessionsV1','$id')+".exists() && auth.uid == $from && "+v('newData','state')+" == 'requested' && "+v('newData','createdAt')+" == now && ("+freeInvite('newData')+" && "+scheduledFree+" || "+scheduledTurn+") && "+revisions+" && "+customSelection+" && "+assignedGuard;
+const response="data.exists() && "+inviteMode('data')+" && "+v('data','state')+" == 'requested' && "+stable+" && ((auth.uid == $from && "+v('newData','state')+" == 'cancelled') || (auth.uid == $to && ("+v('newData','state')+" == 'declined' || ("+v('newData','state')+" == 'accepted' && "+revisions+"))))";
 rules.campaignOfficialInvitesV1={$cid:{$from:{$to:{
  '.read':pair,
  $id:{
-  '.write':pair+" && "+activeFree+" && $id.matches(/^[a-f0-9]{32}$/) && newData.exists() && (("+request+") || ("+response+"))",
-  '.validate':fields('state','createdAt','scheduledAt','hostRevision','guestRevision')+" && "+customFields,
-  state:val(enumOf('requested','accepted','declined','cancelled')),createdAt:val(int(0,9007199254740991)),scheduledAt:val(int(0,9007199254740991)),scenarioIndex:val(int(1,18)),customScenarioSlot:customSlot,customScenarioPayload:customPayload,hostRevision:val(int(1,2147483647)),guestRevision:val(int(1,2147483647)),...noOther
+  '.write':pair+" && "+officialActive+" && $id.matches(/^[a-f0-9]{32}$/) && newData.exists() && (("+request+") || ("+response+"))",
+  '.validate':fields('state','createdAt','scheduledAt','hostRevision','guestRevision')+" && "+customFields+" && "+linkedFields,
+  turnId:turnIdField,fixtureId:turnIdField,state:val(enumOf('requested','accepted','declined','cancelled')),createdAt:val(int(0,9007199254740991)),scheduledAt:val(int(0,9007199254740991)),scenarioIndex:val(int(1,18)),customScenarioSlot:customSlot,customScenarioPayload:customPayload,hostRevision:val(int(1,2147483647)),guestRevision:val(int(1,2147483647)),...noOther
  }
 }}}};
 // A reservation and BOTH locks must appear in one multi-location update.
@@ -150,7 +166,7 @@ const noChange=['from','to','id','hostRevision','guestRevision','createdAt','rul
 const participants=v('newData','from')+" == $from && "+v('newData','to')+" == $to && "+v('newData','id')+" == $id";
 const notCancelled=v('newData','cancelFrom')+" == false && "+v('newData','cancelTo')+" == false";
 const bothCancelled=v('newData','cancelFrom')+" == true && "+v('newData','cancelTo')+" == true";
-const reserve="!data.exists() && "+v('newData','customScenarioSlot')+" == "+v(appointment,'customScenarioSlot')+" && "+v('newData','customScenarioPayload')+" == "+v(appointment,'customScenarioPayload')+" && "+v('newData','scenarioIndex')+" == "+v(appointment,'scenarioIndex')+" && "+v('newData','rankingVersion')+" == "+v(rankingHead,'id')+" && "+pair+" && "+activeFree+" && "+v(appointment,'state')+" == 'accepted' && "+participants+" && "+revisions+" && "+v('newData','hostRevision')+" == "+v(appointment,'hostRevision')+" && "+v('newData','guestRevision')+" == "+v(appointment,'guestRevision')+" && "+v('newData','createdAt')+" == now && "+v('newData','state')+" == 'reserved' && "+notCancelled+" && "+bothFree(control)+" && "+bothLocked(futureControl);
+const reserve="!data.exists() && "+v('newData','customScenarioSlot')+" == "+v(appointment,'customScenarioSlot')+" && "+v('newData','customScenarioPayload')+" == "+v(appointment,'customScenarioPayload')+" && "+v('newData','scenarioIndex')+" == "+v(appointment,'scenarioIndex')+" && "+v('newData','rankingVersion')+" == "+v(rankingHead,'id')+" && "+pair+" && "+officialActive+" && "+inviteMode(appointment)+" && ("+freeMode+" || "+v(linkedFixture('root',appointment),'link')+" == "+matchKey+" && "+rankingHead+".child('id').exists()) && "+v(appointment,'state')+" == 'accepted' && "+participants+" && "+revisions+" && (!("+freeMode+") || ("+v('newData','hostRevision')+" == "+v(appointment,'hostRevision')+" && "+v('newData','guestRevision')+" == "+v(appointment,'guestRevision')+")) && "+v('newData','createdAt')+" == now && "+v('newData','state')+" == 'reserved' && "+notCancelled+" && "+bothFree(control)+" && "+bothLocked(futureControl);
 const ack="((auth.uid == $from && "+v('data','cancelFrom')+" == false && "+v('newData','cancelFrom')+" == true && "+v('newData','cancelTo')+" == "+v('data','cancelTo')+") || (auth.uid == $to && "+v('data','cancelTo')+" == false && "+v('newData','cancelTo')+" == true && "+v('newData','cancelFrom')+" == "+v('data','cancelFrom')+"))";
 const officialRoom=(node,id)=>counterpart(node,'campaignFriendlyRoomsV1',id);
 const finalRoom=n=>n+".child('battle').child('finish').child('host').exists() && "+n+".child('battle').child('finish').child('guest').exists()";
@@ -181,7 +197,7 @@ const room=rules.campaignFriendlyRoomsV1.$cid.$from.$to.$roomId;
 const fSource=counterpart('root','campaignFriendlySessionsV1','$roomId');
 const oSource=control+".child('matches').child($from).child($to).child($roomId)";
 const fAccepted=v(fSource,'state')+" == 'accepted'";
-const oReserved=v(oSource,'state')+" == 'reserved' && "+activeFree;
+const oReserved=v(oSource,'state')+" == 'reserved' && "+officialActive;
 // Lock membership is enforced by reservation invariants; both source revisions
 // are checked at creation, and approved company records are immutable.
 const oWritable=oReserved+" && "+v(oSource,'cancelFrom')+" == false && "+v(oSource,'cancelTo')+" == false && !"+oSource+".child('offline').exists()";
@@ -248,7 +264,7 @@ const receiptRoot='newData'+'.parent()'.repeat(8), nextCampaign=receiptRoot+".ch
 const oldReservation=mkMatch(control,matchKey), oldRoom=officialRoom('root','$id'), oldBattle=oldRoom+".child('battle')";
 const oldOwn=oldCompany('$uid'), nextOwn=company(nextCampaign,'$uid');
 const receiptScore=(host)=>v('newData','scoreFor')+" == "+v(oldBattle,host?'hostScore/points':'guestScore/points')+" && "+v('newData','scoreAgainst')+" == "+v(oldBattle,host?'guestScore/points':'hostScore/points');
-const receiptGuard=verified+" && auth.uid == $uid && "+active('$uid')+" && "+v(oldMember('$uid'),'kind')+" == 'player' && "+activeFree+" && "+v(oldReservation,'state')+" == 'reserved' && "+v(oldReservation,'cancelFrom')+" == false && "+v(oldReservation,'cancelTo')+" == false && "+lock(control,'$uid')+".val() == "+matchKey+" && "+finalRoom(oldRoom)+" && "+v('newData','matchId')+" == "+v(oldBattle,'id')+" && "+v(oldOwn,'state')+" == 'approved' && "+v('newData','revision')+" == "+v(oldOwn,'revision')+" + 1 && "+v(nextOwn,'revision')+" == "+v('newData','revision')+" && "+v(nextOwn,'state')+" == 'approved' && "+v('newData','at')+" == now && !"+lock(nextControl,'$uid')+".exists() && "+nextCampaign+".child('rosters').child($uid).isString() && "+nextCampaign+".child('rosters').child($uid).val() != "+c+".child('rosters').child($uid).val() && "+nextCampaign+".child('middle').child($uid).isString() && (($uid == $from && "+v(oldOwn,'revision')+" == "+v(oldReservation,'hostRevision')+" && "+receiptScore(true)+") || ($uid == $to && "+v(oldOwn,'revision')+" == "+v(oldReservation,'guestRevision')+" && "+receiptScore(false)+"))";
+const receiptGuard=verified+" && auth.uid == $uid && "+active('$uid')+" && "+v(oldMember('$uid'),'kind')+" == 'player' && "+officialActive+" && "+v(oldReservation,'state')+" == 'reserved' && "+v(oldReservation,'cancelFrom')+" == false && "+v(oldReservation,'cancelTo')+" == false && "+lock(control,'$uid')+".val() == "+matchKey+" && "+finalRoom(oldRoom)+" && "+v('newData','matchId')+" == "+v(oldBattle,'id')+" && "+v(oldOwn,'state')+" == 'approved' && "+v('newData','revision')+" == "+v(oldOwn,'revision')+" + 1 && "+v(nextOwn,'revision')+" == "+v('newData','revision')+" && "+v(nextOwn,'state')+" == 'approved' && "+v('newData','at')+" == now && !"+lock(nextControl,'$uid')+".exists() && "+nextCampaign+".child('rosters').child($uid).isString() && "+nextCampaign+".child('rosters').child($uid).val() != "+c+".child('rosters').child($uid).val() && "+nextCampaign+".child('middle').child($uid).isString() && (($uid == $from && "+v(oldOwn,'revision')+" == "+v(oldReservation,'hostRevision')+" && "+receiptScore(true)+") || ($uid == $to && "+v(oldOwn,'revision')+" == "+v(oldReservation,'guestRevision')+" && "+receiptScore(false)+"))";
 matchRule.receipts={$uid:{
  '.write':"!data.exists() && newData.exists() && "+receiptGuard,
  '.validate':fields('matchId','revision','scoreFor','scoreAgainst','at')+" && (!data.exists() || (newData.child('matchId').val() == data.child('matchId').val() && newData.child('revision').val() == data.child('revision').val() && newData.child('scoreFor').val() == data.child('scoreFor').val() && newData.child('scoreAgainst').val() == data.child('scoreAgainst').val() && newData.child('at').val() == data.child('at').val()))",
@@ -263,7 +279,7 @@ const offlineFinal=n=>{
 };
 matchRule['.write']="!data.child('offline').exists() && !newData.child('offline').exists() && ("+matchRule['.write']+")";
 const offlineRoot='newData'+'.parent()'.repeat(8);
-const offlineGuard=pair+" && auth.uid == $uid && "+activeFree+" && "+v(appointment,'state')+" == 'accepted' && "+v(appointment,'scheduledAt')+" > 0 && "+v(oldReservation,'state')+" == 'reserved' && "+v(oldReservation,'cancelFrom')+" == false && "+v(oldReservation,'cancelTo')+" == false && "+bothLocked(control)+" && !"+oldReservation+".child('receipts').exists() && !"+oldRoom+".exists() && !"+officialRoom(offlineRoot,'$id')+".exists() && !("+offlineFinal(oldReservation)+") && "+v(oldCompany('$from'),'revision')+" == "+v(oldReservation,'hostRevision')+" && "+v(oldCompany('$to'),'revision')+" == "+v(oldReservation,'guestRevision');
+const offlineGuard=pair+" && auth.uid == $uid && "+officialActive+" && "+v(appointment,'state')+" == 'accepted' && "+v(appointment,'scheduledAt')+" > 0 && "+v(oldReservation,'state')+" == 'reserved' && "+v(oldReservation,'cancelFrom')+" == false && "+v(oldReservation,'cancelTo')+" == false && "+bothLocked(control)+" && !"+oldReservation+".child('receipts').exists() && !"+oldRoom+".exists() && !"+officialRoom(offlineRoot,'$id')+".exists() && !("+offlineFinal(oldReservation)+") && "+v(oldCompany('$from'),'revision')+" == "+v(oldReservation,'hostRevision')+" && "+v(oldCompany('$to'),'revision')+" == "+v(oldReservation,'guestRevision');
 matchRule.offline={$uid:{
  '.write':offlineGuard+" && (data.exists() || newData.exists())",
  '.validate':fields('revision','scenario','scenarioKey','scoreFor','scoreAgainst','at')+" && "+v('newData','at')+" == now && (($uid == $from && "+v('newData','revision')+" == "+v(oldReservation,'hostRevision')+") || ($uid == $to && "+v('newData','revision')+" == "+v(oldReservation,'guestRevision')+"))",
@@ -475,15 +491,24 @@ const dateField=val(int(0,9007199254740991));
 const turnSlot=val(int(1,20)+" && newData.val() <= "+v(roundNode,'battles'));
 const slotGame="newData.parent().parent().parent().child('games').child(newData.val())";
 const oldSlotGame=fixtureRoot+".child('games').child(newData.val())";
+const linkGame='data.parent()';
+const linkFutureRoot='newData'+'.parent()'.repeat(6);
+const linkInvite=(base,k)=>base+".child('campaignOfficialInvitesV1').child($cid).child("+k+")";
+const linkOldInvite=linkInvite('root','data.val()'),linkNewInvite=linkInvite(linkFutureRoot,'newData.val()');
+const linkOldReservation=mkMatch(control,'data.val()');
+const linkRetry="(!data.exists() || "+v(linkOldInvite,'state')+" == 'declined' || "+v(linkOldInvite,'state')+" == 'cancelled' || "+v(linkOldReservation,'state')+" == 'cancelled')";
+const linkActor="("+v(linkGame,'a')+" == auth.uid || "+v(linkGame,'b')+" == auth.uid)";
+const linkValid=fixtureOpen+" && "+linkGame+".exists() && "+v(linkGame,'b')+" != '' && "+linkActor+" && "+linkRetry+" && newData.isString() && !"+linkInvite('root','newData.val()')+".exists() && "+v(linkNewInvite,'turnId')+" == $turn && "+v(linkNewInvite,'fixtureId')+" == $id";
+
 rules.campaignTurnFixturesV1={$cid:{
  '.read':member+" && "+turnMode,
  $turn:{
   games:{$id:{
-   '.write':fixtureOpen+" && !data.exists() && newData.exists() && $id.matches(/^[a-f0-9]{32}$/) && ("+freeAccept+" || ("+adminFixture+" && !("+freeTurn+"))) && "+eligibleTurn(ga)+" && "+slotOK(ga,sa)+" && (("+gb+" == '' && "+randomTurn+" && "+sb+" == 0 && "+v('newData','date')+" == 0) || ("+gb+" != "+ga+" && "+gb+" != '' && "+sb+" >= 1 && "+eligibleTurn(gb)+" && "+slotOK(gb,sb)+"))",
+   '.write':fixtureOpen+" && !data.exists() && newData.exists() && !newData.child('link').exists() && $id.matches(/^[a-f0-9]{32}$/) && ("+freeAccept+" || ("+adminFixture+" && !("+freeTurn+"))) && "+eligibleTurn(ga)+" && "+slotOK(ga,sa)+" && (("+gb+" == '' && "+randomTurn+" && "+sb+" == 0 && "+v('newData','date')+" == 0) || ("+gb+" != "+ga+" && "+gb+" != '' && "+sb+" >= 1 && "+eligibleTurn(gb)+" && "+slotOK(gb,sb)+"))",
    '.validate':fields('a','b','sa','sb','date','by','at')+" && (data.exists() || ("+v('newData','by')+" == auth.uid && "+v('newData','at')+" == now))",
    a:val(str(1,128)+" && newData.val().matches(/^[A-Za-z0-9_-]+$/)"),b:val(str(0,128)+" && newData.val().matches(/^[A-Za-z0-9_-]*$/)"),sa:turnSlot,sb:val(int(0,20)+" && newData.val() <= "+v(roundNode,'battles')),
-   date:{...dateField,'.write':fixtureOpen+" && "+adminFixture+" && data.exists() && newData.exists() && "+v('data.parent()','b')+" != ''"},
-   by:val(true),at:val(true),...noOther
+   date:{...dateField,'.write':fixtureOpen+" && "+adminFixture+" && data.exists() && newData.exists() && "+v('data.parent()','b')+" != '' && !data.parent().child('link').exists() && !newData.parent().child('link').exists()"},
+   link:{'.write':linkValid,'.validate':str(36,290)},by:val(true),at:val(true),...noOther
   }},
   slots:{$uid:{$slot:{
    '.write':fixtureOpen+" && !data.exists() && newData.isString() && !"+oldSlotGame+".exists() && "+slotGame+".exists() && (("+v(slotGame,'a')+" == $uid && $slot == 's'+"+v(slotGame,'sa')+") || ("+v(slotGame,'b')+" == $uid && $slot == 's'+"+v(slotGame,'sb')+"))",
