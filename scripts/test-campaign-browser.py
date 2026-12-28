@@ -824,6 +824,23 @@ try:
     assert b.locator('[data-turn]').count()==2
     assert not b.locator('form[data-cloud-form=turnClose]').count()
     print('TURN LIFECYCLE UI PASSED: configuration, permissions, immutable snapshot, manual closure, next turn, two clients',flush=True)
+    f=a.locator('form[data-cloud-form=turnRandom]')
+    f.locator('input[name=confirm]').check()
+    f.get_by_role('button').click()
+    a.get_by_text('Calendario aggiornato.',exact=True).wait_for()
+    assert a.locator('[data-turn-fixture]').count()==3
+    assert not a.locator('form[data-cloud-form=turnRandom]').count()
+    assert not a.locator('form[data-cloud-form=turnClose]').count()
+    ff=a.locator('form[data-cloud-form=turnDate]').first
+    ff.locator('input[name=scheduled]').fill('2027-01-15T16:30')
+    ff.get_by_role('button').click()
+    a.get_by_text('Calendario aggiornato.',exact=True).wait_for()
+    b.get_by_role('button',name='Aggiorna turni',exact=True).click()
+    b.locator('[data-turn-fixture]').first.wait_for()
+    assert b.locator('[data-turn-fixture]').count()==3
+    assert not b.locator('form[data-cloud-form=turnDate]').count()
+    assert '2027' in b.locator('[data-turn-fixture]').first.inner_text()
+    print('RANDOM CALENDAR UI PASSED: synchronized fixtures, date, limits and role permissions',flush=True)
     print('BROWSER INTEGRATION PASSED: real two clients, graphical engine MVP, result, independent temporary and official histories',flush=True)
     browser.close()
 finally:

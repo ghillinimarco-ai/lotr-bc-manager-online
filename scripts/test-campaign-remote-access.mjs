@@ -125,6 +125,25 @@ try{
  await allowed.cloud.closeEmptyTurn(tc,tid,'Fine prova');
  assert.equal((await second.cloud.getTurns(tc)).rounds[tid].closed.reason,'Fine prova');
  await assert.rejects(get(ref(other.db,tp+'/rounds/'+tid)));
- console.log('REMOTE TEST ALLOWLIST: 73 passed');
+ const cal=await allowed.cloud.create({name:'Remote calendar',mode:'turns',founderPlayer:true,companyApproval:false},'A');
+ await second.cloud.join(await allowed.cloud.issueInvite(cal,{maxUses:1}),'Second');
+ await allowed.cloud.submitCompany(cal,army,summary,'new');await second.cloud.submitCompany(cal,army,summary,'new');
+ await allowed.cloud.saveTurnSettings(cal,0,{pairing:'free',battles:1});await allowed.cloud.changeStatus(cal,'active');
+ const cr=await allowed.cloud.openTurn(cal,1,null),ct=cr.head.id;
+ await assert.rejects(other.cloud.getTurnFixtures(cal));
+ await assert.rejects(other.cloud.offerFixture(cal,ct,second.uid,0));
+ await allowed.cloud.offerFixture(cal,ct,second.uid,0);
+ assert.equal((await second.cloud.getTurnFixtures(cal))[ct].offers[allowed.uid].to,second.uid);
+ await assert.rejects(other.cloud.acceptFixtureOffer(cal,ct,allowed.uid));
+ await second.cloud.acceptFixtureOffer(cal,ct,allowed.uid);
+ const cm=(await allowed.cloud.getTurnFixtures(cal))[ct],ck=Object.keys(cm.games)[0];
+ assert.equal(cm.slots[allowed.uid].s1,ck);
+ assert.equal(cm.slots[second.uid].s1,ck);
+ await assert.rejects(other.cloud.scheduleTurnFixture(cal,ct,ck,100));
+ await assert.rejects(set(ref(second.db,'campaignTurnFixturesV1/'+cal+'/'+ct+'/games/'+ck+'/date'),100));
+ await allowed.cloud.scheduleTurnFixture(cal,ct,ck,100);
+ assert.equal((await second.cloud.getTurnFixtures(cal))[ct].games[ck].date,100);
+ await assert.rejects(set(ref(other.db,'campaignTurnFixturesV1/'+cal+'/'+ct+'/slots/'+second.uid+'/s2'),ck));
+ console.log('REMOTE TEST ALLOWLIST: 83 passed');
 }finally{clients.forEach(c=>c.dispose());for(const app of apps){goOffline(getDatabase(app));await deleteApp(app);}}
 process.exit(0);

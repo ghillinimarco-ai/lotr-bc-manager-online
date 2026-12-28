@@ -434,7 +434,7 @@ const battles=()=>val(int(1,20));
 const turnRevision=()=>val(int(1,1000000));
 const turnSeq=()=>val(int(1,1000));
 const settingsMatch=n=>['pairing','battles','revision'].map(k=>v(n,k)+' == '+v(turnSettings,k)).join(' && ');
-const noFixtures="!root.child('campaignTurnFixturesV1').child($cid).child($turn).exists()";
+const noFixtures="!root.child('campaignTurnFixturesV1').child($cid).child($turn).exists() && !newData.parent().parent().parent().parent().parent().child('campaignTurnFixturesV1').child($cid).child($turn).exists()";
 rules.campaignTurnsV1={$cid:{
  '.read':member+" && "+turnMode,
  settings:{
@@ -456,6 +456,45 @@ rules.campaignTurnsV1={$cid:{
    by:val(str(1,128)),at:val(int(1,9007199254740991)),reason:val(str(1,240)+" && newData.val().matches(/.*[A-Za-z0-9].*/)"),...noOther
   },...noOther
  }},...noOther
+}};
+// 24.10C/D: fixtures and reservations of numbered participation slots.
+const fixtureRoot="root.child('campaignTurnFixturesV1').child($cid).child($turn)";
+const roundNode=turnRoot+".child('rounds').child($turn)";
+const fixtureOpen=member+" && "+v(meta,'status')+" == 'active' && "+turnMode+" && "+v(turnHead,'id')+" == $turn && !"+roundNode+".child('closed').exists()";
+const eligibleTurn=u=>active(u)+" && "+v(oldMember(u),'kind')+" == 'player' && "+v(c+".child('companies').child("+u+")",'state')+" == 'approved'";
+const gameFuture="newData.parent().parent()";
+const ga=v('newData','a'),gb=v('newData','b'),sa=v('newData','sa'),sb=v('newData','sb');
+const freeTurn=v(roundNode,'pairing')+" == 'free'";
+const randomTurn=v(roundNode,'pairing')+" == 'random'";
+const adminFixture=v(actor,'admin')+" == true";
+const offer=fixtureRoot+".child('offers').child("+ga+")";
+const freeAccept=freeTurn+" && "+gb+" == auth.uid && "+v(offer,'to')+" == auth.uid && "+v(offer,'date')+" == "+v('newData','date')+" && !"+gameFuture+".child('offers').child("+ga+").exists()";
+const slotPath=(base,u,n)=>base+".child('slots').child("+u+").child('s'+"+n+")";
+const slotOK=(u,n)=>"!"+slotPath(fixtureRoot,u,n)+".exists() && "+slotPath(gameFuture,u,n)+".val() == $id";
+const dateField=val(int(0,9007199254740991));
+const turnSlot=val(int(1,20)+" && newData.val() <= "+v(roundNode,'battles'));
+const slotGame="newData.parent().parent().parent().child('games').child(newData.val())";
+const oldSlotGame=fixtureRoot+".child('games').child(newData.val())";
+rules.campaignTurnFixturesV1={$cid:{
+ '.read':member+" && "+turnMode,
+ $turn:{
+  games:{$id:{
+   '.write':fixtureOpen+" && !data.exists() && newData.exists() && $id.matches(/^[a-f0-9]{32}$/) && ("+freeAccept+" || ("+adminFixture+" && !("+freeTurn+"))) && "+eligibleTurn(ga)+" && "+slotOK(ga,sa)+" && (("+gb+" == '' && "+randomTurn+" && "+sb+" == 0 && "+v('newData','date')+" == 0) || ("+gb+" != "+ga+" && "+gb+" != '' && "+sb+" >= 1 && "+eligibleTurn(gb)+" && "+slotOK(gb,sb)+"))",
+   '.validate':fields('a','b','sa','sb','date','by','at')+" && (data.exists() || ("+v('newData','by')+" == auth.uid && "+v('newData','at')+" == now))",
+   a:val(str(1,128)+" && newData.val().matches(/^[A-Za-z0-9_-]+$/)"),b:val(str(0,128)+" && newData.val().matches(/^[A-Za-z0-9_-]*$/)"),sa:turnSlot,sb:val(int(0,20)+" && newData.val() <= "+v(roundNode,'battles')),
+   date:{...dateField,'.write':fixtureOpen+" && "+adminFixture+" && data.exists() && newData.exists() && "+v('data.parent()','b')+" != ''"},
+   by:val(true),at:val(true),...noOther
+  }},
+  slots:{$uid:{$slot:{
+   '.write':fixtureOpen+" && !data.exists() && newData.isString() && !"+oldSlotGame+".exists() && "+slotGame+".exists() && (("+v(slotGame,'a')+" == $uid && $slot == 's'+"+v(slotGame,'sa')+") || ("+v(slotGame,'b')+" == $uid && $slot == 's'+"+v(slotGame,'sb')+"))",
+   '.validate':rankingId
+  }}},
+  offers:{$uid:{
+   '.write':fixtureOpen+" && "+freeTurn+" && ((auth.uid == $uid && (!newData.exists() || ("+eligibleTurn('$uid')+" && "+v('newData','to')+" != $uid && "+eligibleTurn(v('newData','to'))+"))) || (data.exists() && !newData.exists() && "+v('data','to')+" == auth.uid))",
+   '.validate':fields('to','date','at')+" && "+v('newData','at')+" == now",
+   to:val(str(1,128)+" && newData.val().matches(/^[A-Za-z0-9_-]+$/)"),date:dateField,at:val(true),...noOther
+  }},...noOther
+ }
 }};
 // Join consecutive literal child paths. RTDB child('a/b') is equivalent
 // to child('a').child('b'); do not touch variables, operators or quoted values.

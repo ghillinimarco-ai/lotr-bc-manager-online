@@ -29,6 +29,38 @@ export function normalizeCloudSettings(input={}){
 export function normalizeTurnSettings(input={}){
     return {pairing:one(input.pairing,['free','manual','random']),battles:integer(input.battles,1,20)};
 }
+// A slot is one scheduling opportunity, including a rest. Actual results
+// are deliberately absent until the official match integration (24.10E).
+const fixturesPath=cid=>'campaignTurnFixturesV1/'+key(cid);
+const pairKey=(a,b)=>[a,b].sort().join('/');
+export function planRandomTurn(players,battles,history=[],random=Math.random){
+    integer(battles,1,20);
+    const ids=[...new Set(players.map(v=>key(v,UID)))];
+    if(ids.length<2||ids.length>20)throw Error('Servono almeno due compagnie approvate.');
+    const counts=new Map(),rests=new Map();
+    for(const g of history){if(g.b){const k=pairKey(g.a,g.b);counts.set(k,(counts.get(k)||0)+1);}else rests.set(g.a,(rests.get(g.a)||0)+1);}
+    const out=[];
+    for(let n=1;n<=battles;n++){
+        const order=[...ids];
+        for(let i=order.length-1;i>0;i--){const j=Math.floor(random()*(i+1));[order[i],order[j]]=[order[j],order[i]];}
+        if(order.length%2){ // Rotate rests first, prioritizing those with fewest historical rests.
+            const min=Math.min(...order.map(u=>rests.get(u)||0)),i=order.findIndex(u=>(rests.get(u)||0)===min),[a]=order.splice(i,1);
+            out.push({a,b:'',sa:n,sb:0,date:0});rests.set(a,(rests.get(a)||0)+1);
+        }
+        // Exact minimum-weight perfect matching for this scheduling lane.
+        // Penalize repeats first, then multiplicity; randomized order breaks ties.
+        const memo=new Map(),chosen=new Map(),cost=(a,b)=>{const k=counts.get(pairKey(a,b))||0;return k?100000+k:0;};
+        const solve=mask=>{
+            if(!mask)return 0;if(memo.has(mask))return memo.get(mask);
+            const first=31-Math.clz32(mask&-mask),remain=mask^(1<<first);let best=Infinity,other=-1;
+            for(let j=first+1;j<order.length;j++)if(remain&(1<<j)){const v=cost(order[first],order[j])+solve(remain^(1<<j));if(v<best){best=v;other=j;}}
+            memo.set(mask,best);chosen.set(mask,other);return best;
+        };
+        let mask=(1<<order.length)-1;solve(mask);
+        while(mask){const i=31-Math.clz32(mask&-mask),j=chosen.get(mask),a=order[i],b=order[j],k=pairKey(a,b);out.push({a,b,sa:n,sb:n,date:0});counts.set(k,(counts.get(k)||0)+1);mask^=(1<<i)|(1<<j);}
+    }
+    return out;
+}
 const turnsPath=cid=>'campaignTurnsV1/'+key(cid);
 export function createCampaignCloud(database,auth,expectedUid){
     if(!isCampaignTestDatabase(database))throw Error('Repository disponibile soltanto nell’ambiente di collaudo.');
@@ -681,7 +713,54 @@ export function createCampaignCloud(database,auth,expectedUid){
         await write({[turnsPath(cid)+'/rounds/'+id+'/closed']:{by:uid,at:serverTimestamp(),reason}});
         return getTurns(cid);
     }
-    return Object.freeze({getTurns,saveTurnSettings,openTurn,closeEmptyTurn,customOfficialScenario,getScenarioProposals,proposeCampaignScenario,decideScenarioProposal,getCampaignScenarios,publishCampaignScenario,parseCampaignScenario,normalizeCampaignScenario,getRankingConfig,getRankingLedger,getNarratives,publishNarrative,getStoryEvents,publishStoryEvent,getNotificationRead,markNotificationsRead,getNotificationSnapshot,getRankingAdjustments,createRankingAdjustment,decideRankingAdjustment,recoverRankingResult,publishRanking,create,issueInvite,revokeInvite,join,list,changeStatus,getClosureInfo,forceConclude,setAdmin,leave,submitCompany,reviewCompany,getCompany,getRoster,friendlyCopy,getPlayedStandardScenarios,getPlayedCustomScenarios,requestOfficial,respondOfficial,subscribeOfficial,getOfficial,reserveOfficial,cancelReservation,getReservation,getOfficialLock,subscribeOfficialLock,subscribeReservation,openOfficial,subscribeOfficialRoom,commitOfficial,getOfficialReceipt,prepareOfficialOffline,declareOffline,withdrawOffline,offlineAgreed,commitOffline:(c,post,summary)=>commitOfficial(c,post,summary,true),
+    async function getTurnFixtures(cid){
+        requireSettledConnection();const value=await read(fixturesPath(cid))||{};requireSettledConnection();return value;
+    }
+    async function getTurnEligible(cid){
+        const members=await read(campaignPath(cid)+'/members'),ids=Object.keys(members||{}).filter(u=>members[u].state==='active'&&members[u].kind==='player');
+        const result=await Promise.all(ids.map(async u=>{try{const c=await getCompany(cid,u);return c?.state==='approved'?u:null;}catch(e){if(/permission.denied|permission_denied/i.test(String(e)))return null;throw e;}}));return result.filter(Boolean);
+    }
+    async function turnContext(cid,tid){
+        key(tid);const [state,fixtures,eligible]=await Promise.all([getTurns(cid),getTurnFixtures(cid),getTurnEligible(cid)]);
+        const turn=state.rounds[tid];if(state.head?.id!==tid||!turn||turn.closed)throw Error('Turno non disponibile o chiuso.');
+        return {turn,fixtures,round:fixtures[tid]||{},eligible};
+    }
+    const available=(round,u,max)=>{for(let n=1;n<=max;n++)if(!round.slots?.[u]?.['s'+n])return n;throw Error('Limite di incontri raggiunto.');};
+    const fixtureDate=x=>integer(x??0,0,9007199254740991);
+    function fixtureWrites(p,items){
+        const changes={};for(const item of items){const id=uuid(),g={...item,by:uid,at:serverTimestamp()};changes[p+'/games/'+id]=g;changes[p+'/slots/'+g.a+'/s'+g.sa]=id;if(g.b)changes[p+'/slots/'+g.b+'/s'+g.sb]=id;}return changes;
+    }
+    async function addManualFixture(cid,tid,a,b,date=0){
+        key(a,UID);key(b,UID);const {turn,round,eligible}=await turnContext(cid,tid);
+        if(turn.pairing!=='manual'||a===b||!eligible.includes(a)||!eligible.includes(b))throw Error('Abbinamento non disponibile.');
+        await write(fixtureWrites(fixturesPath(cid)+'/'+tid,[{a,b,sa:available(round,a,turn.battles),sb:available(round,b,turn.battles),date:fixtureDate(date)}]));return getTurnFixtures(cid);
+    }
+    async function offerFixture(cid,tid,to,date=0){
+        key(to,UID);const {turn,round,eligible}=await turnContext(cid,tid);if(turn.pairing!=='free'||to===uid||!eligible.includes(uid)||!eligible.includes(to))throw Error('Avversario non disponibile.');
+        available(round,uid,turn.battles);available(round,to,turn.battles);
+        await write({[fixturesPath(cid)+'/'+tid+'/offers/'+uid]:{to,date:fixtureDate(date),at:serverTimestamp()}});return getTurnFixtures(cid);
+    }
+    async function withdrawFixtureOffer(cid,tid,from){
+        key(from,UID);const {round}=await turnContext(cid,tid);if(!round.offers?.[from]||(from!==uid&&round.offers[from].to!==uid))throw Error('Proposta non disponibile.');
+        await write({[fixturesPath(cid)+'/'+tid+'/offers/'+from]:null});return getTurnFixtures(cid);
+    }
+    async function acceptFixtureOffer(cid,tid,from){
+        key(from,UID);const {turn,round,eligible}=await turnContext(cid,tid),offer=round.offers?.[from];
+        if(turn.pairing!=='free'||!offer||offer.to!==uid||!eligible.includes(from)||!eligible.includes(uid))throw Error('Proposta non disponibile.');
+        const p=fixturesPath(cid)+'/'+tid;
+        await write({...fixtureWrites(p,[{a:from,b:uid,sa:available(round,from,turn.battles),sb:available(round,uid,turn.battles),date:offer.date}]),[p+'/offers/'+from]:null});return getTurnFixtures(cid);
+    }
+    async function generateRandomFixtures(cid,tid){
+        const {turn,round,fixtures,eligible}=await turnContext(cid,tid);if(turn.pairing!=='random'||Object.keys(round.games||{}).length)throw Error('Sorteggio già effettuato o non disponibile.');
+        const history=Object.entries(fixtures).filter(([id])=>id!==tid).flatMap(([,r])=>Object.values(r.games||{}));
+        const items=planRandomTurn(eligible,turn.battles,history);
+        await write(fixtureWrites(fixturesPath(cid)+'/'+tid,items));return getTurnFixtures(cid);
+    }
+    async function scheduleTurnFixture(cid,tid,id,date){
+        key(id);const {round}=await turnContext(cid,tid);if(!round.games?.[id]?.b)throw Error('Incontro non disponibile.');
+        await write({[fixturesPath(cid)+'/'+tid+'/games/'+id+'/date']:fixtureDate(date)});return getTurnFixtures(cid);
+    }
+    return Object.freeze({getTurnFixtures,getTurnEligible,addManualFixture,offerFixture,withdrawFixtureOffer,acceptFixtureOffer,generateRandomFixtures,scheduleTurnFixture,getTurns,saveTurnSettings,openTurn,closeEmptyTurn,customOfficialScenario,getScenarioProposals,proposeCampaignScenario,decideScenarioProposal,getCampaignScenarios,publishCampaignScenario,parseCampaignScenario,normalizeCampaignScenario,getRankingConfig,getRankingLedger,getNarratives,publishNarrative,getStoryEvents,publishStoryEvent,getNotificationRead,markNotificationsRead,getNotificationSnapshot,getRankingAdjustments,createRankingAdjustment,decideRankingAdjustment,recoverRankingResult,publishRanking,create,issueInvite,revokeInvite,join,list,changeStatus,getClosureInfo,forceConclude,setAdmin,leave,submitCompany,reviewCompany,getCompany,getRoster,friendlyCopy,getPlayedStandardScenarios,getPlayedCustomScenarios,requestOfficial,respondOfficial,subscribeOfficial,getOfficial,reserveOfficial,cancelReservation,getReservation,getOfficialLock,subscribeOfficialLock,subscribeReservation,openOfficial,subscribeOfficialRoom,commitOfficial,getOfficialReceipt,prepareOfficialOffline,declareOffline,withdrawOffline,offlineAgreed,commitOffline:(c,post,summary)=>commitOfficial(c,post,summary,true),
         getMeta:cid=>read(campaignPath(cid)+'/meta'),getMembers:cid=>read(campaignPath(cid)+'/members'),
         getAdmission:cid=>read(campaignPath(cid)+'/admission'),getMiddle:async(cid,u)=>JSON.parse(await read(campaignPath(cid)+'/middle/'+key(u,UID))),
         subscribeMembers:(cid,fn,err)=>listen(campaignPath(cid)+'/members',fn,err),dispose});
