@@ -348,3 +348,6 @@ Le 78 preferenze originarie rimangono valide per le campagne libera/a turni. Son
 | 24.14 | Preparazione e pubblicazione release stabile | Autorizzazione esplicita produzione, PWA ufficiale, APK |
 
 Ordine vincolante: A–E → N1–N6 → F–I → 24.13 → 24.14. Collaudi mirati per modifiche circoscritte; suite completa alla chiusura dei blocchi principali e per modifiche critiche. Non ridurre controlli main o release. Pubblicazione regole solo su lotr-bc-campaign-test dopo emulatore, autorizzazione permanente; produzione solo previa autorizzazione esplicita. APK solo da 24.13. Non avviare sottopasso seguente senza approvazione manuale del precedente. L'eliminazione fisica definitiva e il ripristino da JSON storico restano fuori perimetro già documentato.
+
+
+**Precisazione 24.12A (28 dicembre 2026):** disposizione generale approvata con correzione: ogni partecipante deve avere accesso diretto alla propria compagnia iscritta, consultabile e modificabile con i normali controlli (incluso wargear dopo il dopobattaglia). 24.12B introduce accesso e navigazione, 24.12C comprende un sottopasso funzionale dedicato per verificare/completare il salvataggio ordinario, con gate di sicurezza e collaudo prima di proseguire. Veste grafica definitiva coerente con app principale; il prototipo non definisce identità alternativa. Vedi [revisione 24.12A](STEP-24.12A.md).
