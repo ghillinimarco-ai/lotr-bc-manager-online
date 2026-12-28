@@ -236,10 +236,10 @@ try:
       assert pg.get_by_role('button',name='Aggiorna',exact=True).count()==0
       if pg.viewport_size['width']<500:
         assert pg.locator('#bcCampaignPreview > nav').evaluate("n=>n.scrollWidth>n.clientWidth")
-        pg.locator('[data-cloud=section][data-id=manage]').click()
+        pg.locator('#bcCampaignPreview > nav [data-cloud=section][data-id=manage]').click()
         pg.get_by_role('heading',name='Gestione campagna',exact=True).wait_for()
         assert pg.locator('#bcCampaignPreview > nav').evaluate("n=>n.scrollLeft>0")
-        pg.locator('[data-cloud=section][data-id=overview]').click()
+        pg.locator('#bcCampaignPreview > nav [data-cloud=section][data-id=overview]').click()
         pg.get_by_role('heading',name='Panoramica campagna',exact=True).wait_for()
       pg.wait_for_function("document.querySelector('.cp-campaign-intro img')?.complete && document.querySelector('.cp-campaign-intro img')?.naturalWidth>0")
       pg.locator('[data-cloud=section][data-id=battles]').click()
