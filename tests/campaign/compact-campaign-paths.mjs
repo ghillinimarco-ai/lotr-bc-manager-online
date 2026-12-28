@@ -27,7 +27,7 @@ function expandCidPaths(expression) {
 // 24.10A: also combine adjacent *actual wildcard keys* in match paths,
 // optionally followed by one static path. No auth UID or record values are
 // concatenated. Each wildcard matches one nonempty RTDB key (no slash).
-const wildcard = "\\$(?:from|to|roomId|uid|id)";
+const wildcard = "\\$(?:from|to|roomId|uid|id|turn|slot|op|ver)";
 const wildcardChild = "\\.child\\(("+wildcard+")\\)";
 const tailChildren = "(?:\\.child\\("+wildcard+"\\))*(?:\\.child\\('"+segment+"'\\))?";
 const matchChain = new RegExp(wildcardChild+"("+tailChildren+")", "g");
@@ -49,11 +49,19 @@ export function expandMatchPaths(expression) {
   });
 }
 
+// Join a literal prefix with an already compacted wildcard chain.
+const prefixChain=new RegExp("\\.child\\('("+segment+")'\\)\\.child\\(("+wildcard+"(?:\\+'/'\\+"+wildcard+")*(?:\\+'/("+segment+")')?)\\)","g");
+const prefixScanner=new RegExp(prefixChain.source+"|("+quotedOrRegex.source+")","g");
+const reversePrefix=new RegExp("\\.child\\('("+segment+")/'\\+("+wildcard+"(?:\\+'/'\\+"+wildcard+")*(?:\\+'/("+segment+")')?)\\)","g");
+const reversePrefixScanner=new RegExp(reversePrefix.source+"|("+quotedOrRegex.source+")","g");
+const compactPrefix=s=>s.replace(prefixScanner,(raw,prefix,tail,after,literal)=>literal??".child('"+prefix+"/'+"+tail+")");
+const expandPrefix=s=>s.replace(reversePrefixScanner,(raw,prefix,tail,after,literal)=>literal??".child('"+prefix+"').child("+tail+")");
+
 export function compactCampaignPaths(expression) {
-  return compactMatchPaths(compactCidPaths(expression));
+  return compactPrefix(compactMatchPaths(compactCidPaths(expression)));
 }
 export function expandCampaignPaths(expression) {
-  return expandCidPaths(expandMatchPaths(expression));
+  return expandCidPaths(expandMatchPaths(expandPrefix(expression)));
 }
 export function checkedCompactCampaignPaths(expression) {
   const result=compactCampaignPaths(expression);

@@ -833,6 +833,7 @@ try:
     assert not a.locator('form[data-cloud-form=turnClose]').count()
     ff=a.locator('form[data-cloud-form=turnDate]').first
     ff.locator('input[name=scheduled]').fill('2027-01-15T16:30')
+    ff.locator('input[name=reason]').fill('Proroga concordata')
     ff.get_by_role('button').click()
     a.get_by_text('Calendario aggiornato.',exact=True).wait_for()
     b.get_by_role('button',name='Aggiorna turni',exact=True).click()

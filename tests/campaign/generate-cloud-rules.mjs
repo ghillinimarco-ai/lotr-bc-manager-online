@@ -138,11 +138,12 @@ const inviteGame=linkedFixture('root','newData'),inviteFutureGame=linkedFixture(
 const inviteMatchKey="$from + '/' + $to + '/' + $id";
 const scheduledFree="("+v('newData','scheduledAt')+" == 0 || ("+v('newData','scheduledAt')+" > now && "+v('newData','scheduledAt')+" <= now + 31536000000))";
 const fixtureParticipants="(("+v(inviteGame,'a')+" == $from && "+v(inviteGame,'b')+" == $to) || ("+v(inviteGame,'a')+" == $to && "+v(inviteGame,'b')+" == $from))";
-const scheduledTurn=turnInvite('newData')+" && "+fixtureParticipants+" && "+v(inviteGame,'date')+" == "+v('newData','scheduledAt')+" && "+v(inviteFutureGame,'date')+" == "+v('newData','scheduledAt')+" && "+v(inviteFutureGame,'link')+" == "+inviteMatchKey+" && "+v(inviteGame,'link')+" != "+inviteMatchKey+" && (newData.child('scenarioIndex').exists() || newData.child('customScenarioSlot').exists())";
+const liveFixture=(base,n)=>"!"+linkedFixture(base,n)+".child('decision').exists() && "+v(linkedFixture(base,n),'link')+" == "+inviteMatchKey+" && "+v(linkedFixture(base,n),'date')+" == "+v(n,'scheduledAt');
+const scheduledTurn=turnInvite('newData')+" && !"+inviteGame+".child('decision').exists() && !"+inviteFutureGame+".child('decision').exists() && "+fixtureParticipants+" && "+v(inviteGame,'date')+" == "+v('newData','scheduledAt')+" && "+v(inviteFutureGame,'date')+" == "+v('newData','scheduledAt')+" && "+v(inviteFutureGame,'link')+" == "+inviteMatchKey+" && "+v(inviteGame,'link')+" != "+inviteMatchKey+" && (newData.child('scenarioIndex').exists() || newData.child('customScenarioSlot').exists())";
 const turnIdField=val("newData.isString() && newData.val().matches(/^[a-f0-9]{32}$/)");
 const linkedFields="(newData.child('turnId').exists() == newData.child('fixtureId').exists())";
 const request="!data.exists() && !"+counterpart(futureRoot,'campaignFriendlySessionsV1','$id')+".exists() && auth.uid == $from && "+v('newData','state')+" == 'requested' && "+v('newData','createdAt')+" == now && ("+freeInvite('newData')+" && "+scheduledFree+" || "+scheduledTurn+") && "+revisions+" && "+customSelection+" && "+assignedGuard;
-const response="data.exists() && "+inviteMode('data')+" && "+v('data','state')+" == 'requested' && "+stable+" && ((auth.uid == $from && "+v('newData','state')+" == 'cancelled') || (auth.uid == $to && ("+v('newData','state')+" == 'declined' || ("+v('newData','state')+" == 'accepted' && "+revisions+"))))";
+const response="data.exists() && "+inviteMode('data')+" && ("+freeMode+" || ("+liveFixture('root','data')+")) && "+v('data','state')+" == 'requested' && "+stable+" && ((auth.uid == $from && "+v('newData','state')+" == 'cancelled') || (auth.uid == $to && ("+v('newData','state')+" == 'declined' || ("+v('newData','state')+" == 'accepted' && "+revisions+"))))";
 rules.campaignOfficialInvitesV1={$cid:{$from:{$to:{
  '.read':pair,
  $id:{
@@ -166,7 +167,7 @@ const noChange=['from','to','id','hostRevision','guestRevision','createdAt','rul
 const participants=v('newData','from')+" == $from && "+v('newData','to')+" == $to && "+v('newData','id')+" == $id";
 const notCancelled=v('newData','cancelFrom')+" == false && "+v('newData','cancelTo')+" == false";
 const bothCancelled=v('newData','cancelFrom')+" == true && "+v('newData','cancelTo')+" == true";
-const reserve="!data.exists() && "+v('newData','customScenarioSlot')+" == "+v(appointment,'customScenarioSlot')+" && "+v('newData','customScenarioPayload')+" == "+v(appointment,'customScenarioPayload')+" && "+v('newData','scenarioIndex')+" == "+v(appointment,'scenarioIndex')+" && "+v('newData','rankingVersion')+" == "+v(rankingHead,'id')+" && "+pair+" && "+officialActive+" && "+inviteMode(appointment)+" && ("+freeMode+" || "+v(linkedFixture('root',appointment),'link')+" == "+matchKey+" && "+rankingHead+".child('id').exists()) && "+v(appointment,'state')+" == 'accepted' && "+participants+" && "+revisions+" && (!("+freeMode+") || ("+v('newData','hostRevision')+" == "+v(appointment,'hostRevision')+" && "+v('newData','guestRevision')+" == "+v(appointment,'guestRevision')+")) && "+v('newData','createdAt')+" == now && "+v('newData','state')+" == 'reserved' && "+notCancelled+" && "+bothFree(control)+" && "+bothLocked(futureControl);
+const reserve="!data.exists() && "+v('newData','customScenarioSlot')+" == "+v(appointment,'customScenarioSlot')+" && "+v('newData','customScenarioPayload')+" == "+v(appointment,'customScenarioPayload')+" && "+v('newData','scenarioIndex')+" == "+v(appointment,'scenarioIndex')+" && "+v('newData','rankingVersion')+" == "+v(rankingHead,'id')+" && "+pair+" && "+officialActive+" && "+inviteMode(appointment)+" && ("+freeMode+" || "+liveFixture('root',appointment)+" && "+liveFixture(futureControl+".parent().parent()",appointment)+" && "+rankingHead+".child('id').exists()) && "+v(appointment,'state')+" == 'accepted' && "+participants+" && "+revisions+" && (!("+freeMode+") || ("+v('newData','hostRevision')+" == "+v(appointment,'hostRevision')+" && "+v('newData','guestRevision')+" == "+v(appointment,'guestRevision')+")) && "+v('newData','createdAt')+" == now && "+v('newData','state')+" == 'reserved' && "+notCancelled+" && "+bothFree(control)+" && "+bothLocked(futureControl);
 const ack="((auth.uid == $from && "+v('data','cancelFrom')+" == false && "+v('newData','cancelFrom')+" == true && "+v('newData','cancelTo')+" == "+v('data','cancelTo')+") || (auth.uid == $to && "+v('data','cancelTo')+" == false && "+v('newData','cancelTo')+" == true && "+v('newData','cancelFrom')+" == "+v('data','cancelFrom')+"))";
 const officialRoom=(node,id)=>counterpart(node,'campaignFriendlyRoomsV1',id);
 const finalRoom=n=>n+".child('battle').child('finish').child('host').exists() && "+n+".child('battle').child('finish').child('guest').exists()";
@@ -450,7 +451,8 @@ const battles=()=>val(int(1,20));
 const turnRevision=()=>val(int(1,1000000));
 const turnSeq=()=>val(int(1,1000));
 const settingsMatch=n=>['pairing','battles','revision'].map(k=>v(n,k)+' == '+v(turnSettings,k)).join(' && ');
-const noFixtures="!root.child('campaignTurnFixturesV1').child($cid).child($turn).exists() && !newData.parent().parent().parent().parent().parent().child('campaignTurnFixturesV1').child($cid).child($turn).exists()";
+const closureFuture="newData"+".parent()".repeat(5);
+const noFixtures="!"+closureFuture+".child('campaignTurnFixturesV1').child($cid).child($turn).child('slots').exists() && !"+closureFuture+".child('campaignOfficialControlV1').child($cid).child('locks').exists()";
 rules.campaignTurnsV1={$cid:{
  '.read':member+" && "+turnMode,
  settings:{
@@ -477,6 +479,9 @@ rules.campaignTurnsV1={$cid:{
 const fixtureRoot="root.child('campaignTurnFixturesV1').child($cid).child($turn)";
 const roundNode=turnRoot+".child('rounds').child($turn)";
 const fixtureOpen=member+" && "+v(meta,'status')+" == 'active' && "+turnMode+" && "+v(turnHead,'id')+" == $turn && !"+roundNode+".child('closed').exists()";
+const futureRound=base=>base+".child('campaignTurnsV1').child($cid).child('rounds').child($turn)";
+const futureOpen=base=>"!"+futureRound(base)+".child('closed').exists()";
+closure.status['.write']+=" && (newData.val() != 'concluded' || !("+turnMode+") || "+oldTurnClosed+")";
 const eligibleTurn=u=>active(u)+" && "+v(oldMember(u),'kind')+" == 'player' && "+v(c+".child('companies').child("+u+")",'state')+" == 'approved'";
 const gameFuture="newData.parent().parent()";
 const ga=v('newData','a'),gb=v('newData','b'),sa=v('newData','sa'),sb=v('newData','sb');
@@ -498,24 +503,48 @@ const linkOldInvite=linkInvite('root','data.val()'),linkNewInvite=linkInvite(lin
 const linkOldReservation=mkMatch(control,'data.val()');
 const linkRetry="(!data.exists() || "+v(linkOldInvite,'state')+" == 'declined' || "+v(linkOldInvite,'state')+" == 'cancelled' || "+v(linkOldReservation,'state')+" == 'cancelled')";
 const linkActor="("+v(linkGame,'a')+" == auth.uid || "+v(linkGame,'b')+" == auth.uid)";
-const linkValid=fixtureOpen+" && "+linkGame+".exists() && "+v(linkGame,'b')+" != '' && "+linkActor+" && "+linkRetry+" && newData.isString() && !"+linkInvite('root','newData.val()')+".exists() && "+v(linkNewInvite,'turnId')+" == $turn && "+v(linkNewInvite,'fixtureId')+" == $id";
+const gameRoot="root.child('campaignTurnFixturesV1').child($cid).child($turn).child('games').child($id)";
+const gameLedger=(base,g)=>base+".child('campaignResultLedgerV1').child($cid).child("+v(g,'link')+")";
+const gameReservation=(base,g)=>base+".child('campaignOfficialControlV1').child($cid).child('matches').child("+v(g,'link')+")";
+const gameMutable=(future,g)=>"!"+g+".child('decision').exists() && "+v(g,'b')+" != '' && (!"+g+".child('link').exists() || (!"+gameLedger('root',g)+".exists() && "+v(gameReservation('root',g),'state')+" != 'reserved'))";
+const reasonField=val(str(1,240)+" && newData.val().matches(/.*[A-Za-z0-9].*/)");
+const gameFutureRoot="newData"+".parent()".repeat(6);
+const dateEvent="newData.parent().child('dateHistory').child(newData.parent().child('dateEvent').val())";
+const oldEvent="data.parent().child('dateHistory').child(newData.parent().child('dateEvent').val())";
+const dateWrite=fixtureOpen+" && "+adminFixture+" && "+futureOpen(gameFutureRoot)+" && data.exists() && newData.exists() && newData.val() != data.val() && "+gameMutable(gameFutureRoot,'data.parent()')+" && !newData.parent().child('link').exists() && !"+oldEvent+".exists() && "+v(dateEvent,'from')+" == data.val() && "+v(dateEvent,'to')+" == newData.val()";
+const oldSlot=fixtureRoot+".child('games').child(data.val())";
+const futureSlot="newData.parent().parent().parent().child('games').child(data.val())";
+const slotFutureRoot="newData"+".parent()".repeat(6);
+const slotRelease=fixtureOpen+" && "+adminFixture+" && data.exists() && !newData.exists() && "+futureRound(slotFutureRoot)+".child('closed').exists() && ("+v(oldSlot,'b')+" == '' || "+futureSlot+".child('decision').exists() || ("+oldSlot+".child('link').exists() && "+gameLedger('root',oldSlot)+".exists()))";
+const linkValid=fixtureOpen+" && "+futureOpen(linkFutureRoot)+" && !"+linkGame+".child('decision').exists() && !newData.parent().child('decision').exists() && "+linkGame+".exists() && "+v(linkGame,'b')+" != '' && "+linkActor+" && "+linkRetry+" && newData.isString() && !"+linkInvite('root','newData.val()')+".exists() && "+v(linkNewInvite,'turnId')+" == $turn && "+v(linkNewInvite,'fixtureId')+" == $id";
 
 rules.campaignTurnFixturesV1={$cid:{
  '.read':member+" && "+turnMode,
  $turn:{
   games:{$id:{
-   '.write':fixtureOpen+" && !data.exists() && newData.exists() && !newData.child('link').exists() && $id.matches(/^[a-f0-9]{32}$/) && ("+freeAccept+" || ("+adminFixture+" && !("+freeTurn+"))) && "+eligibleTurn(ga)+" && "+slotOK(ga,sa)+" && (("+gb+" == '' && "+randomTurn+" && "+sb+" == 0 && "+v('newData','date')+" == 0) || ("+gb+" != "+ga+" && "+gb+" != '' && "+sb+" >= 1 && "+eligibleTurn(gb)+" && "+slotOK(gb,sb)+"))",
+   '.write':fixtureOpen+" && !data.exists() && newData.exists() && !newData.child('link').exists() && !newData.child('decision').exists() && !newData.child('dateHistory').exists() && !newData.child('dateEvent').exists() && $id.matches(/^[a-f0-9]{32}$/) && ("+freeAccept+" || ("+adminFixture+" && !("+freeTurn+"))) && "+eligibleTurn(ga)+" && "+slotOK(ga,sa)+" && (("+gb+" == '' && "+randomTurn+" && "+sb+" == 0 && "+v('newData','date')+" == 0) || ("+gb+" != "+ga+" && "+gb+" != '' && "+sb+" >= 1 && "+eligibleTurn(gb)+" && "+slotOK(gb,sb)+"))",
    '.validate':fields('a','b','sa','sb','date','by','at')+" && (data.exists() || ("+v('newData','by')+" == auth.uid && "+v('newData','at')+" == now))",
    a:val(str(1,128)+" && newData.val().matches(/^[A-Za-z0-9_-]+$/)"),b:val(str(0,128)+" && newData.val().matches(/^[A-Za-z0-9_-]*$/)"),sa:turnSlot,sb:val(int(0,20)+" && newData.val() <= "+v(roundNode,'battles')),
-   date:{...dateField,'.write':fixtureOpen+" && "+adminFixture+" && data.exists() && newData.exists() && "+v('data.parent()','b')+" != '' && !data.parent().child('link').exists() && !newData.parent().child('link').exists()"},
-   link:{'.write':linkValid,'.validate':str(36,290)},by:val(true),at:val(true),...noOther
+   date:{...dateField,'.write':dateWrite},
+   dateEvent:{'.write':fixtureOpen+" && "+adminFixture+" && data.parent().exists() && newData.isString() && "+v('newData.parent()','date')+" != "+v('data.parent()','date'),'.validate':rankingId},
+   dateHistory:{$op:{
+    '.write':fixtureOpen+" && "+adminFixture+" && !data.exists() && newData.exists() && "+gameRoot+".exists() && "+v('newData.parent().parent()','dateEvent')+" == $op && "+v(gameRoot,'date')+" == "+v('newData','from')+" && "+v('newData.parent().parent()','date')+" == "+v('newData','to')+" && "+v('newData','from')+" != "+v('newData','to')+" && "+v('newData','link')+" == "+v(gameRoot,'link'),
+    '.validate':fields('from','to','by','at','reason')+" && "+v('newData','by')+" == auth.uid && "+v('newData','at')+" == now && $op.matches(/^[a-f0-9]{32}$/)",
+    from:dateField,to:dateField,by:val(true),at:val(true),reason:reasonField,link:val(str(36,290)),...noOther
+   }},
+   decision:{
+    '.write':fixtureOpen+" && "+adminFixture+" && data.parent().exists() && !data.exists() && newData.exists() && "+gameMutable(gameFutureRoot,'data.parent()')+" && "+v('newData.parent()','link')+" == "+v('data.parent()','link')+" && "+v('newData.parent()','date')+" == "+v('data.parent()','date'),
+    '.validate':fields('by','at','reason')+" && "+v('newData','by')+" == auth.uid && "+v('newData','at')+" == now",
+    by:val(true),at:val(true),reason:reasonField,...noOther
+   },
+   link:{'.write':"("+linkValid+") || ("+fixtureOpen+" && "+adminFixture+" && data.exists() && !newData.exists() && "+v('newData.parent()','date')+" != "+v('data.parent()','date')+")",'.validate':str(36,290)},by:val(true),at:val(true),...noOther
   }},
   slots:{$uid:{$slot:{
-   '.write':fixtureOpen+" && !data.exists() && newData.isString() && !"+oldSlotGame+".exists() && "+slotGame+".exists() && (("+v(slotGame,'a')+" == $uid && $slot == 's'+"+v(slotGame,'sa')+") || ("+v(slotGame,'b')+" == $uid && $slot == 's'+"+v(slotGame,'sb')+"))",
+   '.write':"("+fixtureOpen+" && !data.exists() && newData.isString() && !"+oldSlotGame+".exists() && "+slotGame+".exists() && (("+v(slotGame,'a')+" == $uid && $slot == 's'+"+v(slotGame,'sa')+") || ("+v(slotGame,'b')+" == $uid && $slot == 's'+"+v(slotGame,'sb')+")))"+" || ("+slotRelease+")",
    '.validate':rankingId
   }}},
   offers:{$uid:{
-   '.write':fixtureOpen+" && "+freeTurn+" && ((auth.uid == $uid && (!newData.exists() || ("+eligibleTurn('$uid')+" && "+v('newData','to')+" != $uid && "+eligibleTurn(v('newData','to'))+"))) || (data.exists() && !newData.exists() && "+v('data','to')+" == auth.uid))",
+   '.write':fixtureOpen+" && "+futureOpen("newData"+".parent()".repeat(5))+" && "+freeTurn+" && ((auth.uid == $uid && (!newData.exists() || ("+eligibleTurn('$uid')+" && "+v('newData','to')+" != $uid && "+eligibleTurn(v('newData','to'))+"))) || (data.exists() && !newData.exists() && "+v('data','to')+" == auth.uid))",
    '.validate':fields('to','date','at')+" && "+v('newData','at')+" == now",
    to:val(str(1,128)+" && newData.val().matches(/^[A-Za-z0-9_-]+$/)"),date:dateField,at:val(true),...noOther
   }},...noOther
@@ -531,4 +560,7 @@ function shorten(expression){
 }
 const compact=expression=>expression.replace(/('(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*"|\/(?:\\.|[^/\\\n])+\/[a-z]*)|[ \t\r\n]+/g,(raw,literal)=>literal||'');
 const compactPaths=node=>Object.fromEntries(Object.entries(node).map(([k,v])=>[k,typeof v==='string'&&['.read','.write','.validate'].includes(k)?checkedCompactCampaignPaths(compact(shorten(v))):v&&typeof v==='object'?compactPaths(v):v]));
-fs.writeFileSync('tests/campaign/cloud.rules.json',JSON.stringify({rules:compactPaths(rules)})+'\n');
+import {compactRemoteWildcards,expandRemoteWildcards} from './remote-rule-compaction.mjs';
+const full={rules:compactPaths(rules)},short=compactRemoteWildcards(full);
+if(JSON.stringify(expandRemoteWildcards(short))!==JSON.stringify(full))throw Error('Cloud wildcard rename not reversible');
+fs.writeFileSync('tests/campaign/cloud.rules.json',JSON.stringify(short)+'\n');

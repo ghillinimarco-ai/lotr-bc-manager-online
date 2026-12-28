@@ -224,7 +224,7 @@ export function createCampaignCloud(database,auth,expectedUid){
         if(meta.mode==='turns'){
             if(!fixture)throw Error('Seleziona un incontro del calendario.');
             const tid=key(fixture.turnId),fid=key(fixture.fixtureId),{round}=await turnContext(cid,tid),g=round.games?.[fid];
-            if(!g?.b||!((g.a===uid&&g.b===to)||(g.b===uid&&g.a===to)))throw Error('Incontro non disponibile.');
+            if(!g?.b||g.decision||!((g.a===uid&&g.b===to)||(g.b===uid&&g.a===to)))throw Error('Incontro non disponibile.');
             if(scheduledAt!==g.date)throw Error('Data del calendario aggiornata. Riapri la proposta.');
             if(scenarioIndex===null)throw Error('Concorda uno scenario prima di inviare la proposta.');
             if(g.link){
@@ -430,6 +430,7 @@ export function createCampaignCloud(database,auth,expectedUid){
         if(eligible){
             const pairs=Object.keys(companies).filter(u=>u!==uid&&companies[u].state==='approved').flatMap(other=>[[uid,other],[other,uid]]);
             const kinds=meta.status==='active'?['official','friendly']:['friendly'];
+            const calendar=meta.mode==='turns'?await getTurnCalendar(cid):[];
             const paths=pairs.flatMap(([from,to])=>kinds.map(kind=>({from,to,kind})));
             // A bounded batch keeps network concurrency under control on mobile.
             for(let start=0;start<paths.length;start+=8)await Promise.all(paths.slice(start,start+8).map(async({from,to,kind})=>{
@@ -437,6 +438,7 @@ export function createCampaignCloud(database,auth,expectedUid){
                 const rows=await read(path)||{};
                 for(const [id,r] of Object.entries(rows)){
                     key(id);
+                    if(kind==='official'&&r.turnId&&!calendar.some(g=>g.current&&!g.decision&&g.link===from+'/'+to+'/'+id))continue;
                     if(kind==='friendly'&&r.state==='accepted'&&from===uid){
                         const state=await read('campaignFriendlyRoomsV1/'+[cid,from,to,id,'state'].join('/'));
                         if(state==='closed')continue;
@@ -449,7 +451,8 @@ export function createCampaignCloud(database,auth,expectedUid){
         const config=await getRankingConfig(cid),[freshMeta,freshMembers]=await Promise.all([read(p+'/meta'),read(p+'/members')]);
         requireSettledConnection();
         if(freshMeta.status!==meta.status||JSON.stringify(freshMembers)!==JSON.stringify(members))throw Error('Campagna aggiornata. Riprova.');
-        const events=ranking.chronicle({meta:freshMeta,members:freshMembers,results,versions:config.versions||{},adjustments,narratives,storyEvents});
+        const turnEvents=meta.mode==='turns'?await getTurnEvents(cid):[];
+        const events=ranking.chronicle({turnEvents,meta:freshMeta,members:freshMembers,results,versions:config.versions||{},adjustments,narratives,storyEvents});
         return ranking.notificationRows({uid,meta:freshMeta,members:freshMembers,companies,invites,events,adjustments,read:marks});
     }
     const adjustmentsPath=cid=>'campaignRankingAdjustmentsV1/'+key(cid);
@@ -737,9 +740,9 @@ export function createCampaignCloud(database,auth,expectedUid){
             const turn=turns.rounds[tid],current=turns.head?.id===tid&&!turn?.closed;
             const c=g.link?decodeFixtureLink(cid,g.link):null;
             const result=c?ledger.find(x=>x.id===g.link):null;
-            rows.push({turnId:tid,fixtureId:fid,seq:turn?.seq,current,...g,match:c,result,status:!g.b?'rest':result?'confirmed':c?'linked':'scheduled'});
+            rows.push({turnId:tid,fixtureId:fid,seq:turn?.seq,current,...g,match:c,result,status:!g.b?'rest':result?'confirmed':g.decision?'decided':c?'linked':'scheduled'});
         }
-        const own=rows.filter(r=>r.match&&[r.a,r.b].includes(uid)&&!r.result);
+        const own=rows.filter(r=>r.match&&[r.a,r.b].includes(uid)&&!r.result&&!r.decision&&r.current);
         for(let i=0;i<own.length;i+=8)await Promise.all(own.slice(i,i+8).map(async r=>{
             let inv,res;try{[inv,res]=await Promise.all([getOfficial(r.match),getReservation(r.match)]);}catch(e){if(/permission.denied|permission_denied/i.test(String(e)))return;throw e;}
             r.status=['cancelled','declined'].includes(inv?.state)||res?.state==='cancelled'?'retry':res?.state==='reserved'?'reserved':inv?.state==='accepted'?'accepted':'pending';
@@ -790,11 +793,41 @@ export function createCampaignCloud(database,auth,expectedUid){
         const items=planRandomTurn(eligible,turn.battles,history);
         await write(fixtureWrites(fixturesPath(cid)+'/'+tid,items));return getTurnFixtures(cid);
     }
-    async function scheduleTurnFixture(cid,tid,id,date){
-        key(id);const {round}=await turnContext(cid,tid);if(!round.games?.[id]?.b||round.games[id].link)throw Error('Incontro non disponibile o data già fissata nella proposta.');
-        await write({[fixturesPath(cid)+'/'+tid+'/games/'+id+'/date']:fixtureDate(date)});return getTurnFixtures(cid);
+    const turnReason=value=>{const reason=name(value,240);if(!/[A-Za-z0-9]/.test(reason))throw Error('Inserisci una motivazione valida.');return reason;};
+    async function scheduleTurnFixture(cid,tid,id,date,reason='Data calendario aggiornata'){
+        key(id);const {round}=await turnContext(cid,tid),g=round.games?.[id];date=fixtureDate(date);reason=turnReason(reason);
+        if(!g?.b||g.decision||date===g.date)throw Error('Incontro non disponibile o data invariata.');
+        const p=fixturesPath(cid)+'/'+tid+'/games/'+id,op=uuid(),changes={[p+'/date']:date,[p+'/dateEvent']:op,[p+'/dateHistory/'+op]:{from:g.date,to:date,by:uid,at:serverTimestamp(),reason,...(g.link?{link:g.link}:{})}};
+        if(g.link)changes[p+'/link']=null;
+        await write(changes);return getTurnFixtures(cid);
     }
-    return Object.freeze({getTurnCalendar,getTurnFixtures,getTurnEligible,addManualFixture,offerFixture,withdrawFixtureOffer,acceptFixtureOffer,generateRandomFixtures,scheduleTurnFixture,getTurns,saveTurnSettings,openTurn,closeEmptyTurn,customOfficialScenario,getScenarioProposals,proposeCampaignScenario,decideScenarioProposal,getCampaignScenarios,publishCampaignScenario,parseCampaignScenario,normalizeCampaignScenario,getRankingConfig,getRankingLedger,getNarratives,publishNarrative,getStoryEvents,publishStoryEvent,getNotificationRead,markNotificationsRead,getNotificationSnapshot,getRankingAdjustments,createRankingAdjustment,decideRankingAdjustment,recoverRankingResult,publishRanking,create,issueInvite,revokeInvite,join,list,changeStatus,getClosureInfo,forceConclude,setAdmin,leave,submitCompany,reviewCompany,getCompany,getRoster,friendlyCopy,getPlayedStandardScenarios,getPlayedCustomScenarios,requestOfficial,respondOfficial,subscribeOfficial,getOfficial,reserveOfficial,cancelReservation,getReservation,getOfficialLock,subscribeOfficialLock,subscribeReservation,openOfficial,subscribeOfficialRoom,commitOfficial,getOfficialReceipt,prepareOfficialOffline,declareOffline,withdrawOffline,offlineAgreed,commitOffline:(c,post,summary)=>commitOfficial(c,post,summary,true),
+    async function decideTurnFixture(cid,tid,id,reason){
+        key(id);reason=turnReason(reason);const {round}=await turnContext(cid,tid),g=round.games?.[id];
+        if(!g?.b||g.decision)throw Error('Incontro non disponibile.');
+        await write({[fixturesPath(cid)+'/'+tid+'/games/'+id+'/decision']:{by:uid,at:serverTimestamp(),reason}});
+        return getTurnFixtures(cid);
+    }
+    async function closeTurn(cid,tid,reason){
+        reason=turnReason(reason);const {round}=await turnContext(cid,tid),calendar=await getTurnCalendar(cid);
+        if(calendar.some(g=>g.turnId===tid&&g.b&&!g.result&&!g.decision))throw Error('Risolvi tutti gli incontri non disputati prima della chiusura.');
+        if((await getClosureInfo(cid)).pending)throw Error('Completa i dopobattaglia o annulla le prenotazioni ancora aperte.');
+        const p=fixturesPath(cid)+'/'+tid,changes={[turnsPath(cid)+'/rounds/'+tid+'/closed']:{by:uid,at:serverTimestamp(),reason}};
+        for(const [u,slots] of Object.entries(round.slots||{}))for(const slot of Object.keys(slots))changes[p+'/slots/'+u+'/'+slot]=null;
+        await write(changes);return getTurns(cid);
+    }
+    async function getTurnEvents(cid){
+        const [turns,fixtures]=await Promise.all([getTurns(cid),getTurnFixtures(cid)]),events=[];
+        for(const [tid,t] of Object.entries(turns.rounds)){
+            events.push({id:tid,type:'turnOpened',seq:t.seq,at:t.at,by:t.by,people:[t.by]});
+            if(t.closed)events.push({id:tid,type:'turnClosed',seq:t.seq,...t.closed,people:[t.closed.by]});
+            for(const [fid,g] of Object.entries(fixtures[tid]?.games||{})){
+                if(g.decision)events.push({id:fid,type:'turnDecision',seq:t.seq,...g.decision,people:[g.a,g.b,g.decision.by]});
+                for(const [op,h] of Object.entries(g.dateHistory||{}))events.push({id:op,type:'turnDate',seq:t.seq,...h,people:[g.a,g.b,h.by]});
+            }
+        }
+        return events;
+    }
+    return Object.freeze({getTurnEvents,decideTurnFixture,closeTurn,getTurnCalendar,getTurnFixtures,getTurnEligible,addManualFixture,offerFixture,withdrawFixtureOffer,acceptFixtureOffer,generateRandomFixtures,scheduleTurnFixture,getTurns,saveTurnSettings,openTurn,closeEmptyTurn,customOfficialScenario,getScenarioProposals,proposeCampaignScenario,decideScenarioProposal,getCampaignScenarios,publishCampaignScenario,parseCampaignScenario,normalizeCampaignScenario,getRankingConfig,getRankingLedger,getNarratives,publishNarrative,getStoryEvents,publishStoryEvent,getNotificationRead,markNotificationsRead,getNotificationSnapshot,getRankingAdjustments,createRankingAdjustment,decideRankingAdjustment,recoverRankingResult,publishRanking,create,issueInvite,revokeInvite,join,list,changeStatus,getClosureInfo,forceConclude,setAdmin,leave,submitCompany,reviewCompany,getCompany,getRoster,friendlyCopy,getPlayedStandardScenarios,getPlayedCustomScenarios,requestOfficial,respondOfficial,subscribeOfficial,getOfficial,reserveOfficial,cancelReservation,getReservation,getOfficialLock,subscribeOfficialLock,subscribeReservation,openOfficial,subscribeOfficialRoom,commitOfficial,getOfficialReceipt,prepareOfficialOffline,declareOffline,withdrawOffline,offlineAgreed,commitOffline:(c,post,summary)=>commitOfficial(c,post,summary,true),
         getMeta:cid=>read(campaignPath(cid)+'/meta'),getMembers:cid=>read(campaignPath(cid)+'/members'),
         getAdmission:cid=>read(campaignPath(cid)+'/admission'),getMiddle:async(cid,u)=>JSON.parse(await read(campaignPath(cid)+'/middle/'+key(u,UID))),
         subscribeMembers:(cid,fn,err)=>listen(campaignPath(cid)+'/members',fn,err),dispose});

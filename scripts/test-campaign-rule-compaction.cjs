@@ -40,7 +40,7 @@ test('le regole cloud e remote restano entro 256 KiB e mantengono le protezioni 
     const expanded=expand(v);assert.equal(compact(expanded),v);if(expanded!==v)num++;
    }else if(v&&typeof v==='object')verify(v);
   }}
-  verify(name==='remote'?expandRemoteWildcards(rules):rules);assert.ok(num>0);
+  verify(expandRemoteWildcards(rules));assert.ok(num>0);
   if(name==='remote'){assert.deepEqual(rules.testAccess,{'.read':false,'.write':false});}
  }
 });
@@ -49,7 +49,7 @@ test('compatta le chiavi wildcard degli incontri senza alterare il percorso o i 
  const samples=[
   ["root.child('campaignOfficialControlV1').child($cid).child('matches').child($from).child($to).child($id).child('state').val()", "root.child('campaignOfficialControlV1/'+$cid+'/matches').child($from+'/'+$to+'/'+$id+'/state').val()"],
   ["newData.parent().child($roomId).child('setup/scenario/index').val()", "newData.parent().child($roomId+'/setup/scenario/index').val()"],
-  ["root.child('members').child($uid).child('state').val()", "root.child('members').child($uid+'/state').val()"],
+  ["root.child('members').child($uid).child('state').val()", "root.child('members/'+$uid+'/state').val()"],
   ["root.child($from).child($to).child(auth.uid).exists()", "root.child($from+'/'+$to).child(auth.uid).exists()"]
  ];
  for(const [a,b] of samples){assert.equal(compact(a),b);assert.equal(expand(b),a);}
@@ -70,11 +70,11 @@ test('non interpreta wildcard in testo o dati e preserva espressioni dinamiche',
 
 test('remote alpha renaming is reversible and retains the exact allowlist on every client grant',async()=>{
  const {compactRemoteWildcards,expandRemoteWildcards,removeRedundant}=await import('../tests/campaign/remote-rule-compaction.mjs');
- const cloud=JSON.parse(fs.readFileSync('tests/campaign/cloud.rules.json','utf8')).rules;
+ const cloud=expandRemoteWildcards(JSON.parse(fs.readFileSync('tests/campaign/cloud.rules.json','utf8'))).rules;
  const remote=JSON.parse(fs.readFileSync('tests/campaign/remote.rules.json','utf8')).rules;
  const restored=expandRemoteWildcards(remote);
  assert.deepEqual(compactRemoteWildcards(restored),remote);
- const gate="(auth!=null&&auth.token.email_verified==true&&(auth.token.email==root.child('testAccess/a').val()||auth.token.email==root.child('testAccess/b').val()))&&(";
+ const gate="(auth.token.email_verified&&(auth.token.email==root.child('testAccess/a').val()||auth.token.email==root.child('testAccess/b').val()))&&(";
  let grants=0;
  function check(c,r){
   assert.deepEqual(Object.keys(r).sort(),Object.keys(c).sort());

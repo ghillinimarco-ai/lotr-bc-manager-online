@@ -231,7 +231,7 @@
  }
  // 24.8A: read-only projection of already-shared, server-dated records.
  // Do not infer missing dates, expose private roster fields or create events.
- function chronicle({meta,members,results,versions,adjustments,narratives=[],storyEvents=[]}){
+ function chronicle({meta,members,results,versions,adjustments,narratives=[],storyEvents=[],turnEvents=[]}){
   const events=[];
   const time=v=>int(v,1,8640000000000000);
   const known=u=>{id(u);if(!Object.hasOwn(members,u))throw Error('Partecipante storico non disponibile.');return u;};
@@ -271,12 +271,16 @@
    if(story.adjustment&&(!linked||linked.decision.at>story.at))throw Error('Rettifica narrativa incoerente.');
    add('game:story:'+id(story.id),'game','story',story.at,[story.by,...(linked?[linked.player]:[])],{author:story.by,text:story.text,linked:linked?{id:linked.id,target:linked.player,points:linked.points,version:rev(linked.version),at:linked.decision.at}:null});
   }
+  for(const e of turnEvents){
+   const type=opt(e.type,['turnOpened','turnClosed','turnDate','turnDecision']);
+   add('audit:'+type+':'+id(e.id),'audit',type,e.at,e.people,{seq:int(e.seq,1,1000),author:e.by,...(e.reason?{reason:reason(e.reason)}:{}),...(type==='turnDate'?{from:int(e.from,0,Number.MAX_SAFE_INTEGER),to:int(e.to,0,Number.MAX_SAFE_INTEGER)}:{})});
+  }
   if(meta.closure)add('audit:closure','audit','closure',meta.closure.at,[meta.closure.by],{reason:reason(meta.closure.reason)});
   return unique(events,e=>e).sort((a,b)=>b.at-a.at||compareId(a.id,b.id));
  }
  function chronicleFiltered(events,{view='game',type='',person=''}={}){
   opt(view,['game','audit']);
-  const allowed=view==='game'?['created','joined','result','narrative','story','adjustment']:['version','proposal','approved','rejected','closure'];
+  const allowed=view==='game'?['created','joined','result','narrative','story','adjustment']:['version','proposal','approved','rejected','closure','turnOpened','turnClosed','turnDate','turnDecision'];
   if(type)opt(type,allowed);if(person)id(person);
   return events.filter(e=>e.view===view&&(!type||e.type===type)&&(!person||e.people.includes(person)));
  }
@@ -287,7 +291,7 @@
   return {rows:rows.slice((current-1)*10,current*10),total:rows.length,page:current,pages};
  }
  // 24.8D: portable read-only reports, explicit allowlist of public fields.
- const chronicleTypes=Object.freeze({created:'Creazione campagna',joined:'Ingresso partecipante',result:'Risultato ufficiale',narrative:'Resoconto narrativo',story:'Evento narrativo',adjustment:'Bonus o penalità approvati',version:'Regolamento pubblicato',proposal:'Rettifica proposta',approved:'Rettifica approvata',rejected:'Rettifica rifiutata',closure:'Chiusura forzata'});
+ const chronicleTypes=Object.freeze({created:'Creazione campagna',joined:'Ingresso partecipante',result:'Risultato ufficiale',narrative:'Resoconto narrativo',story:'Evento narrativo',adjustment:'Bonus o penalità approvati',version:'Regolamento pubblicato',proposal:'Rettifica proposta',approved:'Rettifica approvata',rejected:'Rettifica rifiutata',closure:'Chiusura forzata',turnOpened:'Apertura turno',turnClosed:'Chiusura turno',turnDate:'Proroga incontro',turnDecision:'Incontro non disputato'});
  const displayName=(members,u)=>members[u]?.name||'Partecipante storico';
  const signed=n=>(n>0?'+':'')+n;
  const fmt=n=>new Intl.NumberFormat('it-IT',{maximumFractionDigits:2}).format(n);
@@ -301,6 +305,7 @@
   else if(e.type==='story'){text='Pubblicato da '+name(e.author);extra=e.text;if(e.linked)battle='Rettifica già approvata · '+name(e.linked.target)+' · '+signed(e.linked.points)+' punti classifica · V'+e.linked.version+' · '+date(e.linked.at);}
   else if(e.type==='adjustment')text=name(e.people[0])+' · '+signed(e.points)+' punti classifica';
   else if(e.type==='version')text='Pubblicato da '+name(e.people[0]);
+  else if(['turnOpened','turnClosed','turnDate','turnDecision'].includes(e.type)){text='Turno '+e.seq+' · '+name(e.author)+(e.people.length>1?' · '+e.people.filter(u=>u!==e.author).map(name).join(' – '):'');extra=(e.type==='turnDate'?(e.from?date(e.from):'Da concordare')+' → '+(e.to?date(e.to):'Da concordare')+' · ':'')+(e.reason||'');}
   else if(e.type==='closure'){text='Disposta da '+name(e.people[0]);extra=e.reason;}
   else if(['proposal','approved','rejected'].includes(e.type)){text=name(e.target)+' · '+signed(e.points)+' punti · Proposto da '+name(e.author)+(e.decider?' · '+(e.type==='approved'?'Approvato da ':'Rifiutato da ')+name(e.decider):'');extra=e.reason;}
   else throw Error('Evento non riconosciuto.');
@@ -394,6 +399,7 @@
    else if(e.type==='story'&&e.author!==uid)add(key,'story',e.at,e.author,'chronicle');
    else if(e.type==='adjustment'&&mine)add(key,'adjustment',e.at,uid,'ranking',{points:e.points});
    else if(e.type==='closure'&&e.people[0]!==uid)add(key,'closure',e.at,e.people[0],'manage');
+   else if(['turnOpened','turnClosed','turnDate','turnDecision'].includes(e.type)&&e.author!==uid&&(['turnOpened','turnClosed'].includes(e.type)||mine||isAdmin))add(key,e.type,e.at,e.author,'manage',{seq:e.seq});
    else if(e.type==='joined'&&isAdmin&&e.people[0]!==uid)add(key,'joined',e.at,e.people[0],'manage');
   }
   for(const a of adjustments){
