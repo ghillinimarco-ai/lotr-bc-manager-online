@@ -25,3 +25,8 @@
 9. [ ] Verificare che l'area battaglia mantenga il comportamento precedente.
 
 Attendere la pubblicazione della candidata isolata e l'approvazione manuale prima di 24.12C.
+
+## Esito 28 dicembre 2026 — pronta per collaudo manuale
+- Commit applicativo `22f4bfab84d38deb1412e1a3b44342c289c5c08d`; workflow [#123](https://github.com/ghillinimarco-ai/lotr-bc-manager-online/actions/runs/52399111099) concluso con successo, scope full. 1731/1731 controlli (11 selettore CI + 339 game rules + 95 online + 34 backup + 273 dominio campagne + 134 regole fondamenta + 32 friendly SDK + 685 cloud SDK + 128 remote allowlist); 74/74 validazioni codice. Test browser due client superato, incluso marker CAMPAIGN HOME AND OWN ROSTER UI PASSED. Audit npm completo e produzione: 0 vulnerabilità.
+- Artefatto ZIP PWA 18092188582 scaricato e verificato: integrità, corrispondenza esatta JS/CSS modificati, versione SW e configurazione lotr-bc-campaign-test. Pubblicato sulla PWA isolata [revisione 52](https://lotr-bc-campagne-test.artfulcardinal128.chatgpt.site/) (deploy riuscito). Nessuna pubblicazione ufficiale, nessuna modifica alle regole Firebase, nessun APK.
+- main confermato a `916b8880dfcd4d6c040ca89614429f9ba4b3aee5`. Attendere i 9 controlli manuali prima di avviare C. La modifica dei wargear non è ancora implementata; copertine automatiche da risorse esistenti, nessuna nuova immagine definitiva. La suite grafica su emulatore è passata; resa visiva effettiva da valutare manualmente.
