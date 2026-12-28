@@ -47,7 +47,7 @@ test('le regole cloud e remote restano entro 256 KiB e mantengono le protezioni 
 test('compatta le chiavi wildcard degli incontri senza alterare il percorso o i dati',async()=>{
  const {checkedCompactCampaignPaths:compact,expandCampaignPaths:expand}=await import(modulePath);
  const samples=[
-  ["root.child('campaignOfficialControlV1').child($cid).child('matches').child($from).child($to).child($id).child('state').val()", "root.child('campaignOfficialControlV1/'+$cid+'/matches').child($from+'/'+$to+'/'+$id+'/state').val()"],
+  ["root.child('campaignOfficialControlV1').child($cid).child('matches').child($from).child($to).child($id).child('state').val()", "root.child('campaignOfficialControlV1/'+$cid+'/matches/'+$from+'/'+$to+'/'+$id+'/state').val()"],
   ["newData.parent().child($roomId).child('setup/scenario/index').val()", "newData.parent().child($roomId+'/setup/scenario/index').val()"],
   ["root.child('members').child($uid).child('state').val()", "root.child('members/'+$uid+'/state').val()"],
   ["root.child($from).child($to).child(auth.uid).exists()", "root.child($from+'/'+$to).child(auth.uid).exists()"]
@@ -74,7 +74,7 @@ test('remote alpha renaming is reversible and retains the exact allowlist on eve
  const remote=JSON.parse(fs.readFileSync('tests/campaign/remote.rules.json','utf8')).rules;
  const restored=expandRemoteWildcards(remote);
  assert.deepEqual(compactRemoteWildcards(restored),remote);
- const gate="(auth.token.email_verified&&(auth.token.email==root.child('testAccess/a').val()||auth.token.email==root.child('testAccess/b').val()))&&(";
+ const gate="(auth!=null&&auth.token.email_verified==true&&(auth.token.email==root.child('testAccess/a').val()||auth.token.email==root.child('testAccess/b').val()))&&(";
  let grants=0;
  function check(c,r){
   assert.deepEqual(Object.keys(r).sort(),Object.keys(c).sort());

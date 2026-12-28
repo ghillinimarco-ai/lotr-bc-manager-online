@@ -3,7 +3,7 @@
 // Rules deliberately omit ordinary rooms to reduce test attack surface.
 import fs from 'node:fs';
 const source=expandRemoteWildcards(JSON.parse(fs.readFileSync('tests/campaign/cloud.rules.json','utf8'))).rules;
-const allow="auth.token.email_verified&&(auth.token.email==root.child('testAccess/a').val()||auth.token.email==root.child('testAccess/b').val())";
+const allow="auth!=null&&auth.token.email_verified==true&&(auth.token.email==root.child('testAccess/a').val()||auth.token.email==root.child('testAccess/b').val())";
 const compact=expression=>expression.replace(/('(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*"|\/(?:\\.|[^/\\\n])+\/[a-z]*)|[ \t\r\n]+/g,(raw,literal)=>literal||'');
 import {removeRedundant,compactRemoteWildcards,expandRemoteWildcards} from './remote-rule-compaction.mjs';
 const visit=o=>Object.fromEntries(Object.entries(o).map(([k,v])=>[k,(k==='.read'||k==='.write')&&typeof v==='string'?'('+allow+')&&('+removeRedundant(compact(v))+')':typeof v==='string'?compact(v):v&&typeof v==='object'?visit(v):v]));

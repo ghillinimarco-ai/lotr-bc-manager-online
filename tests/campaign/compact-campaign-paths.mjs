@@ -57,11 +57,19 @@ const reversePrefixScanner=new RegExp(reversePrefix.source+"|("+quotedOrRegex.so
 const compactPrefix=s=>s.replace(prefixScanner,(raw,prefix,tail,after,literal)=>literal??".child('"+prefix+"/'+"+tail+")");
 const expandPrefix=s=>s.replace(reversePrefixScanner,(raw,prefix,tail,after,literal)=>literal??".child('"+prefix+"').child("+tail+")");
 
+// Join a compacted campaign prefix to a chain of actual wildcard keys.
+const cidMatch=new RegExp("\\.child\\('("+segment+")/'\\+\\$cid(?:\\+'/("+segment+")')?\\)\\.child\\(("+wildcard+"(?:\\+'/'\\+"+wildcard+")*(?:\\+'/("+segment+")')?)\\)","g");
+const cidMatchScanner=new RegExp(cidMatch.source+"|("+quotedOrRegex.source+")","g");
+const cidMatchReverse=new RegExp("\\.child\\('("+segment+")/'\\+\\$cid\\+'/(?:("+segment+")/)?'\\+("+wildcard+"(?:\\+'/'\\+"+wildcard+")*(?:\\+'/("+segment+")')?)\\)","g");
+const cidMatchReverseScanner=new RegExp(cidMatchReverse.source+"|("+quotedOrRegex.source+")","g");
+const compactCidMatch=s=>s.replace(cidMatchScanner,(raw,prefix,middle,tail,after,literal)=>literal??".child('"+prefix+"/'+$cid+'/"+(middle?middle+"/":"")+"'+"+tail+")");
+const expandCidMatch=s=>s.replace(cidMatchReverseScanner,(raw,prefix,middle,tail,after,literal)=>literal??".child('"+prefix+"/'+$cid"+(middle?"+'/"+middle+"'":"")+").child("+tail+")");
+
 export function compactCampaignPaths(expression) {
-  return compactPrefix(compactMatchPaths(compactCidPaths(expression)));
+  return compactCidMatch(compactPrefix(compactMatchPaths(compactCidPaths(expression))));
 }
 export function expandCampaignPaths(expression) {
-  return expandCidPaths(expandMatchPaths(expandPrefix(expression)));
+  return expandCidPaths(expandMatchPaths(expandPrefix(expandCidMatch(expression))));
 }
 export function checkedCompactCampaignPaths(expression) {
   const result=compactCampaignPaths(expression);
