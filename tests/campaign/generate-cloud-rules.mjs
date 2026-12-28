@@ -2,8 +2,9 @@
 import fs from 'node:fs';
 import {createHash} from 'node:crypto';
 import {STANDARD_SCENARIOS} from '../../src/campaign-scenarios.mjs';
+import {compactRelative,compactAuthPath} from './compact-relative.mjs';
 import {compactBoolean} from './compact-boolean.mjs';
-import {checkedCompactCampaignPaths} from './compact-campaign-paths.mjs';
+import {checkedCompactCampaignPaths,compactCampaignPaths} from './compact-campaign-paths.mjs';
 const production=JSON.parse(fs.readFileSync('database.rules.json','utf8')).rules;
 const previous=JSON.parse(fs.readFileSync('tests/campaign/database.rules.json','utf8')).rules;
 const rules={'.read':false,'.write':false,accountBackups:production.accountBackups,connectionChecks:production.connectionChecks};
@@ -563,6 +564,60 @@ rules.campaignTurnFixturesV1={$cid:{
   }},...noOther
  }
 }};
+// 24.11CDE: immutable proposals, narrowly scoped decisions and atomic roster
+// revision. Old and new snapshots are private; the public meta history never
+// contains the full roster. The single head is an atomic authorization link.
+const cloudNode=rules.campaignCloudV1.$cid;
+const changes=(n,op)=>n+".child('meta/changes').child("+op+")";
+const payload=(n,op)=>n+".child('changePayloads').child("+op+")";
+const opTarget=v('newData','target'),opDelegate=v('newData','delegate');
+const noLocks=(n,u)=>"!"+lock(control,u)+".exists() && !"+n+".parent().parent().child('campaignOfficialControlV1').child($cid).child('locks').child("+u+").exists()";
+const eligibleChange=u=>active(u)+" && "+v(oldMember(u),'kind')+" == 'player' && "+v(oldCompany(u),'state')+" == 'approved'";
+const changeKind=(node)=>"(("+v(node,'kind')+" == 'correction' && "+v(oldMember(v(node,'by')),'admin')+" == true) || ("+v(node,'kind')+" == 'replacement' && "+v(node,'by')+" == "+v(node,'target')+" && "+v(meta,'replacementAllowed')+" == true))";
+const head=n=>v(n,"meta/changeHead");
+const changed=(n,u)=>head(n)+" != "+head(c)+" && "+changes(n,head(n))+".child('decision/state').val() == 'approved' && "+v(changes(n,head(n)),'target')+" == "+u+" && !"+changes(c,head(n))+".child('decision').exists()";
+const reasonRule=str(1,240)+" && newData.val().matches(/^.*[A-Za-z0-9].*$/)";
+metaRecord.replacementAllowed={'.write':admin+" && "+editable+" && data.parent().exists() && newData.isBoolean()",'.validate':"newData.isBoolean() && data.parent().exists()"};
+const metaNew='newData.parent().parent()',metaOld='data.parent().parent()';
+metaRecord.changeHead={'.write':member+" && newData.isString() && "+changed(metaNew,v(changes(metaNew,'newData.val()'),'target')),'.validate':"data.parent().exists() && newData.val().matches(/^[a-f0-9]{32}$/)"};
+const eventC='newData.parent().parent().parent()',eventOld='data.parent().parent().parent()';
+const oldChangeEvent=changes(c,'$op'),newChangeEvent=changes(eventC,'$op');
+const proposalGuard=member+" && "+editable+" && !data.exists() && newData.exists() && $op.matches(/^[a-f0-9]{32}$/) && "+v('newData','by')+" == auth.uid && "+eligibleChange(opTarget)+" && "+v('newData','rev')+" == "+v(oldCompany(opTarget),'revision')+" && "+changeKind('newData')+" && "+noLocks(eventC,opTarget)+" && ("+opDelegate+" == '' || ("+founder+" && "+opDelegate+" != auth.uid && "+opDelegate+" != "+opTarget+" && "+active(opDelegate)+" && "+v(oldMember(opDelegate),'kind')+" == 'player'))";
+const decisionEvent='data.parent()',futureEvent='newData.parent()',decisionC='newData.parent().parent().parent().parent()',dTarget=v(decisionEvent,'target'),dBy=v(decisionEvent,'by'),dDelegate=v(decisionEvent,'delegate'),dPayload=payload(c,'$op');
+const canDecide=member+" && "+editable+" && "+decisionEvent+".exists() && !data.exists() && newData.exists() && auth.uid != "+dTarget+" && ("+v(actor,'admin')+" == true || (auth.uid == "+dDelegate+" && !"+decisionEvent+".child('delegateRevoked').exists() && !"+futureEvent+".child('delegateRevoked').exists()))";
+const futureCompany=company(decisionC,dTarget),futureRoster=decisionC+".child('rosters').child("+dTarget+")",futureMiddle=decisionC+".child('middle').child("+dTarget+")";
+const sameSummary=['name','faction','rating','hasWanderer'].map(k=>v(futureCompany,'summary/'+k)+" == "+v(dPayload,'summary/'+k)).join(" && ");
+const decisionApply=eligibleChange(dTarget)+" && "+v(m(decisionC,dTarget),"state")+" == 'active' && "+v(m(decisionC,dBy),"state")+" == 'active' && "+v(m(decisionC,"auth.uid"),"state")+" == 'active' && "+v(decisionC,"meta/status")+" == "+v(meta,"status")+" && "+active(dBy)+" && ("+v(decisionEvent,"kind")+" != 'correction' || "+v(m(decisionC,dBy),"admin")+" == true) && "+changeKind(decisionEvent)+" && "+v(oldCompany(dTarget),'revision')+" == "+v(decisionEvent,'rev')+" && "+noLocks(decisionC,dTarget)+" && "+head(decisionC)+" == $op && "+head(c)+" != $op && "+v(futureCompany,'revision')+" == "+v(decisionEvent,'rev')+" + 1 && "+v(futureCompany,'state')+" == 'approved' && "+v(futureCompany,'origin')+" == "+v(dPayload,'origin')+" && "+v(futureCompany,'reason')+" == '' && "+sameSummary+" && "+futureRoster+".val() == "+v(dPayload,'after')+" && "+futureMiddle+".val() == "+v(dPayload,'middle')+" && "+v(dPayload,'before')+" == "+c+".child('rosters').child("+dTarget+").val() && (("+v(decisionEvent,'kind')+" == 'replacement' && "+decisionC+".child('meta/identities').child("+dTarget+").val() == $op) || ("+v(decisionEvent,'kind')+" == 'correction' && "+decisionC+".child('meta/identities').child("+dTarget+").val() == "+c+".child('meta/identities').child("+dTarget+").val()))";
+metaRecord.changes={$op:{'.write':proposalGuard,'.validate':fields('by','target','kind','rev','delegate','reason','at')+" && (data.exists() || ("+eventOld+".exists() && "+payload(eventC,'$op')+".exists() && !newData.child('decision').exists() && !newData.child('delegateRevoked').exists() && "+v('newData','at')+" == now))",
+ by:val(str(1,128)),target:val(str(1,128)+" && newData.val().matches(/^[A-Za-z0-9_-]{1,128}$/)"),kind:val(enumOf('correction','replacement')),rev:val(int(1,2147483646)),delegate:val(str(0,128)+" && newData.val().matches(/^[A-Za-z0-9_-]*$/)"),reason:val(reasonRule),at:val(int(1,9007199254740991)),
+ decision:{'.write':canDecide,".validate":fields('by','at','state','reason')+" && "+v('newData','by')+" == auth.uid && "+v('newData','at')+" == now && ("+v('newData','state')+" == 'rejected' || ("+v('newData','state')+" == 'approved' && "+decisionApply+"))",by:val(true),at:val(true),state:val(enumOf('approved','rejected')),reason:val(reasonRule),...noOther},
+ delegateRevoked:{'.write':founder+" && "+editable+" && data.parent().exists() && !data.exists() && !data.parent().child('decision').exists() && "+v('data.parent()','delegate')+" != '' && newData.val() == now",'.validate':"newData.isNumber()"},...noOther}};
+const payloadC='newData.parent().parent()',payloadEvent=changes(payloadC,'$op'),oldTarget=v(payloadEvent,'target');
+cloudNode.changePayloads={$op:{'.read':member+" && ("+v(actor,'admin')+" == true || "+v(oldChangeEvent,'target')+" == auth.uid || ("+v(oldChangeEvent,'delegate')+" == auth.uid && !"+oldChangeEvent+".child('delegateRevoked').exists() && !"+oldChangeEvent+".child('decision').exists()))",'.write':member+" && !data.exists() && newData.exists() && !"+oldChangeEvent+".exists() && "+v(payloadEvent,'by')+" == auth.uid",'.validate':fields('before','after','middle','origin','summary')+" && !data.exists() && "+payloadC+".child('meta/changes').child($op).exists() && "+v('newData','before')+" == "+c+".child('rosters').child("+oldTarget+").val() && "+v('newData','after')+" != "+v('newData','before')+" && (("+v(payloadEvent,'kind')+" == 'correction' && "+v('newData','origin')+" == "+v(oldCompany(oldTarget),'origin')+" && "+v('newData','summary/faction')+" == "+v(oldCompany(oldTarget),'summary/faction')+") || ("+v(payloadEvent,'kind')+" == 'replacement' && ("+v(meta,'companies')+" == 'both' || "+v(meta,'companies')+" == "+v('newData','origin')+")))",
+ before:val(str(2,262144)),after:val(str(2,262144)),middle:val(str(2,65536)),origin:val(enumOf('new','existing')),summary:companyRule.summary,...noOther}};
+const identityC='newData.parent().parent().parent()';
+metaRecord.identities={$uid:{'.write':member+" && "+changed(identityC,'$uid')+" && "+v(changes(identityC,head(identityC)),'kind')+" == 'replacement' && newData.val() == "+head(identityC),'.validate':"newData.isString() && newData.val().matches(/^[a-f0-9]{32}$/) && "+meta+".exists() && "+changed(identityC,'$uid')+" && "+v(changes(identityC,head(identityC)),'kind')+" == 'replacement' && newData.val() == "+head(identityC)}};
+// Every administrative roster write needs a fresh approved decision. All
+// three nodes are cross-checked by that decision's validation.
+for(const k of ['companies','rosters','middle']){
+ const node=cloudNode[k].$uid;
+ node['.write']="("+node['.write']+") || (newData.exists() && "+member+" && "+changed(rootFromMember,'$uid')+")";
+}
+// A new campaign cannot inject administrative history or snapshots.
+cloudNode['.write']+=" && !newData.child('changePayloads').exists() && !newData.child('meta/changes').exists() && !newData.child('meta/changeHead').exists() && !newData.child('meta/identities').exists()";
+// Identity is public (only random operation ID). Old companies, ledger
+// entries and adjustments have implicit identity equal to participant UID.
+const identity=u=>meta+".child('identities').child("+u+")";
+const identityMatch=(n,k,u)=>"((!"+identity(u)+".exists() && (!"+n+".child('"+k+"').exists() || "+v(n,k)+" == "+u+")) || ("+identity(u)+".exists() && "+v(n,k)+" == "+identity(u)+".val()))";
+const ledgerRule=rules.campaignResultLedgerV1.$cid.$from.$to.$id;
+ledgerRule['.validate']+=" && "+identityMatch('newData','fromCompany','$from')+" && "+identityMatch('newData','toCompany','$to');
+ledgerRule.fromCompany=val(str(1,128));ledgerRule.toCompany=val(str(1,128));
+const adj=rules.campaignRankingAdjustmentsV1.$cid.$op;
+adj['.validate']=adj['.validate'].replace(v('newData','companyId')+" == "+v('newData','player'),"(data.exists() || "+identityMatch('newData','companyId',v('newData','player'))+")");
+// A pending old-company points proposal may be refused, but not approved
+// against the new identity. No stale adjustment can leak across replacement.
+adj.decision['.validate']+=" && ("+v('newData','state')+" == 'rejected' || "+identityMatch('data.parent()','companyId',v('data.parent()','player'))+")";
+
 // Join consecutive literal child paths. RTDB child('a/b') is equivalent
 // to child('a').child('b'); do not touch variables, operators or quoted values.
 const literalPath=/\.child\('([A-Za-z0-9_]+(?:\/[A-Za-z0-9_]+)*)'\)\.child\('([A-Za-z0-9_]+(?:\/[A-Za-z0-9_]+)*)'\)/g;
@@ -572,7 +627,7 @@ function shorten(expression){
  return expression;
 }
 const compact=expression=>expression.replace(/('(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*"|\/(?:\\.|[^/\\\n])+\/[a-z]*)|[ \t\r\n]+/g,(raw,literal)=>literal||'');
-const compactPaths=node=>Object.fromEntries(Object.entries(node).map(([k,v])=>[k,typeof v==='string'&&['.read','.write','.validate'].includes(k)?compactBoolean(checkedCompactCampaignPaths(compact(shorten(v)))):v&&typeof v==='object'?compactPaths(v):v]));
+const compactPaths=(node,path=[])=>Object.fromEntries(Object.entries(node).map(([k,v])=>[k,typeof v==='string'&&['.read','.write','.validate'].includes(k)?compactAuthPath(compactCampaignPaths(compactRelative(compactBoolean(checkedCompactCampaignPaths(compact(shorten(v)))),path))):v&&typeof v==='object'?compactPaths(v,[...path,k]):v]));
 import {compactRemoteWildcards,expandRemoteWildcards} from './remote-rule-compaction.mjs';
 const full={rules:compactPaths(rules)},short=compactRemoteWildcards(full);
 if(JSON.stringify(expandRemoteWildcards(short))!==JSON.stringify(full))throw Error('Cloud wildcard rename not reversible');

@@ -325,7 +325,9 @@ async function openRoomSession({database,uid,auth},path,code,action,options,iden
                 const submit=async battle=>{
                     const changes={[path+'/battle/finish/'+side]:confirmation};
                     if(battle.finish?.[other]&&!(await bounded(get(ref(database,ledgerPath)))).exists()){
-                        changes[ledgerPath]={version:friendly.rankingVersion,source:'online',matchId:battle.id,scoreFrom:battle.hostScore.points,scoreTo:battle.guestScore.points,at:serverTimestamp()};
+                        const cid=friendly.ledgerKey.split('/')[0],ids=(await bounded(get(ref(database,'campaignCloudV1/'+cid+'/meta')))).val()?.identities||{};
+                        const [,from,to]=friendly.ledgerKey.split('/');
+                        changes[ledgerPath]={...(ids[from]?{fromCompany:ids[from]}:{}),...(ids[to]?{toCompany:ids[to]}:{}),version:friendly.rankingVersion,source:'online',matchId:battle.id,scoreFrom:battle.hostScore.points,scoreTo:battle.guestScore.points,at:serverTimestamp()};
                     }
                     requireIdentity();return update(ref(database),changes);
                 };

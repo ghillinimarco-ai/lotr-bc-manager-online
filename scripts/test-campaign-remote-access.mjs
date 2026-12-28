@@ -197,6 +197,23 @@ try{
  await allowed.cloud.leave(own);
  gOk((await second.cloud.getAdmission(own)).players===1);
  await gDeny(()=>allowed.cloud.getMeta(own));
+ const cde=await allowed.cloud.create({name:'Remote admin changes',founderPlayer:true,companyApproval:false},'A');
+ await second.cloud.join(await allowed.cloud.issueInvite(cde,{maxUses:1}),'Second');
+ await allowed.cloud.submitCompany(cde,army,summary,'new');await second.cloud.submitCompany(cde,army,summary,'new');
+ const amended={name:army.name,data:{...army.data,infl:12}};
+ const proposal=await allowed.cloud.proposeCompanyChange(cde,allowed.uid,'correction',amended,summary,'new','Verifica remota',second.uid);
+ await gDeny(()=>other.cloud.getChangePayload(cde,proposal));
+ await gDeny(()=>allowed.cloud.decideCompanyChange(cde,proposal,'approved','Self'));
+ gOk(!!(await second.cloud.getChangePayload(cde,proposal)));
+ await second.cloud.decideCompanyChange(cde,proposal,'approved','Conferma');
+ gOk((await allowed.cloud.getRoster(cde)).data.infl===12);
+ await allowed.cloud.setReplacementAllowed(cde,true);
+ const replacement={name:'Nuova compagnia',data:army.data},replacementSummary={...summary,name:replacement.name};
+ const req=await second.cloud.proposeCompanyChange(cde,second.uid,'replacement',replacement,replacementSummary,'new','Sostituzione');
+ await gDeny(()=>other.cloud.decideCompanyChange(cde,req,'approved','Outsider'));
+ await allowed.cloud.decideCompanyChange(cde,req,'approved','Accolta');
+ gOk((await second.cloud.getMeta(cde)).identities[second.uid]===req);
+ await gDeny(()=>set(ref(allowed.db,'campaignCloudV1/'+cde+'/changePayloads/'+req),null));
  console.log('REMOTE TEST ALLOWLIST: '+(83+gChecks)+' passed');
 }finally{clients.forEach(c=>c.dispose());for(const app of apps){goOffline(getDatabase(app));await deleteApp(app);}}
 process.exit(0);

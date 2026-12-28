@@ -108,7 +108,7 @@
   const results=[];
   for(const [from,targets] of Object.entries(tree||{}))for(const [to,encounters] of Object.entries(targets))for(const [match,r] of Object.entries(encounters)){
    id(from);id(to);id(match);if(from===to||!r||!['online','offline'].includes(r.source))throw Error('Registro risultati incoerente.');
-   results.push({id:from+'/'+to+'/'+match,kind:'official',state:'final',from,to,fromCompany:from,toCompany:to,version:id(r.version),
+   results.push({id:from+'/'+to+'/'+match,kind:'official',state:'final',from,to,fromCompany:id(r.fromCompany||from),toCompany:id(r.toCompany||to),version:id(r.version),
     scoreFrom:int(r.scoreFrom,0,999),scoreTo:int(r.scoreTo,0,999),source:r.source,matchId:id(r.matchId),at:int(r.at,1,Number.MAX_SAFE_INTEGER)});
   }
   return results;
@@ -142,7 +142,7 @@
   return Object.entries(tree||{}).map(([op,a])=>{
    const player=id(a.player),author=id(a.by),companyId=id(a.companyId),version=id(a.version);
    const reason=typeof a.reason==='string'?a.reason.trim():'',points=int(a.points,-999,999);
-   if(companyId!==player||!points||!reason||reason.length>240)throw Error('Movimento amministrativo non valido.');
+   if(companyId!==player&&!/^[a-f0-9]{32}$/.test(companyId)||!points||!reason||reason.length>240)throw Error('Movimento amministrativo non valido.');
    const at=int(a.at,1,Number.MAX_SAFE_INTEGER),d=a.decision;
    let decision=null;
    if(d){
@@ -256,6 +256,12 @@
   for(const [v,r] of Object.entries(versions))add('audit:version:'+id(v),'audit','version',r.at,[r.by],{version:rev(v)});
   const reason=v=>{if(typeof v!=='string'||!v.trim()||v.length>240)throw Error('Motivazione storica incoerente.');return v;};
   for(const [id,e] of transfers)add('audit:ownership:'+id,'audit','ownershipTransfer',e.at,[e.from,e.to],{author:e.from,target:e.to,reason:reason(e.reason)});
+  for(const [op,e] of Object.entries(meta.changes||{})){
+   const kind=opt(e.kind,['correction','replacement']),revFrom=int(e.rev,1,2147483646);
+   add('audit:company:proposal:'+id(op),'audit','companyProposal',e.at,[e.by,e.target,...(e.delegate?[e.delegate]:[])],{author:e.by,target:e.target,delegate:e.delegate,kind,revFrom,reason:reason(e.reason)});
+   if(e.delegateRevoked)add('audit:company:revoked:'+op,'audit','companyDelegationRevoked',e.delegateRevoked,[e.by,e.target,e.delegate],{target:e.target,delegate:e.delegate,kind,revFrom});
+   if(e.decision)add('audit:company:decision:'+op,'audit',e.decision.state==='approved'?'companyApproved':'companyRejected',e.decision.at,[e.by,e.target,e.decision.by],{author:e.by,target:e.target,decider:e.decision.by,kind,revFrom,reason:reason(e.decision.reason)});
+  }
   for(const [u,m] of Object.entries(members))if(m.departure){
    const type=opt(m.state,['withdrawn','expelled']);
    add('audit:'+type+':'+u,'audit',type,m.departure.at,[u,m.departure.by],{target:u,author:m.departure.by,...(type==='expelled'?{reason:reason(m.reason)}:{})});
@@ -287,7 +293,7 @@
  }
  function chronicleFiltered(events,{view='game',type='',person=''}={}){
   opt(view,['game','audit']);
-  const allowed=view==='game'?['created','joined','result','narrative','story','adjustment']:['version','proposal','approved','rejected','closure','turnOpened','turnClosed','turnDate','turnDecision','withdrawn','expelled','ownershipTransfer'];
+  const allowed=view==='game'?['created','joined','result','narrative','story','adjustment']:['version','proposal','approved','rejected','closure','turnOpened','turnClosed','turnDate','turnDecision','withdrawn','expelled','ownershipTransfer','companyProposal','companyApproved','companyRejected','companyDelegationRevoked'];
   if(type)opt(type,allowed);if(person)id(person);
   return events.filter(e=>e.view===view&&(!type||e.type===type)&&(!person||e.people.includes(person)));
  }
@@ -298,7 +304,7 @@
   return {rows:rows.slice((current-1)*10,current*10),total:rows.length,page:current,pages};
  }
  // 24.8D: portable read-only reports, explicit allowlist of public fields.
- const chronicleTypes=Object.freeze({created:'Creazione campagna',joined:'Ingresso partecipante',result:'Risultato ufficiale',narrative:'Resoconto narrativo',story:'Evento narrativo',adjustment:'Bonus o penalità approvati',version:'Regolamento pubblicato',proposal:'Rettifica proposta',approved:'Rettifica approvata',rejected:'Rettifica rifiutata',closure:'Chiusura forzata',turnOpened:'Apertura turno',turnClosed:'Chiusura turno',turnDate:'Proroga incontro',turnDecision:'Incontro non disputato',withdrawn:'Ritiro partecipante',expelled:'Espulsione partecipante',ownershipTransfer:'Trasferimento proprietà'});
+ const chronicleTypes=Object.freeze({created:'Creazione campagna',joined:'Ingresso partecipante',result:'Risultato ufficiale',narrative:'Resoconto narrativo',story:'Evento narrativo',adjustment:'Bonus o penalità approvati',version:'Regolamento pubblicato',proposal:'Rettifica proposta',approved:'Rettifica approvata',rejected:'Rettifica rifiutata',closure:'Chiusura forzata',turnOpened:'Apertura turno',turnClosed:'Chiusura turno',turnDate:'Proroga incontro',turnDecision:'Incontro non disputato',withdrawn:'Ritiro partecipante',expelled:'Espulsione partecipante',ownershipTransfer:'Trasferimento proprietà',companyProposal:'Modifica compagnia proposta',companyApproved:'Modifica compagnia approvata',companyRejected:'Modifica compagnia rifiutata',companyDelegationRevoked:'Delega revocata'});
  const displayName=(members,u)=>members[u]?.name||'Partecipante storico';
  const signed=n=>(n>0?'+':'')+n;
  const fmt=n=>new Intl.NumberFormat('it-IT',{maximumFractionDigits:2}).format(n);
@@ -313,6 +319,7 @@
   else if(e.type==='adjustment')text=name(e.people[0])+' · '+signed(e.points)+' punti classifica';
   else if(e.type==='version')text='Pubblicato da '+name(e.people[0]);
   else if(['turnOpened','turnClosed','turnDate','turnDecision'].includes(e.type)){text='Turno '+e.seq+' · '+name(e.author)+(e.people.length>1?' · '+e.people.filter(u=>u!==e.author).map(name).join(' – '):'');extra=(e.type==='turnDate'?(e.from?date(e.from):'Da concordare')+' → '+(e.to?date(e.to):'Da concordare')+' · ':'')+(e.reason||'');}
+  else if(['companyProposal','companyApproved','companyRejected','companyDelegationRevoked'].includes(e.type)){text=(e.kind==='replacement'?'Sostituzione':'Rettifica')+' · '+name(e.target)+' · revisione '+e.revFrom+(e.type==='companyApproved'?' → '+(e.revFrom+1):'')+(e.author?' · Proposta da '+name(e.author):'')+(e.decider?' · Decisa da '+name(e.decider):'')+(e.delegate?' · Delegato '+name(e.delegate):'');extra=e.reason||'';}
   else if(e.type==='ownershipTransfer'){text=name(e.author)+' → '+name(e.target);extra=e.reason;}
   else if(['withdrawn','expelled'].includes(e.type)){text=name(e.target)+(e.type==='expelled'?' · Espulso da '+name(e.author):' · Ritiro volontario');extra=e.reason||'';}
   else if(e.type==='closure'){text='Disposta da '+name(e.people[0]);extra=e.reason;}
@@ -335,7 +342,7 @@
   const base={title:'Classifica campagna',campaign:meta.name,subtitle:statusText(meta.status)+' · Esportato '+date(at)};
   if(!current)return {...base,sections:[{title:'Classifica',rows:[{title:'Nessun regolamento classifica pubblicato',lines:['Gli incontri senza versione restano storici non classificati.']}]}]};
   const {ordering}=settingsFromVersion(current),versions=Object.fromEntries(Object.entries(config.versions).map(([k,v])=>[k,settingsFromVersion(v).table]));
-  const players=Object.entries(members).filter(([,m])=>m.kind==='player').map(([id,m])=>({id,companyId:id,state:m.state}));
+  const players=Object.entries(members).filter(([,m])=>m.kind==='player').map(([id,m])=>({id,companyId:meta.identities?.[id]||id,state:m.state}));
   const rank=calculate({players,results,adjustments,versions,ordering}),stats=statistics({players,results,versions,ordering});
   const name=u=>displayName(members,u),state=r=>r.state==='withdrawn'?'Ritirato':r.state==='expelled'?'Espulso':'Non classificato';
   const row=r=>({title:(r.rank===null?state(r):'Posizione '+r.rank)+' · '+name(r.id),lines:[fmt(r.value.numerator/r.value.denominator)+' punti classifica · '+r.played+' partite',r.wins+' V · '+r.draws+' P · '+r.losses+' S · Differenza PV '+r.difference,'Totale punti campagna '+r.battlePoints+' · Bonus/penalità '+signed(r.adjustment)]});

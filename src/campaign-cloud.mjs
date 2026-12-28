@@ -166,6 +166,57 @@ export function createCampaignCloud(database,auth,expectedUid){
         if(typeof payload!=='string')throw Error('Compagnia non disponibile.');
         return company.snapshot(JSON.parse(payload));
     }
+    // Administrative roster workflow: never overwrite history; proposals are
+    // immutable and tied to the exact current revision and private snapshot.
+    async function setReplacementAllowed(cid,allowed){
+        await write({[campaignPath(cid)+'/meta/replacementAllowed']:bool(allowed)});
+    }
+    const changePath=(cid,op)=>campaignPath(cid)+'/meta/changes/'+key(op);
+    const changePayload=(cid,op)=>campaignPath(cid)+'/changePayloads/'+key(op);
+    const getChangePayload=(cid,op)=>read(changePayload(cid,op));
+    async function proposeCompanyChange(cid,target,kind,army,summary,origin,reason,delegate='',expectedRevision=null){
+        requireSettledConnection();key(target,UID);one(kind,['correction','replacement']);reason=adjustmentReason(reason);
+        if(delegate)key(delegate,UID);
+        const cp=campaignPath(cid),[before,old,meta,people,lock]=await Promise.all([read(cp+'/rosters/'+target),getCompany(cid,target),read(cp+'/meta'),read(cp+'/members'),target===uid?getOfficialLock(cid):Promise.resolve(null)]);
+        if(old?.state!=='approved'||people?.[target]?.kind!=='player'||people[target].state!=='active'||!['preparation','active'].includes(meta?.status)||lock||expectedRevision!==null&&old.revision!==expectedRevision)throw Error('Compagnia non disponibile, prenotata o aggiornata. Ricarica.');
+        if(kind==='correction'&&people?.[uid]?.admin!==true||kind==='replacement'&&(uid!==target||meta.replacementAllowed!==true))throw Error('Operazione non autorizzata.');
+        if(delegate&&(meta.owner!==uid||delegate===uid||delegate===target||people[delegate]?.state!=='active'||people[delegate]?.kind!=='player'))throw Error('Delegato non disponibile.');
+        const base=company.snapshot(JSON.parse(before)),snap=company.snapshot(army),projection=companySummary.makeSummary(summary);
+        if(projection.name!==snap.name||projection.hasWanderer!==!!snap.data.wand||kind==='correction'&&(snap.data.bc!==base.data.bc||projection.faction!==old.summary.faction))throw Error('Riepilogo o fazione non valido.');
+        origin=kind==='correction'?old.origin:one(origin,['new','existing']);
+        if(kind==='replacement'&&meta.companies!=='both'&&meta.companies!==origin)throw Error('Origine non ammessa.');
+        // Correction keeps history exactly as read; replacement starts a fresh
+        // independent roster and archives the entire old snapshot in before.
+        const data={...snap.data,...(kind==='correction'?{campaignHistory:base.prior.battles,campaignEvents:base.prior.events}:{})};
+        const after=JSON.stringify({name:snap.name,data});
+        if(after===before||kind==='correction'&&snap.name===base.name&&JSON.stringify(snap.data)===JSON.stringify(base.data))throw Error('Nessuna modifica effettiva.');
+        if(new TextEncoder().encode(after).length>company.MAX_BYTES)throw Error('Compagnia troppo grande.');
+        const middle=JSON.stringify([...snap.data.h,...snap.data.t].filter(u=>u.model).map(u=>({name:u.name,model:u.model,rank:u.rank||'',miss:!!u.miss})));
+        const op=uuid(),event={by:uid,target,kind,rev:old.revision,delegate,reason,at:serverTimestamp()};
+        await write({[changePath(cid,op)]:event,[changePayload(cid,op)]:{before,after,middle,origin,summary:projection}});
+        return op;
+    }
+    async function decideCompanyChange(cid,op,state,reason){
+        requireSettledConnection();one(state,['approved','rejected']);reason=adjustmentReason(reason);
+        const cp=campaignPath(cid),p=changePath(cid,op),event=await read(p);
+        if(!event||event.decision)throw Error('Richiesta non disponibile o già decisa.');
+        const decision={state,by:uid,at:serverTimestamp(),reason},values={[p+'/decision']:decision};
+        if(state==='approved'){
+            const [payload,old,lock]=await Promise.all([getChangePayload(cid,op),getCompany(cid,event.target),event.target===uid?getOfficialLock(cid):Promise.resolve(null)]);
+            if(!payload||old?.revision!==event.rev||old.state!=='approved'||lock)throw Error('Compagnia aggiornata o incontro prenotato. Rifiuta la richiesta e creane una nuova.');
+            const fresh=company.snapshot(JSON.parse(payload.after));
+            if(fresh.name!==payload.summary.name)throw Error('Copia non coerente.');
+            Object.assign(values,{[cp+'/meta/changeHead']:op,[cp+'/companies/'+event.target]:{state:'approved',revision:event.rev+1,origin:payload.origin,reason:'',summary:payload.summary},[cp+'/rosters/'+event.target]:payload.after,[cp+'/middle/'+event.target]:payload.middle});
+            if(event.kind==='replacement')values[cp+'/meta/identities/'+event.target]=op;
+        }
+        await write(values);
+        return (await read(p))?.decision;
+    }
+    async function revokeCompanyDelegate(cid,op){await write({[changePath(cid,op)+'/delegateRevoked']:serverTimestamp()});}
+    async function ledgerIdentities(cid,from,to){
+        const m=await read(campaignPath(cid)+'/meta'),ids=m?.identities||{};
+        return {...(ids[from]?{fromCompany:ids[from]}:{}),...(ids[to]?{toCompany:ids[to]}:{})};
+    }
     async function friendlyCopy(cid){
         const current=await getCompany(cid);
         if(current?.state!=='approved')throw Error('Compagnia non approvata.');
@@ -475,10 +526,11 @@ export function createCampaignCloud(database,auth,expectedUid){
     async function createRankingAdjustment(cid,op,version,player,points,reason){
         requireSettledConnection();key(op);key(version);key(player,UID);points=adjustmentPoints(points);reason=adjustmentReason(reason);
         const p=adjustmentsPath(cid)+'/'+op;
-        const matches=a=>a?.by===uid&&a.player===player&&a.companyId===player&&a.version===version&&a.points===points&&a.reason===reason;
+        const currentMeta=await read(campaignPath(cid)+'/meta'),identity=currentMeta?.identities?.[player]||player;
+        const matches=a=>a?.by===uid&&a.player===player&&a.companyId===identity&&a.version===version&&a.points===points&&a.reason===reason;
         const old=await read(p);
         if(old){if(matches(old))return ranking.flattenAdjustments({[op]:old})[0];throw Error('Identificativo movimento già utilizzato.');}
-        const value={player,companyId:player,by:uid,at:serverTimestamp(),version,points,reason};
+        const value={player,companyId:identity,by:uid,at:serverTimestamp(),version,points,reason};
         if(player!==uid)value.decision={state:'approved',by:uid,at:serverTimestamp(),reason};
         try{await write({[p]:value});}
         catch(e){if(!connected||gate.pending||!matches(await read(p).catch(()=>null)))throw e;}
@@ -513,7 +565,7 @@ export function createCampaignCloud(database,auth,expectedUid){
             if(!m?.finish?.host||!m?.finish?.guest)throw Error('Risultato non confermato da entrambi.');
             result={source:'online',matchId:m.id,scoreFrom:m.hostScore.points,scoreTo:m.guestScore.points};
         }
-        try{await write({[p]:{version:r.rankingVersion,...result,at:serverTimestamp()}});}
+        try{await write({[p]:{version:r.rankingVersion,...result,...await ledgerIdentities(c.campaignId,c.from,c.to),at:serverTimestamp()}});}
         catch(e){if(!connected||gate.pending||!(await read(p).catch(()=>null)))throw e;}
         const saved=await read(p);if(!saved)throw Error('Risultato in verifica. Riprova.');
         return saved;
@@ -623,7 +675,7 @@ export function createCampaignCloud(database,auth,expectedUid){
             const next={...reservation,offline:{...reservation.offline,[uid]:declaration}};
             if(reservation.rankingVersion&&offlineAgreed(c,next)){
                 changes[ledgerEntryPath(c)]={version:reservation.rankingVersion,source:'offline',matchId:c.id,
-                    scoreFrom:next.offline[c.from].scoreFor,scoreTo:next.offline[c.to].scoreFor,at:serverTimestamp()};
+                    scoreFrom:next.offline[c.from].scoreFor,scoreTo:next.offline[c.to].scoreFor,...await ledgerIdentities(c.campaignId,c.from,c.to),at:serverTimestamp()};
             }
             await write(changes);
         };
@@ -836,7 +888,7 @@ export function createCampaignCloud(database,auth,expectedUid){
         }
         return events;
     }
-    return Object.freeze({getTurnEvents,decideTurnFixture,closeTurn,getTurnCalendar,getTurnFixtures,getTurnEligible,addManualFixture,offerFixture,withdrawFixtureOffer,acceptFixtureOffer,generateRandomFixtures,scheduleTurnFixture,getTurns,saveTurnSettings,openTurn,closeEmptyTurn,customOfficialScenario,getScenarioProposals,proposeCampaignScenario,decideScenarioProposal,getCampaignScenarios,publishCampaignScenario,parseCampaignScenario,normalizeCampaignScenario,getRankingConfig,getRankingLedger,getNarratives,publishNarrative,getStoryEvents,publishStoryEvent,getNotificationRead,markNotificationsRead,getNotificationSnapshot,getRankingAdjustments,createRankingAdjustment,decideRankingAdjustment,recoverRankingResult,publishRanking,create,issueInvite,revokeInvite,join,list,changeStatus,getClosureInfo,forceConclude,setAdmin,transferOwnership,leave,submitCompany,reviewCompany,getCompany,getRoster,friendlyCopy,getPlayedStandardScenarios,getPlayedCustomScenarios,requestOfficial,respondOfficial,subscribeOfficial,getOfficial,reserveOfficial,cancelReservation,getReservation,getOfficialLock,subscribeOfficialLock,subscribeReservation,openOfficial,subscribeOfficialRoom,commitOfficial,getOfficialReceipt,prepareOfficialOffline,declareOffline,withdrawOffline,offlineAgreed,commitOffline:(c,post,summary)=>commitOfficial(c,post,summary,true),
+    return Object.freeze({setReplacementAllowed,proposeCompanyChange,decideCompanyChange,revokeCompanyDelegate,getChangePayload,getTurnEvents,decideTurnFixture,closeTurn,getTurnCalendar,getTurnFixtures,getTurnEligible,addManualFixture,offerFixture,withdrawFixtureOffer,acceptFixtureOffer,generateRandomFixtures,scheduleTurnFixture,getTurns,saveTurnSettings,openTurn,closeEmptyTurn,customOfficialScenario,getScenarioProposals,proposeCampaignScenario,decideScenarioProposal,getCampaignScenarios,publishCampaignScenario,parseCampaignScenario,normalizeCampaignScenario,getRankingConfig,getRankingLedger,getNarratives,publishNarrative,getStoryEvents,publishStoryEvent,getNotificationRead,markNotificationsRead,getNotificationSnapshot,getRankingAdjustments,createRankingAdjustment,decideRankingAdjustment,recoverRankingResult,publishRanking,create,issueInvite,revokeInvite,join,list,changeStatus,getClosureInfo,forceConclude,setAdmin,transferOwnership,leave,submitCompany,reviewCompany,getCompany,getRoster,friendlyCopy,getPlayedStandardScenarios,getPlayedCustomScenarios,requestOfficial,respondOfficial,subscribeOfficial,getOfficial,reserveOfficial,cancelReservation,getReservation,getOfficialLock,subscribeOfficialLock,subscribeReservation,openOfficial,subscribeOfficialRoom,commitOfficial,getOfficialReceipt,prepareOfficialOffline,declareOffline,withdrawOffline,offlineAgreed,commitOffline:(c,post,summary)=>commitOfficial(c,post,summary,true),
         getMeta:cid=>read(campaignPath(cid)+'/meta'),getMembers:cid=>read(campaignPath(cid)+'/members'),
         getAdmission:cid=>read(campaignPath(cid)+'/admission'),getMiddle:async(cid,u)=>JSON.parse(await read(campaignPath(cid)+'/middle/'+key(u,UID))),
         subscribeMembers:(cid,fn,err)=>listen(campaignPath(cid)+'/members',fn,err),dispose});

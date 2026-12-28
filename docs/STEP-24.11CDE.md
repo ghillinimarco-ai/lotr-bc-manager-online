@@ -1,0 +1,18 @@
+# Step 24.11C–D–E — Rettifiche, deleghe e sostituzione
+28 dicembre 2026. B approvato. CDE accorpati su richiesta. Nessuna modifica a produzione, regole isolate e suite estesa obbligatoria.
+- C: proposta amministrativa motivata per compagnia approvata; revisione precedente, snapshot precedente e proposto immutabili, conferma atomica. L'amministratore può decidere una rettifica diretta altrui; mai il destinatario. La rettifica conserva storico e fazione; modifica in avanti con risorse, nome, rating e dati roster avanzati (editor JSON validato dal client, non motore autoritativo). Nessun rollback dei risultati o progressioni già confermate. Revisione obsoleta, lock ufficiale, sospensione/conclusione e ruoli non più validi impediscono l'applicazione.
+- D: proposta propria richiede approvatore distinto; il fondatore può indicare un giocatore attivo delegato per una singola richiesta, con lettura limitata allo snapshot di quella richiesta. Revoca prima della decisione, nessun privilegio generale; altro admin idoneo può decidere. Lo storico pubblico contiene solo metadati, motivazioni e decisioni; snapshot privati a destinatario/admin/delegato attivo non revocato finché pendente.
+- E: sostituzione disabilitata di default, attivabile dagli amministratori in preparazione/in corso. Il giocatore seleziona armata personale e origine consentita, richiede e riceve decisione distinta. Crea nuova identità (ID operazione), revisione monotona, copia indipendente, vecchia compagnia conservata esattamente nello snapshot precedente e non sovrascrivibile. Politica punti retain/reset dal regolamento vigente, applicata per identità a risultati e movimenti (anche PDF/statistiche); risultati di avversari e storico restano immutati. Identità implicita UID per campagne/risultati precedenti. Nessuna cancellazione definitiva. 
+- Compattazione contestuale old snapshot data.parent e path Auth UID, soltanto equivalenze strutturali; allowlist invariata. Regole remote 259289 byte, margine 2855 byte. Solo Firebase isolato dopo suite completa.
+## Gate manuale unico
+1. Aprire gestione > Rettifiche e sostituzioni; verificare che la rettifica sia amministrativa e che sostituzione sia disabilitata inizialmente.
+2. Proporre rettifica altrui di influenza/oro/nome o XP; verificare copia precedente e proposta, motivazione obbligatoria e nessuna modifica prima della decisione.
+3. Approvare rettifica altrui; verificare revisione +1 e dati, storico e classifica invariati.
+4. Provare proposta sulla compagnia propria dell'admin e verificare che non possa auto-approvare.
+5. Con fondatore giocatore nominare delegato puntuale, verificare che veda solo la richiesta e non ottenga poteri amministrativi; approvare da altro account.
+6. Revocare una seconda delega, verificare che non possa approvare; rifiutare come altro admin se disponibile.
+7. Predisporre una battaglia ufficiale prenotata e provare rettifica: applicazione bloccata. Dopo modifica di revisione una vecchia richiesta non è riutilizzabile.
+8. Attivare sostituzione; richiedere dal giocatore una nuova copia personale (diversa dalla vecchia), verificare origin consentita, conferma distinta e conservazione della vecchia copia.
+9. Verificare che nuova compagnia sia operativa e punti conservati/azzerati secondo politica vigente; l'avversario mantiene i propri risultati.
+10. Verificare audit condiviso (filtri e PDF), vecchi dati storici e privati separati; campagna conclusa/archiviata senza possibilità di applicare nuove modifiche.
+11. Verificare una campagna precedente, battaglie amichevoli, offline, ufficiali, e armate personali invariate.

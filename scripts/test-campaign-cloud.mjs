@@ -1199,6 +1199,59 @@ try{
       await B.cloud.changeStatus(cid,'archived');
       ok('B archived campaign retains chain and roster',Object.keys((await O.cloud.getMeta(cid)).ownerHistory).length===2&&JSON.stringify(await A.cloud.getRoster(cid))===JSON.stringify(roster));
     }
+    // 24.11CDE: real proposals, delegate permission and replacement identity.
+    {
+      const cid=await F.cloud.create({name:'Administrative changes',founderPlayer:true,companyApproval:false},'Founder');
+      await A.cloud.join(await F.cloud.issueInvite(cid,{maxUses:2}),'Alice');
+      await B.cloud.join(await F.cloud.issueInvite(cid,{maxUses:1}),'Bob');
+      await F.cloud.submitCompany(cid,armyA,sumA,'new');
+      await A.cloud.submitCompany(cid,armyA,sumA,'new');
+      await B.cloud.submitCompany(cid,armyG,sumG,'new');
+      await F.cloud.changeStatus(cid,'active');
+      const cp='campaignCloudV1/'+cid,changed={name:armyA.name,data:{...armyA.data,infl:9}};
+      await denied('C non-admin correction denied',()=>A.cloud.proposeCompanyChange(cid,A.uid,'correction',changed,sumA,'new','Non admin'));
+      await denied('C replacement disabled',()=>A.cloud.proposeCompanyChange(cid,A.uid,'replacement',armyG,sumG,'new','Nuova'));
+      const op=await F.cloud.proposeCompanyChange(cid,A.uid,'correction',changed,sumA,'new','Influenza corretta');
+      ok('C proposal is inert',(await A.cloud.getRoster(cid)).data.infl===armyA.data.infl);
+      await denied('C unrelated player cannot read private proposal',()=>B.cloud.getChangePayload(cid,op));
+      await denied('C target cannot approve own change',()=>A.cloud.decideCompanyChange(cid,op,'approved','Self'));
+      await denied('C unaudited roster overwrite rejected',()=>set(ref(F.db,cp+'/rosters/'+A.uid),JSON.stringify(changed)));
+      await denied('C head alone cannot authorize a change',()=>set(ref(F.db,cp+'/meta/changeHead'),op));
+      await denied('C immutable proposal',()=>set(ref(F.db,cp+'/meta/changes/'+op+'/reason'),'Alterato'));
+      const booking=await A.cloud.requestOfficial(cid,B.uid);await B.cloud.respondOfficial(booking,'accepted');await A.cloud.reserveOfficial(booking);
+      await denied('C approval blocked by official lock',()=>F.cloud.decideCompanyChange(cid,op,'approved','Prenotata'));
+      await A.cloud.cancelReservation(booking);await B.cloud.cancelReservation(booking);
+      await F.cloud.decideCompanyChange(cid,op,'approved','Verificata');
+      ok('C direct admin correction atomic, same identity',(await A.cloud.getCompany(cid)).revision===2&&(await A.cloud.getRoster(cid)).data.infl===9&&!(await A.cloud.getMeta(cid)).identities);
+      ok('C full prior snapshot retained',JSON.parse((await A.cloud.getChangePayload(cid,op)).before).data.infl===armyA.data.infl);
+      await denied('C decision replay denied',()=>F.cloud.decideCompanyChange(cid,op,'approved','Replay'));
+      await denied('C history cannot be deleted',()=>set(ref(F.db,cp+'/changePayloads/'+op),null));
+      const self=await F.cloud.proposeCompanyChange(cid,F.uid,'correction',changed,sumA,'new','Rettifica propria',B.uid);
+      await denied('D founder may not self-approve',()=>F.cloud.decideCompanyChange(cid,self,'approved','Self'));
+      await denied('D other player cannot read proposal',()=>A.cloud.getChangePayload(cid,self));
+      ok('D scoped delegate can inspect before and after',!!(await B.cloud.getChangePayload(cid,self)).after);
+      await F.cloud.revokeCompanyDelegate(cid,self);
+      await denied('D revoked delegate cannot read',()=>B.cloud.getChangePayload(cid,self));
+      await denied('D revoked delegate cannot approve',()=>B.cloud.decideCompanyChange(cid,self,'approved','Revocata'));
+      const op2=await F.cloud.proposeCompanyChange(cid,F.uid,'correction',changed,sumA,'new','Nuova delega',B.uid);
+      await B.cloud.decideCompanyChange(cid,op2,'approved','Confermo');
+      ok('D delegate applies only linked proposal, not administrator',(await F.cloud.getRoster(cid)).data.infl===9&&!(await F.cloud.getMembers(cid))[B.uid].admin);
+      await denied('D delegate has no general admin powers',()=>B.cloud.setReplacementAllowed(cid,true));
+      await denied('D stale proposal cannot apply',()=>F.cloud.decideCompanyChange(cid,self,'approved','Revisione non valida'));
+      await F.cloud.setReplacementAllowed(cid,true);
+      const repl=await A.cloud.proposeCompanyChange(cid,A.uid,'replacement',armyG,sumG,'new','Sostituzione autorizzata');
+      await denied('E player cannot self-approve replacement',()=>A.cloud.decideCompanyChange(cid,repl,'approved','Self'));
+      await F.cloud.decideCompanyChange(cid,repl,'approved','Autorizzata');
+      const after=await A.cloud.getMeta(cid),hist=await A.cloud.getChangePayload(cid,repl);
+      ok('E distinct immutable identity, revision and historical old copy',after.identities[A.uid]===repl&&(await A.cloud.getCompany(cid)).revision===3&&JSON.parse(hist.before).data.infl===9&&(await A.cloud.getRoster(cid)).name===armyG.name);
+      await denied('E identity cannot be overwritten directly',()=>set(ref(F.db,cp+'/meta/identities/'+A.uid),'a'.repeat(32)));
+      await denied('E other player identity cannot change',()=>set(ref(F.db,cp+'/meta/identities/'+B.uid),repl));
+      await F.cloud.setReplacementAllowed(cid,false);
+      await denied('E replacement disabled again',()=>A.cloud.proposeCompanyChange(cid,A.uid,'replacement',armyA,sumA,'new','Disabilitata'));
+      await F.cloud.changeStatus(cid,'concluded');
+      await denied('E concluded cannot reenable replacement',()=>F.cloud.setReplacementAllowed(cid,true));
+      ok('E history retained after closure',(await B.cloud.getMeta(cid)).changes[repl].decision.state==='approved');
+    }
     assert.equal(await ownerRead('accountBackups'),null);ok('no personal backup created or changed');
     console.log('CAMPAIGN CLOUD SDK INTEGRATION: '+passed+' passed');
 }finally{

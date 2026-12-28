@@ -115,3 +115,20 @@ test('boolean compaction agrees on every truth assignment for representative tre
   assert.equal(evaluate(c(expression)),evaluate(expression));
  }
 });
+test('relative old-data path compaction uses only exact rule ancestors',async()=>{
+ const {compactRelative:c,compactAuthPath:a}=await import('../tests/campaign/compact-relative.mjs');
+ const path=['campaignCloudV1','$cid','meta','owner'];
+ assert.equal(c("root.child('campaignCloudV1/'+$cid+'/meta/status').val()",path),"data.parent().child('status').val()");
+ assert.equal(c("root.child('campaignCloudV1/'+$cid+'/meta/owner').val()",path),"data.val()");
+ assert.equal(c("root.child('campaignCloudV1/'+$id+'/meta/status').val()",path),"root.child('campaignCloudV1/'+$id+'/meta/status').val()");
+ assert.equal(a("root.child('accountBackups').child(auth.uid).child('closed').val()"),"root.child('accountBackups/'+auth.uid+'/closed').val()");
+ assert.equal(a("root.child('accountBackups').child(newData.val()).child('closed').val()"),"root.child('accountBackups').child(newData.val()).child('closed').val()");
+});
+test('replacement identity separates historical and new results without penalising opponent',()=>{
+ const R=require('../www/js/campaign-ranking.js'),newId='a'.repeat(32);
+ const table={scale:3,majorThreshold:3,points:{loss:0,draw:1,win:3}},ordering={method:'total',bestN:2,minPlayed:1,tieBreakers:['wins','difference'],replacement:'reset'};
+ const players=[{id:'p',companyId:newId,state:'active'},{id:'q',companyId:'q',state:'active'}],versions={v:table};
+ const results=R.flattenLedger({p:{q:{m1:{source:'online',matchId:'m1',version:'v',scoreFrom:5,scoreTo:1,at:1},m2:{source:'offline',matchId:'m2',version:'v',scoreFrom:5,scoreTo:1,fromCompany:newId,at:2}}}});
+ const data={players,results,versions,ordering};const a=R.calculate(data),rows=[...a.ranked,...a.unranked];assert.equal(rows.find(r=>r.id==='p').played,1);assert.equal(rows.find(r=>r.id==='q').played,2);
+ const b=R.calculate({...data,ordering:{...ordering,replacement:'retain'}});assert.equal(b.ranked.find(r=>r.id==='p').played,2);
+});
