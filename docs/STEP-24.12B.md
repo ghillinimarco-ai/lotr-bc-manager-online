@@ -46,3 +46,14 @@ Test: sintassi JS e SW, compilazione Python, coerenza asset/caching, test browse
 ## Esito B2 — candidata revisione 53
 - Commit applicativo `8996db2cb5c637ffb06cf3a5857b5c2805626e64`; [workflow #124](https://github.com/ghillinimarco-ai/lotr-bc-manager-online/actions/runs/52402846105) suite full superata: 1731/1731 controlli (11 + 339 + 95 + 34 + 273 + 134 + 32 + 685 + 128), 74/74 validazioni, test grafico due client superato incluso effettivo caricamento targhe/copertina, 0 vulnerabilità npm.
 - Artefatto ZIP 18095740776 verificato: 13 asset byte per byte uguali a quelli dell'anteprima approvata, fonti CSS/JS esatte, service worker con commit e precache immagini, Firebase isolato. Pubblicato su [PWA isolata revisione 53](https://lotr-bc-campagne-test.artfulcardinal128.chatgpt.site/) con esito riuscito. Ramo main verificato identico, nessuna modifica Firebase o APK. Attesa del collaudo manuale B2 prima di C.
+
+## B3 — rifiniture richieste dopo il collaudo visivo (29 dicembre 2026)
+Direzione estetica B2 approvata; B resta in attesa di collaudo di queste modifiche. Navigazione illustrata su una sola fila orizzontale, scorribile quando lo spazio non basta, con evidenziazione della scheda e mantenimento della posizione sugli aggiornamenti. Home: 3 comandi illustrati; nessun pulsante generico Aggiorna nella Home o nelle schede principali. La selezione (anche ripetuta) della scheda usa il caricamento esistente; nessun polling aggiuntivo, nessuna modifica alle sottoscrizioni. I comandi specifici delle procedure (ad esempio Aggiorna turni/richieste) restano invariati. Solo campagne attive immediatamente visibili; Concluse e archiviate e In preparazione e sospese nei rispettivi menu espandibili chiusi all'apertura, senza perdita di accesso. Nessuna modifica alle regole, allo schema o agli asset. Test browser adeguato (due client, navigazione/overflow mobile, gruppi chiusi, riapertura concluse/archiviate, ricaricamento per selezione). Suite CI obbligatoria mantenuta.
+ 
+### Checklist manuale B3
+1. [ ] Home: solo campagne attive subito visibili; nessun Aggiorna generico.
+2. [ ] Aprire e richiudere Concluse e archiviate; verificare apertura delle singole campagne e storico.
+3. [ ] Aprire e richiudere In preparazione e sospese; le campagne restano raggiungibili.
+4. [ ] Smartphone: tutte le targhe su una fila scorrevole, ultima targa raggiungibile, selezione evidenziata e nessun overflow della pagina.
+5. [ ] Tablet orizzontale: stessa fila, comportamento adattivo, illustrazioni e titoli leggibili.
+6. [ ] Schede principali prive del pulsante Aggiorna; riaprendo/selezionando di nuovo una scheda i dati si aggiornano. Verificare che ritorno alle campagne e alle armate funzionino.
