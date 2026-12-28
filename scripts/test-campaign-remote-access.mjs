@@ -214,6 +214,22 @@ try{
  await allowed.cloud.decideCompanyChange(cde,req,'approved','Accolta');
  gOk((await second.cloud.getMeta(cde)).identities[second.uid]===req);
  await gDeny(()=>set(ref(allowed.db,'campaignCloudV1/'+cde+'/changePayloads/'+req),null));
+ const fg=await allowed.cloud.create({name:'Remote recovery archive',founderPlayer:false},'A');
+ await second.cloud.join(await allowed.cloud.issueInvite(fg),'Second');
+ await allowed.cloud.setAdmin(fg,second.uid,true);
+ await gDeny(()=>second.cloud.recoverOwnership(fg,'Founder still active'));
+ await allowed.cloud.changeStatus(fg,'concluded');
+ await allowed.cloud.changeStatus(fg,'archived');
+ gOk((await allowed.cloud.exportArchive(fg)).meta.status==='archived');
+ await gDeny(()=>second.cloud.exportArchive(fg));
+ await set(ref(allowed.db,'accountBackups/'+allowed.uid),{closed:true});
+ await gDeny(()=>allowed.cloud.getMeta(fg));
+ await gDeny(()=>allowed.cloud.list());
+ await gDeny(()=>other.cloud.recoverOwnership(fg,'Not allowed'));
+ const restored=await second.cloud.recoverOwnership(fg,'Account closed');
+ gOk(restored.owner===second.uid&&restored.ownerHistory[restored.ownerEvent].recovered===true);
+ gOk((await second.cloud.exportArchive(fg)).meta.owner===second.uid);
+ await gDeny(()=>set(ref(second.db,'campaignCloudV1/'+fg),null));
  console.log('REMOTE TEST ALLOWLIST: '+(83+gChecks)+' passed');
 }finally{clients.forEach(c=>c.dispose());for(const app of apps){goOffline(getDatabase(app));await deleteApp(app);}}
 process.exit(0);

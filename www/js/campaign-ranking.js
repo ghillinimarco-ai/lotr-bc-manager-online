@@ -255,7 +255,7 @@
   }
   for(const [v,r] of Object.entries(versions))add('audit:version:'+id(v),'audit','version',r.at,[r.by],{version:rev(v)});
   const reason=v=>{if(typeof v!=='string'||!v.trim()||v.length>240)throw Error('Motivazione storica incoerente.');return v;};
-  for(const [id,e] of transfers)add('audit:ownership:'+id,'audit','ownershipTransfer',e.at,[e.from,e.to],{author:e.from,target:e.to,reason:reason(e.reason)});
+  for(const [id,e] of transfers)add('audit:ownership:'+id,'audit','ownershipTransfer',e.at,[e.from,e.to],{author:e.recovered===true?e.to:e.from,target:e.to,previousOwner:e.from,recovered:e.recovered===true,reason:reason(e.reason)});
   for(const [op,e] of Object.entries(meta.changes||{})){
    const kind=opt(e.kind,['correction','replacement']),revFrom=int(e.rev,1,2147483646);
    add('audit:company:proposal:'+id(op),'audit','companyProposal',e.at,[e.by,e.target,...(e.delegate?[e.delegate]:[])],{author:e.by,target:e.target,delegate:e.delegate,kind,revFrom,reason:reason(e.reason)});
@@ -320,7 +320,7 @@
   else if(e.type==='version')text='Pubblicato da '+name(e.people[0]);
   else if(['turnOpened','turnClosed','turnDate','turnDecision'].includes(e.type)){text='Turno '+e.seq+' · '+name(e.author)+(e.people.length>1?' · '+e.people.filter(u=>u!==e.author).map(name).join(' – '):'');extra=(e.type==='turnDate'?(e.from?date(e.from):'Da concordare')+' → '+(e.to?date(e.to):'Da concordare')+' · ':'')+(e.reason||'');}
   else if(['companyProposal','companyApproved','companyRejected','companyDelegationRevoked'].includes(e.type)){text=(e.kind==='replacement'?'Sostituzione':'Rettifica')+' · '+name(e.target)+' · revisione '+e.revFrom+(e.type==='companyApproved'?' → '+(e.revFrom+1):'')+(e.author?' · Proposta da '+name(e.author):'')+(e.decider?' · Decisa da '+name(e.decider):'')+(e.delegate?' · Delegato '+name(e.delegate):'');extra=e.reason||'';}
-  else if(e.type==='ownershipTransfer'){text=name(e.author)+' → '+name(e.target);extra=e.reason;}
+  else if(e.type==='ownershipTransfer'){text=e.recovered?'Recupero proprietà: '+name(e.previousOwner)+' → '+name(e.target):name(e.author)+' → '+name(e.target);extra=e.reason;}
   else if(['withdrawn','expelled'].includes(e.type)){text=name(e.target)+(e.type==='expelled'?' · Espulso da '+name(e.author):' · Ritiro volontario');extra=e.reason||'';}
   else if(e.type==='closure'){text='Disposta da '+name(e.people[0]);extra=e.reason;}
   else if(['proposal','approved','rejected'].includes(e.type)){text=name(e.target)+' · '+signed(e.points)+' punti · Proposto da '+name(e.author)+(e.decider?' · '+(e.type==='approved'?'Approvato da ':'Rifiutato da ')+name(e.decider):'');extra=e.reason;}

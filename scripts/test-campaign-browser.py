@@ -890,8 +890,8 @@ try:
     f.locator('input[name=confirm]').check()
     f.get_by_role('button',name='Conferma espulsione',exact=True).click()
     a.get_by_text('Motivazione: Motivo espulsione collaudo',exact=True).wait_for()
-    b.get_by_role('button',name='Aggiorna',exact=True).click()
     b.get_by_text('Accesso alla campagna non più disponibile.',exact=True).wait_for()
+    b.get_by_role('button',name='Entra con invito').wait_for()
     a.get_by_role('button',name='Cronache',exact=True).click()
     a.get_by_role('button',name='Audit condiviso',exact=True).click()
     a.get_by_text('Motivo espulsione collaudo',exact=True).wait_for()
@@ -996,6 +996,24 @@ try:
     b.get_by_role('button',name='Audit condiviso',exact=True).click()
     b.get_by_text('Sostituzione verificata',exact=True).wait_for()
     assert b'Sostituzione verificata' in export_pdf(b,'Esporta PDF cronache','cronache-audit-')
+    # G: the founder downloads a complete historical archive without granting
+    # export to the other member; final deletion remains unavailable.
+    a.get_by_role('button',name='Gestisci campagna',exact=True).click()
+    a.get_by_role('button',name='Concludi campagna',exact=True).click()
+    a.locator('form[data-cloud-form=normalClose] input[type=checkbox]').check()
+    a.locator('form[data-cloud-form=normalClose] button').click()
+    a.get_by_role('button',name='Archivia campagna',exact=True).click()
+    with a.expect_download() as downloaded:
+        a.get_by_role('button',name='Esporta archivio JSON',exact=True).click()
+    arc=json.loads(Path(downloaded.value.path()).read_text())
+    assert arc['format']=='bc-campaign-archive' and arc['meta']['status']=='archived' and len(arc['companies'])==2 and len(arc['changes'])==2
+    assert 'invites' not in arc and 'accountBackups' not in arc
+    a.get_by_role('button',name='Eliminazione definitiva: verifica disponibilità').click()
+    a.get_by_text('Non disponibile automaticamente.',exact=False).wait_for()
+    a.get_by_role('button',name='Torna alla campagna').click()
+    a.get_by_role('button',name='Torna alle campagne',exact=True).click()
+    a.get_by_role('heading',name='Archivio (',exact=False).wait_for()
+    print('CAMPAIGN ARCHIVE UI PASSED: founder JSON, archived filter and deletion guard',flush=True)
     print('COMPANY CHANGE UI PASSED: own correction, delegate, replacement and PDF',flush=True)
     print('BROWSER INTEGRATION PASSED: real two clients, graphical engine MVP, result, independent temporary and official histories',flush=True)
     browser.close()

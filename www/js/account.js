@@ -122,6 +122,7 @@
     }
     function clearCloud(){cloud=null;cloudUid=null;$('bcAccountCloudStatus').textContent='Controlla il backup disponibile.';}
     function showCloud(value,uid){
+        if(value?.closed===true&&root.BCCampaignTestEntry?.enabled())root.BCCampaignTestEntry.accountClosed(uid);
         if(user?.uid!==uid||!user.verified)throw {code:'auth/profile-unavailable'};
         cloud=value;cloudUid=uid;
         $('bcAccountCloudStatus').textContent=value.closed?'Backup chiuso definitivamente. Completa la cancellazione dell’account.':value.armies.length?
@@ -340,7 +341,9 @@
     $('bcAccountDeleteOpen').addEventListener('click',()=>{
         if(busy||!user?.uid)return;
         if(!deleteAllowed()){tell('Concludi la battaglia o il tutorial e collegati a Internet prima di eliminare l’account.');return;}
-        clearSecrets();$('bcAccountDeletePanel').hidden=false;$('bcAccountDeletePassword').focus();
+        clearSecrets();$('bcAccountDeletePanel').hidden=false;
+        if(root.BCCampaignTestEntry?.enabled()&&!$('bcAccountDeletePanel').querySelector('[data-campaign-delete-note]')){const note=document.createElement('p');note.dataset.campaignDeleteNote='';note.textContent='Campagne: il vecchio account perderà i diritti definitivamente. Risultati e riferimenti storici condivisi restano conservati; trasferisci le campagne di cui sei fondatore e risolvi gli incontri pendenti prima di eliminare l’account. Le bozze locali associate al vecchio UID non saranno più accessibili.';$('bcAccountDeletePanel').prepend(note);}
+        $('bcAccountDeletePassword').focus();
     });
     $('bcAccountDeleteCancel').addEventListener('click',()=>{closeDeletePanel();tell('Cancellazione annullata.');});
     $('bcAccountDeleteSubmit').addEventListener('click',()=>{
@@ -357,6 +360,7 @@
                     profileAPI.deviceStore().remove(uid);
                     clearCloud();loadSelection();
                 });
+                if(root.BCCampaignTestEntry?.enabled())root.BCCampaignTestEntry.accountClosed(uid);
                 root.BCLobby?.forgetAccount?.(uid);
                 setUser(null);closeDeletePanel();switchMode('login');
                 tell('Account personale eliminato. Armate e fotografie locali conservate.');
@@ -383,3 +387,4 @@
     // Lazy initialization on opening Account; no new network dependency at app startup.
     paint();
 })(typeof window==='undefined'?globalThis:window);
+

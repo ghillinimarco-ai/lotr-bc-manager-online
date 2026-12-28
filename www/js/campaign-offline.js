@@ -6,6 +6,12 @@
 })(typeof globalThis==='object'?globalThis:this,function(company,getRanking){
  'use strict';
  const ID=/^[a-f0-9]{32}$/,UID=/^[A-Za-z0-9_-]{1,128}$/,PREFIX='bc.campaign.offline.prep.v1/',MAX=350*1024;
+ const closedMemory=new Set(),closedKey=uid=>'bc.campaign.closed.v1/'+identity(uid);
+ function isClosed(storage,uid){return closedMemory.has(identity(uid))||storage.getItem(closedKey(uid))==='true';}
+ function markClosed(storage,uid){closedMemory.add(identity(uid));try{storage.setItem(closedKey(uid),'true');}catch(_){}if(activeUid===uid)close();}
+ const revokedMemory=new Set(),revokedKey=(uid,cid)=>{identity(uid);if(!ID.test(cid))throw Error('Campagna non valida.');return 'bc.campaign.revoked.v1/'+uid+'/'+cid;};
+ function isRevoked(storage,uid,cid){const k=revokedKey(uid,cid);return revokedMemory.has(k)||storage.getItem(k)==='true';}
+ function markRevoked(storage,uid,cid){const k=revokedKey(uid,cid);revokedMemory.add(k);try{storage.setItem(k,'true');}catch(_){}if(activeUid===uid)close();}
  const int=v=>Number.isSafeInteger(v)&&v>0;
  const esc=x=>String(x??'').replace(/[&<>"']/g,k=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[k]));
  function identity(uid){if(typeof uid!=='string'||!UID.test(uid))throw Error('Account non valido.');return uid;}
@@ -45,10 +51,11 @@
   return value;
  }
  function createStore(storage,uid){
-  const prefix=PREFIX+identity(uid)+'/',key=p=>prefix+match(p,uid);
+  if(isClosed(storage,uid))throw Error('Account chiuso: le bozze campagna non sono più accessibili.');
+  const prefix=PREFIX+identity(uid)+'/',key=p=>{const suffix=match(p,uid);if(isClosed(storage,uid)||isRevoked(storage,uid,p.campaignId))throw Error('Accesso alla campagna revocato.');return prefix+suffix;};
   function read(k){const raw=storage.getItem(k);if(raw===null)return null;const p=normalize(JSON.parse(raw),uid);if(key(p)!==k)throw Error('Pacchetto offline non corrispondente.');return p;}
   function list(){
-   const keys=[];for(let i=0;i<storage.length;i++){const k=storage.key(i);if(k?.startsWith(prefix))keys.push(k);}
+   const keys=[];for(let i=0;i<storage.length;i++){const k=storage.key(i);if(k?.startsWith(prefix)){const cid=k.slice(prefix.length).split('/')[0];if(!ID.test(cid)||!isRevoked(storage,uid,cid))keys.push(k);}}
    const rows=[],invalid=[];for(const k of keys){try{const p=read(k);if(p)rows.push(p);}catch(_){invalid.push(k);}}
    return {rows:rows.sort((a,b)=>a.scheduledAt-b.scheduledAt),invalid:invalid.length};
   }
@@ -111,6 +118,7 @@
  function onIdentity(user){if(workspace&&(!user?.verified||user.uid!==activeUid))close();}
  function open(user){
   if(!user?.verified)throw Error('Accedi con un account personale verificato.');
+  if(isClosed(window.localStorage,user.uid))throw Error('Account chiuso: archivio offline non disponibile.');
   close();activeUid=identity(user.uid);
   const store=createStore(window.localStorage,activeUid);previousFocus=document.activeElement;previousScroll=window.scrollY||0;
   const box=document.createElement('section');workspace=box;box.className='cp-workspace';box.id='bcCampaignOffline';box.setAttribute('aria-label','Incontri offline preparati');
@@ -144,5 +152,6 @@
     };};
   list();box.querySelector('[data-offline-close]').focus();
  }
- return Object.freeze({normalize,createStore,open,close,onIdentity});
+ return Object.freeze({normalize,createStore,open,close,onIdentity,isClosed,markClosed,isRevoked,markRevoked});
 });
+

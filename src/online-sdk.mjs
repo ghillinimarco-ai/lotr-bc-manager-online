@@ -387,9 +387,12 @@ export async function connectCampaignTest(config,uid){
     if(!isCampaignTestConfig(config))throw Error('Ambiente di collaudo non valido.');
     const {database,auth}=await connect(config,ACCOUNT_APP_NAME,uid);
     if(!isCampaignTestDatabase(database)||!matchesPersonalIdentity(auth.currentUser,uid))throw Error('Identità non valida.');
+    const marker=ref(database,'accountBackups/'+uid+'/closed');
+    if((await get(marker)).val()===true)throw Object.assign(Error('Account chiuso definitivamente.'),{code:'CAMPAIGN_ACCOUNT_CLOSED'});
+    if(!matchesPersonalIdentity(auth.currentUser,uid))throw Error('Identità non valida.');
     const cloud=createCampaignCloud(database,auth,uid),transport=createFriendlyCloudTransport(database,auth,uid);
     return Object.freeze({cloud,transport,identityValid:()=>matchesPersonalIdentity(auth.currentUser,uid),
-      subscribeIdentity:fn=>onIdTokenChanged(auth,user=>fn(matchesPersonalIdentity(user,uid)))});
+      subscribeIdentity:fn=>{const offAuth=onIdTokenChanged(auth,user=>fn(matchesPersonalIdentity(user,uid)));const offClose=onValue(marker,s=>{if(s.val()===true)fn(false,'closed');},()=>fn(false,'revoked'));return ()=>{offAuth();offClose();};}});
 }
 // Internal integration gate: only Firebase Emulator Suite, never production.
 // The UI must not wire campaign friends through the ordinary personal lobby.

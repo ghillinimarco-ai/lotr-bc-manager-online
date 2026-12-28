@@ -132,3 +132,20 @@ test('replacement identity separates historical and new results without penalisi
  const data={players,results,versions,ordering};const a=R.calculate(data),rows=[...a.ranked,...a.unranked];assert.equal(rows.find(r=>r.id==='p').played,1);assert.equal(rows.find(r=>r.id==='q').played,2);
  const b=R.calculate({...data,ordering:{...ordering,replacement:'retain'}});assert.equal(b.ranked.find(r=>r.id==='p').played,2);
 });
+
+test('F local closed and revoked campaign scopes cannot expose other account drafts',()=>{
+ const offline=require('../www/js/campaign-offline.js');
+ const m=new Map(),storage={getItem:k=>m.get(k)??null,setItem:(k,v)=>m.set(k,v),removeItem:k=>m.delete(k),key:i=>Array.from(m.keys())[i]??null,get length(){return m.size;}};
+ const uid='fg-cache-user',other='fg-cache-user-other',cid='9'.repeat(32);
+ storage.setItem('bc.campaign.offline.prep.v1/'+uid+'/'+cid+'/x','old');
+ storage.setItem('bc.campaign.offline.prep.v1/'+other+'/'+cid+'/x','other');
+ storage.setItem('personal-army','preserve');
+ offline.markRevoked(storage,uid,cid);
+ assert.equal(offline.createStore(storage,uid).list().invalid,0);
+ assert.equal(offline.createStore(storage,other).list().invalid,1);
+ offline.markClosed(storage,uid);
+ assert.throws(()=>offline.createStore(storage,uid),/Account chiuso/);
+ assert.equal(storage.getItem('personal-army'),'preserve');
+ assert.equal(storage.getItem('bc.campaign.offline.prep.v1/'+uid+'/'+cid+'/x'),'old');
+ assert.equal(offline.isClosed(storage,other),false);
+});

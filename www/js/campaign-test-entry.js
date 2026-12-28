@@ -19,18 +19,20 @@ async function open(){
  try{
   const identity=await root.BCAccountMultiplayer.identity();
   if(!identity?.verified){root.BCAccountUI.open();return;}
+  if(root.BCCampaignOffline.isClosed(root.localStorage,identity.uid))throw Error('Account chiuso: le campagne non sono più accessibili.');
   if(current&&current.uid!==identity.uid)dispose();
   if(navigator.onLine===false){root.BCCampaignOffline.open(identity);return;}
   if(!current){
    const sdk=await import('./online-sdk.mjs');let session;
-   try{session=await sdk.connectCampaignTest(root.BCOnlineConfig,identity.uid);}catch(e){if(root.BCCampaignOffline.createStore(root.localStorage,identity.uid).list().rows.length){root.BCCampaignOffline.open(identity);return;}throw e;}
+   try{session=await sdk.connectCampaignTest(root.BCOnlineConfig,identity.uid);}catch(e){if(e.code==='CAMPAIGN_ACCOUNT_CLOSED'){root.BCCampaignOffline.markClosed(root.localStorage,identity.uid);throw e;}if(/permission.denied|permission_denied/i.test(String(e)))throw e;if(root.BCCampaignOffline.createStore(root.localStorage,identity.uid).list().rows.length){root.BCCampaignOffline.open(identity);return;}throw e;}
    const ui=root.BCCampaignCloudUI.create({...session,uid:identity.uid,label:identity.displayName||'Giocatore',rosterSource:source});
    current={uid:identity.uid,dispose:ui.dispose};root.BCCampaignCloudSession=ui;
-   stopIdentity=session.subscribeIdentity(valid=>{if(!valid)dispose();});
+   stopIdentity=session.subscribeIdentity((valid,reason)=>{if(reason==='closed')root.BCCampaignOffline.markClosed(root.localStorage,identity.uid);if(!valid)dispose();});
   }
   await root.BCCampaignCloudSession.open();
  }catch(e){dispose();root.infoBox?.([e.message||'Campagna non disponibile.']);}
  finally{pending=false;}
 }
-root.BCCampaignTestEntry=Object.freeze({enabled,open});
+root.BCCampaignTestEntry=Object.freeze({enabled,open,accountClosed(uid){if(current?.uid===uid)dispose();root.BCCampaignOffline.markClosed(root.localStorage,uid);}});
 })(window);
+

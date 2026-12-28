@@ -2,7 +2,7 @@
 // Only synthetic campaigns and armies, real emulator account sign-in and verification.
 import assert from 'node:assert/strict';
 import {initializeApp,deleteApp} from 'firebase/app';
-import {getAuth,connectAuthEmulator,createUserWithEmailAndPassword,sendEmailVerification,applyActionCode,reload,signOut,signInAnonymously,signInWithEmailAndPassword} from 'firebase/auth';
+import {getAuth,connectAuthEmulator,createUserWithEmailAndPassword,sendEmailVerification,applyActionCode,reload,deleteUser,signOut,signInAnonymously,signInWithEmailAndPassword} from 'firebase/auth';
 import {getDatabase,connectDatabaseEmulator,ref,get,set,update,onValue,goOffline,goOnline} from 'firebase/database';
 import {createFriendlyCloudTransport} from '../src/campaign-friendly-transport.mjs';
 import {createCampaignCloud,decodeCampaignInvite,planRandomTurn} from '../src/campaign-cloud.mjs';
@@ -27,10 +27,10 @@ async function ownerRead(path){
     const response=await fetch('http://'+dbHost+'/'+path+'.json?ns='+namespace,{headers:{Authorization:'Bearer owner'},signal:AbortSignal.timeout(10000)});
     assert.ok(response.ok);return response.json();
 }
-async function client(label,verified=true,recoverEmail=null){
+async function client(label,verified=true,recoverEmail=null,newEmail=null){
     const app=initializeApp(config,label);apps.push(app);
     const auth=getAuth(app);connectAuthEmulator(auth,'http://'+authHost,{disableWarnings:true});
-    const email=recoverEmail||label+'@example.test';
+    const email=recoverEmail||newEmail||label+'@example.test';
     const {user}=recoverEmail?await signInWithEmailAndPassword(auth,email,'test-only-password'):await createUserWithEmailAndPassword(auth,email,'test-only-password');
     if(verified&&!recoverEmail){
         await sendEmailVerification(user);
@@ -1256,6 +1256,49 @@ try{
       ok('E history retained after closure',(await B.cloud.getMeta(cid)).changes[repl].decision.state==='approved');
     }
     assert.equal(await ownerRead('accountBackups'),null);ok('no personal backup created or changed');
+    // Actual legacy-compatible account closure marker, then Auth deletion
+    // and recreation of the same email. Only emulator accounts.
+    {
+      const dead=await client('fg-deleted-founder'),admin=await client('fg-admin'),ordinary=await client('fg-ordinary');
+      const cid=await dead.cloud.create({name:'Recovery and export',founderPlayer:true,companyApproval:false},'Founder');
+      await admin.cloud.join(await dead.cloud.issueInvite(cid),'Admin');
+      await ordinary.cloud.join(await dead.cloud.issueInvite(cid),'Player');
+      await dead.cloud.setAdmin(cid,admin.uid,true);
+      await dead.cloud.submitCompany(cid,armyA,sumA,'new');
+      const cp='campaignCloudV1/'+cid,idx='campaignIndexV1/';
+      await denied('F living founder cannot be displaced',()=>admin.cloud.recoverOwnership(cid,'Not closed'));
+      await denied('F ordinary player cannot claim',()=>ordinary.cloud.recoverOwnership(cid,'Not allowed'));
+      await denied('G active campaign cannot be exported',()=>dead.cloud.exportArchive(cid));
+      await dead.cloud.changeStatus(cid,'concluded');
+      await dead.cloud.changeStatus(cid,'archived');
+      const archive=await dead.cloud.exportArchive(cid);
+      ok('G archived founder historical archive includes roster and excludes private paths',archive.meta.status==='archived'&&archive.companies[dead.uid].roster&&!('invites' in archive)&&!('accountBackups' in archive));
+      await denied('G secondary admin cannot export full archive',()=>admin.cloud.exportArchive(cid));
+      await denied('G no direct campaign deletion even by founder',()=>set(ref(dead.db,cp),null));
+      await set(ref(dead.db,'accountBackups/'+dead.uid),{closed:true});
+      await denied('F v25 tombstone denies old token meta',()=>dead.cloud.getMeta(cid));
+      await denied('F v25 tombstone denies old index',()=>dead.cloud.list());
+      await denied('F v25 tombstone denies archive',()=>dead.cloud.exportArchive(cid));
+      await denied('F closure marker does not grant ordinary player recovery',()=>ordinary.cloud.recoverOwnership(cid,'Not admin'));
+      const recovered=await admin.cloud.recoverOwnership(cid,'Fondatore account chiuso');
+      ok('F confirmed closed founder recovery preserves status and recorded actor',recovered.owner===admin.uid&&recovered.status==='archived'&&recovered.ownerHistory[recovered.ownerEvent].from===dead.uid&&recovered.ownerHistory[recovered.ownerEvent].recovered===true);
+      await denied('F recovered history cannot be changed',()=>set(ref(admin.db,cp+'/meta/ownerHistory/'+recovered.ownerEvent+'/reason'),'Altered'));
+      await denied('F direct root deletion still denied',()=>set(ref(admin.db,cp),null));
+      ok('G recovered founder archive preserves old roster',(await admin.cloud.exportArchive(cid)).companies[dead.uid].roster===archive.companies[dead.uid].roster);
+      await deleteUser(dead.user);
+      const fresh=await client('fg-recreated',true,null,'fg-deleted-founder@example.test');
+      ok('F recreated email has distinct UID and empty campaign index',fresh.uid!==dead.uid&&(await fresh.cloud.list()).length===0);
+      await denied('F recreated email cannot access former campaign',()=>fresh.cloud.getMeta(cid));
+      const stale=await admin.cloud.create({name:'Index cleanup'},'Admin');
+      await ordinary.cloud.join(await admin.cloud.issueInvite(stale),'Player');
+      await ordinary.cloud.leave(stale);
+      const before=await ordinary.cloud.listWithUnavailable();
+      ok('F stale index detected without revealing campaign',before.unavailable.includes(stale)&&!before.rows.some(x=>x.id===stale));
+      const cleaned=await ordinary.cloud.pruneUnavailable();
+      ok('F prune removes only own stale index and retains accessible archive',!cleaned.unavailable.includes(stale)&&cleaned.rows.some(x=>x.id===cid)&&(await admin.cloud.getMembers(stale))[ordinary.uid].state==='withdrawn');
+      await denied('F cannot remove other account index',()=>set(ref(ordinary.db,idx+admin.uid+'/'+stale),null));
+      ok('F old tombstone persists under previous UID',(await ownerRead('accountBackups/'+dead.uid)).closed===true);
+    }
     console.log('CAMPAIGN CLOUD SDK INTEGRATION: '+passed+' passed');
 }finally{
     for(const stop of stops)stop();for(const transport of transports)transport.dispose();for(const room of rooms)await room.leave();

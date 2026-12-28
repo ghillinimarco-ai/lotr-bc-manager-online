@@ -110,10 +110,25 @@ export function createCampaignCloud(database,auth,expectedUid){
             [p+'/admission/lastUid']:uid,['campaignIndexV1/'+uid+'/'+cid]:true};
         await write(values);return cid;
     }
-    async function list(){
+    async function listWithUnavailable(){
+        requireSettledConnection();
         const index=await read('campaignIndexV1/'+uid)||{};
-        const entries=await Promise.all(Object.keys(index).map(async cid=>{try{return {id:cid,meta:await read(campaignPath(cid)+'/meta')};}catch(e){if(/permission.denied|permission_denied/i.test(String(e)))return null;throw e;}}));
-        return entries.filter(x=>x?.meta);
+        const unavailable=[];
+        const entries=await Promise.all(Object.keys(index).map(async cid=>{
+            try{const meta=await read(campaignPath(cid)+'/meta');if(meta)return {id:cid,meta};}
+            catch(e){if(!/permission.denied|permission_denied/i.test(String(e)))throw e;}
+            unavailable.push(cid);return null;
+        }));
+        requireSettledConnection();
+        return {rows:entries.filter(Boolean),unavailable:unavailable.sort()};
+    }
+    async function list(){return (await listWithUnavailable()).rows;}
+    // Only the caller's index, never campaign contents or another account.
+    // Re-check the actual inaccessible entries before removing any.
+    async function pruneUnavailable(){
+        const {unavailable}=await listWithUnavailable();
+        if(unavailable.length)await write(Object.fromEntries(unavailable.map(cid=>['campaignIndexV1/'+uid+'/'+key(cid),null])));
+        return listWithUnavailable();
     }
     async function changeStatus(cid,status){await write({[campaignPath(cid)+'/meta/status']:one(status,['active','suspended','concluded','archived'])});}
     async function getClosureInfo(cid){const locks=await read(controlPath(cid)+'/locks')||{};return {pending:Object.keys(locks).length};}
@@ -133,6 +148,35 @@ export function createCampaignCloud(database,auth,expectedUid){
         const id=uuid();
         await write({[p+'/meta/owner']:to,[p+'/meta/ownerEvent']:id,[p+'/meta/ownerHistory/'+id]:{from:uid,to,previous:meta.ownerEvent||'',at:serverTimestamp(),reason:name(reason,240)}});
         return read(p+'/meta');
+    }
+    async function recoverOwnership(cid,reason){
+        requireSettledConnection();
+        const p=campaignPath(cid),[meta,people]=await Promise.all([read(p+'/meta'),read(p+'/members')]);
+        if(!meta||meta.owner===uid||people?.[uid]?.state!=='active'||people[uid].admin!==true)throw Error('Recupero riservato a un amministratore attivo.');
+        reason=adjustmentReason(reason);
+        const id=uuid();
+        // The server alone confirms the old founder's terminal account marker.
+        await write({[p+'/meta/owner']:uid,[p+'/meta/ownerEvent']:id,[p+'/meta/ownerHistory/'+id]:{from:meta.owner,to:uid,previous:meta.ownerEvent||'',at:serverTimestamp(),reason,recovered:true}});
+        return read(p+'/meta');
+    }
+    async function exportArchive(cid){
+        requireSettledConnection();
+        const p=campaignPath(cid),[meta,members]=await Promise.all([read(p+'/meta'),read(p+'/members')]);
+        const allowed=m=>m?.owner===uid&&['concluded','archived'].includes(m.status);
+        if(!allowed(meta)||members?.[uid]?.state!=='active'||members[uid].admin!==true)throw Error('Archivio esportabile dal fondatore dopo la conclusione.');
+        const readNodes={admission:p+'/admission',rules:rankingPath(cid),ledger:ledgerPath(cid),adjustments:adjustmentsPath(cid),narratives:narrativePath(cid),scenarios:scenarioPath(cid),scenarioProposals:proposalPath(cid),...(meta.mode==='turns'?{turns:turnsPath(cid),fixtures:fixturesPath(cid)}:{}),unresolvedLocks:controlPath(cid)+'/locks'};
+        const sections=Object.fromEntries(await Promise.all(Object.entries(readNodes).map(async ([k,path])=>[k,await read(path)])));
+        const companies={};
+        for(const target of Object.keys(members)){
+            const record=await getCompany(cid,target);if(!record)continue;
+            const [roster,middle]=await Promise.all([read(p+'/rosters/'+target),read(p+'/middle/'+target)]);
+            companies[target]={record,roster,middle};
+        }
+        const changes=Object.fromEntries(await Promise.all(Object.keys(meta.changes||{}).map(async id=>[id,await getChangePayload(cid,id)])));
+        const [last,people]=await Promise.all([read(p+'/meta'),read(p+'/members')]);requireSettledConnection();
+        if(!allowed(last)||JSON.stringify(last)!==JSON.stringify(meta)||JSON.stringify(people)!==JSON.stringify(members))throw Error('Archivio cambiato durante l’esportazione. Riprova.');
+        return {format:'bc-campaign-archive',version:1,campaignId:cid,exportedAt:Date.now(),meta,members,companies,changes,...sections,
+            scope:'historical-campaign-records-not-restorable',excluded:['accountBackups','inviteTokens','claims','privateNotifications','liveRooms','privateOfflineDrafts']};
     }
     async function leave(cid,target=uid,reason=''){
         const p=campaignPath(cid),u=key(target,UID),old=await read(p+'/members/'+u);
@@ -888,7 +932,7 @@ export function createCampaignCloud(database,auth,expectedUid){
         }
         return events;
     }
-    return Object.freeze({setReplacementAllowed,proposeCompanyChange,decideCompanyChange,revokeCompanyDelegate,getChangePayload,getTurnEvents,decideTurnFixture,closeTurn,getTurnCalendar,getTurnFixtures,getTurnEligible,addManualFixture,offerFixture,withdrawFixtureOffer,acceptFixtureOffer,generateRandomFixtures,scheduleTurnFixture,getTurns,saveTurnSettings,openTurn,closeEmptyTurn,customOfficialScenario,getScenarioProposals,proposeCampaignScenario,decideScenarioProposal,getCampaignScenarios,publishCampaignScenario,parseCampaignScenario,normalizeCampaignScenario,getRankingConfig,getRankingLedger,getNarratives,publishNarrative,getStoryEvents,publishStoryEvent,getNotificationRead,markNotificationsRead,getNotificationSnapshot,getRankingAdjustments,createRankingAdjustment,decideRankingAdjustment,recoverRankingResult,publishRanking,create,issueInvite,revokeInvite,join,list,changeStatus,getClosureInfo,forceConclude,setAdmin,transferOwnership,leave,submitCompany,reviewCompany,getCompany,getRoster,friendlyCopy,getPlayedStandardScenarios,getPlayedCustomScenarios,requestOfficial,respondOfficial,subscribeOfficial,getOfficial,reserveOfficial,cancelReservation,getReservation,getOfficialLock,subscribeOfficialLock,subscribeReservation,openOfficial,subscribeOfficialRoom,commitOfficial,getOfficialReceipt,prepareOfficialOffline,declareOffline,withdrawOffline,offlineAgreed,commitOffline:(c,post,summary)=>commitOfficial(c,post,summary,true),
+    return Object.freeze({setReplacementAllowed,proposeCompanyChange,decideCompanyChange,revokeCompanyDelegate,getChangePayload,getTurnEvents,decideTurnFixture,closeTurn,getTurnCalendar,getTurnFixtures,getTurnEligible,addManualFixture,offerFixture,withdrawFixtureOffer,acceptFixtureOffer,generateRandomFixtures,scheduleTurnFixture,getTurns,saveTurnSettings,openTurn,closeEmptyTurn,customOfficialScenario,getScenarioProposals,proposeCampaignScenario,decideScenarioProposal,getCampaignScenarios,publishCampaignScenario,parseCampaignScenario,normalizeCampaignScenario,getRankingConfig,getRankingLedger,getNarratives,publishNarrative,getStoryEvents,publishStoryEvent,getNotificationRead,markNotificationsRead,getNotificationSnapshot,getRankingAdjustments,createRankingAdjustment,decideRankingAdjustment,recoverRankingResult,publishRanking,exportArchive,recoverOwnership,listWithUnavailable,pruneUnavailable,create,issueInvite,revokeInvite,join,list,changeStatus,getClosureInfo,forceConclude,setAdmin,transferOwnership,leave,submitCompany,reviewCompany,getCompany,getRoster,friendlyCopy,getPlayedStandardScenarios,getPlayedCustomScenarios,requestOfficial,respondOfficial,subscribeOfficial,getOfficial,reserveOfficial,cancelReservation,getReservation,getOfficialLock,subscribeOfficialLock,subscribeReservation,openOfficial,subscribeOfficialRoom,commitOfficial,getOfficialReceipt,prepareOfficialOffline,declareOffline,withdrawOffline,offlineAgreed,commitOffline:(c,post,summary)=>commitOfficial(c,post,summary,true),
         getMeta:cid=>read(campaignPath(cid)+'/meta'),getMembers:cid=>read(campaignPath(cid)+'/members'),
         getAdmission:cid=>read(campaignPath(cid)+'/admission'),getMiddle:async(cid,u)=>JSON.parse(await read(campaignPath(cid)+'/middle/'+key(u,UID))),
         subscribeMembers:(cid,fn,err)=>listen(campaignPath(cid)+'/members',fn,err),dispose});
