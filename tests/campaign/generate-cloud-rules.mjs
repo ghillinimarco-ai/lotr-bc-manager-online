@@ -40,7 +40,7 @@ const stableMember=(n,u)=>['name','kind','joinedAt'].map(p=>v(m(n,u),p)+' == '+v
 const control="root.child('campaignOfficialControlV1').child($cid)";
 const leave=(n,u)=>{
  const old=oldMember(u), target=m(n,u),kind=v(old,'kind');
- return `(${verified} && ${editable} && ${v(meta,'owner')} != ${u} && ${active(u)} && !${control}.child('locks').child(${u}).exists() && !${n}.parent().parent().child('campaignOfficialControlV1').child($cid).child('locks').child(${u}).exists() && ${stableMember(n,u)} && ${v(target,'admin')} == false && ((auth.uid == ${u} && ${v(target,'state')} == 'withdrawn') || (${admin} && auth.uid != ${u} && ${v(old,'admin')} == false && ${v(target,'state')} == 'expelled' && ${target}.child('reason').isString() && ${target}.child('reason').val().length > 0)) && ${delta(n,u,kind,-1)})`;
+ return `(${verified} && ${editable} && ${v(meta,'owner')} != ${u} && ${active(u)} && !${control}.child('locks').child(${u}).exists() && !${n}.parent().parent().child('campaignOfficialControlV1').child($cid).child('locks').child(${u}).exists() && ${stableMember(n,u)} && ${v(target,'admin')} == false && ${target}.child('departure').exists() && ((auth.uid == ${u} && ${v(target,'state')} == 'withdrawn' && ${v(target,'reason')} == '') || (${admin} && auth.uid != ${u} && ${v(old,'admin')} == false && ${v(target,'state')} == 'expelled' && ${target}.child('reason').isString() && ${target}.child('reason').val().matches(/^.*[A-Za-z0-9].*$/))) && ${delta(n,u,kind,-1)})`;
 };
 const rootFromMember="newData.parent().parent()";
 const initialMember=`(!${c}.exists() && $uid == auth.uid && ${v('newData','state')} == 'active' && ${v('newData','admin')} == true && ${v('newData','reason')} == '' && ${v('newData','joinedAt')} == now && ((${v(rootFromMember+'.child("meta")','founderPlayer')} == true && ${v('newData','kind')} == 'player') || (${v(rootFromMember+'.child("meta")','founderPlayer')} == false && ${v('newData','kind')} == 'organizer')))`.replaceAll('"meta"',"'meta'");
@@ -48,7 +48,7 @@ const roleChange=`(${founder} && ${editable} && auth.uid != $uid && ${active('$u
 const memberRecord={
  '.write':`newData.exists() && (${join(rootFromMember,'$uid')} || ${leave(rootFromMember,'$uid')} || ${roleChange})`,
  '.validate':fields('name','kind','state','admin','joinedAt','reason')+" && ("+c+".exists() || "+initialMember+")",
- name:val(str(1,40)),kind:val(enumOf('player','observer','organizer')),state:val(enumOf('active','withdrawn','expelled')),admin:val('newData.isBoolean()'),joinedAt:val(int(0,9007199254740991)),reason:val(str(0,240)),...noOther
+ name:val(str(1,40)),kind:val(enumOf('player','observer','organizer')),state:val(enumOf('active','withdrawn','expelled')),admin:val('newData.isBoolean()'),joinedAt:val(int(0,9007199254740991)),reason:val(str(0,240)),departure:{'.validate':fields('by','at')+" && data.parent().child('state').val() == 'active' && newData.parent().child('state').val() != 'active' && newData.child('by').val() == auth.uid && newData.child('at').val() == now",by:val(true),at:val(true),...noOther},...noOther
 };
 const admissionRecord={
  '.read':member,
@@ -58,7 +58,7 @@ const admissionRecord={
 };
 const transitions="((data.val() == 'preparation' && (newData.val() == 'active' || newData.val() == 'concluded')) || (data.val() == 'active' && (newData.val() == 'suspended' || newData.val() == 'concluded')) || (data.val() == 'suspended' && (newData.val() == 'active' || newData.val() == 'concluded')) || (data.val() == 'concluded' && newData.val() == 'archived'))";
 const metaRecord={'.read':member,'.validate':fields(...metaFields),
- schema:val('newData.val() == 1'),owner:val(str(1,128)),name:val(str(1,80)),status:{'.write':admin+" && "+transitions,'.validate':enumOf('preparation','active','suspended','concluded','archived')},
+ schema:val('newData.val() == 1'),owner:val(str(1,128)),name:val(str(1,80)),status:{'.write':admin+" && (newData.val() != 'archived' || "+v(meta,'owner')+" == auth.uid) && "+transitions,'.validate':enumOf('preparation','active','suspended','concluded','archived')},
  limit:val(int(1,20)),founderPlayer:val('newData.isBoolean()'),lateJoin:val('newData.isBoolean()'),spectators:val('newData.isBoolean()'),companyApproval:val('newData.isBoolean()'),visibility:val(enumOf('summary','middle','full')),companies:val(enumOf('new','existing','both')),mode:val(enumOf('free','turns')),createdAt:val('newData.val() == data.val() || newData.val() == now'),...noOther};
 const inviteRecord={
  '.read':verified+" && (("+admin+") || (data.child('enabled').val() == true && data.child('expiresAt').val() > now && data.child('uses').val() < data.child('maxUses').val()))",

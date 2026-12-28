@@ -130,7 +130,8 @@ export function createCampaignCloud(database,auth,expectedUid){
         const p=campaignPath(cid),u=key(target,UID),old=await read(p+'/members/'+u);
         if(old?.state!=='active')throw Error('Giocatore non disponibile.');
         const state=u===uid?'withdrawn':'expelled';
-        await write({[p+'/members/'+u]:{...old,state,admin:false,reason:state==='expelled'?name(reason,240):''},
+        if(state==='expelled'&&!/[A-Za-z0-9]/.test(String(reason)))throw Error('Indica la motivazione dell’espulsione.');
+        await write({[p+'/members/'+u]:{...old,state,admin:false,reason:state==='expelled'?name(reason,240):'',departure:{by:uid,at:serverTimestamp()}},
             [p+'/admission/'+(old.kind==='player'?'players':'observers')]:increment(-1),[p+'/admission/revision']:increment(1),[p+'/admission/lastUid']:u});
     }
     async function submitCompany(cid,army,summary,origin){

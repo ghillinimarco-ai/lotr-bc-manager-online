@@ -460,7 +460,23 @@ try{
     assert.equal(recovered.uid,A.uid);assert.notEqual(recovered.db,A.db);
     assert.deepEqual((await recovered.cloud.list()).map(x=>x.id),[cid]);assert.deepEqual(await recovered.cloud.getRoster(cid),rosterA);ok('campaign and roster recovered by a separate signed-in SDK client');
     ok('official agreement recovered by separate device',(await recovered.cloud.getOfficial(official)).state==='accepted');
+    {
+    // 24.11A: departures are actor- and server-dated, historical and irreversible.
+    const mp=p+'/members/'+G.uid,oldMember=(await F.cloud.getMembers(cid))[G.uid],ad=await F.cloud.getAdmission(cid);
+    const rawDeparture=departure=>({[mp]:{...oldMember,state:'expelled',admin:false,reason:'Test',...(departure?{departure}:{})},[p+'/admission']:{...ad,players:ad.players-1,revision:ad.revision+1,lastUid:G.uid}});
+    await denied('legacy direct departure without audit rejected',()=>update(ref(F.db),rawDeparture(null)));
+    await denied('forged departure author rejected',()=>update(ref(F.db),rawDeparture({by:A.uid,at:{'.sv':'timestamp'}})));
+    await denied('forged departure timestamp rejected',()=>update(ref(F.db),rawDeparture({by:F.uid,at:1})));
+    await denied('blank expulsion reason rejected',()=>F.cloud.leave(cid,G.uid,'  '));
+    await denied('founder cannot withdraw without transfer',()=>F.cloud.leave(cid));
+    await denied('other administrator cannot expel founder',()=>A.cloud.leave(cid,F.uid,'Test'));
     await F.cloud.leave(cid,G.uid,'Ritiro amministrativo');
+    const departed=(await F.cloud.getMembers(cid))[G.uid];
+    ok('expulsion retains actor, server timestamp and reason',departed.departure.by===F.uid&&departed.departure.at>=departed.joinedAt&&departed.reason==='Ritiro amministrativo');
+    await denied('departure audit is immutable',()=>set(ref(F.db,mp+'/departure/at'),2));
+    await denied('expulsion reason is immutable',()=>set(ref(F.db,mp+'/reason'),'Alterata'));
+    ok('expelled member no longer listed',(await G.cloud.list()).every(x=>x.id!==cid));
+
     await denied('expelled member cannot read notifications',()=>G.cloud.getNotificationSnapshot(cid));
     await denied('expelled member cannot mark notifications',()=>G.cloud.markNotificationsRead(cid,['fake']));
     await denied('expelled member cannot read ranking rules',()=>G.cloud.getRankingConfig(cid));
@@ -471,8 +487,12 @@ try{
     await denied('expelled participant cannot read official invitation',()=>G.cloud.getOfficial(official));
     ok('expulsion releases player slot',(await F.cloud.getAdmission(cid)).players===1);
     await A.cloud.leave(cid);
+    const retired=(await F.cloud.getMembers(cid))[A.uid];
+    ok('voluntary retirement records self and keeps history',retired.state==='withdrawn'&&retired.departure.by===A.uid&&retired.reason==='');
+    await denied('cannot reopen former membership',()=>set(ref(F.db,p+'/members/'+A.uid+'/state'),'active'));
     ok('withdrawal releases player slot',(await F.cloud.getAdmission(cid)).players===0);
     await denied('withdrawn participant cannot create new challenge',()=>A.api.request(cid,G.uid));
+    }
     // Founder can revoke code in active campaign even though late entry disabled.
     await F.cloud.revokeInvite(code);
     await denied('revoked invite cannot be read by outsider',()=>get(ref(L.db,p+'/invites/'+token)));
@@ -734,6 +754,8 @@ try{
     await denied('closed campaign cannot download offline copy',()=>F.cloud.prepareOfficialOffline(next));
     await denied('cannot edit closure reason',()=>set(ref(F.db,fp+'/meta/closure/reason'),'Changed'));
     ok('closure retains previous revision and receipts',JSON.stringify(await F.cloud.getRoster(full))===JSON.stringify(fpBefore)&&!!(await F.cloud.getReservation(gameInvite)).receipts[F.uid]);
+    await denied('secondary administrator cannot archive',()=>A.cloud.changeStatus(full,'archived'));
+    await denied('secondary administrator cannot archive directly',()=>set(ref(A.db,fp+'/meta/status'),'archived'));
     await F.cloud.changeStatus(full,'archived');
     ok('archive possible despite retained historical locks',(await F.cloud.getMeta(full)).status==='archived');
     ok('archived narratives readable',(await O.cloud.getNarratives(full)).length===2);

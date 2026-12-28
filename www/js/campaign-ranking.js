@@ -253,6 +253,10 @@
   }
   for(const [v,r] of Object.entries(versions))add('audit:version:'+id(v),'audit','version',r.at,[r.by],{version:rev(v)});
   const reason=v=>{if(typeof v!=='string'||!v.trim()||v.length>240)throw Error('Motivazione storica incoerente.');return v;};
+  for(const [u,m] of Object.entries(members))if(m.departure){
+   const type=opt(m.state,['withdrawn','expelled']);
+   add('audit:'+type+':'+u,'audit',type,m.departure.at,[u,m.departure.by],{target:u,author:m.departure.by,...(type==='expelled'?{reason:reason(m.reason)}:{})});
+  }
   for(const a of adjustments){
    const version=rev(a.version),points=int(a.points,-999,999),key=id(a.id);
    if(!points)throw Error('Movimento storico incoerente.');
@@ -280,7 +284,7 @@
  }
  function chronicleFiltered(events,{view='game',type='',person=''}={}){
   opt(view,['game','audit']);
-  const allowed=view==='game'?['created','joined','result','narrative','story','adjustment']:['version','proposal','approved','rejected','closure','turnOpened','turnClosed','turnDate','turnDecision'];
+  const allowed=view==='game'?['created','joined','result','narrative','story','adjustment']:['version','proposal','approved','rejected','closure','turnOpened','turnClosed','turnDate','turnDecision','withdrawn','expelled'];
   if(type)opt(type,allowed);if(person)id(person);
   return events.filter(e=>e.view===view&&(!type||e.type===type)&&(!person||e.people.includes(person)));
  }
@@ -291,7 +295,7 @@
   return {rows:rows.slice((current-1)*10,current*10),total:rows.length,page:current,pages};
  }
  // 24.8D: portable read-only reports, explicit allowlist of public fields.
- const chronicleTypes=Object.freeze({created:'Creazione campagna',joined:'Ingresso partecipante',result:'Risultato ufficiale',narrative:'Resoconto narrativo',story:'Evento narrativo',adjustment:'Bonus o penalità approvati',version:'Regolamento pubblicato',proposal:'Rettifica proposta',approved:'Rettifica approvata',rejected:'Rettifica rifiutata',closure:'Chiusura forzata',turnOpened:'Apertura turno',turnClosed:'Chiusura turno',turnDate:'Proroga incontro',turnDecision:'Incontro non disputato'});
+ const chronicleTypes=Object.freeze({created:'Creazione campagna',joined:'Ingresso partecipante',result:'Risultato ufficiale',narrative:'Resoconto narrativo',story:'Evento narrativo',adjustment:'Bonus o penalità approvati',version:'Regolamento pubblicato',proposal:'Rettifica proposta',approved:'Rettifica approvata',rejected:'Rettifica rifiutata',closure:'Chiusura forzata',turnOpened:'Apertura turno',turnClosed:'Chiusura turno',turnDate:'Proroga incontro',turnDecision:'Incontro non disputato',withdrawn:'Ritiro partecipante',expelled:'Espulsione partecipante'});
  const displayName=(members,u)=>members[u]?.name||'Partecipante storico';
  const signed=n=>(n>0?'+':'')+n;
  const fmt=n=>new Intl.NumberFormat('it-IT',{maximumFractionDigits:2}).format(n);
@@ -306,6 +310,7 @@
   else if(e.type==='adjustment')text=name(e.people[0])+' · '+signed(e.points)+' punti classifica';
   else if(e.type==='version')text='Pubblicato da '+name(e.people[0]);
   else if(['turnOpened','turnClosed','turnDate','turnDecision'].includes(e.type)){text='Turno '+e.seq+' · '+name(e.author)+(e.people.length>1?' · '+e.people.filter(u=>u!==e.author).map(name).join(' – '):'');extra=(e.type==='turnDate'?(e.from?date(e.from):'Da concordare')+' → '+(e.to?date(e.to):'Da concordare')+' · ':'')+(e.reason||'');}
+  else if(['withdrawn','expelled'].includes(e.type)){text=name(e.target)+(e.type==='expelled'?' · Espulso da '+name(e.author):' · Ritiro volontario');extra=e.reason||'';}
   else if(e.type==='closure'){text='Disposta da '+name(e.people[0]);extra=e.reason;}
   else if(['proposal','approved','rejected'].includes(e.type)){text=name(e.target)+' · '+signed(e.points)+' punti · Proposto da '+name(e.author)+(e.decider?' · '+(e.type==='approved'?'Approvato da ':'Rifiutato da ')+name(e.decider):'');extra=e.reason;}
   else throw Error('Evento non riconosciuto.');

@@ -166,6 +166,23 @@ try{
  const next=(await allowed.cloud.openTurn(cal,1,ct)).head.id;
  gOk(next!==ct&&!(await second.cloud.getTurnFixtures(cal))[next]);
  gOk((await second.cloud.getTurnEvents(cal)).filter(x=>x.type==='turnClosed').length===1);
+ const dep=await allowed.cloud.create({name:'Remote membership',founderPlayer:true},'A');
+ await second.cloud.join(await allowed.cloud.issueInvite(dep,{maxUses:1}),'Second');
+ await gDeny(()=>other.cloud.leave(dep,second.uid,'No'));
+ await gDeny(()=>second.cloud.leave(dep,allowed.uid,'No'));
+ await gDeny(()=>allowed.cloud.leave(dep,second.uid,' '));
+ await allowed.cloud.leave(dep,second.uid,'Motivo registrato');
+ const dm=(await allowed.cloud.getMembers(dep))[second.uid];
+ gOk(dm.state==='expelled'&&dm.departure.by===allowed.uid&&dm.reason==='Motivo registrato');
+ await gDeny(()=>second.cloud.getMeta(dep));
+ await gDeny(()=>set(ref(allowed.db,'campaignCloudV1/'+dep+'/members/'+second.uid+'/departure/at'),1));
+ const arc=await allowed.cloud.create({name:'Remote archive',founderPlayer:true},'A');
+ await second.cloud.join(await allowed.cloud.issueInvite(arc,{maxUses:1}),'Second');
+ await allowed.cloud.setAdmin(arc,second.uid,true);
+ await allowed.cloud.changeStatus(arc,'concluded');
+ await gDeny(()=>second.cloud.changeStatus(arc,'archived'));
+ await allowed.cloud.changeStatus(arc,'archived');
+ gOk((await second.cloud.getMeta(arc)).status==='archived');
  console.log('REMOTE TEST ALLOWLIST: '+(83+gChecks)+' passed');
 }finally{clients.forEach(c=>c.dispose());for(const app of apps){goOffline(getDatabase(app));await deleteApp(app);}}
 process.exit(0);
