@@ -321,3 +321,30 @@ Repository e documentazione:
 AUTORIZZAZIONE RICEVUTA (22 dicembre 2026): approvazione del piano operativo e avvio del solo Step 24.1. Dopo l'autorizzazione: riverificare main, aprire ramo dedicato e issue di tracciamento, conservare questa specifica come documentazione di progetto, realizzare fondamenta e test in ambiente isolato. Nessun deploy PWA, release stabile o modifica regole Firebase senza i rispettivi gate.
 
 Questo documento è una specifica di progettazione, non un report di implementazione o di collaudo: non attesta l'esito di test o build; produzione Firebase, APK e PWA non autorizzata.
+
+## 9. Addendum definitivo Step 24.12 — 28 dicembre 2026
+
+Le 78 preferenze originarie rimangono valide per le campagne libera/a turni. Sono aggiunte 18 decisioni approvate per la nuova modalità narrativa, raccolte in [STEP-24.12N-PROGETTAZIONE-CAMPAGNE-NARRATIVE.md](STEP-24.12N-PROGETTAZIONE-CAMPAGNE-NARRATIVE.md), versione 1.0. Step 24.9–11 definitivamente approvati (1731/1731 automatici, 74/74 validazioni, PWA rev.51); restyling senza regressioni né riapertura di test manuali dedicati già approvati.
+
+| Sottopasso | Ambito | Gate |
+|---|---|---|
+| 24.12N0 | Progettazione narrativa (18/18 approvate, conclusa) | Chiusura documentale |
+| 24.12A | Analisi, direzione visiva, prototipo smartphone/tablet | Approvazione grafica preventiva |
+| 24.12B | Home campagne, copertine, navigazione dedicata | PWA isolata, test mirati |
+| 24.12C | Panoramica, incontri, calendario, classifiche | PWA isolata, test mirati |
+| 24.12D | Amministrazione, regolamenti, cronache, notifiche, dialoghi | PWA isolata, test mirati |
+| 24.12E | Adattività, accessibilità, coerenza e regressione grafica | Regressione completa al termine del blocco |
+| 24.12N1 | Modello narrativo e validazione del grafo locale | Invarianti, versionamento, compatibilità |
+| 24.12N2 | Editor grafico illustrato, modelli, anteprima | Test grafo/editor, import/export |
+| 24.12N3 | Backend e sicurezza, schieramenti fissi, visibilità | Emulatore completo, dimensione regole, compatibilità; stop se non fattibile gratuitamente |
+| 24.12N4 | Incontri ufficiali, slot, aggregazione, pareggio ed eccezioni | Concorrenza, integrazione e sicurezza |
+| 24.12N5 | Percorso condiviso, vista giocatori, cronache e finale | PWA isolata, due client, offline e storico |
+| 24.12N6 | Integrazione e collaudo narrativo | Suite completa, accettazione |
+| 24.12F | Motore tutorial, sandbox senza Firebase, menu con immagini per 11 capitoli | Tutela progressi 1–9, isolamento offline |
+| 24.12G | Capitolo 10, giocatori incluse campagne narrative | PWA isolata, percorso completo |
+| 24.12H | Capitolo 11, amministrazione incluse campagne narrative | PWA isolata, percorso completo |
+| 24.12I | Regressione e chiusura 24.12 | Suite completa, approvazione |
+| 24.13 | Collaudo generale e APK candidata | Firma e ID invariati, aggiornamento senza disinstallare |
+| 24.14 | Preparazione e pubblicazione release stabile | Autorizzazione esplicita produzione, PWA ufficiale, APK |
+
+Ordine vincolante: A–E → N1–N6 → F–I → 24.13 → 24.14. Collaudi mirati per modifiche circoscritte; suite completa alla chiusura dei blocchi principali e per modifiche critiche. Non ridurre controlli main o release. Pubblicazione regole solo su lotr-bc-campaign-test dopo emulatore, autorizzazione permanente; produzione solo previa autorizzazione esplicita. APK solo da 24.13. Non avviare sottopasso seguente senza approvazione manuale del precedente. L'eliminazione fisica definitiva e il ripristino da JSON storico restano fuori perimetro già documentato.
