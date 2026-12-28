@@ -126,13 +126,21 @@ export function createCampaignCloud(database,auth,expectedUid){
         if(!old)throw Error('Giocatore non disponibile.');
         await write({[p]:{...old,admin:bool(admin)}});
     }
+    async function transferOwnership(cid,target,reason){
+        const p=campaignPath(cid),to=key(target,UID),meta=await read(p+'/meta'),member=await read(p+'/members/'+to);
+        if(!meta||meta.owner!==uid||!['preparation','active'].includes(meta.status)||to===uid||member?.state!=='active'||member.admin!==true)throw Error('Puoi trasferire la proprietà soltanto a un altro amministratore attivo.');
+        if(!/[A-Za-z0-9]/.test(String(reason)))throw Error('Inserisci la motivazione.');
+        const id=uuid();
+        await write({[p+'/meta/owner']:to,[p+'/meta/ownerEvent']:id,[p+'/meta/ownerHistory/'+id]:{from:uid,to,previous:meta.ownerEvent||'',at:serverTimestamp(),reason:name(reason,240)}});
+        return read(p+'/meta');
+    }
     async function leave(cid,target=uid,reason=''){
         const p=campaignPath(cid),u=key(target,UID),old=await read(p+'/members/'+u);
         if(old?.state!=='active')throw Error('Giocatore non disponibile.');
         const state=u===uid?'withdrawn':'expelled';
         if(state==='expelled'&&!/[A-Za-z0-9]/.test(String(reason)))throw Error('Indica la motivazione dell’espulsione.');
         await write({[p+'/members/'+u]:{...old,state,admin:false,reason:state==='expelled'?name(reason,240):'',departure:{by:uid,at:serverTimestamp()}},
-            [p+'/admission/'+(old.kind==='player'?'players':'observers')]:increment(-1),[p+'/admission/revision']:increment(1),[p+'/admission/lastUid']:u});
+            ...(old.kind==='organizer'?{}:{[p+'/admission/'+(old.kind==='player'?'players':'observers')]:increment(-1)}),[p+'/admission/revision']:increment(1),[p+'/admission/lastUid']:u});
     }
     async function submitCompany(cid,army,summary,origin){
         const p=campaignPath(cid),snap=company.snapshot(army),projection=companySummary.makeSummary(summary);
@@ -828,7 +836,7 @@ export function createCampaignCloud(database,auth,expectedUid){
         }
         return events;
     }
-    return Object.freeze({getTurnEvents,decideTurnFixture,closeTurn,getTurnCalendar,getTurnFixtures,getTurnEligible,addManualFixture,offerFixture,withdrawFixtureOffer,acceptFixtureOffer,generateRandomFixtures,scheduleTurnFixture,getTurns,saveTurnSettings,openTurn,closeEmptyTurn,customOfficialScenario,getScenarioProposals,proposeCampaignScenario,decideScenarioProposal,getCampaignScenarios,publishCampaignScenario,parseCampaignScenario,normalizeCampaignScenario,getRankingConfig,getRankingLedger,getNarratives,publishNarrative,getStoryEvents,publishStoryEvent,getNotificationRead,markNotificationsRead,getNotificationSnapshot,getRankingAdjustments,createRankingAdjustment,decideRankingAdjustment,recoverRankingResult,publishRanking,create,issueInvite,revokeInvite,join,list,changeStatus,getClosureInfo,forceConclude,setAdmin,leave,submitCompany,reviewCompany,getCompany,getRoster,friendlyCopy,getPlayedStandardScenarios,getPlayedCustomScenarios,requestOfficial,respondOfficial,subscribeOfficial,getOfficial,reserveOfficial,cancelReservation,getReservation,getOfficialLock,subscribeOfficialLock,subscribeReservation,openOfficial,subscribeOfficialRoom,commitOfficial,getOfficialReceipt,prepareOfficialOffline,declareOffline,withdrawOffline,offlineAgreed,commitOffline:(c,post,summary)=>commitOfficial(c,post,summary,true),
+    return Object.freeze({getTurnEvents,decideTurnFixture,closeTurn,getTurnCalendar,getTurnFixtures,getTurnEligible,addManualFixture,offerFixture,withdrawFixtureOffer,acceptFixtureOffer,generateRandomFixtures,scheduleTurnFixture,getTurns,saveTurnSettings,openTurn,closeEmptyTurn,customOfficialScenario,getScenarioProposals,proposeCampaignScenario,decideScenarioProposal,getCampaignScenarios,publishCampaignScenario,parseCampaignScenario,normalizeCampaignScenario,getRankingConfig,getRankingLedger,getNarratives,publishNarrative,getStoryEvents,publishStoryEvent,getNotificationRead,markNotificationsRead,getNotificationSnapshot,getRankingAdjustments,createRankingAdjustment,decideRankingAdjustment,recoverRankingResult,publishRanking,create,issueInvite,revokeInvite,join,list,changeStatus,getClosureInfo,forceConclude,setAdmin,transferOwnership,leave,submitCompany,reviewCompany,getCompany,getRoster,friendlyCopy,getPlayedStandardScenarios,getPlayedCustomScenarios,requestOfficial,respondOfficial,subscribeOfficial,getOfficial,reserveOfficial,cancelReservation,getReservation,getOfficialLock,subscribeOfficialLock,subscribeReservation,openOfficial,subscribeOfficialRoom,commitOfficial,getOfficialReceipt,prepareOfficialOffline,declareOffline,withdrawOffline,offlineAgreed,commitOffline:(c,post,summary)=>commitOfficial(c,post,summary,true),
         getMeta:cid=>read(campaignPath(cid)+'/meta'),getMembers:cid=>read(campaignPath(cid)+'/members'),
         getAdmission:cid=>read(campaignPath(cid)+'/admission'),getMiddle:async(cid,u)=>JSON.parse(await read(campaignPath(cid)+'/middle/'+key(u,UID))),
         subscribeMembers:(cid,fn,err)=>listen(campaignPath(cid)+'/members',fn,err),dispose});

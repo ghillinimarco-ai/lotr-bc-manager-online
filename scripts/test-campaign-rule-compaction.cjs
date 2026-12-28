@@ -96,3 +96,22 @@ test('remote compact preserves opaque literals and distinct wildcard bindings',a
  assert.equal(removeRedundant(sample.$cid.$uid['.write']),"$uid!=$cid&&data.val()=='$uid'&&data.val().matches(/\\$cid/)");
  assert.equal(removeRedundant("data.val()=='auth!=null&&'"),"data.val()=='auth!=null&&'");
 });
+
+test('boolean compaction factors identical leading guards without touching atoms',async()=>{
+ const {compactBoolean:c}=await import('../tests/campaign/compact-boolean.mjs');
+ assert.equal(c('(A&&B)||(A&&C)'), 'A&&(B||C)');
+ assert.equal(c('Z||(A&&B)||(A&&C)'), 'Z||A&&(B||C)');
+ assert.equal(c('A&&B&&A'), 'A&&B');
+ assert.equal(c("(data.val()=='x&&y'&&A)||(data.val()=='x&&y'&&B)"),"data.val()=='x&&y'&&(A||B)");
+ assert.equal(c("(data.val().matches(/^(x|y)&&z$/)&&A)||(data.val().matches(/^(x|y)&&z$/)&&B)"),"data.val().matches(/^(x|y)&&z$/)&&(A||B)");
+ assert.equal(c("!(A||B)&&root.child('a/b').val()==true"),"!(A||B)&&root.child('a/b').val()==true");
+});
+test('boolean compaction agrees on every truth assignment for representative trees',async()=>{
+ const {compactBoolean:c}=await import('../tests/campaign/compact-boolean.mjs');
+ const cases=['(A&&B)||(A&&C)','(A&&B&&D)||(A&&C&&D)||E','(A||B)&&(A||B)&&C','(A&&(B||C))||(A&&(D||E))','!(A||B)&&((C&&D)||(C&&E))','(A&&A)||(B&&A)','A||(B&&C)||(B&&D)||E'];
+ for(const expression of cases)for(let mask=0;mask<32;mask++){
+  const values=Array.from({length:5},(_,i)=>!!(mask&(1<<i)));
+  const evaluate=x=>Function('A','B','C','D','E','return '+x)(...values);
+  assert.equal(evaluate(c(expression)),evaluate(expression));
+ }
+});

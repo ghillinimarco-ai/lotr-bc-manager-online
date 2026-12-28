@@ -1151,6 +1151,54 @@ try{
       ok('G shared audit preserves both rounds and both date changes',audit.filter(x=>x.type==='turnClosed').length===2&&audit.filter(x=>x.type==='turnDate'&&x.seq===2).length===2);
       await denied('G outsider cannot read archived calendar audit',()=>X.cloud.getTurnEvents(eCid));
     }
+    // B: ownership authority and immutable chained events, organizer withdrawal.
+    {
+      const cid=await F.cloud.create({name:'Ownership chain',founderPlayer:false,companyApproval:false,spectators:true},'Founder');
+      await A.cloud.join(await F.cloud.issueInvite(cid,{maxUses:1}),'Alice');
+      await B.cloud.join(await F.cloud.issueInvite(cid,{maxUses:1}),'Bob');
+      await O.cloud.join(await F.cloud.issueInvite(cid,{kind:'observer',maxUses:1}),'Observer');
+      await A.cloud.submitCompany(cid,armyA,sumA,'new');
+      const p='campaignCloudV1/'+cid,mp=p+'/meta',op='a'.repeat(32),stamp={'.sv':'timestamp'};
+      const raw=(to,extra={})=>({[mp+'/owner']:to,[mp+'/ownerEvent']:op,[mp+'/ownerHistory/'+op]:{from:F.uid,to,previous:'',reason:'Test',at:stamp,...extra}});
+      await denied('B owner cannot transfer to ordinary member',()=>F.cloud.transferOwnership(cid,A.uid,'Test'));
+      await denied('B direct transfer to ordinary member rejected',()=>update(ref(F.db),raw(A.uid)));
+      await denied('B observer cannot receive ownership',()=>update(ref(F.db),raw(O.uid)));
+      await F.cloud.setAdmin(cid,A.uid,true);
+      await denied('B secondary admin cannot seize ownership',()=>A.cloud.transferOwnership(cid,B.uid,'Test'));
+      await denied('B owner cannot transfer to self',()=>F.cloud.transferOwnership(cid,F.uid,'Test'));
+      await denied('B unaudited owner overwrite rejected',()=>set(ref(F.db,mp+'/owner'),A.uid));
+      await denied('B owner event alone rejected',()=>set(ref(F.db,mp+'/ownerEvent'),op));
+      await denied('B owner history alone rejected',()=>set(ref(F.db,mp+'/ownerHistory/'+op),raw(A.uid)[mp+'/ownerHistory/'+op]));
+      await denied('B forged sender rejected',()=>update(ref(F.db),raw(A.uid,{from:B.uid})));
+      await denied('B forged timestamp rejected',()=>update(ref(F.db),raw(A.uid,{at:1})));
+      await denied('B forged history link rejected',()=>update(ref(F.db),raw(A.uid,{previous:'b'.repeat(32)})));
+      await denied('B cannot transfer while revoking target admin',()=>update(ref(F.db),{...raw(A.uid),[p+'/members/'+A.uid+'/admin']:false}));
+      await denied('B transfer reason mandatory',()=>F.cloud.transferOwnership(cid,A.uid,'  '));
+      const roster=await A.cloud.getRoster(cid),ad=await F.cloud.getAdmission(cid);
+      const m1=await F.cloud.transferOwnership(cid,A.uid,'Passaggio concordato');
+      ok('B both clients see new owner atomically',m1.owner===A.uid&&(await B.cloud.getMeta(cid)).owner===A.uid);
+      ok('B first event preserves original founder and dated reason',m1.ownerHistory[m1.ownerEvent].from===F.uid&&m1.ownerHistory[m1.ownerEvent].to===A.uid&&m1.ownerHistory[m1.ownerEvent].previous===''&&m1.ownerHistory[m1.ownerEvent].at>=m1.createdAt);
+      ok('B transfer changes no roster or admission',JSON.stringify(await A.cloud.getRoster(cid))===JSON.stringify(roster)&&JSON.stringify(await A.cloud.getAdmission(cid))===JSON.stringify(ad));
+      await denied('B historical transfer cannot be tampered with',()=>set(ref(A.db,mp+'/ownerHistory/'+m1.ownerEvent+'/reason'),'Alterato'));
+      await denied('B historical transfer cannot be deleted',()=>set(ref(A.db,mp+'/ownerHistory/'+m1.ownerEvent),null));
+      await denied('B previous founder loses nomination authority',()=>F.cloud.setAdmin(cid,B.uid,true));
+      await denied('B previous founder cannot trigger second transfer',()=>F.cloud.transferOwnership(cid,A.uid,'Test'));
+      await denied('B new owner cannot leave before transfer',()=>A.cloud.leave(cid));
+      await A.cloud.setAdmin(cid,F.uid,false);
+      ok('B new owner can revoke former organizer admin',(await A.cloud.getMembers(cid))[F.uid].admin===false);
+      await F.cloud.leave(cid);
+      const after=await A.cloud.getAdmission(cid);
+      ok('B organizer withdrawal retains player and observer counts',after.players===ad.players&&after.observers===ad.observers&&after.revision===ad.revision+1);
+      await denied('B former organizer has no campaign access',()=>F.cloud.getMeta(cid));
+      await A.cloud.setAdmin(cid,B.uid,true);
+      const m2=await A.cloud.transferOwnership(cid,B.uid,'Secondo passaggio');
+      ok('B transfer chain links predecessor and preserves historical event',m2.owner===B.uid&&m2.ownerHistory[m2.ownerEvent].previous===m1.ownerEvent&&JSON.stringify(m2.ownerHistory[m1.ownerEvent])===JSON.stringify(m1.ownerHistory[m1.ownerEvent]));
+      await B.cloud.changeStatus(cid,'concluded');
+      await denied('B only current owner may archive',()=>A.cloud.changeStatus(cid,'archived'));
+      await denied('B concluded campaign cannot transfer',()=>B.cloud.transferOwnership(cid,A.uid,'Test'));
+      await B.cloud.changeStatus(cid,'archived');
+      ok('B archived campaign retains chain and roster',Object.keys((await O.cloud.getMeta(cid)).ownerHistory).length===2&&JSON.stringify(await A.cloud.getRoster(cid))===JSON.stringify(roster));
+    }
     assert.equal(await ownerRead('accountBackups'),null);ok('no personal backup created or changed');
     console.log('CAMPAIGN CLOUD SDK INTEGRATION: '+passed+' passed');
 }finally{

@@ -2,6 +2,7 @@
 import fs from 'node:fs';
 import {createHash} from 'node:crypto';
 import {STANDARD_SCENARIOS} from '../../src/campaign-scenarios.mjs';
+import {compactBoolean} from './compact-boolean.mjs';
 import {checkedCompactCampaignPaths} from './compact-campaign-paths.mjs';
 const production=JSON.parse(fs.readFileSync('database.rules.json','utf8')).rules;
 const previous=JSON.parse(fs.readFileSync('tests/campaign/database.rules.json','utf8')).rules;
@@ -29,7 +30,7 @@ const newCampaign=`${verified} && !data.exists() && newData.exists() && $cid.mat
 const nextAdmission=n=>n+".child('admission')";
 const oldAdmission=nextAdmission(c);
 // Express each integer counter transition explicitly; no ternary operator in RTDB rules.
-const delta=(n,u,kind,d)=>`${v(nextAdmission(n),'lastUid')} == ${u} && ${v(nextAdmission(n),'revision')} == ${v(oldAdmission,'revision')} + 1 && ((${kind} == 'player' && ${v(nextAdmission(n),'players')} == ${v(oldAdmission,'players')} + ${d} && ${v(nextAdmission(n),'observers')} == ${v(oldAdmission,'observers')}) || (${kind} == 'observer' && ${v(nextAdmission(n),'observers')} == ${v(oldAdmission,'observers')} + ${d} && ${v(nextAdmission(n),'players')} == ${v(oldAdmission,'players')}))`;
+const delta=(n,u,kind,d)=>`${v(nextAdmission(n),'lastUid')} == ${u} && ${v(nextAdmission(n),'revision')} == ${v(oldAdmission,'revision')} + 1 && ((${kind} == 'player' && ${v(nextAdmission(n),'players')} == ${v(oldAdmission,'players')} + ${d} && ${v(nextAdmission(n),'observers')} == ${v(oldAdmission,'observers')}) || (${kind} == 'observer' && ${v(nextAdmission(n),'observers')} == ${v(oldAdmission,'observers')} + ${d} && ${v(nextAdmission(n),'players')} == ${v(oldAdmission,'players')})${d===-1?` || (${kind} == 'organizer' && ${v(nextAdmission(n),'players')} == ${v(oldAdmission,'players')} && ${v(nextAdmission(n),'observers')} == ${v(oldAdmission,'observers')})`:''})`;
 const claim=(n,u)=>n+".child('claims').child("+u+").val()";
 const invite=(n,t)=>n+".child('invites').child("+t+")";
 const join=(n,u)=>{
@@ -44,7 +45,7 @@ const leave=(n,u)=>{
 };
 const rootFromMember="newData.parent().parent()";
 const initialMember=`(!${c}.exists() && $uid == auth.uid && ${v('newData','state')} == 'active' && ${v('newData','admin')} == true && ${v('newData','reason')} == '' && ${v('newData','joinedAt')} == now && ((${v(rootFromMember+'.child("meta")','founderPlayer')} == true && ${v('newData','kind')} == 'player') || (${v(rootFromMember+'.child("meta")','founderPlayer')} == false && ${v('newData','kind')} == 'organizer')))`.replaceAll('"meta"',"'meta'");
-const roleChange=`(${founder} && ${editable} && auth.uid != $uid && ${active('$uid')} && ${v('data','kind')} == 'player' && ${stableMember(rootFromMember,'$uid')} && ${v('newData','state')} == ${v('data','state')} && ${v('newData','reason')} == ${v('data','reason')} && ${v('newData','admin')} != ${v('data','admin')})`;
+const roleChange=`(${founder} && ${editable} && auth.uid != $uid && ${active('$uid')} && (${v('data','kind')} == 'player' || ${v('data','kind')} == 'organizer') && ${stableMember(rootFromMember,'$uid')} && ${v('newData','state')} == ${v('data','state')} && ${v('newData','reason')} == ${v('data','reason')} && ${v('newData','admin')} != ${v('data','admin')})`;
 const memberRecord={
  '.write':`newData.exists() && (${join(rootFromMember,'$uid')} || ${leave(rootFromMember,'$uid')} || ${roleChange})`,
  '.validate':fields('name','kind','state','admin','joinedAt','reason')+" && ("+c+".exists() || "+initialMember+")",
@@ -60,6 +61,18 @@ const transitions="((data.val() == 'preparation' && (newData.val() == 'active' |
 const metaRecord={'.read':member,'.validate':fields(...metaFields),
  schema:val('newData.val() == 1'),owner:val(str(1,128)),name:val(str(1,80)),status:{'.write':admin+" && (newData.val() != 'archived' || "+v(meta,'owner')+" == auth.uid) && "+transitions,'.validate':enumOf('preparation','active','suspended','concluded','archived')},
  limit:val(int(1,20)),founderPlayer:val('newData.isBoolean()'),lateJoin:val('newData.isBoolean()'),spectators:val('newData.isBoolean()'),companyApproval:val('newData.isBoolean()'),visibility:val(enumOf('summary','middle','full')),companies:val(enumOf('new','existing','both')),mode:val(enumOf('free','turns')),createdAt:val('newData.val() == data.val() || newData.val() == now'),...noOther};
+// B: ownership and one linked immutable event must change in the same update.
+// Existing owners are retained as members/admins; no implicit change of roster,
+// admission or founderPlayer (historical creation configuration).
+const ownershipAuthority=founder+" && "+editable;
+const ownerTarget="newData.val()",newMeta="newData.parent()",oldMeta="data.parent()";
+const eventRef=newMeta+".child('ownerHistory').child("+v(newMeta,'ownerEvent')+")";
+const oldEventRef=oldMeta+".child('ownerHistory').child("+v(newMeta,'ownerEvent')+")";
+metaRecord.owner['.write']=ownershipAuthority+" && newData.isString() && newData.val().matches(/^[A-Za-z0-9_-]{1,128}$/) && newData.val() != data.val() && "+active(ownerTarget)+" && "+v(oldMember(ownerTarget),'admin')+" == true && root.child('accountBackups').child(newData.val()).child('closed').val() != true && "+v(m("newData.parent().parent()",ownerTarget),'state')+" == 'active' && "+v(m("newData.parent().parent()",ownerTarget),'admin')+" == true && "+v(newMeta,'status')+" == "+v(oldMeta,'status')+" && !"+oldEventRef+".exists() && "+eventRef+".exists()";
+const ownerLinkedWrite=verified+" && "+v(meta,'owner')+" == auth.uid";
+metaRecord.ownerEvent={'.write':ownerLinkedWrite+" && newData.exists()",'.validate':"data.parent().exists() && newData.isString() && newData.val().matches(/^[a-f0-9]{32}$/) && "+v(newMeta,'owner')+" != "+v(oldMeta,'owner')+" && !"+oldMeta+".child('ownerHistory').child(newData.val()).exists() && "+newMeta+".child('ownerHistory').child(newData.val()).exists()"};
+const historyMeta="newData.parent().parent()",historyOld="data.parent().parent()";
+metaRecord.ownerHistory={$op:{'.write':ownerLinkedWrite+" && !data.exists() && newData.exists()",'.validate':fields('from','to','at','previous','reason')+" && "+historyOld+".exists() && "+v(historyMeta,'ownerEvent')+" == $op && $op.matches(/^[a-f0-9]{32}$/) && "+v('newData','from')+" == "+v(historyOld,'owner')+" && "+v('newData','to')+" == "+v(historyMeta,'owner')+" && "+v('newData','from')+" != "+v('newData','to')+" && "+v('newData','from')+" == auth.uid && "+v('newData','at')+" == now && ((!"+historyOld+".child('ownerEvent').exists() && "+v('newData','previous')+" == '') || ("+historyOld+".child('ownerEvent').exists() && "+v('newData','previous')+" == "+v(historyOld,'ownerEvent')+"))",from:val(true),to:val(true),at:val(true),previous:val(true),reason:val(str(1,240)+" && newData.val().matches(/^.*[A-Za-z0-9].*$/)"),...noOther}};
 const inviteRecord={
  '.read':verified+" && (("+admin+") || (data.child('enabled').val() == true && data.child('expiresAt').val() > now && data.child('uses').val() < data.child('maxUses').val()))",
  '.write':`newData.exists() && ${admin} && ${editable} && $token.matches(/^[a-f0-9]{32}$/) && ((!data.exists() && newData.child('enabled').val() == true && newData.child('uses').val() == 0 && newData.child('expiresAt').val() > now && newData.child('expiresAt').val() <= now + 2592000000 && (newData.child('kind').val() == 'player' || ${v(meta,'spectators')} == true)) || (data.exists() && data.child('enabled').val() == true && newData.child('enabled').val() == false && ${['kind','uses','maxUses','expiresAt'].map(p=>v('data',p)+' == '+v('newData',p)).join(' && ')}))`,
@@ -559,7 +572,7 @@ function shorten(expression){
  return expression;
 }
 const compact=expression=>expression.replace(/('(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*"|\/(?:\\.|[^/\\\n])+\/[a-z]*)|[ \t\r\n]+/g,(raw,literal)=>literal||'');
-const compactPaths=node=>Object.fromEntries(Object.entries(node).map(([k,v])=>[k,typeof v==='string'&&['.read','.write','.validate'].includes(k)?checkedCompactCampaignPaths(compact(shorten(v))):v&&typeof v==='object'?compactPaths(v):v]));
+const compactPaths=node=>Object.fromEntries(Object.entries(node).map(([k,v])=>[k,typeof v==='string'&&['.read','.write','.validate'].includes(k)?compactBoolean(checkedCompactCampaignPaths(compact(shorten(v)))):v&&typeof v==='object'?compactPaths(v):v]));
 import {compactRemoteWildcards,expandRemoteWildcards} from './remote-rule-compaction.mjs';
 const full={rules:compactPaths(rules)},short=compactRemoteWildcards(full);
 if(JSON.stringify(expandRemoteWildcards(short))!==JSON.stringify(full))throw Error('Cloud wildcard rename not reversible');

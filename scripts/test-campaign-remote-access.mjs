@@ -183,6 +183,20 @@ try{
  await gDeny(()=>second.cloud.changeStatus(arc,'archived'));
  await allowed.cloud.changeStatus(arc,'archived');
  gOk((await second.cloud.getMeta(arc)).status==='archived');
+ const own=await allowed.cloud.create({name:'Remote ownership',founderPlayer:false},'A');
+ await second.cloud.join(await allowed.cloud.issueInvite(own,{maxUses:1}),'Second');
+ await gDeny(()=>allowed.cloud.transferOwnership(own,second.uid,'Ordinary'));
+ await allowed.cloud.setAdmin(own,second.uid,true);
+ await gDeny(()=>other.cloud.transferOwnership(own,second.uid,'Outsider'));
+ await gDeny(()=>second.cloud.transferOwnership(own,allowed.uid,'Non owner'));
+ await gDeny(()=>set(ref(allowed.db,'campaignCloudV1/'+own+'/meta/owner'),second.uid));
+ const om=await allowed.cloud.transferOwnership(own,second.uid,'Passaggio');
+ gOk(om.owner===second.uid&&om.ownerHistory[om.ownerEvent].from===allowed.uid);
+ await gDeny(()=>set(ref(second.db,'campaignCloudV1/'+own+'/meta/ownerHistory/'+om.ownerEvent),null));
+ await second.cloud.setAdmin(own,allowed.uid,false);
+ await allowed.cloud.leave(own);
+ gOk((await second.cloud.getAdmission(own)).players===1);
+ await gDeny(()=>allowed.cloud.getMeta(own));
  console.log('REMOTE TEST ALLOWLIST: '+(83+gChecks)+' passed');
 }finally{clients.forEach(c=>c.dispose());for(const app of apps){goOffline(getDatabase(app));await deleteApp(app);}}
 process.exit(0);
