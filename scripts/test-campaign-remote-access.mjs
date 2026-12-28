@@ -106,6 +106,25 @@ try{
  await assert.rejects(second.cloud.publishStoryEvent(allowedCampaign,'Non admin.'));
  await assert.rejects(other.cloud.publishStoryEvent(allowedCampaign,'Non autorizzato.'));
  await assert.rejects(set(ref(allowed.db,'campaignRankingV1/'+allowedCampaign+'/events/'+event.id+'/text'),'Alterato'));
- console.log('REMOTE TEST ALLOWLIST: 62 passed');
+ const tc=await allowed.cloud.create({name:'Remote turns',mode:'turns'},'A');
+ const ti=await allowed.cloud.issueInvite(tc,{maxUses:1});
+ await second.cloud.join(ti,'Second');
+ const tp='campaignTurnsV1/'+tc;
+ await assert.rejects(other.cloud.getTurns(tc));
+ await assert.rejects(other.cloud.saveTurnSettings(tc,0,{pairing:'manual',battles:2}));
+ await assert.rejects(second.cloud.saveTurnSettings(tc,0,{pairing:'manual',battles:2}));
+ await allowed.cloud.saveTurnSettings(tc,0,{pairing:'manual',battles:2});
+ assert.equal((await second.cloud.getTurns(tc)).settings.battles,2);
+ await allowed.cloud.changeStatus(tc,'active');
+ await assert.rejects(other.cloud.openTurn(tc,1,null));
+ await assert.rejects(second.cloud.openTurn(tc,1,null));
+ const tr=await allowed.cloud.openTurn(tc,1,null),tid=tr.head.id;
+ assert.equal((await second.cloud.getTurns(tc)).head.id,tid);
+ await assert.rejects(set(ref(other.db,tp+'/rounds/'+tid+'/closed'),{by:other.uid,at:{'.sv':'timestamp'},reason:'Forged'}));
+ await assert.rejects(second.cloud.closeEmptyTurn(tc,tid,'Non admin'));
+ await allowed.cloud.closeEmptyTurn(tc,tid,'Fine prova');
+ assert.equal((await second.cloud.getTurns(tc)).rounds[tid].closed.reason,'Fine prova');
+ await assert.rejects(get(ref(other.db,tp+'/rounds/'+tid)));
+ console.log('REMOTE TEST ALLOWLIST: 73 passed');
 }finally{clients.forEach(c=>c.dispose());for(const app of apps){goOffline(getDatabase(app));await deleteApp(app);}}
 process.exit(0);

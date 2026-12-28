@@ -26,6 +26,10 @@ export function normalizeCloudSettings(input={}){
         visibility:one(input.visibility??'summary',['summary','middle','full']),companies:one(input.companies??'both',['new','existing','both']),
         mode:one(input.mode??'free',['free','turns'])};
 }
+export function normalizeTurnSettings(input={}){
+    return {pairing:one(input.pairing,['free','manual','random']),battles:integer(input.battles,1,20)};
+}
+const turnsPath=cid=>'campaignTurnsV1/'+key(cid);
 export function createCampaignCloud(database,auth,expectedUid){
     if(!isCampaignTestDatabase(database))throw Error('Repository disponibile soltanto nell’ambiente di collaudo.');
     const uid=key(expectedUid,UID);
@@ -645,7 +649,39 @@ export function createCampaignCloud(database,auth,expectedUid){
         if(next.cancelFrom&&next.cancelTo){next.state='cancelled';changes[lockPath(c.campaignId,c.from)]=null;changes[lockPath(c.campaignId,c.to)]=null;}
         await write(changes);return getReservation(c);
     }
-    return Object.freeze({customOfficialScenario,getScenarioProposals,proposeCampaignScenario,decideScenarioProposal,getCampaignScenarios,publishCampaignScenario,parseCampaignScenario,normalizeCampaignScenario,getRankingConfig,getRankingLedger,getNarratives,publishNarrative,getStoryEvents,publishStoryEvent,getNotificationRead,markNotificationsRead,getNotificationSnapshot,getRankingAdjustments,createRankingAdjustment,decideRankingAdjustment,recoverRankingResult,publishRanking,create,issueInvite,revokeInvite,join,list,changeStatus,getClosureInfo,forceConclude,setAdmin,leave,submitCompany,reviewCompany,getCompany,getRoster,friendlyCopy,getPlayedStandardScenarios,getPlayedCustomScenarios,requestOfficial,respondOfficial,subscribeOfficial,getOfficial,reserveOfficial,cancelReservation,getReservation,getOfficialLock,subscribeOfficialLock,subscribeReservation,openOfficial,subscribeOfficialRoom,commitOfficial,getOfficialReceipt,prepareOfficialOffline,declareOffline,withdrawOffline,offlineAgreed,commitOffline:(c,post,summary)=>commitOfficial(c,post,summary,true),
+    async function getTurns(cid){
+        requireSettledConnection();
+        const raw=await read(turnsPath(cid))||{};
+        requireSettledConnection();
+        return {settings:raw.settings||null,head:raw.head||null,rounds:raw.rounds||{}};
+    }
+    async function saveTurnSettings(cid,expectedRevision,settings){
+        requireSettledConnection();integer(expectedRevision,0,999999);
+        const normalized=normalizeTurnSettings(settings),state=await getTurns(cid);
+        if((state.settings?.revision||0)!==expectedRevision)throw Error('Configurazione aggiornata da un altro amministratore. Ricarica.');
+        await write({[turnsPath(cid)+'/settings']:{...normalized,revision:expectedRevision+1,by:uid,at:serverTimestamp()}});
+        return getTurns(cid);
+    }
+    async function openTurn(cid,expectedRevision,expectedHead){
+        requireSettledConnection();integer(expectedRevision,1,1000000);
+        if(expectedHead!==null)key(expectedHead);
+        const state=await getTurns(cid);
+        if(!state.settings||state.settings.revision!==expectedRevision||(state.head?.id||null)!==expectedHead)throw Error('Configurazione o calendario cambiato. Ricarica.');
+        if(state.head&&!state.rounds[state.head.id]?.closed)throw Error('Chiudi prima il turno corrente.');
+        const id=uuid(),seq=integer((state.head?.seq||0)+1,1,1000),p=turnsPath(cid);
+        const snapshot={seq,revision:expectedRevision,...normalizeTurnSettings(state.settings),by:uid,at:serverTimestamp()};
+        await write({[p+'/head']:{id,seq},[p+'/rounds/'+id]:snapshot});
+        return getTurns(cid);
+    }
+    async function closeEmptyTurn(cid,id,reason){
+        requireSettledConnection();key(id);reason=name(reason,240);
+        if(!/[A-Za-z0-9]/.test(reason))throw Error('Inserisci una motivazione valida.');
+        const state=await getTurns(cid);
+        if(state.head?.id!==id||!state.rounds[id]||state.rounds[id].closed)throw Error('Turno non disponibile o già chiuso. Ricarica.');
+        await write({[turnsPath(cid)+'/rounds/'+id+'/closed']:{by:uid,at:serverTimestamp(),reason}});
+        return getTurns(cid);
+    }
+    return Object.freeze({getTurns,saveTurnSettings,openTurn,closeEmptyTurn,customOfficialScenario,getScenarioProposals,proposeCampaignScenario,decideScenarioProposal,getCampaignScenarios,publishCampaignScenario,parseCampaignScenario,normalizeCampaignScenario,getRankingConfig,getRankingLedger,getNarratives,publishNarrative,getStoryEvents,publishStoryEvent,getNotificationRead,markNotificationsRead,getNotificationSnapshot,getRankingAdjustments,createRankingAdjustment,decideRankingAdjustment,recoverRankingResult,publishRanking,create,issueInvite,revokeInvite,join,list,changeStatus,getClosureInfo,forceConclude,setAdmin,leave,submitCompany,reviewCompany,getCompany,getRoster,friendlyCopy,getPlayedStandardScenarios,getPlayedCustomScenarios,requestOfficial,respondOfficial,subscribeOfficial,getOfficial,reserveOfficial,cancelReservation,getReservation,getOfficialLock,subscribeOfficialLock,subscribeReservation,openOfficial,subscribeOfficialRoom,commitOfficial,getOfficialReceipt,prepareOfficialOffline,declareOffline,withdrawOffline,offlineAgreed,commitOffline:(c,post,summary)=>commitOfficial(c,post,summary,true),
         getMeta:cid=>read(campaignPath(cid)+'/meta'),getMembers:cid=>read(campaignPath(cid)+'/members'),
         getAdmission:cid=>read(campaignPath(cid)+'/admission'),getMiddle:async(cid,u)=>JSON.parse(await read(campaignPath(cid)+'/middle/'+key(u,UID))),
         subscribeMembers:(cid,fn,err)=>listen(campaignPath(cid)+'/members',fn,err),dispose});

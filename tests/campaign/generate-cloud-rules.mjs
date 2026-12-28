@@ -416,6 +416,47 @@ rules.campaignScenarioProposalsV1={$cid:{'.read':member,$slot:{
   state:val(enumOf('approved','rejected')),by:val(str(1,128)),at:val(int(1,9007199254740991)),slot:val(str(0,3)),reason:val(str(1,240)),...noOther
  },...noOther
 }}};
+// 24.10B: separate turn configuration and immutable round snapshots.
+// Official matches in turns mode remain disabled until linked to fixtures.
+const turnRoot="root.child('campaignTurnsV1').child($cid)";
+const turnMode=v(meta,'mode')+" == 'turns'";
+const turnAdmin=admin+" && "+turnMode;
+const turnActive=turnAdmin+" && "+v(meta,'status')+" == 'active'";
+const turnSettings=turnRoot+".child('settings')";
+const turnHead=turnRoot+".child('head')";
+const oldTurn=turnRoot+".child('rounds').child("+v(turnHead,'id')+")";
+const oldTurnClosed="(!"+turnHead+".exists() || "+oldTurn+".child('closed').exists())";
+const nextRound="newData.parent().child('rounds').child("+v('newData','id')+")";
+const oldNextRound=turnRoot+".child('rounds').child("+v('newData','id')+")";
+const turnParent='newData.parent().parent()';
+const pairing=()=>val(enumOf('free','manual','random'));
+const battles=()=>val(int(1,20));
+const turnRevision=()=>val(int(1,1000000));
+const turnSeq=()=>val(int(1,1000));
+const settingsMatch=n=>['pairing','battles','revision'].map(k=>v(n,k)+' == '+v(turnSettings,k)).join(' && ');
+const noFixtures="!root.child('campaignTurnFixturesV1').child($cid).child($turn).exists()";
+rules.campaignTurnsV1={$cid:{
+ '.read':member+" && "+turnMode,
+ settings:{
+  '.write':turnAdmin+" && "+editable+" && newData.exists() && ((!data.exists() && "+v('newData','revision')+" == 1) || (data.exists() && "+v('newData','revision')+" == "+v('data','revision')+" + 1))",
+  '.validate':fields('pairing','battles','revision','by','at')+" && "+v('newData','by')+" == auth.uid && "+v('newData','at')+" == now",
+  pairing:pairing(),battles:battles(),revision:turnRevision(),by:val(str(1,128)),at:val(int(1,9007199254740991)),...noOther
+ },
+ head:{
+  '.write':turnActive+" && newData.exists() && "+turnSettings+".exists() && "+oldTurnClosed+" && "+nextSeq+" && !"+oldNextRound+".exists() && "+nextRound+".exists() && "+v(nextRound,'seq')+" == "+v('newData','seq'),
+  '.validate':fields('id','seq'),id:val(rankingId),seq:turnSeq(),...noOther
+ },
+ rounds:{$turn:{
+  '.write':turnActive+" && !data.exists() && newData.exists() && $turn.matches(/^[a-f0-9]{32}$/) && "+turnSettings+".exists() && "+oldTurnClosed+" && "+v(turnHead,'id')+" != $turn && "+v(turnParent,'head/id')+" == $turn && "+v(turnParent,'head/seq')+" == "+v('newData','seq')+" && !newData.child('closed').exists()",
+  '.validate':fields('seq','revision','pairing','battles','by','at')+" && (data.exists() || ("+settingsMatch('newData')+" && "+settingsMatch(turnParent+".child('settings')")+" && "+v('newData','by')+" == auth.uid && "+v('newData','at')+" == now))",
+  seq:turnSeq(),revision:turnRevision(),pairing:pairing(),battles:battles(),by:val(str(1,128)),at:val(int(1,9007199254740991)),
+  closed:{
+   '.write':turnActive+" && data.parent().exists() && !data.exists() && newData.exists() && "+v(turnHead,'id')+" == $turn && "+noFixtures+" && !"+control+".child('locks').exists()",
+   '.validate':fields('by','at','reason')+" && "+v('newData','by')+" == auth.uid && "+v('newData','at')+" == now",
+   by:val(str(1,128)),at:val(int(1,9007199254740991)),reason:val(str(1,240)+" && newData.val().matches(/.*[A-Za-z0-9].*/)"),...noOther
+  },...noOther
+ }},...noOther
+}};
 // Join consecutive literal child paths. RTDB child('a/b') is equivalent
 // to child('a').child('b'); do not touch variables, operators or quoted values.
 const literalPath=/\.child\('([A-Za-z0-9_]+(?:\/[A-Za-z0-9_]+)*)'\)\.child\('([A-Za-z0-9_]+(?:\/[A-Za-z0-9_]+)*)'\)/g;
