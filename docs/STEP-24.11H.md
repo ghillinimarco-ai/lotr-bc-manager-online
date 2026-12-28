@@ -39,3 +39,6 @@ Artifact H 18085321583 SHA256 `bc1d884c43b0910b78913daa840927c49e1aa6432d1e13211
 8. Controllare su smartphone e/o tablet i pannelli campagne, navigazione e accesso account; segnalare eventuali difetti funzionali bloccanti (restyling definitivo e tutorial nel 24.12).
 
 Una volta approvato il gate, registrare chiusura definitiva 24.11 e consegnare prompt nuova chat: 24.12 grafica definitiva coerente con app principale e tutorial 10/11 con sandbox isolata, senza iniziare prima dell'approvazione. Prossimi 24.13 collaudo generale/APK candidata e 24.14 release stabile previa autorizzazione esplicita.
+
+## Approvazione definitiva — 28 dicembre 2026
+Il titolare ha confermato **8/8 controlli manuali del 24.11H superati** sulla candidata revisione 51. Tutti gli Step 24.11A–H sono completati, collaudati e approvati. Lo Step 24.11 è definitivamente concluso; nessun ulteriore collaudo manuale richiesto per questo step. [Approvazione registrata nell'issue #48](https://github.com/ghillinimarco-ai/lotr-bc-manager-online/issues/48#issuecomment-8164523079). Nessun nuovo codice, build, deploy, APK o pubblicazione Firebase necessario. Prossimo step 24.12, secondo roadmap approvata; pre-requisiti e limitazioni invariati.
