@@ -28,6 +28,7 @@ test('non modifica letterali, regex, chiavi dinamiche non consentite, operatori 
 });
 test('le regole cloud e remote restano entro 256 KiB e mantengono le protezioni radice',async()=>{
  const {compactCampaignPaths:compact,expandCampaignPaths:expand}=await import(modulePath);
+ const {expandRemoteWildcards}=await import('../tests/campaign/remote-rule-compaction.mjs');
  for(const name of ['cloud','remote']){
   const raw=fs.readFileSync('tests/campaign/'+name+'.rules.json','utf8');
   assert.ok(Buffer.byteLength(raw)<=256*1024);
@@ -39,7 +40,7 @@ test('le regole cloud e remote restano entro 256 KiB e mantengono le protezioni 
     const expanded=expand(v);assert.equal(compact(expanded),v);if(expanded!==v)num++;
    }else if(v&&typeof v==='object')verify(v);
   }}
-  verify(rules);assert.ok(num>0);
+  verify(name==='remote'?expandRemoteWildcards(rules):rules);assert.ok(num>0);
   if(name==='remote'){assert.deepEqual(rules.testAccess,{'.read':false,'.write':false});}
  }
 });
@@ -65,4 +66,33 @@ test('non interpreta wildcard in testo o dati e preserva espressioni dinamiche',
   "root.child(auth.uid).child('state').val()",
   "data.val()==$from+'/'+$to+'/'+$id"
  ])assert.equal(compact(a),a);
+});
+
+test('remote alpha renaming is reversible and retains the exact allowlist on every client grant',async()=>{
+ const {compactRemoteWildcards,expandRemoteWildcards,removeRedundant}=await import('../tests/campaign/remote-rule-compaction.mjs');
+ const cloud=JSON.parse(fs.readFileSync('tests/campaign/cloud.rules.json','utf8')).rules;
+ const remote=JSON.parse(fs.readFileSync('tests/campaign/remote.rules.json','utf8')).rules;
+ const restored=expandRemoteWildcards(remote);
+ assert.deepEqual(compactRemoteWildcards(restored),remote);
+ const gate="(auth!=null&&auth.token.email_verified==true&&(auth.token.email==root.child('testAccess/a').val()||auth.token.email==root.child('testAccess/b').val()))&&(";
+ let grants=0;
+ function check(c,r){
+  assert.deepEqual(Object.keys(r).sort(),Object.keys(c).sort());
+  for(const [k,v] of Object.entries(c)){
+   if(typeof v==='string'&&['.read','.write'].includes(k)){
+    assert.equal(r[k],gate+removeRedundant(v)+')');grants++;
+   }else if(v&&typeof v==='object')check(v,r[k]);
+   else assert.equal(r[k],v);
+  }
+ }
+ const {testAccess,...rules}=restored;assert.deepEqual(testAccess,{'.read':false,'.write':false});check(cloud,rules);assert.ok(grants>70);
+});
+test('remote compact preserves opaque literals and distinct wildcard bindings',async()=>{
+ const {compactRemoteWildcards,expandRemoteWildcards,removeRedundant}=await import('../tests/campaign/remote-rule-compaction.mjs');
+ const sample={'$cid':{'$uid':{'.write':"auth!=null&&auth.token.email_verified==true&&$uid!=$cid&&data.val()=='$uid'&&data.val().matches(/\\$cid/)"}}};
+ const short=compactRemoteWildcards(sample);
+ assert.deepEqual(expandRemoteWildcards(short),sample);
+ assert.equal(short.$c.$u['.write'],"auth!=null&&auth.token.email_verified==true&&$u!=$c&&data.val()=='$uid'&&data.val().matches(/\\$cid/)");
+ assert.equal(removeRedundant(sample.$cid.$uid['.write']),"$uid!=$cid&&data.val()=='$uid'&&data.val().matches(/\\$cid/)");
+ assert.equal(removeRedundant("data.val()=='auth!=null&&'"),"data.val()=='auth!=null&&'");
 });
