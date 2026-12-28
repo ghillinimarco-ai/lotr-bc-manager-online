@@ -834,13 +834,15 @@ try:
     ff=a.locator('form[data-cloud-form=turnDate]').first
     ff.locator('input[name=scheduled]').fill('2027-01-15T16:30')
     ff.locator('input[name=reason]').fill('Proroga concordata')
+    target=ff.get_attribute('data-game')
     ff.get_by_role('button').click()
-    a.get_by_text('Calendario aggiornato.',exact=True).wait_for()
+    a.locator('[data-turn-fixture="'+target+'"]').get_by_text('Proroga concordata',exact=False).wait_for()
     b.get_by_role('button',name='Aggiorna turni',exact=True).click()
-    b.locator('[data-turn-fixture]').first.wait_for()
+    postponed=b.locator('[data-turn-fixture="'+target+'"]')
+    postponed.get_by_text('Proroga concordata',exact=False).wait_for()
     assert b.locator('[data-turn-fixture]').count()==3
     assert not b.locator('form[data-cloud-form=turnDate]').count()
-    assert '2027' in b.locator('[data-turn-fixture]').first.inner_text()
+    assert '2027' in postponed.inner_text()
     print('RANDOM CALENDAR UI PASSED: synchronized fixtures, date, limits and role permissions',flush=True)
     a.locator('[data-turn-fixture]').first.get_by_role('button',name='Concorda scenario e incontro').click()
     form=a.locator('form[data-cloud-form=official]')
@@ -852,6 +854,31 @@ try:
     b.locator('[data-cloud=officialDecline]').first.click()
     a.get_by_text('Rifiutato',exact=False).first.wait_for()
     print('TURN OFFICIAL LINK UI PASSED: calendar proposal and second client refusal',flush=True)
+    a.get_by_role('button',name='Gestisci campagna',exact=True).click()
+    a.get_by_role('button',name='Gestione turni',exact=True).click()
+    form=a.locator('form[data-cloud-form=turnDecision]').first
+    form.wait_for()
+    assert a.locator('form[data-cloud-form=turnDecision]').count()==3
+    for i in range(3):
+      form=a.locator('form[data-cloud-form=turnDecision]').first
+      gid=form.get_attribute('data-game')
+      reason='Non disputato per prova '+str(i+1)
+      form.locator('textarea').fill(reason)
+      form.locator('input[name=confirm]').check()
+      form.get_by_role('button').click()
+      a.locator('[data-turn-fixture="'+gid+'"]').get_by_text(reason,exact=False).wait_for()
+    close=a.locator('form[data-cloud-form=turnClose]')
+    close.locator('textarea').fill('Fine collaudo motivato')
+    close.locator('input[name=confirm]').check()
+    close.get_by_role('button').click()
+    a.get_by_text('Turno chiuso.',exact=True).wait_for()
+    assert a.locator('[data-turn-fixture]').count()==3
+    b.get_by_role('button',name='Panoramica campagna',exact=True).click()
+    b.get_by_role('button',name='Consulta turni',exact=True).click()
+    b.get_by_text('Fine collaudo motivato',exact=True).wait_for()
+    assert not b.locator('form[data-cloud-form=turnDecision]').count()
+    assert b.locator('[data-turn-fixture]').count()==3
+    print('TURN CLOSURE UI PASSED: decisions, reasons, history, two clients',flush=True)
     print('BROWSER INTEGRATION PASSED: real two clients, graphical engine MVP, result, independent temporary and official histories',flush=True)
     browser.close()
 finally:

@@ -1012,6 +1012,12 @@ try{
     const eResult=(await O.cloud.getTurnCalendar(eCid)).find(x=>x.fixtureId===eId);
     ok('mutual consent confirms shared calendar and versioned result',eResult.status==='confirmed'&&eResult.result.version===eVersion.id&&eResult.result.scoreFrom===7);
     await denied('confirmed slot cannot be replayed',()=>F.cloud.requestOfficial(eCid,A.uid,eDate,1,'all',eLink));
+    {
+      const prefix='campaignTurnFixturesV1/'+eCid+'/'+eTid;
+      const round=(await F.cloud.getTurnFixtures(eCid))[eTid],changes={['campaignTurnsV1/'+eCid+'/rounds/'+eTid+'/closed']:{by:F.uid,at:stamp,reason:'Test'},[prefix+'/games/'+eId2+'/decision']:{by:F.uid,at:stamp,reason:'Test'}};
+      for(const [u,slots] of Object.entries(round.slots))for(const slot of Object.keys(slots))changes[prefix+'/slots/'+u+'/'+slot]=null;
+      await denied('atomic closure rejected while confirmed postbattle locks remain',()=>update(ref(F.db),changes));
+    }
     await F.cloud.commitOffline(eOfficial,ef,(await F.cloud.getCompany(eCid)).summary);
     await A.cloud.commitOffline(eOfficial,ea,(await A.cloud.getCompany(eCid)).summary);
     ok('independent postbattles release locks and preserve single result',(await F.cloud.getRankingLedger(eCid)).length===1&&!(await A.cloud.getOfficialLock(eCid))&&!(await F.cloud.getOfficialLock(eCid)));
