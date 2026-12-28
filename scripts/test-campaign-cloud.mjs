@@ -1217,6 +1217,7 @@ try{
       await denied('C target cannot approve own change',()=>A.cloud.decideCompanyChange(cid,op,'approved','Self'));
       await denied('C unaudited roster overwrite rejected',()=>set(ref(F.db,cp+'/rosters/'+A.uid),JSON.stringify(changed)));
       await denied('C head alone cannot authorize a change',()=>set(ref(F.db,cp+'/meta/changeHead'),op));
+      await denied('C decision alone cannot authorize a change',()=>set(ref(F.db,cp+'/meta/changes/'+op+'/decision'),{state:'approved',by:F.uid,at:{'.sv':'timestamp'},reason:'Non atomica'}));
       await denied('C immutable proposal',()=>set(ref(F.db,cp+'/meta/changes/'+op+'/reason'),'Alterato'));
       const booking=await A.cloud.requestOfficial(cid,B.uid);await B.cloud.respondOfficial(booking,'accepted');await A.cloud.reserveOfficial(booking);
       await denied('C approval blocked by official lock',()=>F.cloud.decideCompanyChange(cid,op,'approved','Prenotata'));
@@ -1237,7 +1238,9 @@ try{
       await B.cloud.decideCompanyChange(cid,op2,'approved','Confermo');
       ok('D delegate applies only linked proposal, not administrator',(await F.cloud.getRoster(cid)).data.infl===9&&!(await F.cloud.getMembers(cid))[B.uid].admin);
       await denied('D delegate has no general admin powers',()=>B.cloud.setReplacementAllowed(cid,true));
-      await denied('D stale proposal cannot apply',()=>F.cloud.decideCompanyChange(cid,self,'approved','Revisione non valida'));
+      await F.cloud.setAdmin(cid,A.uid,true);
+      await denied('D stale proposal cannot apply even by another admin',()=>A.cloud.decideCompanyChange(cid,self,'approved','Revisione non valida'));
+      await A.cloud.decideCompanyChange(cid,self,'rejected','Revisione superata');
       await F.cloud.setReplacementAllowed(cid,true);
       const repl=await A.cloud.proposeCompanyChange(cid,A.uid,'replacement',armyG,sumG,'new','Sostituzione autorizzata');
       await denied('E player cannot self-approve replacement',()=>A.cloud.decideCompanyChange(cid,repl,'approved','Self'));

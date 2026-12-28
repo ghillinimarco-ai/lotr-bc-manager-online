@@ -616,7 +616,7 @@ const adj=rules.campaignRankingAdjustmentsV1.$cid.$op;
 adj['.validate']=adj['.validate'].replace(v('newData','companyId')+" == "+v('newData','player'),"(data.exists() || "+identityMatch('newData','companyId',v('newData','player'))+")");
 // A pending old-company points proposal may be refused, but not approved
 // against the new identity. No stale adjustment can leak across replacement.
-adj.decision['.validate']+=" && ("+v('newData','state')+" == 'rejected' || "+identityMatch('data.parent()','companyId',v('data.parent()','player'))+")";
+adj.decision['.validate']+=" && ("+v('newData','state')+" == 'rejected' || "+identityMatch('newData.parent()','companyId',v('newData.parent()','player'))+")";
 
 // Join consecutive literal child paths. RTDB child('a/b') is equivalent
 // to child('a').child('b'); do not touch variables, operators or quoted values.
