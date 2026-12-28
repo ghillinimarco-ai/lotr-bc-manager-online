@@ -202,6 +202,29 @@ try:
     b.get_by_role('button',name='Battaglie',exact=True).click()
     print('RANKING CONFIG UI PASSED: admin publish, other account read-only',flush=True)
     originalA=a.evaluate('cid=>test.roster(cid)',cid);originalB=b.evaluate('cid=>test.roster(cid)',cid)
+    # 24.12B: home, persistent navigation, read-only own company, no mutation.
+    for pg,original in ((a,originalA),(b,originalB)):
+      pg.get_by_role('button',name='La mia compagnia',exact=True).click()
+      pg.locator('.cp-company-summary').wait_for()
+      assert original['name'] in pg.locator('.cp-company-summary').inner_text()
+      assert pg.locator('[data-cloud=section][data-id=company]').get_attribute('aria-current')=='page'
+      assert pg.locator('.cp-roster-unit').count()==sum(bool(u['model']) for u in original['data']['h']+original['data']['t'])
+      assert not pg.locator('#bcCampaignPreview main form').count()
+      assert pg.evaluate("()=>document.querySelector('#bcCampaignPreview').scrollWidth<=document.querySelector('#bcCampaignPreview').clientWidth+1")
+      pg.get_by_role('button',name='Storico della compagnia',exact=True).click()
+      pg.get_by_role('heading',name='Storico della compagnia',exact=True).wait_for()
+      pg.get_by_role('button',name='Torna alla campagna',exact=True).click()
+      pg.locator('.cp-company-summary').wait_for()
+      pg.get_by_role('button',name='Torna alle campagne',exact=True).click()
+      card=pg.locator('[data-campaign-card="'+cid+'"]')
+      card.wait_for()
+      assert card.locator('.cp-cover').evaluate("(e)=>getComputedStyle(e).backgroundImage.includes('panoramica-generale.webp')")
+      card.get_by_role('button',name='Apri campagna',exact=True).click()
+      pg.get_by_role('heading',name='Panoramica campagna',exact=True).wait_for()
+      pg.locator('[data-cloud=section][data-id=battles]').click()
+      pg.get_by_role('button',name='Amichevole offline').wait_for()
+      assert pg.evaluate('cid=>test.roster(cid)',cid)==original
+    print('CAMPAIGN HOME AND OWN ROSTER UI PASSED: both clients, navigation, cover, read-only roster and no mutation',flush=True)
     # Activate the free campaign and agree an appointment independently of friendly mode.
     a.get_by_role('button',name='Gestisci campagna',exact=True).click()
     a.get_by_role('button',name='Avvia campagna').click()
@@ -650,6 +673,9 @@ try:
     assert frame.evaluate('({history:S.campaignHistory, infl:S.infl, xp:S.h.map(u=>u.xp)})')==postB
     commit_post(b,fb)
     for pg,post in ((a,postA),(b,postB)):
+      pg.get_by_role('button',name='La mia compagnia',exact=True).click()
+      pg.locator('.cp-company-summary').wait_for()
+      assert 'Influenza: '+str(post['infl']) in pg.locator('.cp-company-summary').inner_text()
       pg.get_by_role('button',name='Panoramica campagna').click()
       pg.get_by_role('button',name='Storico della compagnia').click()
       pg.get_by_role('heading',name='Storico della compagnia').wait_for()
