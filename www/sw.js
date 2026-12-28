@@ -46,6 +46,19 @@ const SHELL=[
     'assets/images/navigation/battaglia.webp',
     'assets/images/navigation/storico.webp',
     'assets/images/navigation/tutorial.webp',
+    'assets/images/campaign/create.jpg',
+    'assets/images/campaign/join.jpg',
+    'assets/images/campaign/refresh.jpg',
+    'assets/images/campaign/offline.jpg',
+    'assets/images/campaign/overview.jpg',
+    'assets/images/campaign/company.jpg',
+    'assets/images/campaign/battles.jpg',
+    'assets/images/campaign/ranking.jpg',
+    'assets/images/campaign/chronicle.jpg',
+    'assets/images/campaign/notifications.jpg',
+    'assets/images/campaign/manage.jpg',
+    'assets/images/campaign/back.jpg',
+    'assets/images/campaign/cover.jpg',
 
     // Core scripts
 

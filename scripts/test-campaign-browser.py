@@ -218,9 +218,15 @@ try:
       pg.get_by_role('button',name='Torna alle campagne',exact=True).click()
       card=pg.locator('[data-campaign-card="'+cid+'"]')
       card.wait_for()
-      assert card.locator('.cp-cover').evaluate("(e)=>getComputedStyle(e).backgroundImage.includes('panoramica-generale.webp')")
+      pg.wait_for_function("Array.from(document.querySelectorAll('#bcCampaignPreview main img')).every(e=>e.complete && e.naturalWidth>0)")
+      assert card.locator('.cp-cover img').evaluate("(e)=>e.complete && e.naturalWidth>0 && e.getAttribute('src')==='assets/images/campaign/cover.jpg'")
+      assert pg.locator('.cp-home-actions .cp-plaque img').count()==4
+      assert pg.locator('.cp-home-actions .cp-plaque img').evaluate_all('(imgs)=>imgs.every(e=>e.complete && e.naturalWidth>0)')
       card.get_by_role('button',name='Apri campagna',exact=True).click()
       pg.get_by_role('heading',name='Panoramica campagna',exact=True).wait_for()
+      pg.wait_for_function("Array.from(document.querySelectorAll('#bcCampaignPreview > nav .cp-plaque img')).every(e=>e.complete && e.naturalWidth>0)")
+      assert pg.locator('#bcCampaignPreview > nav .cp-plaque').count()==7
+      pg.wait_for_function("document.querySelector('.cp-campaign-intro img')?.complete && document.querySelector('.cp-campaign-intro img')?.naturalWidth>0")
       pg.locator('[data-cloud=section][data-id=battles]').click()
       pg.get_by_role('button',name='Amichevole offline').wait_for()
       assert pg.evaluate('cid=>test.roster(cid)',cid)==original
