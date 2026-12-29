@@ -1132,6 +1132,45 @@ try:
     assert not archived_card.is_visible()
     print('CAMPAIGN ARCHIVE UI PASSED: founder JSON, archived filter and deletion guard',flush=True)
     print('COMPANY CHANGE UI PASSED: own correction, delegate, replacement and PDF',flush=True)
+    # Explicit portable transfer: source remains untouched, destination starts fresh.
+    a.locator('[data-campaign-group=archive] summary').click()
+    source_card=a.locator('[data-campaign-group=archive] [data-campaign-card]').filter(has_text='Browser battle')
+    source_card.get_by_role('button',name='Apri campagna').click()
+    a.get_by_role('button',name='La mia compagnia',exact=True).click()
+    before=a.evaluate('cid=>test.roster(cid)',cid)
+    with a.expect_download() as downloaded:
+        a.get_by_role('button',name='Esporta compagnia JSON',exact=True).click()
+    portable=json.loads(Path(downloaded.value.path()).read_text())
+    assert portable['app']=='lotr-bc-roster' and portable['version']==1 and len(portable['armies'])==1
+    assert portable['armies'][0]['data']['campaignHistory']==before['prior']['battles'] and before['prior']['battles']
+    a.get_by_role('button',name='Torna alle campagne',exact=True).click()
+    a.get_by_role('button',name='Crea campagna',exact=True).click()
+    a.locator('input[name=name]').fill('Browser portable transfer')
+    a.locator('input[name=companyApproval]').uncheck()
+    a.locator('form[data-cloud-form=new] button').click()
+    a.get_by_role('button',name='Importa compagnia da JSON',exact=True).click()
+    a.locator('input[name=portable]').set_input_files({'name':'archive.json','mimeType':'application/json','buffer':json.dumps(arc).encode()})
+    a.get_by_role('button',name='Verifica file').click()
+    a.get_by_role('alert').wait_for()
+    a.locator('input[name=portable]').set_input_files({'name':'army.json','mimeType':'application/json','buffer':json.dumps(portable).encode()})
+    a.get_by_role('button',name='Verifica file').click()
+    a.get_by_role('heading',name='Conferma copia indipendente').wait_for()
+    a.get_by_role('button',name='Annulla',exact=True).click()
+    a.get_by_role('button',name='Importa compagnia da JSON',exact=True).click()
+    a.locator('input[name=portable]').set_input_files({'name':'army.json','mimeType':'application/json','buffer':json.dumps(portable).encode()})
+    a.get_by_role('button',name='Verifica file').click()
+    a.locator('form[data-cloud-form=enrollFileConfirm] input[name=confirm]').check()
+    a.get_by_role('button',name='Iscrivi copia',exact=True).click()
+    a.get_by_role('button',name='Esporta compagnia JSON',exact=True).wait_for()
+    destination=a.evaluate("test.campaigns().then(rows=>rows.find(r=>r.meta?.name==='Browser portable transfer'||r.name==='Browser portable transfer')?.id)")
+    assert destination and destination!=cid
+    copied=a.evaluate('cid=>test.roster(cid)',destination)
+    assert copied['prior']['battles']==[] and copied['data']['previousCampaignRecords']['battles']==before['prior']['battles']
+    assert a.evaluate('cid=>test.roster(cid)',cid)==before
+    assert not a.get_by_role('button',name='Importa compagnia da JSON',exact=True).count()
+    a.get_by_role('button',name='Storico della compagnia').click()
+    a.get_by_role('heading',name='Storico precedente (non valido per la classifica)').wait_for()
+    print('COMPANY PORTABLE UI PASSED: single JSON, invalid archive, cancel, independent prior history and unchanged source',flush=True)
     print('BROWSER INTEGRATION PASSED: real two clients, graphical engine MVP, result, independent temporary and official histories',flush=True)
     browser.close()
 finally:

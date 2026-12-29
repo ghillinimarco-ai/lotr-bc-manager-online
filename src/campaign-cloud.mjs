@@ -186,11 +186,13 @@ export function createCampaignCloud(database,auth,expectedUid){
         await write({[p+'/members/'+u]:{...old,state,admin:false,reason:state==='expelled'?name(reason,240):'',departure:{by:uid,at:serverTimestamp()}},
             ...(old.kind==='organizer'?{}:{[p+'/admission/'+(old.kind==='player'?'players':'observers')]:increment(-1)}),[p+'/admission/revision']:increment(1),[p+'/admission/lastUid']:u});
     }
-    async function submitCompany(cid,army,summary,origin){
+    async function submitCompany(cid,army,summary,origin,transferHistory=false){
         const p=campaignPath(cid),snap=company.snapshot(army),projection=companySummary.makeSummary(summary);
         if(projection.name!==snap.name)throw Error('Il riepilogo non corrisponde alla compagnia.');
-        // Prior history remains private in the personal archive; this campaign starts a new independent copy.
-        const payload=JSON.stringify({name:snap.name,data:snap.data});
+        // Only explicit portable transfer with existing-company enrollment carries earlier game history.
+        if(transferHistory&&origin!=='existing')throw Error('Il trasferimento storico richiede una compagnia già avviata.');
+        const data=transferHistory?company.transferData(snap):snap.data;
+        const payload=JSON.stringify({name:snap.name,data});
         const units=[...snap.data.h,...snap.data.t].filter(u=>u.model).map(u=>({name:u.name,model:u.model,rank:u.rank||'',miss:!!u.miss}));
         const meta=await read(p+'/meta'),old=await read(p+'/companies/'+uid);
         if(!meta)throw Error('Campagna non disponibile.');

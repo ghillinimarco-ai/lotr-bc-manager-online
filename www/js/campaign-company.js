@@ -64,5 +64,49 @@
     const old=company.roster.name;company.roster.name=text(name);company.revision++;company.journal.push({type:'rename',operationId,from:base,to:company.revision,old,name:company.roster.name,date:now});return 'applied';
   }
   const exportRoster=c=>({name:c.roster.name,data:{...clone(c.roster.data),campaignHistory:clone(c.prior.battles),campaignEvents:clone(c.prior.events)}});
-  return {MAX_BYTES,clone,text,snapshot,starter,projection,changeName,exportRoster};
+
+  // A portable individual roster is deliberately not a campaign archive.
+  // Earlier battles/events are kept apart from the destination's official history.
+  const historyKeys=['battles','events'];
+  function mergeHistory(current,previous){
+    const out={};
+    for(const k of historyKeys){
+      if(!Array.isArray(current?.[k])||!Array.isArray(previous?.[k]))throw Error('Storico compagnia non valido.');
+      const seen=new Map(),rows=[];
+      for(const row of [...current[k],...previous[k]]){
+        if(!record(row)||typeof row.id!=='string'||!row.id)throw Error('Voce storico non valida.');
+        if(seen.has(row.id)){if(JSON.stringify(seen.get(row.id))!==JSON.stringify(row))throw Error('Storico duplicato incompatibile.');continue;}
+        seen.set(row.id,row);rows.push(clone(row));
+      }
+      out[k]=rows;
+    }
+    return out;
+  }
+  function fullHistory(snap){
+    return mergeHistory(snap.prior,snap.data.previousCampaignRecords??{battles:[],events:[]});
+  }
+  function portable(snap,dataVersion){
+    const {previousCampaignRecords,...data}=clone(snap.data),prior=fullHistory(snap);
+    return {app:'lotr-bc-roster',version:1,dataVersion,exportedAt:new Date().toISOString(),
+      armies:[{name:snap.name,data:{...data,campaignHistory:prior.battles,campaignEvents:prior.events}}]};
+  }
+  function parsePortable(txt){
+    if(typeof txt!=='string'||new TextEncoder().encode(txt).length>4*MAX_BYTES)throw Error('File compagnia troppo grande o non valido.');
+    let parsed;try{parsed=JSON.parse(txt);}catch{throw Error('Formato JSON non valido.');}
+    if(!record(parsed)||parsed.app!=='lotr-bc-roster'||parsed.version!==1||!Array.isArray(parsed.armies)||parsed.armies.length!==1)throw Error('Seleziona un JSON portabile contenente una sola compagnia, non un archivio campagna.');
+    // Check unsafe keys even outside the roster (metadata is not adopted).
+    clean(parsed);
+    const raw=parsed.armies[0]?.data;
+    if(!record(raw)||['campaignHistory','campaignEvents'].some(k=>raw[k]!=null&&!Array.isArray(raw[k])))throw Error('Storico compagnia non valido.');
+    const snap=snapshot(parsed.armies[0]),prior=fullHistory(snap),{previousCampaignRecords,...data}=snap.data;
+    const army={name:snap.name,data:{...data,campaignHistory:prior.battles,campaignEvents:prior.events}};
+    snapshot(army);return army;
+  }
+  function transferData(snap){
+    const {previousCampaignRecords,...data}=clone(snap.data),prior=fullHistory(snap);
+    if(prior.battles.length||prior.events.length)data.previousCampaignRecords=prior;
+    // Re-check the canonical payload limit after introducing the separate history.
+    snapshot({name:snap.name,data});return data;
+  }
+  return {MAX_BYTES,clone,text,snapshot,starter,projection,changeName,exportRoster,portable,parsePortable,transferData,fullHistory};
 });
