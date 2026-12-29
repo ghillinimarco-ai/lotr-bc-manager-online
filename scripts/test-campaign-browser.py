@@ -683,6 +683,14 @@ try:
     # Chronicle projection before any progression: authoritative result, not private draft.
     a.get_by_role('button',name='Cronache',exact=True).click()
     a.get_by_role('heading',name='Diario di gioco').wait_for()
+    def check_feed(pg):
+      layout=pg.locator('.cp-feed-layout')
+      assert layout.evaluate("(e)=>getComputedStyle(e).gridTemplateColumns.split(' ').length") == (1 if pg.viewport_size['width']<761 else 2)
+      assert layout.evaluate("(e)=>e.scrollWidth<=e.clientWidth+1")
+      pg.wait_for_function("()=>[...document.querySelectorAll('.cp-feed-card img')].every(e=>e.complete&&e.naturalWidth>0)")
+    check_feed(a)
+    assert a.locator('[data-cloud=chronicleView][data-id=game]').get_attribute('aria-pressed')=='true'
+    assert a.locator('[data-chronicle-event]').evaluate_all("els=>els.every((e,i)=>!i||Number(els[i-1].dataset.eventAt)>=Number(e.dataset.eventAt))")
     a.locator('[data-chronicle-event=result]').get_by_text('PV 5 – 3 · Punti campagna 3 – 1 · Online',exact=True).wait_for()
     assert a.locator('[data-chronicle-event=adjustment]').count()==1
     assert not a.get_by_text('Proposta propria',exact=True).count()
@@ -713,6 +721,7 @@ try:
     print('CAMPAIGN STORY UI PASSED: linked approved adjustment, literal text, PDF',flush=True)
     a.get_by_role('button',name='Audit condiviso',exact=True).click()
     a.locator('[data-chronicle-event=proposal]').get_by_text('Proposta propria',exact=True).wait_for()
+    assert a.locator('[data-cloud=chronicleView][data-id=audit]').get_attribute('aria-pressed')=='true'
     a.locator('[data-chronicle-event=approved]').get_by_text('Bonus collaudo grafico',exact=True).wait_for()
     filt=a.locator('form[data-cloud-form=chronicleFilter]')
     filt.locator('select[name=type]').select_option('proposal')
@@ -725,10 +734,14 @@ try:
     print('CAMPAIGN PDF UI PASSED: ranking, diary, filtered audit',flush=True)
     a.get_by_role('button',name='Notifiche',exact=True).click()
     nc=a.locator('[data-notification]').filter(has_text='Risultato ufficiale confermato')
+    nc.wait_for()
+    check_feed(a)
+    assert nc.get_attribute('data-read')=='false'
     nc.get_by_role('button',name='Segna come letta').click()
-    nc.get_by_text('Letta',exact=False).wait_for()
+    nc.get_by_text('Letta',exact=True).wait_for()
+    assert nc.get_attribute('data-read')=='true'
     a.get_by_role('button',name='Da leggere',exact=True).click()
-    a.get_by_role('button',name='Tutte',exact=True).wait_for()
+    a.locator('[data-cloud=noticeFilter][data-id=unread][aria-pressed=true]').wait_for()
     assert not a.locator('[data-notification]').filter(has_text='Risultato ufficiale confermato').count()
     a.get_by_role('button',name='Tutte',exact=True).click()
     nc.get_by_text('Letta',exact=False).wait_for()
@@ -882,10 +895,13 @@ try:
     for pg in (a,b):
       pg.get_by_role('button',name='Notifiche',exact=True).click()
       n=pg.locator('[data-notification]').filter(has_text='Risultato ufficiale confermato')
-      n.get_by_text('Letta' if pg==a else 'Da leggere',exact=False).wait_for()
+      n.get_by_text('Letta' if pg==a else 'Da leggere',exact=True).wait_for()
+      check_feed(pg)
+      assert n.get_attribute('data-read')==('true' if pg==a else 'false')
       assert not pg.locator('[data-notification]').filter(has_text='Incontro ufficiale · Accettato').count()
       pg.get_by_role('button',name='Cronache',exact=True).click()
       pg.get_by_role('heading',name='Diario di gioco').wait_for()
+      check_feed(pg)
       assert pg.locator('[data-chronicle-event=result]').count()==1
       pg.locator('[data-chronicle-event=narrative]').get_by_text('<b>Il ponte resistette.</b>',exact=True).wait_for()
       assert not pg.locator('form[data-cloud-form=narrative]').count()

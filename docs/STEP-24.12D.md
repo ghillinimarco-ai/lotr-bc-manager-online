@@ -40,3 +40,9 @@ Marco autorizza il passaggio a D2 dopo la precisazione sul perimetro D4; D1 appr
 - Workflow #144: test di regolamento, modelli, scenari e permessi riusciti, test nuovo storico fermato dal selettore ambiguo (summary annidati). Corretto esclusivamente il selettore diretto in ed04d409d27d87b77de4aad055fe301c7c83cb31.
 - [Workflow #145](https://github.com/ghillinimarco-ai/lotr-bc-manager-online/actions/runs/52604458742) concluso con successo: 1813/1813 controlli numericamente riportati, 74/74 validazioni codice, test grafico multiplayer a due client superato, zero vulnerabilità npm, build PWA riuscita e deploy ufficiale saltato.
 - Candidata 62 pubblicata nell'ambiente isolato; artefatto GitHub 18181330373, service worker ed04d409d27d87b77de4aad055fe301c7c83cb31, configurazione lotr-bc-campaign-test verificata. Main 916b8880dfcd4d6c040ca89614429f9ba4b3aee5 invariato. Nessun APK, modifica Firebase o Worker. Attesa approvazione manuale D2: (1) regolamento corrente e punti, (2) storico espandibile/PDF, (3) editor e modelli locali senza pubblicare automaticamente, (4) libreria/anteprima scenari, (5) proposte e sola lettura per non amministratori, (6) layout tablet/smartphone e navigazione. D3 non avviato.
+
+## 24.12D3 – Cronache e notifiche
+
+- 29/12/2026: D2 approvato dall’utente (6/6). D3 autorizzato.
+- Restyling dei feed: pannelli affiancati/impilati, miniature da asset esistenti, cronologia e stato lettura espliciti, filtri e paginazione. Nessuna modifica alle proiezioni, scritture, autorizzazioni o esportazioni.
+- Controlli locali: sintassi JS/Python e 108 confronti dei controlli dei render prima/dopo su ruoli, stati, pagine e filtri; escaping verificato. Test grafico esteso a mobile/tablet, ordine, immagini e lettura indipendente. Candidata da pubblicare solo dopo CI.
