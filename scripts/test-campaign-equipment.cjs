@@ -105,3 +105,21 @@ test('armor upgrade uses original differential price and rating, not flat wargea
  assert.equal(r.data.oro,3);
  assert.equal(rating(r.data)-rating(a),10);
 });
+
+const freeWargear=[
+ ['Pavise','City_of_Umbar','Black Númenórean',['Heavy Armour','1H Weapon','Shield'],25,26],
+ ['Elven Cloak','Halls_of_Thranduil','Mirkwood Cavalry',['Heavy Armour','1H Weapon','Horse'],31,32],
+ ['Twin Blades','Harad','Watcher of Kârna',['Light Armour','1H Weapon'],24,25]
+];
+
+for(const [item,bc,model,bw,before,after] of freeWargear)test(item+' is free only where legal, charges no resources and retains rating',()=>{
+ const a=fixture();a.bc=bc;a.h=[a.h[0]];a.t=[];a.h[0].model=model;a.h[0].g.bw=bw.slice();a.h[0].g.aw=[''];a.oro=a.infl=0;
+ const c=op({item,currency:'none'}),old=plain(a);
+ assert.deepEqual(quote(a,c).choices,[{currency:'none',cost:0}]);
+ assert.throws(()=>apply(a,{...c,currency:'oro'}),/Valuta/);
+ assert.throws(()=>apply(a,{...c,currency:'infl'}),/Valuta/);
+ const r=apply(a,c),expected=plain(a);expected.h[0].g.aw[0]=item;
+ assert.deepEqual(r.data,expected);assert.deepEqual(a,old);assert.equal(rating(a),before);assert.equal(rating(r.data),after);
+ assert.throws(()=>apply(fixture(),c),/consentito/);
+ assert.deepEqual(apply(r.data,{...c,expected:item,item:''}).data,a);
+});

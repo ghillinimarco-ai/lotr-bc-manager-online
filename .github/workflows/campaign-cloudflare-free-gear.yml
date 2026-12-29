@@ -1,0 +1,148 @@
+name: Cloudflare - aggiornamento isolato wargear gratuito
+
+on:
+  push:
+    branches: [feature/campaign-step24]
+    paths:
+      - '.github/workflows/campaign-cloudflare-free-gear.yml'
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: campaign-cloudflare-test-deployment
+  cancel-in-progress: false
+
+jobs:
+  update:
+    name: Verifica CI e aggiorna solo il Worker test
+    if: github.repository == 'ghillinimarco-ai/lotr-bc-manager-online' && github.ref == 'refs/heads/feature/campaign-step24' && github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+      - name: Compila e testa il validatore senza credenziali
+        run: |
+          set -euo pipefail
+          node scripts/build-campaign-validator.cjs
+          node --test scripts/test-campaign-validator.cjs scripts/test-campaign-equipment.cjs
+          for f in index.mjs handler.mjs firebase.mjs dist/engine.mjs; do node --check "workers/campaign-validator/$f"; done
+          grep -Fxq 'name = "lotr-bc-campaign-validator-test"' workers/campaign-validator/wrangler.toml
+
+      - name: Attendi il successo della regressione PWA dello stesso commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          for attempt in $(seq 1 60); do
+            json=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/pages.yml/runs?head_sha=$GITHUB_SHA&event=push")
+            status=$(jq -r --arg sha "$GITHUB_SHA" '.workflow_runs | map(select(.head_sha==$sha and .head_branch=="feature/campaign-step24")) | first | .status // ""' <<<"$json")
+            conclusion=$(jq -r --arg sha "$GITHUB_SHA" '.workflow_runs | map(select(.head_sha==$sha and .head_branch=="feature/campaign-step24")) | first | .conclusion // ""' <<<"$json")
+            if [[ "$status" == completed ]]; then
+              [[ "$conclusion" == success ]] || { echo "::error::Regressione non riuscita"; exit 1; }
+              echo '[OK] Suite PWA dello stesso commit superata'; exit 0
+            fi
+            sleep 10
+          done
+          echo '::error::Regressione non confermata nel tempo disponibile'; exit 1
+
+      - name: Carica nuova versione con i quattro secret esistenti e attiva solo dopo verifica
+        env:
+          CF_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_TEST_ACCOUNT_ID }}
+          CF_API_TOKEN: ${{ secrets.CLOUDFLARE_TEST_API_TOKEN }}
+        working-directory: workers/campaign-validator
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --input-type=module <<'JS'
+          import fs from 'node:fs';
+          import {setTimeout as delay} from 'node:timers/promises';
+          class Gate extends Error {}
+          const check=(v,m)=>{if(!v)throw new Gate(m)};
+          const account=process.env.CF_ACCOUNT_ID,token=process.env.CF_API_TOKEN;
+          const worker='lotr-bc-campaign-validator-test',path='scripts/'+worker;
+          const base='https://api.cloudflare.com/client/v4/accounts/'+account+'/workers/';
+          const endpoint='https://'+worker+'.ghillini-marco.workers.dev/v1/equipment';
+          const origin='https://lotr-bc-campagne-test.artfulcardinal128.chatgpt.site';
+          const names=['FIREBASE_API_KEY','GEAR_SERVICE_UID','GEAR_SERVICE_EMAIL','GEAR_SERVICE_PASSWORD'];
+          const exact=b=>Array.isArray(b)&&b.length===names.length&&names.every(n=>b.some(x=>x.name===n&&x.type==='secret_text'));
+          const uuid=v=>typeof v==='string'&&/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(v);
+          const request=(u,o={})=>fetch(u,{...o,redirect:'error',signal:AbortSignal.timeout(30000)});
+          const cf=async(method,p,body)=>{
+            const multipart=body instanceof FormData;
+            const r=await request(base+p,{method,headers:{Authorization:'Bearer '+token,...(!multipart?{'Content-Type':'application/json'}:{})},...(body?{body:multipart?body:JSON.stringify(body)}:{})});
+            const j=await r.json();check(r.ok&&j.success===true,'API Cloudflare '+method+' '+p+' HTTP '+r.status);
+            return j.result;
+          };
+          const current=async()=>{
+            const rows=(await cf('GET',path+'/deployments'))?.deployments;
+            const v=rows?.[0]?.versions;
+            check(Array.isArray(v)&&v.length===1&&v[0].percentage===100&&uuid(v[0].version_id),'Traffico corrente inatteso');
+            return v[0].version_id;
+          };
+          const deploy=async id=>{
+            const d=await cf('POST',path+'/deployments',{strategy:'percentage',versions:[{version_id:id,percentage:100}]});
+            check(d?.versions?.length===1&&d.versions[0].version_id===id&&d.versions[0].percentage===100,'Deployment non confermato');
+          };
+          const probe=async(method,headers={},body)=>{
+            const r=await request(endpoint,{method,headers,...(body?{body:JSON.stringify(body)}:{})});
+            let code=null;if(r.status!==204){try{code=(await r.json()).code}catch{}}
+            return {status:r.status,code,headers:r.headers};
+          };
+          let oldId,newId;
+          try{
+            check(/^[0-9a-f]{32}$/i.test(account||'')&&token,'Secret Cloudflare mancanti');
+            check((await cf('GET','subdomain'))?.subdomain==='ghillini-marco','Account inatteso');
+            check(exact(await cf('GET',path+'/secrets')),'Binding secret non corrispondenti');
+            oldId=await current();
+            const old=await cf('GET',path+'/versions/'+oldId);
+            check(exact(old.resources?.bindings)&&old.resources?.script?.etag,'Versione attiva non corrispondente');
+            const list=(await cf('GET',path+'/versions'))?.items;
+            check(Array.isArray(list)&&list.every(v=>uuid(v.id))&&list.some(v=>v.id===oldId)&&list.every(v=>Number.isSafeInteger(v.number)&&v.number<=old.number),'Versione non attiva piu recente, arresto senza upload');
+            const form=new FormData();
+            const metadata={main_module:'index.mjs',compatibility_date:'2026-12-29',keep_bindings:['secret_text'],bindings:[],observability:{enabled:false}};
+            form.append('metadata',new Blob([JSON.stringify(metadata)],{type:'application/json'}),'metadata.json');
+            for(const f of ['index.mjs','handler.mjs','firebase.mjs','dist/engine.mjs'])form.append(f,new Blob([fs.readFileSync(f)],{type:'application/javascript+module'}),f);
+            const uploaded=await cf('POST',path+'/versions',form);
+            check(uuid(uploaded?.id)&&uploaded.id!==oldId,'Upload nuova versione non confermato');
+            newId=uploaded.id;
+            const next=await cf('GET',path+'/versions/'+newId);
+            check(exact(next.resources?.bindings)&&next.resources?.script?.etag&&next.resources.script.etag!==old.resources.script.etag,'Nuova versione o conservazione secret non verificata');
+            check(await current()===oldId,'Traffico cambiato durante upload');
+            console.log('[OK] Versione '+next.number+' verificata: quattro secret invariati, codice aggiornato');
+            await deploy(newId);
+            check(await current()===newId,'Versione nuova non attiva al 100%');
+            let ready=false;
+            for(let attempt=0;attempt<10;attempt++){
+              const r=await probe('GET');
+              if(r.status===405&&r.code==='METHOD'){ready=true;break}
+              await delay(5000);
+            }
+            check(ready,'Runtime non configurato');
+            const anonymous=await probe('POST',{'Content-Type':'application/json',Origin:origin},{});
+            check(anonymous.status===401&&anonymous.code==='AUTH','Anonimo non negato');
+            const foreign=await probe('POST',{'Content-Type':'application/json',Origin:'https://example.invalid'},{});
+            check(foreign.status===403&&foreign.code==='ORIGIN','Origine estranea non negata');
+            const cors=await probe('OPTIONS',{Origin:origin,'Access-Control-Request-Method':'POST'});
+            check(cors.status===204&&cors.headers.get('access-control-allow-origin')===origin,'Preflight non confermato');
+            const forged=await probe('POST',{'Content-Type':'application/json',Origin:origin,Authorization:'Bearer invalid.token.value'},{campaignId:'00000000000000000000000000000000',revision:1,operation:{kind:'h',index:0,slot:'aw',position:0,expected:'',item:'Spear',currency:'oro'}});
+            check(forged.status===401&&forged.code==='AUTH','Token non valido non respinto');
+            check(exact(await cf('GET',path+'/secrets')),'Verifica finale secret fallita');
+            console.log('[OK] Worker test versione '+next.number+' attivo al 100%; probe sicurezza riusciti; nessuna scrittura Firebase');
+            fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,'### Worker test aggiornato\nVersione '+next.number+' attiva al 100%; precedente '+old.number+'. Quattro secret preservati, GET 405, POST anonimo/token falso 401, origine estranea 403, OPTIONS PWA 204.\n');
+          }catch(e){
+            console.error('::error::'+(e instanceof Gate?e.message:'Errore non esposto per proteggere le credenziali'));
+            if(oldId&&newId){
+              try{if(await current()===newId){await deploy(oldId);check(await current()===oldId,'Rollback non confermato');console.log('[OK] Ripristinata versione precedente');}}
+              catch{console.error('::error::Stato rollback da verificare manualmente');}
+            }
+            process.exitCode=1;
+          }
+          JS

@@ -87,3 +87,21 @@ test('Firebase adapter validates project/identity and never uses service credent
  assert.ok(calls.some(([u,o])=>u.startsWith(fire.TEST_DB)&&u.includes('auth='+encodeURIComponent(tech))&&o.method==='PATCH'));
  assert.ok(!calls.some(([u])=>u.includes('lotr-bc-manager-online-default-rtdb')));
 });
+
+const freeWargear=[
+ ['Pavise','City_of_Umbar','Black Númenórean',['Heavy Armour','1H Weapon','Shield'],25,26],
+ ['Elven Cloak','Halls_of_Thranduil','Mirkwood Cavalry',['Heavy Armour','1H Weapon','Horse'],31,32],
+ ['Twin Blades','Harad','Watcher of Kârna',['Light Armour','1H Weapon'],24,25]
+];
+
+for(const [item,bc,model,bw,before,after] of freeWargear)test('Worker persists free '+item+' via canonical revision with no resource deduction',async()=>{
+ const f=fixture(),a=roster();a.data.bc=bc;a.data.h=[a.data.h[0]];a.data.t=[];a.data.h[0].model=model;a.data.h[0].g.bw=bw.slice();a.data.oro=a.data.infl=0;
+ const record=f.values.get(recordPath);record.summary.rating=before;f.values.set(rawPath,JSON.stringify(a));
+ assert.equal(engine.rate(a.data),before);
+ const op=cmd({item,currency:'none'});
+ const q=engine.quote(a.data,op.operation);assert.deepEqual(q.choices,[{currency:'none',cost:0}]);
+ assert.equal((await f.handler(req(cmd({item,currency:'oro'})))).status,422);
+ const r=await f.handler(req(op));assert.equal(r.status,200);assert.deepEqual(await r.json(),{changed:true,revision:2,rating:after,payment:{currency:'none',cost:0}});
+ const updated=JSON.parse(f.values.get(rawPath));a.data.h[0].g.aw[0]=item;assert.deepEqual(updated,a);
+ assert.equal(f.calls.filter(c=>c[0]==='commit').length,1);assert.equal((await f.handler(req(op))).status,409);
+});
