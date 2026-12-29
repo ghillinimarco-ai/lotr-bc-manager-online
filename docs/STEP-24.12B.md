@@ -75,3 +75,6 @@ B3 approvata sul piano funzionale. Richiesti: rimozione delle superfici chiare n
   3. [ ] Targa Esci campagne in alto, nome completo Esci dalla modalità campagna, torna alle armate; distinta dalla targa Campagne.
   4. [ ] Smartphone e tablet: etichette brevi leggibili dentro le targhe, navigazione su una sola fila e archivio/menu B3 invariati.
 - Attesa approvazione manuale B4 prima di C.
+
+## Approvazione definitiva — 29 dicembre 2026
+Marco conferma 4/4 controlli manuali B4 superati e approva definitivamente lo Step 24.12B. Candidata 55 approvata; nessun ulteriore collaudo dedicato B. Autorizzato l'avvio di 24.12C (gestione completa della propria compagnia iscritta).
