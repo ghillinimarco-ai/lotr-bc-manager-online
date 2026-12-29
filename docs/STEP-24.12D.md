@@ -65,3 +65,9 @@ Marco autorizza il passaggio a D2 dopo la precisazione sul perimetro D4; D1 appr
 - [ ] 6. Smartphone/tablet: pannelli verticali/affiancati, nessun overflow, immagini e pulsanti leggibili.
 
 Non procedere a D4 senza approvazione manuale D3.
+
+## 24.12D4 – Coerenza trasversale e sottomenù
+
+- 29/12/2026: D3 approvato (6/6 test manuali); D4 autorizzato.
+- Inventario: turni/storico/calendari/abbinamenti/riposi/decisioni; rettifiche/sostituzioni e revisione richieste; creazione, inviti, iscrizione/importazione; trasferimento/recupero proprietà, ritiro/espulsione/rifiuto e conclusione; simulazione e classifica, storico compagnia, battaglie e ricevute, pacchetti offline. Restyling delle superfici secondarie, senza alterare D1–D3, home, iframe del motore, né le autorizzazioni. Pannelli turni e richieste affiancati/impilati, miniature esistenti, form e conferme critiche distinte, focus e contrasto. Aggiornamenti espliciti necessari conservati. Archivio e ruoli restano nelle aree D1 già approvate.
+- Sintassi JS/Python valida; 864 confronti locali di controlli esatti prima/dopo su turni e richieste, con ruoli, stati, abbinamenti, storico e escaping. Esteso test browser a layout, assenza overflow, focus grafico e conferme. CI completa per modifica trasversale; nessuna modifica al backend, APK o produzione.

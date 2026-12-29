@@ -72,6 +72,16 @@ try:
     assert a.locator('[data-cloud=section][data-id=manage]').get_attribute('aria-current')=='page'
     a.get_by_role('button',name='Simula classifica').click()
     a.get_by_role('heading',name='Simulazione classifica').wait_for()
+    def check_subpage(pg, columns=None):
+      shell=pg.locator('#bcCampaignPreview > main.cp-subpage')
+      shell.wait_for()
+      assert shell.evaluate("(e)=>e.scrollWidth<=e.clientWidth+1")
+      heading=shell.locator(':scope > h2')
+      if heading.count():
+        assert heading.evaluate("(e)=>getComputedStyle(e,'::before').backgroundImage.includes('/assets/images/campaign/')")
+      if columns is not None:
+        assert shell.locator('.cp-sub-layout').evaluate("(e)=>getComputedStyle(e).gridTemplateColumns.split(' ').length")==columns
+    check_subpage(a)
     a.get_by_text('Posizione 1 · Giocatore A',exact=True).wait_for()
     a.get_by_text('Non classificato · Giocatore D',exact=True).wait_for()
     a.get_by_text('Ritirato · Giocatore E',exact=True).wait_for()
@@ -923,6 +933,7 @@ try:
     a.locator('form[data-cloud-form=new] button').click()
     a.get_by_role('button',name='Gestisci campagna',exact=True).click()
     a.get_by_role('button',name='Gestione turni',exact=True).click()
+    check_subpage(a,1)
     f=a.locator('form[data-cloud-form=turnSettings]')
     f.locator('select[name=pairing]').select_option('manual')
     f.locator('input[name=battles]').fill('2')
@@ -955,6 +966,9 @@ try:
     assert not a.locator('form[data-cloud-form=turnOpen]').count()
     b.get_by_role('button',name='Aggiorna turni',exact=True).click()
     b.locator('[data-turn]').get_by_text('Manuali · 2 battaglie per giocatore · Configurazione V1',exact=True).wait_for()
+    check_subpage(a,1)
+    check_subpage(b,2)
+    assert b.locator('.cp-sub-calendar').count()==1
     f=a.locator('form[data-cloud-form=turnSettings]')
     f.locator('select[name=pairing]').select_option('random')
     f.locator('input[name=battles]').fill('3')
@@ -1070,6 +1084,9 @@ try:
     reveal_admin_action(a,'appoint').click()
     reveal_admin_action(a,'transferOwnership').click()
     f=a.locator('form[data-cloud-form=transferOwnership]')
+    f.wait_for()
+    check_subpage(a)
+    assert f.evaluate("e=>getComputedStyle(e).borderTopColor")=='rgb(188, 130, 112)'
     f.locator('textarea').fill('Passaggio proprietà collaudo')
     f.locator('input[name=confirm]').check()
     f.get_by_role('button',name='Conferma trasferimento').click()
@@ -1111,6 +1128,7 @@ try:
       pg.locator('form[data-cloud-form=enroll] button').click()
     a.get_by_role('button',name='Gestisci campagna',exact=True).click()
     a.get_by_role('button',name='Rettifiche e sostituzioni',exact=True).click()
+    check_subpage(a,1)
     a.get_by_role('button',name='Consenti sostituzione',exact=True).click()
     a.locator('.cp-member').filter(has_text='(tu)').get_by_role('button',name='Proponi rettifica',exact=True).click()
     f=a.locator('form[data-cloud-form=companyChange]')
@@ -1125,6 +1143,8 @@ try:
     b.get_by_role('button',name='Rettifiche e sostituzioni',exact=True).click()
     b.get_by_role('button',name='Dettagli richiesta',exact=True).click()
     f=b.locator('form[data-cloud-form=companyDecision]')
+    f.wait_for()
+    check_subpage(b)
     f.locator('textarea[name=reason]').fill('Rettifica verificata')
     f.locator('input[name=confirm]').check()
     f.get_by_role('button',name='Registra decisione').click()
@@ -1152,6 +1172,7 @@ try:
     # export to the other member; final deletion remains unavailable.
     a.get_by_role('button',name='Gestisci campagna',exact=True).click()
     reveal_admin_action(a,'normalClose').click()
+    check_subpage(a)
     a.locator('form[data-cloud-form=normalClose] input[type=checkbox]').check()
     a.locator('form[data-cloud-form=normalClose] button').click()
     reveal_admin_action(a,'archive')

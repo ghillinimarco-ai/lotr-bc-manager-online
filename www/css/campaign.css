@@ -285,3 +285,61 @@ html.bc-campaign-mode body > #bcAppHeader,html.bc-campaign-mode body > #app,html
 @media(max-width:480px){#bcCampaignPreview.cp-workspace .cp-feed-card{grid-template-columns:36px minmax(0,1fr);gap:8px;padding:10px}#bcCampaignPreview.cp-workspace .cp-feed-icon{width:36px;height:34px}}
 
 #bcCampaignPreview.cp-workspace .cp-feed-pagination:empty{display:none}
+
+/* 24.12D4 — coherent secondary pages, including shared forms and critical
+   confirmations. Existing controls, validation and access checks are unchanged.
+   Only cloud legacy surfaces are opted in by the renderer; no iframe styling. */
+#bcCampaignPreview.cp-workspace > main.cp-subpage{--cp-sub-art:url('../assets/images/campaign/manage.jpg');min-width:0;overflow-wrap:anywhere;scroll-padding-block:12px}
+#bcCampaignPreview.cp-workspace > main.cp-subpage[data-cp-view=new]{--cp-sub-art:url('../assets/images/campaign/create.jpg')}
+#bcCampaignPreview.cp-workspace > main.cp-subpage:is([data-cp-view=join],[data-cp-view=invite]){--cp-sub-art:url('../assets/images/campaign/join.jpg')}
+#bcCampaignPreview.cp-workspace > main.cp-subpage:is([data-cp-view=enroll],[data-cp-view=enrollFile],[data-cp-view=enrollFileConfirm],[data-cp-view=companyChanges],[data-cp-section=company]){--cp-sub-art:url('../assets/images/campaign/company.jpg')}
+#bcCampaignPreview.cp-workspace > main.cp-subpage:is([data-cp-view=turns],[data-cp-view=official-form],[data-cp-view=receipt],[data-cp-section=battles]){--cp-sub-art:url('../assets/images/campaign/battles.jpg')}
+#bcCampaignPreview.cp-workspace > main.cp-subpage:is([data-cp-view=ranking-preview],[data-cp-section=ranking]){--cp-sub-art:url('../assets/images/campaign/ranking.jpg')}
+#bcCampaignPreview.cp-workspace > main.cp-subpage[data-cp-view=history]{--cp-sub-art:url('../assets/images/campaign/chronicle.jpg')}
+#bcCampaignPreview.cp-workspace > main.cp-subpage[data-cp-view=offline-sync]{--cp-sub-art:url('../assets/images/campaign/offline.jpg')}
+#bcCampaignPreview.cp-workspace > main.cp-subpage > h2{display:flex;align-items:center;gap:12px;padding:8px 0 12px;border-bottom:1px solid #d6b66a66;color:var(--cp-ivory);font-size:clamp(1.35rem,3vw,1.9rem);line-height:1.2}
+#bcCampaignPreview.cp-workspace > main.cp-subpage > h2::before{content:"";flex:0 0 52px;width:52px;height:49px;align-self:center;background:var(--cp-sub-art) center/contain no-repeat;border-radius:6px;pointer-events:none}
+#bcCampaignPreview.cp-workspace > main.cp-subpage > :is(h3,h4){color:#f3dfae;border-bottom:1px solid #d6b66a55;padding:0 0 8px;margin:20px 0 10px}
+#bcCampaignPreview.cp-workspace > main.cp-subpage .cp-sub-layout{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.25fr);gap:16px;align-items:start;margin-top:14px}
+#bcCampaignPreview.cp-workspace > main.cp-subpage .cp-sub-layout.cp-sub-single{grid-template-columns:minmax(0,1fr)}
+#bcCampaignPreview.cp-workspace > main.cp-subpage .cp-sub-stack,#bcCampaignPreview.cp-workspace > main.cp-subpage .cp-sub-list{display:grid;gap:12px;min-width:0;align-content:start}
+#bcCampaignPreview.cp-workspace > main.cp-subpage :is(.cp-friendly,.cp-sub-panel){min-width:0;padding:16px;border:1px solid #d6b66a99;border-radius:12px;background:radial-gradient(ellipse at 50% 0%,var(--cp-panel),#171c24 92%);color:var(--cp-ivory);box-shadow:0 4px 12px #0004}
+#bcCampaignPreview.cp-workspace > main.cp-subpage .cp-sub-stack > .cp-friendly{margin:0}
+#bcCampaignPreview.cp-workspace > main.cp-subpage :is(.cp-friendly,.cp-sub-panel)>h3{margin:0 0 12px;padding-bottom:8px;color:#fff6dd;border-bottom:1px solid #d6b66a55}
+#bcCampaignPreview.cp-workspace > main.cp-subpage .cp-member{min-width:0;background:#171d25;color:var(--cp-ivory);border:1px solid #8e7850;border-radius:9px}
+#bcCampaignPreview.cp-workspace > main.cp-subpage .cp-sub-list>.cp-member{margin:0}
+#bcCampaignPreview.cp-workspace > main.cp-subpage .cp-member>strong{font:700 1.1rem/1.35 Georgia,serif;color:#f3dfae}
+#bcCampaignPreview.cp-workspace > main.cp-subpage .cp-member-grid{min-width:0;gap:10px}
+#bcCampaignPreview.cp-workspace > main.cp-subpage :is(form,fieldset,details,pre){min-width:0;max-width:100%;overflow-wrap:anywhere}
+#bcCampaignPreview.cp-workspace > main.cp-subpage > form{margin:12px 0 20px;width:min(100%,760px);padding:clamp(12px,2vw,20px);background:radial-gradient(ellipse at 50% 0%,var(--cp-panel),#171c24 92%);border:1px solid #d6b66a99;border-radius:12px;box-shadow:0 4px 12px #0004}
+#bcCampaignPreview.cp-workspace > main.cp-subpage :is(.cp-friendly,.cp-sub-panel,.cp-member) form{margin:12px 0 0;padding-top:10px;border-top:1px solid #d6b66a44}
+#bcCampaignPreview.cp-workspace > main.cp-subpage :is(input:not([type=checkbox]):not([type=radio]),select,textarea){min-width:0;max-width:100%;background:#141a22;color:var(--cp-ivory);border-color:#8e7850;font-size:1rem}
+#bcCampaignPreview.cp-workspace > main.cp-subpage label{min-width:0;max-width:100%;font-size:.95rem;line-height:1.45;color:#fff6dd}
+#bcCampaignPreview.cp-workspace > main.cp-subpage label:has(input[type=checkbox]){padding:10px;border:1px solid #8e785066;background:#202832;border-radius:6px}
+#bcCampaignPreview.cp-workspace > main.cp-subpage details>summary{cursor:pointer;color:#f3dfae;font-weight:700;padding:8px 0;overflow-wrap:anywhere}
+#bcCampaignPreview.cp-workspace > main.cp-subpage fieldset{margin:10px 0;border-radius:8px}
+#bcCampaignPreview.cp-workspace > main.cp-subpage legend{max-width:100%;font:700 1rem Georgia,serif;color:#f3dfae}
+#bcCampaignPreview.cp-workspace > main.cp-subpage button:where(:not(.cp-plaque):not(.cp-admin-tile)){min-width:0;max-width:100%;width:auto;min-height:44px;background:linear-gradient(155deg,#303943,#202832);color:#fff6dd;border-color:#a48d59;overflow-wrap:anywhere}
+#bcCampaignPreview.cp-workspace > main.cp-subpage button.cp-primary{background:linear-gradient(180deg,#f3d994,#c39d53);color:#211b14;border-color:#ffe3a3}
+#bcCampaignPreview.cp-workspace > main.cp-subpage button:not(.cp-plaque):hover:not(:disabled){border-color:#ffe3a3}
+#bcCampaignPreview.cp-workspace > main.cp-subpage :is(button,input,select,textarea,summary,h2):focus-visible{outline:2px solid #f3d994;outline-offset:2px}
+#bcCampaignPreview.cp-workspace > main.cp-subpage :is([role=status],[role=alert]){padding:10px 12px;border:1px solid #a48d59;background:#202832;border-radius:8px}
+#bcCampaignPreview.cp-workspace > main.cp-subpage [role=alert]{border-color:#bc8270;color:#ffcab8}
+#bcCampaignPreview.cp-workspace > main.cp-subpage :is(form[data-cloud-form=forceClose],form[data-cloud-form=normalClose],form[data-cloud-form=memberDeparture],form[data-cloud-form=transferOwnership],form[data-cloud-form=recoverOwner],form[data-cloud-form=reject],form[data-cloud-form=turnClose]){border:1px solid #bc8270;padding:clamp(12px,2vw,18px);border-radius:10px;background:#30252a}
+#bcCampaignPreview.cp-workspace > main.cp-subpage :is(form[data-cloud-form=forceClose],form[data-cloud-form=normalClose],form[data-cloud-form=memberDeparture],form[data-cloud-form=transferOwnership],form[data-cloud-form=recoverOwner],form[data-cloud-form=reject],form[data-cloud-form=turnClose]) button{background:#633e35;color:#fff4df;border-color:#dc9a82}
+#bcCampaignPreview.cp-workspace > main.cp-subpage pre{white-space:pre-wrap;overflow-wrap:anywhere;padding:10px;border-radius:6px;background:#141a22}
+#bcCampaignPreview.cp-workspace > main.cp-subpage .cp-qr{background:#171d25;border:1px solid #8e7850;border-radius:10px}
+#bcCampaignPreview.cp-workspace > main.cp-subpage :is(img,canvas){max-width:100%}
+@media(max-width:760px){#bcCampaignPreview.cp-workspace > main.cp-subpage .cp-sub-layout{grid-template-columns:minmax(0,1fr);gap:12px}#bcCampaignPreview.cp-workspace > main.cp-subpage :is(.cp-friendly,.cp-sub-panel){padding:12px}}
+@media(max-width:480px){#bcCampaignPreview.cp-workspace > main.cp-subpage > h2::before{flex-basis:42px;width:42px;height:39px}#bcCampaignPreview.cp-workspace > main.cp-subpage button:where(:not(.cp-plaque):not(.cp-admin-tile)){margin-block:3px}#bcCampaignPreview.cp-workspace > main.cp-subpage .cp-member-grid{grid-template-columns:minmax(0,1fr)}}
+
+/* Prepared offline packages: keep local flow and game frame unchanged. */
+#bcCampaignOffline.cp-workspace:not([data-view=game]){--cp-panel:color-mix(in srgb,var(--ac,#385c98) 16%,#202832);background:radial-gradient(ellipse at 50% 0%,var(--cp-panel),#111923 73%);color:#fff6dd;color-scheme:dark;overflow-wrap:anywhere}
+#bcCampaignOffline.cp-workspace:not([data-view=game]) > header{background:linear-gradient(180deg,var(--cp-panel),#171c24);border-bottom-color:#d6b66a}
+#bcCampaignOffline.cp-workspace:not([data-view=game]) .cp-heading h1{color:#fff6dd}
+#bcCampaignOffline.cp-workspace:not([data-view=game]) .cp-heading small{color:#c7cbd0}
+#bcCampaignOffline.cp-workspace:not([data-view=game]) .cp-member{background:radial-gradient(ellipse at 50% 0%,var(--cp-panel),#171c24 92%);border:1px solid #d6b66a99;border-radius:12px;padding:clamp(12px,2vw,18px);color:#fff6dd}
+#bcCampaignOffline.cp-workspace:not([data-view=game]) button{background:linear-gradient(155deg,#303943,#202832);color:#fff6dd;border-color:#a48d59;overflow-wrap:anywhere;max-width:100%}
+#bcCampaignOffline.cp-workspace:not([data-view=game]) > header button{max-width:45%}
+#bcCampaignOffline.cp-workspace:not([data-view=game]) button.cp-primary{background:linear-gradient(180deg,#f3d994,#c39d53);color:#211b14;border-color:#ffe3a3}
+#bcCampaignOffline.cp-workspace:not([data-view=game]) :is(button,input,summary):focus-visible{outline:2px solid #f3d994;outline-offset:2px}
