@@ -46,3 +46,22 @@ Marco autorizza il passaggio a D2 dopo la precisazione sul perimetro D4; D1 appr
 - 29/12/2026: D2 approvato dall’utente (6/6). D3 autorizzato.
 - Restyling dei feed: pannelli affiancati/impilati, miniature da asset esistenti, cronologia e stato lettura espliciti, filtri e paginazione. Nessuna modifica alle proiezioni, scritture, autorizzazioni o esportazioni.
 - Controlli locali: sintassi JS/Python e 108 confronti dei controlli dei render prima/dopo su ruoli, stati, pagine e filtri; escaping verificato. Test grafico esteso a mobile/tablet, ordine, immagini e lettura indipendente. Candidata da pubblicare solo dopo CI.
+
+### Esito tecnico D3 — 29/12/2026
+
+- Commit applicativo `a47b4edf545f856cf4bf84313459be041dfd8ff6`.
+- [Workflow #146](https://github.com/ghillinimarco-ai/lotr-bc-manager-online/actions/runs/52610320152): 1813/1813 controlli numerici, 74/74 validazioni, test grafico multiplayer a due client (390 e 1000 px) superato, 0 vulnerabilità npm. Controlli grafici D3 aggiunti per feed, immagini, ordine, filtri e stato indipendente.
+- Artefatto ZIP verificato: JS/CSS corrispondenti ai blob, SW versionato al commit, configurazione isolata `lotr-bc-campaign-test`. PWA privata candidata **63** pubblicata con successo. Icone PNG rigenerate dalla build con pixel identici alla candidata 62.
+- Main invariato `916b8880dfcd4d6c040ca89614429f9ba4b3aee5`; nessuna modifica a Firebase, Worker, APK o PWA ufficiale. Nessuna modifica alla logica applicativa.
+- Verifica grafica locale standalone non eseguibile per binario Chromium assente; test grafico GitHub completo superato.
+
+### Collaudo manuale D3 (in attesa)
+
+- [ ] 1. Diario: miniature, testo/date, ordine dal più recente, schede leggibili e passaggio ad audit.
+- [ ] 2. Audit: filtri per tipo e partecipante, reset, eventuale paginazione ed esportazione PDF coerente.
+- [ ] 3. Resoconti/eventi: aprire moduli autorizzati, verificare conferma e testo; nessuna modifica alle compagnie (pubblicare solo testo di prova se desiderato).
+- [ ] 4. Notifiche: distinzione letta/non letta, filtri Tutte/Da leggere, segna singola/pagina se disponibili.
+- [ ] 5. Notifiche: Apri sezione e indipendenza dello stato di lettura tra due account, se disponibili.
+- [ ] 6. Smartphone/tablet: pannelli verticali/affiancati, nessun overflow, immagini e pulsanti leggibili.
+
+Non procedere a D4 senza approvazione manuale D3.
