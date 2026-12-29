@@ -210,6 +210,28 @@ try:
       assert pg.locator('[data-cloud=section][data-id=company]').get_attribute('aria-current')=='page'
       assert pg.locator('.cp-roster-unit').count()==sum(bool(u['model']) for u in original['data']['h']+original['data']['t'])
       assert not pg.locator('#bcCampaignPreview main form').count()
+      pg.get_by_role('button',name='Apri schede complete',exact=True).click()
+      inspect=pg.frame_locator('#bcCampaignPreview iframe')
+      inspect.get_by_text('Schede originali ·',exact=False).wait_for()
+      inspect.locator('.bc-roster-heroes .card').first.wait_for()
+      assert inspect.locator('.bc-roster-heroes .card').count()==sum(bool(u['model']) for u in original['data']['h'])
+      assert inspect.locator('.bc-roster-heroes .card .st').count()>0
+      child=pg.locator('#bcCampaignPreview iframe').element_handle().content_frame()
+      assert child.evaluate("origin==='null' && !document.querySelector('#nav').offsetWidth && !document.querySelector('#app input[data-p]:not([readonly]):not([disabled])')")
+      inspect.get_by_role('button',name='Truppe',exact=True).click()
+      inspect.locator('.bc-roster-troops .card').first.wait_for()
+      assert inspect.locator('.bc-roster-troops .card').count()==sum(bool(u['model']) for u in original['data']['t'])
+      inspect.locator('.bc-roster-troops .card details summary').first.click()
+      assert inspect.locator('.bc-roster-troops .card details').first.get_attribute('open') is not None
+      assert child.evaluate("Array.from(document.querySelectorAll('#app select')).every(e=>e.disabled)")
+      inspect.get_by_role('button',name='Panoramica',exact=True).click()
+      inspect.locator('.bc-overview-layout').wait_for()
+      inspect.get_by_role('button',name='Storico',exact=True).click()
+      inspect.locator('.bc-history-layout').wait_for()
+      pg.get_by_role('button',name='Torna alla compagnia',exact=True).click()
+      pg.locator('.cp-company-summary').wait_for()
+      assert pg.evaluate('cid=>test.roster(cid)',cid)==original
+      print('CAMPAIGN ORIGINAL CARDS INSPECTION PASSED',flush=True)
       assert pg.evaluate("()=>document.querySelector('#bcCampaignPreview').scrollWidth<=document.querySelector('#bcCampaignPreview').clientWidth+1")
       pg.get_by_role('button',name='Storico della compagnia',exact=True).click()
       pg.get_by_role('heading',name='Storico della compagnia',exact=True).wait_for()

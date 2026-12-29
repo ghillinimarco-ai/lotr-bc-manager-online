@@ -17,3 +17,12 @@ html main#app{padding:8px;min-width:0}
 html #bcAppHeader #nav#nav>button>span:not(.bat-lupo){text-shadow:none!important;letter-spacing:0}
 html #bcAppHeader #nav#nav>button>span:not(.bat-lupo)::before{content:none!important}
 #bcPostStatus{display:block;padding:5px 10px;font:600 13px/1.35 system-ui;color:#f5e1b4;background:#332b20;border-bottom:1px solid #a68b56}
+
+/* 24.12C1: consultation mode retains the actual roster cards; no battle or archive controls. */
+html[data-roster-inspection] #bcAppHeader #nav{display:none!important}
+html[data-roster-inspection] .bc-inspection-nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;width:100%;flex:1 1 100%;padding:4px 0}
+html[data-roster-inspection] .bc-inspection-nav button{min-width:0;padding:7px 3px;white-space:normal;min-height:38px;font:700 clamp(11px,3vw,16px)/1.2 Georgia,serif;color:#fff4d8;background:linear-gradient(155deg,#39473b,#232f2a);border:1px solid #a68b56;border-radius:7px}
+html[data-roster-inspection] .bc-inspection-nav button[aria-current=page]{background:linear-gradient(155deg,#e1c985,#ac8d4e);color:#18221c;border-color:#ffe3a3}
+html[data-roster-inspection] #app :is(input,textarea,select):disabled{opacity:1;color:var(--tx);-webkit-text-fill-color:var(--tx)}
+html[data-roster-inspection] #app .pic .btn{display:none!important}
+html[data-roster-inspection] #app button:disabled{opacity:.55;cursor:default}

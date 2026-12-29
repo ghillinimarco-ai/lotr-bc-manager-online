@@ -180,3 +180,7 @@ html.bc-campaign-mode body > #bcAppHeader,html.bc-campaign-mode body > #app,html
  #bcCampaignPreview.cp-workspace > header .cp-plaque{width:75px}
  #bcCampaignPreview.cp-workspace > nav button.cp-plaque{flex-basis:78px;width:78px}
 }
+
+/* 24.12C1 original cards: remain in the campaign workspace, independent iframe. */
+#bcCampaignPreview.cp-workspace[data-view=inspection] > main{display:flex;flex-direction:column;max-width:none;padding:0;overflow:hidden}
+#bcCampaignPreview.cp-workspace[data-view=inspection] .cp-friendly-frame{flex:1 1 0;min-height:0;height:0;width:100%;margin:0;border:0;border-radius:0}

@@ -23,9 +23,9 @@
       catch(e){throw Error('Risorsa non disponibile: '+path+' ('+e.message+'). Riprova con connessione attiva; non cancellare i dati dell’app.');}
     }
   }
-  async function mount(frame,copy,session=null,draftKey=null,commitContext=null,scheduled=null){
+  async function mount(frame,copy,session=null,draftKey=null,commitContext=null,scheduled=null,inspection=false){
     const networked=session!==null;
-    if((networked&&session?.temporary!==true)||copy?.temporary!==true||!frame?.isConnected||frame.getAttribute('sandbox')!=='allow-scripts')throw Error('Sessione o contenitore non valido.');
+    if((inspection&&(networked||scheduled))||(networked&&session?.temporary!==true)||copy?.temporary!==true||!frame?.isConnected||frame.getAttribute('sandbox')!=='allow-scripts')throw Error('Sessione o contenitore non valido.');
     const postContext=session?.official?{revision:copy.sourceRevision,faction:copy.roster.data.bc,commit:commitContext?.commit,onCommitted:commitContext?.onCommitted}:null;
     let post=null;
     try{if(postContext)post=root.BCCampaignFriendlyBridge.readPost(session,draftKey,postContext);}
@@ -74,7 +74,7 @@
             pending.set(id,ok=>{clearTimeout(timer);resolve(ok);});port.postMessage({type:'flush',request:id});
           })};
           frame.contentWindow.postMessage({type:'bc-friendly-init',copy,code,scheduled:{id:scheduled.id,checkpoint:scheduled.checkpoint,opponent:scheduled.opponent,scenarioIndex:scheduled.scenarioIndex,scenarioName:scheduled.scenarioName,customScenarioPayload:scheduled.customScenarioPayload,customRole:scheduled.customRole}},'*',[channel.port2]);
-        }else frame.contentWindow.postMessage({type:'bc-friendly-init',copy,code},'*');
+        }else frame.contentWindow.postMessage({type:'bc-friendly-init',copy,code,...(inspection?{inspection:true}:{})},'*');
       }catch(e){dispose().catch(()=>{});throw e;}
     };
     root.addEventListener('message',ready);
@@ -82,5 +82,5 @@
     frame.srcdoc=html;frame.hidden=false;
     return Object.freeze({dispose,failed:()=>failed,flush:()=>attached?.flush()??Promise.resolve(!scheduled)});
   }
-  root.BCCampaignFriendlyMount=Object.freeze({readResource,mount,mountOffline:(frame,copy)=>mount(frame,copy),mountScheduled:(frame,copy,context)=>mount(frame,copy,null,null,null,context)});
+  root.BCCampaignFriendlyMount=Object.freeze({readResource,mount,mountOffline:(frame,copy)=>mount(frame,copy),mountInspection:(frame,copy)=>mount(frame,copy,null,null,null,null,true),mountScheduled:(frame,copy,context)=>mount(frame,copy,null,null,null,context)});
 })(window);

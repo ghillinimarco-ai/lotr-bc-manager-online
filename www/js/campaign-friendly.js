@@ -61,7 +61,15 @@
       accepted=true;
       try{
         const prepared=prepare(event.data.copy,D,true);
-        const online=event.data.online===true,scheduled=event.data.scheduled;
+        const online=event.data.online===true,scheduled=event.data.scheduled,inspection=event.data.inspection===true;
+        if(inspection){
+          if(online||scheduled||event.ports?.length||prepared.legacy)throw Error('Consultazione non disponibile per questa copia.');
+          const prior=event.data.copy.prior;
+          if(!Array.isArray(prior?.battles)||!Array.isArray(prior?.events))throw Error('Storico non valido.');
+          prepared.db.list[0].data.campaignHistory=clone(prior.battles);
+          prepared.db.list[0].data.campaignEvents=clone(prior.events);
+          w.document.documentElement.dataset.rosterInspection='1';
+        }
         if(scheduled&&(online||event.ports?.length!==1||! /^[a-f0-9]{32}$/.test(scheduled.id)))throw Error('Prenotazione offline non valida.');
         if(online&&(prepared.legacy||event.ports?.length!==1))throw Error('Sessione online non valida.');
         // No real storage, SDK, worker or cloud account in this realm.
@@ -125,7 +133,7 @@
         if(official&&/^[a-f0-9]{32}$/.test(draft?.id)&&typeof draft.text==='string'&&draft.text.length<=250000)local.setItem('bc.online.units.v1.'+draft.id,draft.text);local.setItem('bc.online.audio.choice','skip');local.setItem('bc.online.audio.muted','1');
         Object.defineProperty(w,'localStorage',{value:local});
         Object.defineProperty(w,'sessionStorage',{value:memoryStorage()});
-        w.BCStorageRuntime=Object.freeze({active:true,takeInitial:()=>prepared.db,persist:db=>scheduled?sendDraft(db):sendPost(db),status:()=>({active:true})});
+        w.BCStorageRuntime=Object.freeze({active:true,takeInitial:()=>prepared.db,persist:db=>inspection?undefined:scheduled?sendDraft(db):sendPost(db),status:()=>({active:true})});
         if(scheduled){
           w.BCCampaignOfflineOpponentRating=scheduled.opponent.rating;
           if(scheduled.customScenarioPayload)w.BCCampaignOfflineCustom={definition:JSON.parse(scheduled.customScenarioPayload),role:scheduled.customRole};
@@ -188,12 +196,37 @@
           };
         }
         if(typeof window.BCBattleTransaction!=='function'||typeof window.BCHistory?.html!=='function'||typeof window.BCAdvancement?.addXP!=='function')throw Error('Motore di gioco incompleto.');
-        tab='bat';render();
+        if(inspection){
+          // Original card renderers and calculators, no mutable parent channel.
+          // Render may normalize the detached in-memory copy; never persist it.
+          const pages=[['sum','Panoramica'],['h','Eroi'],['t','Truppe'],['hist','Storico']];
+          const nav=w.document.createElement('div');nav.className='bc-inspection-nav';nav.setAttribute('role','navigation');nav.setAttribute('aria-label','Schede compagnia');
+          for(const [id,label] of pages){const b=w.document.createElement('button');b.type='button';b.className='btn';b.dataset.inspectionPage=id;b.textContent=label;nav.append(b);}
+          const protect=()=>{
+            for(const control of w.document.querySelectorAll('#app :is(button,input,select,textarea),#bcAppHeader :is(button,input,select,textarea)')){
+              if(control.dataset.inspectionPage)continue;
+              if(control.tagName==='INPUT'&&['text','number'].includes(control.type)||control.tagName==='TEXTAREA')control.readOnly=true;
+              else control.disabled=true;
+            }
+            for(const b of nav.querySelectorAll('button')){if(b.dataset.inspectionPage===tab)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');}
+          };
+          const capture=e=>{const target=e.target?.closest?.('[data-inspection-page]');if(e.type==='click'&&target&&nav.contains(target)){
+            e.preventDefault();e.stopImmediatePropagation();tab=target.dataset.inspectionPage;render();protect();w.scrollTo(0,0);return;
+          }if(['click','keydown'].includes(e.type)&&e.target?.closest?.('summary')&&!e.target?.closest?.('button,input,select,textarea,a'))return;
+          if(e.type==='keydown'&&(target&&nav.contains(target)||!['Enter',' '].includes(e.key)))return;
+          if(e.target?.closest?.('#app')||e.target?.closest?.('#bcAppHeader')){
+            e.preventDefault();e.stopImmediatePropagation();
+          }};
+          for(const type of ['click','change','input','submit','keydown'])w.addEventListener(type,capture,true);
+          w.document.getElementById('bcAppHeader').append(nav);
+          tab='h';render();protect();
+          new w.MutationObserver(protect).observe(w.document.getElementById('app'),{childList:true,subtree:true});
+        }else{tab='bat';render();}
         if(scheduled){draftReady=true;draftPort.postMessage({type:'ready'});sendDraft(DB,true);}
         if(restored&&postSeq===0)showPost('Bozza locale recuperata');
         w.document.getElementById('bcAppHeader').hidden=false;
         w.document.getElementById('app').hidden=false;
-        status.textContent=scheduled?'Bozza ufficiale offline · '+prepared.db.list[0].name+' · Avversario: '+scheduled.opponent.name+' ('+scheduled.opponent.rating+' pt) · Non convalidata online':official?'Battaglia ufficiale · '+prepared.db.list[0].name+' · Dati battaglia condivisi, schede locali':(online?'Amichevole ONLINE · ':'')+'Copia TEMPORANEA · '+prepared.db.list[0].name+' · revisione '+event.data.copy.sourceRevision+(prepared.legacy?' · Vecchi profili demo convertiti solo nella copia in modelli di Minas Tirith.':'')+' · Nessun salvataggio ufficiale.';
+        status.textContent=inspection?'Schede originali · '+prepared.db.list[0].name+' · Consultazione della revisione '+event.data.copy.sourceRevision+' · Nessun salvataggio':scheduled?'Bozza ufficiale offline · '+prepared.db.list[0].name+' · Avversario: '+scheduled.opponent.name+' ('+scheduled.opponent.rating+' pt) · Non convalidata online':official?'Battaglia ufficiale · '+prepared.db.list[0].name+' · Dati battaglia condivisi, schede locali':(online?'Amichevole ONLINE · ':'')+'Copia TEMPORANEA · '+prepared.db.list[0].name+' · revisione '+event.data.copy.sourceRevision+(prepared.legacy?' · Vecchi profili demo convertiti solo nella copia in modelli di Minas Tirith.':'')+' · Nessun salvataggio ufficiale.';
       }catch(error){if(event.data.scheduled)event.ports?.[0]?.postMessage({type:'fatal'});status.textContent='Impossibile avviare: '+error.message;status.setAttribute('role','alert');console.error(error);}
     });
     w.parent.postMessage({type:'bc-friendly-ready'},'*');
