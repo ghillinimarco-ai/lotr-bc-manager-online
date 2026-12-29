@@ -215,3 +215,38 @@ html.bc-campaign-mode body > #bcAppHeader,html.bc-campaign-mode body > #app,html
 #bcCampaignPreview.cp-workspace .cp-admin-layout :is(button,summary):focus-visible{outline:2px solid var(--cp-gold);outline-offset:3px}
 @media(max-width:760px){#bcCampaignPreview.cp-workspace .cp-admin-layout{grid-template-columns:minmax(0,1fr);gap:12px}#bcCampaignPreview.cp-workspace .cp-admin-panel{padding:12px}}
 @media(max-width:420px){#bcCampaignPreview.cp-workspace .cp-admin-tiles{grid-template-columns:minmax(0,1fr)}}
+
+/* 24.12D2 — published regulations, version history and scenario catalogue.
+   Scoped to these pages; existing battle previews keep their layout. */
+#bcCampaignPreview.cp-workspace .cp-rule-page{min-width:0;overflow-wrap:anywhere}
+#bcCampaignPreview.cp-workspace .cp-rule-heading{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 20px;margin:0 0 12px}
+#bcCampaignPreview.cp-workspace .cp-rule-heading h2{margin:0;color:var(--cp-ivory)}
+#bcCampaignPreview.cp-workspace .cp-rule-heading .cp-admin-actions{margin:0}
+#bcCampaignPreview.cp-workspace .cp-rule-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:16px;align-items:start}
+#bcCampaignPreview.cp-workspace .cp-rule-layout.cp-rule-readonly{grid-template-columns:minmax(0,1fr)}
+#bcCampaignPreview.cp-workspace .cp-rule-layout>*{min-width:0}
+#bcCampaignPreview.cp-workspace .cp-rule-cards{display:grid;gap:10px}
+#bcCampaignPreview.cp-workspace .cp-rule-page .cp-member{background:#171d25;color:var(--cp-ivory);border:1px solid #8e7850;border-radius:9px;margin:0;min-width:0}
+#bcCampaignPreview.cp-workspace .cp-rule-page .cp-member>strong{font:700 1.12rem/1.3 Georgia,serif;color:#f3dfae}
+#bcCampaignPreview.cp-workspace .cp-rule-page .cp-rule-current{border-color:var(--cp-gold)}
+#bcCampaignPreview.cp-workspace .cp-rule-scores{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(88px,100%),1fr));gap:7px;margin:12px 0}
+#bcCampaignPreview.cp-workspace .cp-rule-score{display:flex;align-items:center;justify-content:center;flex-direction:column;gap:4px;padding:10px 5px;text-align:center;border:1px solid #a48d59;border-radius:8px;background:linear-gradient(155deg,var(--cp-panel),#171c24);min-width:0}
+#bcCampaignPreview.cp-workspace .cp-rule-score strong{font:700 1.45rem/1.1 Georgia,serif;color:#ffe4a3}
+#bcCampaignPreview.cp-workspace .cp-rule-score span{font-size:.82rem;line-height:1.2;color:var(--cp-ivory);overflow-wrap:anywhere}
+#bcCampaignPreview.cp-workspace .cp-rule-page details>summary{cursor:pointer;color:#f3dfae;font-weight:700;padding:10px 0}
+#bcCampaignPreview.cp-workspace .cp-rule-history>summary{padding:0;font:700 1.14rem/1.3 Georgia,serif}
+#bcCampaignPreview.cp-workspace .cp-rule-history[open]>summary{padding-bottom:10px;border-bottom:1px solid #d6b66a55;margin-bottom:10px}
+#bcCampaignPreview.cp-workspace .cp-rule-page details[open]:not(.cp-rule-history){margin-bottom:10px;border-bottom:1px solid #d6b66a33}
+#bcCampaignPreview.cp-workspace .cp-rule-page h4{font-family:Georgia,serif;color:#f3dfae;margin:12px 0 5px}
+#bcCampaignPreview.cp-workspace .cp-rule-page .cp-rule-fieldset{min-width:0;border:1px solid #8e7850;border-radius:8px;background:#171d25;padding:12px;margin:0 0 12px}
+#bcCampaignPreview.cp-workspace .cp-rule-fieldset legend{padding:0 6px;font:700 1.05rem/1.25 Georgia,serif;color:#f3dfae;max-width:100%;overflow-wrap:anywhere}
+#bcCampaignPreview.cp-workspace .cp-rule-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(180px,100%),1fr));gap:8px 12px;align-items:end}
+#bcCampaignPreview.cp-workspace .cp-rule-fields label{min-width:0;margin:4px 0}
+#bcCampaignPreview.cp-workspace .cp-rule-page :is(input:not([type=checkbox]),select,textarea){min-width:0;max-width:100%;background:#141a22;color:var(--cp-ivory);border-color:#8e7850;font-size:1rem}
+#bcCampaignPreview.cp-workspace .cp-rule-page button{max-width:100%;overflow-wrap:anywhere}
+#bcCampaignPreview.cp-workspace .cp-rule-page :is(button,summary,input,select,textarea):focus-visible{outline:2px solid var(--cp-gold);outline-offset:2px}
+#bcCampaignPreview.cp-workspace .cp-rule-page [data-scenario-draft]:not(:empty){border-top:1px solid #d6b66a66;padding-top:12px;margin-top:12px}
+#bcCampaignPreview.cp-workspace .cp-rule-notice{border:1px solid #bcaa76;background:#30362d;border-radius:8px;padding:10px 12px;color:#fff4d8}
+#bcCampaignPreview.cp-workspace .cp-rule-page .cp-scenario-proposal>.cp-member{margin:8px 0}
+@media(min-width:761px){#bcCampaignPreview.cp-workspace .cp-rule-readonly .cp-rule-editor{padding:12px}}
+@media(max-width:760px){#bcCampaignPreview.cp-workspace .cp-rule-layout{grid-template-columns:minmax(0,1fr);gap:12px}}

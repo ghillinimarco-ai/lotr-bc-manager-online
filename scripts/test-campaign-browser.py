@@ -89,6 +89,9 @@ try:
     print('RANKING SIMULATOR PASSED: fictional results, adjustment, validation, no persistence',flush=True)
     a.get_by_role('button',name='Regolamento campagna',exact=True).click()
     a.get_by_role('heading',name='Regolamento campagna',exact=True).wait_for()
+    assert a.locator('.cp-rule-layout').evaluate("e=>getComputedStyle(e).gridTemplateColumns.split(' ').length")==1
+    assert a.locator('.cp-rule-fieldset').count()==4
+    assert a.locator('.cp-rule-history').get_attribute('open') is None
     a.locator('input[name=majorWin]').fill('7')
     written='Regola A\n<img src=x onerror=alert(1)> testo letterale'
     a.locator('textarea[name=narrativeRules]').fill(written)
@@ -97,6 +100,9 @@ try:
     a.get_by_role('button',name='Pubblica regolamento campagna').click()
     a.get_by_text('Versione 1 pubblicata.',exact=True).wait_for()
     a.get_by_text('Versione 1 · Corrente',exact=True).wait_for()
+    assert a.locator('.cp-rule-current .cp-rule-score').count()==5
+    assert a.locator('.cp-rule-current .cp-rule-score').last.inner_text().startswith('7')
+    assert a.locator('.cp-rule-layout').evaluate("e=>e.scrollWidth<=e.clientWidth+1")
     assert a.locator('[data-regulation-text]').inner_text()==written
     assert not a.locator('[data-regulation-text] img').count()
     a.locator('[data-preset-name]').fill('Torneo di prova')
@@ -180,6 +186,8 @@ try:
     b.get_by_role('button',name='Gestisci campagna',exact=True).click()
     b.get_by_role('button',name='Libreria scenari',exact=True).click()
     b.get_by_text('Scenario condiviso prova',exact=True).wait_for()
+    assert b.locator('.cp-rule-layout').evaluate("e=>getComputedStyle(e).gridTemplateColumns.split(' ').length")==2
+    assert b.locator('.cp-rule-layout').evaluate("e=>e.scrollWidth<=e.clientWidth+1")
     assert not b.locator('[data-scenario-file]').count()
     b.get_by_text('Definizione scenario',exact=True).click()
     b.get_by_text(scenario['description'],exact=True).wait_for()
@@ -381,6 +389,11 @@ try:
     a.get_by_role('button',name='Pubblica regolamento campagna').click()
     a.get_by_text('Versione 2 pubblicata.',exact=True).wait_for()
     assert a.locator('[data-regulation-text]').first.inner_text()=='Regola B — nuova versione'
+    history=a.locator('.cp-rule-history')
+    assert history.get_attribute('open') is None
+    assert not a.locator('.cp-rule-history [data-cloud=regulationPdf]').is_visible()
+    history.locator('summary').click()
+    assert a.locator('.cp-rule-history [data-cloud=regulationPdf]').is_visible()
     old_pdf=export_pdf(a,'Esporta PDF regolamento V1','regolamento-')
     new_pdf=export_pdf(a,'Esporta PDF regolamento V2','regolamento-')
     assert b'Regola A' in old_pdf and b'Regola B' not in old_pdf
