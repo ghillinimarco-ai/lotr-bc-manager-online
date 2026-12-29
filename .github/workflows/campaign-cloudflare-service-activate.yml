@@ -1,0 +1,97 @@
+name: Cloudflare - attiva versione tecnica isolata
+
+on:
+  push:
+    branches: [feature/campaign-step24]
+    paths:
+      - '.github/workflows/campaign-cloudflare-service-activate.yml'
+
+permissions: {}
+
+concurrency:
+  group: campaign-cloudflare-test-deployment
+  cancel-in-progress: false
+
+jobs:
+  activate:
+    name: Verifica versione, attiva binding esistenti e prova endpoint
+    if: github.repository == 'ghillinimarco-ai/lotr-bc-manager-online' && github.ref == 'refs/heads/feature/campaign-step24' && github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Attiva solo la versione del Worker test con i quattro secret
+        env:
+          CF_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_TEST_ACCOUNT_ID }}
+          CF_API_TOKEN: ${{ secrets.CLOUDFLARE_TEST_API_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --input-type=module <<'JS'
+          import fs from 'node:fs';
+          import {setTimeout as delay} from 'node:timers/promises';
+          class Gate extends Error {}
+          const check=(v,m)=>{if(!v)throw new Gate(m)};
+          const account=process.env.CF_ACCOUNT_ID,token=process.env.CF_API_TOKEN;
+          const worker='lotr-bc-campaign-validator-test',path='scripts/'+worker;
+          const base='https://api.cloudflare.com/client/v4/accounts/'+account+'/workers/';
+          const endpoint='https://'+worker+'.ghillini-marco.workers.dev/v1/equipment';
+          const origin='https://lotr-bc-campagne-test.artfulcardinal128.chatgpt.site';
+          const names=['FIREBASE_API_KEY','GEAR_SERVICE_UID','GEAR_SERVICE_EMAIL','GEAR_SERVICE_PASSWORD'];
+          const exact=b=>Array.isArray(b)&&b.length===names.length&&names.every(n=>b.some(x=>x.name===n&&x.type==='secret_text'));
+          const uuid=v=>typeof v==='string'&&/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(v);
+          const request=(u,o={})=>fetch(u,{...o,redirect:'error',signal:AbortSignal.timeout(25000)});
+          const cf=async(method,p,body)=>{
+            const r=await request(base+p,{method,headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},...(body?{body:JSON.stringify(body)}:{})});
+            const j=await r.json();
+            check(r.ok&&j.success===true,'API Cloudflare '+method+' '+p+' HTTP '+r.status);
+            return j.result;
+          };
+          const probe=async(method,headers={},body)=>{
+            const r=await request(endpoint,{method,headers,...(body?{body:JSON.stringify(body)}:{})});
+            let code=null;
+            if(r.status!==204){try{code=(await r.json()).code}catch{}}
+            return {status:r.status,code:typeof code==='string'&&/^[A-Z_]{1,30}$/.test(code)?code:null,headers:r.headers};
+          };
+          try{
+            check(/^[0-9a-f]{32}$/i.test(account||'')&&token,'Secret Cloudflare mancanti');
+            check((await cf('GET','subdomain'))?.subdomain==='ghillini-marco','Account inatteso');
+            check(exact(await cf('GET',path+'/secrets')),'Binding secret non corrispondenti');
+            const list=(await cf('GET',path+'/versions'))?.items;
+            check(Array.isArray(list)&&list.length===2&&list.every(v=>uuid(v.id)),'Versioni inattese: arresto senza deploy');
+            const details=[];
+            for(const v of list)details.push(await cf('GET',path+'/versions/'+v.id));
+            const candidate=details.find(v=>exact(v.resources?.bindings));
+            const initial=details.find(v=>Array.isArray(v.resources?.bindings)&&v.resources.bindings.length===0);
+            check(candidate&&initial&&candidate.id!==initial.id&&candidate.number>initial.number,'Versione con soli quattro binding non identificata');
+            const ctag=candidate.resources?.script?.etag,itag=initial.resources?.script?.etag;
+            console.log('[OK] Versione iniziale '+initial.number+' e tecnica '+candidate.number+' identificate');
+            check(ctag&&itag&&ctag===itag,'Contenuto script non identico; arresto senza deploy');
+            const deployments=(await cf('GET',path+'/deployments'))?.deployments;
+            check(Array.isArray(deployments)&&deployments.length>0,'Deployment corrente non identificato');
+            const current=deployments[0].versions;
+            check(Array.isArray(current)&&current.length===1&&current[0].percentage===100&&[initial.id,candidate.id].includes(current[0].version_id),'Traffico corrente inatteso');
+            if(current[0].version_id===initial.id){
+              const d=await cf('POST',path+'/deployments',{strategy:'percentage',versions:[{version_id:candidate.id,percentage:100}]});
+              check(d?.versions?.length===1&&d.versions[0].version_id===candidate.id&&d.versions[0].percentage===100,'Deployment non confermato');
+              console.log('[OK] Versione tecnica attivata al 100%, senza nuova identita o secret');
+            }else console.log('[OK] Versione tecnica gia attiva, nessuna modifica');
+            let ready=false;
+            for(let attempt=0;attempt<10;attempt++){
+              const r=await probe('GET');
+              console.log('Probe GET HTTP '+r.status+' '+(r.code||''));
+              if(r.status===405&&r.code==='METHOD'){ready=true;break}
+              await delay(5000);
+            }
+            check(ready,'Runtime non ancora configurato nonostante versione tecnica');
+            const anonymous=await probe('POST',{'Content-Type':'application/json',Origin:origin},{});
+            check(anonymous.status===401&&anonymous.code==='AUTH','Anonimo non negato');
+            const foreign=await probe('POST',{'Content-Type':'application/json',Origin:'https://example.invalid'},{});
+            check(foreign.status===403&&foreign.code==='ORIGIN','Origine estranea non negata');
+            const cors=await probe('OPTIONS',{Origin:origin,'Access-Control-Request-Method':'POST'});
+            check(cors.status===204&&cors.headers.get('access-control-allow-origin')===origin,'Preflight non confermato');
+            const forged=await probe('POST',{'Content-Type':'application/json',Origin:origin,Authorization:'Bearer invalid.token.value'},{campaignId:'00000000000000000000000000000000',revision:1,operation:{kind:'h',index:0,slot:'aw',position:0,expected:'',item:'Spear',currency:'oro'}});
+            check(forged.status===401&&forged.code==='AUTH','Token non valido non respinto');
+            console.log('[OK] Runtime attivo, richieste anonime e token falso negati, origine e preflight verificati');
+            fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,'### Versione tecnica test attiva\nQuattro secret gia esistenti; nessuna modifica Auth o database. GET 405, POST anonimo e token falso 401, origine estranea 403, OPTIONS PWA 204.\n');
+          }catch(e){console.error('::error::'+(e instanceof Gate?e.message:'Errore non esposto per proteggere le credenziali'));process.exitCode=1}
+          JS
