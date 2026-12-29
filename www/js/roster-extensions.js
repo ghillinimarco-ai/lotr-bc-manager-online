@@ -15,6 +15,62 @@ function setSlot(p,v){var k=p.split('.'),o=S;for(var i=0;i<k.length-1;i++)o=o[k[
 function pay(cur,c){if(cur==='oro')S.oro=Math.max(0,(+S.oro||0)-c);else S.infl=Math.max(0,(+S.infl||0)-c);try{save()}catch(e){}}
 function choice(nv,ci,cg,cb){var o=document.createElement('div');o.className='mdl';o.innerHTML='<div class="mb" role="dialog" aria-modal="true"><p>Con cosa paghi «'+esc(nv)+'»?</p><div><button class="btn" data-c="ann">Annulla</button><button class="btn" data-c="infl">Influenza ('+ci+')</button><button class="btn pri" data-c="oro">Oro ('+cg+')</button></div></div>';
 o.addEventListener('click',function(e){e.stopPropagation();var c=e.target&&e.target.dataset?e.target.dataset.c:null;if(c){o.remove();if(c==='oro')cb('oro');else if(c==='infl')cb('infl')}});document.body.appendChild(o)}
+// Campaign ordinary equipment operations. This is a deterministic calculation,
+// NOT authorization to write the official roster. Only a trusted validator may
+// replay the command on the current canonical revision and persist the result.
+// Use the original price tables and composition rules; never accept a cost,
+// rating, balance, model, XP or complete replacement roster from a command.
+function campaignGearQuote(a,op){
+ const fail=reason=>{throw Error(reason)};
+ if(!a||a.customCompanyDraft===true||a.adv||a.tm?.run||a.tm?.acc||
+    !Array.isArray(a.h)||!Array.isArray(a.t)||!D.bcs.some(b=>b.id===a.bc)||
+    ![a.infl,a.oro??0].every(n=>Number.isSafeInteger(n)&&n>=0&&n<=100000))fail('Compagnia o risorse non valide.');
+ if(!op||typeof op!=='object'||Array.isArray(op)||
+    Object.keys(op).some(k=>!['kind','index','slot','position','expected','item','currency'].includes(k))||
+    !['h','t'].includes(op.kind)||!['aw','eq'].includes(op.slot)||
+    !Number.isSafeInteger(op.index)||op.index<0||
+    !Number.isSafeInteger(op.position)||op.position<0||op.position>=(op.kind==='h'&&op.slot==='aw'?5:6)||
+    typeof op.expected!=='string'||typeof op.item!=='string'||op.item.length>160)fail('Operazione equipaggiamento non valida.');
+ const u=a[op.kind][op.index],gear=u?.g,slot=op.slot,old=gear?.[slot]?.[op.position]??'';
+ if(!u||!u.model||!Object.hasOwn(D.profiles,u.model)||!Array.isArray(gear?.[slot])||
+    !Array.isArray(gear.bw)||!Array.isArray(gear.aw)||!Array.isArray(gear.eq)||
+    old!==op.expected)fail('Profilo o equipaggiamento cambiato.');
+ const item=op.item,L=window.BCLegality;
+ if(!L?.options||!L?.editPreview)fail('Regole non disponibili.');
+ if(item===old)return {old,item,choices:[{currency:'none',cost:0}],changed:false};
+ if(item&&!L.options(a,u,op.kind==='h',slot,op.position).includes(item))fail('Equipaggiamento non consentito per il profilo.');
+ if(slot==='aw'&&L.editPreview(a,op.kind,op.index,'g',item,slot,op.position).length)fail('Limiti della compagnia superati.');
+ if(!item)return {old,item,choices:[{currency:'none',cost:0}],changed:true};
+ let choices=[];
+ if(slot==='aw'){
+  if(!Object.hasOwn(IC_W,item))fail('Costo wargear non disponibile.');
+  const cost=(window.__ARMORS||[]).includes(item)?window.__armCost(u,item):IC_W[item];
+  if(!Number.isSafeInteger(cost)||cost<0)fail('Costo wargear non valido.');
+  if(!cost)choices=[{currency:'none',cost:0}];
+  else if((a.oro??0)>=cost)choices=[{currency:'oro',cost}];
+  else if(a.infl>=cost)choices=[{currency:'infl',cost}];
+ }else{
+  if(!Object.hasOwn(IC_E,item))fail('Costo equipaggiamento non disponibile.');
+  const ci=IC_E[item],cg=GOLD_EQ[item]??ci;
+  if(a.infl>=ci)choices.push({currency:'infl',cost:ci});
+  if((a.oro??0)>=cg)choices.push({currency:'oro',cost:cg});
+ }
+ if(!choices.length)fail('Oro/influenza non sufficienti.');
+ return {old,item,choices,changed:true};
+}
+function campaignGearApply(a,op){
+ const quote=campaignGearQuote(a,op),payment=quote.choices.find(c=>c.currency===op.currency);
+ if(!payment)throw Error('Valuta non disponibile.');
+ const next=JSON.parse(JSON.stringify(a));
+ if(quote.changed){
+  const values=next[op.kind][op.index].g[op.slot];
+  while(values.length<=op.position)values.push('');
+  values[op.position]=quote.item;
+  if(payment.currency!=='none')next[payment.currency]-=payment.cost;
+ }
+ return {data:next,changed:quote.changed,payment:{...payment}};
+}
+window.BCCampaignEquipment=Object.freeze({quote:campaignGearQuote,apply:campaignGearApply});
 document.addEventListener('change',function(e){
 var el=e.target,p=el&&el.dataset?el.dataset.p:null;if(!p)return;if(window.__dupVeto&&window.__dupVeto(e)){return}
 if(S.customCompanyDraft===true)return; // Free reconstruction, never charge gold or influence.
