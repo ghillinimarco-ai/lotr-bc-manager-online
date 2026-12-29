@@ -55,14 +55,14 @@ Marco autorizza il passaggio a D2 dopo la precisazione sul perimetro D4; D1 appr
 - Main invariato `916b8880dfcd4d6c040ca89614429f9ba4b3aee5`; nessuna modifica a Firebase, Worker, APK o PWA ufficiale. Nessuna modifica alla logica applicativa.
 - Verifica grafica locale standalone non eseguibile per binario Chromium assente; test grafico GitHub completo superato.
 
-### Collaudo manuale D3 (in attesa)
+### Collaudo manuale D3 (approvato 6/6)
 
-- [ ] 1. Diario: miniature, testo/date, ordine dal più recente, schede leggibili e passaggio ad audit.
-- [ ] 2. Audit: filtri per tipo e partecipante, reset, eventuale paginazione ed esportazione PDF coerente.
-- [ ] 3. Resoconti/eventi: aprire moduli autorizzati, verificare conferma e testo; nessuna modifica alle compagnie (pubblicare solo testo di prova se desiderato).
-- [ ] 4. Notifiche: distinzione letta/non letta, filtri Tutte/Da leggere, segna singola/pagina se disponibili.
-- [ ] 5. Notifiche: Apri sezione e indipendenza dello stato di lettura tra due account, se disponibili.
-- [ ] 6. Smartphone/tablet: pannelli verticali/affiancati, nessun overflow, immagini e pulsanti leggibili.
+- [x] 1. Diario: miniature, testo/date, ordine dal più recente, schede leggibili e passaggio ad audit.
+- [x] 2. Audit: filtri per tipo e partecipante, reset, eventuale paginazione ed esportazione PDF coerente.
+- [x] 3. Resoconti/eventi: aprire moduli autorizzati, verificare conferma e testo; nessuna modifica alle compagnie (pubblicare solo testo di prova se desiderato).
+- [x] 4. Notifiche: distinzione letta/non letta, filtri Tutte/Da leggere, segna singola/pagina se disponibili.
+- [x] 5. Notifiche: Apri sezione e indipendenza dello stato di lettura tra due account, se disponibili.
+- [x] 6. Smartphone/tablet: pannelli verticali/affiancati, nessun overflow, immagini e pulsanti leggibili.
 
 Non procedere a D4 senza approvazione manuale D3.
 
@@ -75,3 +75,22 @@ Non procedere a D4 senza approvazione manuale D3.
 ### Prima verifica D4 e correzione sicurezza
 - Workflow #147: tutti i test funzionali e grafici completati con successo; audit npm fallito per due nuove segnalazioni low in tar <=8.1.2, dipendenza di sviluppo già bloccata con override 8.0.2. Nessuna pubblicazione effettuata.
 - Aggiornato esclusivamente l’override tar a 8.2.3 (versione stabile verificata dal registry npm), lock rigenerato con npm; l’unico pacchetto modificato nel lock è tar. Audit locale lock completo e produzione: entrambi zero vulnerabilità. Il tentativo locale 8.1.3 non soddisfaceva l’audit e non è stato committato. Nessun aggiornamento Capacitor o modifica ai controlli CI. Nuova CI completa prima della candidata.
+
+### Esito tecnico D4 — 29/12/2026
+- Commit grafico `5553b492fbd6cd8b82fc542a5ddb39a9e513742e`; commit sicurezza/candidata `9705b02e68aeb8772f7a17f689db62e419d6045f`.
+- [Workflow #148](https://github.com/ghillinimarco-ai/lotr-bc-manager-online/actions/runs/52617292925): 1813/1813 controlli numericamente riportati, 74/74 validazioni, test grafico multiplayer a due client (390 e 1000 px) superato, zero vulnerabilità npm (completo e produzione), PWA build riuscita e deploy ufficiale saltato.
+- Installazione locale npm ci senza script riuscita; CLI Capacitor 8.6.3 invariato, caricamento tar riuscito, entrambi audit locali zero vulnerabilità. Nessun APK prodotto: verifica Android prevista al 24.13.
+- Artefatto ZIP 18184113828 verificato: JS/CSS corrispondenti, SW versionato al commit di sicurezza, configurazione isolata lotr-bc-campaign-test. PWA privata candidata **64** pubblicata con successo. Icone PNG rigenerate dalla build con pixel identici alla candidata 63.
+- Main invariato `916b8880dfcd4d6c040ca89614429f9ba4b3aee5`; nessun intervento su Firebase, Worker, APK o PWA ufficiale. Nessuna modifica alle regole funzionali.
+
+### Collaudo manuale D4 (in attesa)
+- [ ] 1. Turni: configurazione, storico e calendario con pannelli coerenti; nessuna modifica necessaria.
+- [ ] 2. Calendario: abbinamenti, riposi, schede incontri, proroghe e motivazione non disputati, consultazione disponibile ai giocatori; verifica comandi solo su campagna di prova.
+- [ ] 3. Rettifiche/sostituzioni: pannelli gestione/storico e confronto Prima/Dopo; moduli e permessi coerenti.
+- [ ] 4. Inviti/iscrizione/importazione JSON: campi, QR, conferma e navigazione, senza modificare armate reali.
+- [ ] 5. Azioni critiche: ritiro, espulsione, trasferimento/recupero proprietà, chiusura, archivio/esportazione; aprire e annullare, non confermare su dati utili.
+- [ ] 6. Classifica e simulazione: schede, campi, ricalcolo locale, nessuna scrittura reale.
+- [ ] 7. Incontri offline preparati e storico compagnia, ricevute se disponibili: tema coerente, consultazione, nessuna regressione nel rientro.
+- [ ] 8. Smartphone/tablet/PC: leggibilità, scroll, focus, contrasto, pulsanti e ritorni, assenza overflow; consultazione senza permessi amministrativi.
+
+Non procedere a 24.12E senza approvazione manuale D4; dopo E seguirà il blocco narrativo 24.12N1–N6 prima dei tutorial.
