@@ -392,7 +392,7 @@ try:
     history=a.locator('.cp-rule-history')
     assert history.get_attribute('open') is None
     assert not a.locator('.cp-rule-history [data-cloud=regulationPdf]').is_visible()
-    history.locator('summary').click()
+    history.locator(':scope > summary').click()
     assert a.locator('.cp-rule-history [data-cloud=regulationPdf]').is_visible()
     old_pdf=export_pdf(a,'Esporta PDF regolamento V1','regolamento-')
     new_pdf=export_pdf(a,'Esporta PDF regolamento V2','regolamento-')
