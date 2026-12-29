@@ -14,6 +14,7 @@ import customUtils from '../www/js/custom-scenarios.js';
 
 import { createCampaignCloud } from './campaign-cloud.mjs';
 import {makeLiveGearProbe} from './campaign-gear-probe.mjs';
+import {makeGearClient} from './campaign-gear-client.mjs';
 import { createFriendlyCloudTransport } from './campaign-friendly-transport.mjs';
 import { ACCOUNT_APP_NAME } from './account-auth.mjs';
 const APP_NAME = 'bc-manager-online';
@@ -394,7 +395,8 @@ export async function connectCampaignTest(config,uid){
     const cloud=createCampaignCloud(database,auth,uid),transport=createFriendlyCloudTransport(database,auth,uid);
     const identityValid=()=>matchesPersonalIdentity(auth.currentUser,uid);
     const runGearProbe=makeLiveGearProbe({config,origin:typeof location==='object'?location.origin:'',cloud,auth,uid,identityValid});
-    return Object.freeze({cloud,transport,identityValid,runGearProbe,
+    const editEquipment=makeGearClient({config,origin:typeof location==='object'?location.origin:'',auth,uid,identityValid});
+    return Object.freeze({cloud,transport,identityValid,runGearProbe,editEquipment,
       subscribeIdentity:fn=>{const offAuth=onIdTokenChanged(auth,user=>fn(matchesPersonalIdentity(user,uid)));const offClose=onValue(marker,s=>{if(s.val()===true)fn(false,'closed');},()=>fn(false,'revoked'));return ()=>{offAuth();offClose();};}});
 }
 // Internal integration gate: only Firebase Emulator Suite, never production.

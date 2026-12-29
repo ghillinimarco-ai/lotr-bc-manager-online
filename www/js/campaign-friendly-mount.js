@@ -23,9 +23,9 @@
       catch(e){throw Error('Risorsa non disponibile: '+path+' ('+e.message+'). Riprova con connessione attiva; non cancellare i dati dell’app.');}
     }
   }
-  async function mount(frame,copy,session=null,draftKey=null,commitContext=null,scheduled=null,inspection=false){
+  async function mount(frame,copy,session=null,draftKey=null,commitContext=null,scheduled=null,inspection=false,gear=null){
     const networked=session!==null;
-    if((inspection&&(networked||scheduled))||(networked&&session?.temporary!==true)||copy?.temporary!==true||!frame?.isConnected||frame.getAttribute('sandbox')!=='allow-scripts')throw Error('Sessione o contenitore non valido.');
+    if((gear&&!inspection)||(inspection&&(networked||scheduled))||(networked&&session?.temporary!==true)||copy?.temporary!==true||!frame?.isConnected||frame.getAttribute('sandbox')!=='allow-scripts')throw Error('Sessione o contenitore non valido.');
     const postContext=session?.official?{revision:copy.sourceRevision,faction:copy.roster.data.bc,commit:commitContext?.commit,onCommitted:commitContext?.onCommitted}:null;
     let post=null;
     try{if(postContext)post=root.BCCampaignFriendlyBridge.readPost(session,draftKey,postContext);}
@@ -74,6 +74,24 @@
             pending.set(id,ok=>{clearTimeout(timer);resolve(ok);});port.postMessage({type:'flush',request:id});
           })};
           frame.contentWindow.postMessage({type:'bc-friendly-init',copy,code,scheduled:{id:scheduled.id,checkpoint:scheduled.checkpoint,opponent:scheduled.opponent,scenarioIndex:scheduled.scenarioIndex,scenarioName:scheduled.scenarioName,customScenarioPayload:scheduled.customScenarioPayload,customRole:scheduled.customRole}},'*',[channel.port2]);
+        }else if(gear){
+          const channel=new MessageChannel(),port=channel.port1;
+          let busy=false,blocked=false,last=0,revision=copy.sourceRevision;
+          port.onmessage=async e=>{
+            const m=e.data;if(disposed||blocked||busy||m?.type!=='gear-edit'||!Number.isSafeInteger(m.id)||m.id<=last||m.revision!==revision)return;
+            last=m.id;busy=true;
+            try{
+              const result=await gear.commit(revision,m.operation);
+              if(!result||result.copy?.sourceRevision!==revision+1)throw Error('Salvataggio non verificato. Riapri le schede.');
+              revision=result.copy.sourceRevision;
+              if(!disposed)port.postMessage({type:'gear-result',id:m.id,result});
+            }catch(e){
+              blocked=true;
+              if(!disposed)port.postMessage({type:'gear-error',id:m.id,message:e?.message||'Salvataggio non verificato. Riapri le schede.'});
+            }finally{busy=false;}
+          };
+          attached={dispose:()=>{port.onmessage=null;port.close();},flush:()=>Promise.resolve(!busy)};
+          frame.contentWindow.postMessage({type:'bc-friendly-init',copy,code,inspection:true,gear:true},'*',[channel.port2]);
         }else frame.contentWindow.postMessage({type:'bc-friendly-init',copy,code,...(inspection?{inspection:true}:{})},'*');
       }catch(e){dispose().catch(()=>{});throw e;}
     };
@@ -82,5 +100,5 @@
     frame.srcdoc=html;frame.hidden=false;
     return Object.freeze({dispose,failed:()=>failed,flush:()=>attached?.flush()??Promise.resolve(!scheduled)});
   }
-  root.BCCampaignFriendlyMount=Object.freeze({readResource,mount,mountOffline:(frame,copy)=>mount(frame,copy),mountInspection:(frame,copy)=>mount(frame,copy,null,null,null,null,true),mountScheduled:(frame,copy,context)=>mount(frame,copy,null,null,null,context)});
+  root.BCCampaignFriendlyMount=Object.freeze({readResource,mount,mountOffline:(frame,copy)=>mount(frame,copy),mountInspection:(frame,copy)=>mount(frame,copy,null,null,null,null,true),mountEquipment:(frame,copy,context)=>mount(frame,copy,null,null,null,null,true,context),mountScheduled:(frame,copy,context)=>mount(frame,copy,null,null,null,context)});
 })(window);

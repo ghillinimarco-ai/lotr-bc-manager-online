@@ -61,9 +61,9 @@
       accepted=true;
       try{
         const prepared=prepare(event.data.copy,D,true);
-        const online=event.data.online===true,scheduled=event.data.scheduled,inspection=event.data.inspection===true;
+        const online=event.data.online===true,scheduled=event.data.scheduled,inspection=event.data.inspection===true,gearMode=inspection&&event.data.gear===true;
         if(inspection){
-          if(online||scheduled||event.ports?.length||prepared.legacy)throw Error('Consultazione non disponibile per questa copia.');
+          if(online||scheduled||event.ports?.length!==(gearMode?1:0)||prepared.legacy)throw Error('Consultazione non disponibile per questa copia.');
           const prior=event.data.copy.prior;
           if(!Array.isArray(prior?.battles)||!Array.isArray(prior?.events))throw Error('Storico non valido.');
           prepared.db.list[0].data.campaignHistory=clone(prior.battles);
@@ -202,15 +202,58 @@
           const pages=[['sum','Panoramica'],['h','Eroi'],['t','Truppe'],['hist','Storico']];
           const nav=w.document.createElement('div');nav.className='bc-inspection-nav';nav.setAttribute('role','navigation');nav.setAttribute('aria-label','Schede compagnia');
           for(const [id,label] of pages){const b=w.document.createElement('button');b.type='button';b.className='btn';b.dataset.inspectionPage=id;b.textContent=label;nav.append(b);}
+          let revision=event.data.copy.sourceRevision,waiting=false,blocked=false,sequence=0,dialog=null,timer;
+          const gearPort=gearMode?event.ports[0]:null;
+          const gearField=el=>gearMode&&el?.tagName==='SELECT'&&/^([ht])\.(\d+)\.g\.(aw|eq)\.(\d+)$/.test(el.dataset.p||'')&&!!S[el.dataset.p[0]]?.[Number(el.dataset.p.split('.')[1])]?.model;
+          const gearStatus=message=>{status.textContent=message;};
+          const lockAfterError=message=>{clearTimeout(timer);waiting=false;blocked=true;protect();gearStatus(message+' · Torna alla compagnia e riapri le schede.');};
+          const closeChoice=()=>{dialog?.remove();dialog=null;};
+          const chooseGear=el=>{
+            const [,kind,i,slot,p]=/^([ht])\.(\d+)\.g\.(aw|eq)\.(\d+)$/.exec(el.dataset.p),index=Number(i),position=Number(p);
+            const expected=S[kind][index].g[slot][position]||'',item=el.value;
+            el.value=expected;if(waiting||blocked||dialog||expected===item)return;
+            const operation={kind,index,slot,position,expected,item};
+            let quote;try{quote=w.BCCampaignEquipment.quote(S,operation);}catch(e){gearStatus(e.message);return;}
+            dialog=w.document.createElement('div');dialog.className='mdl';const content=w.document.createElement('div');content.className='mb';content.setAttribute('role','dialog');content.setAttribute('aria-modal','true');
+            const title=w.document.createElement('p');title.textContent=item?'Confermi '+item+(expected?' al posto di '+expected:'')+'?':'Rimuovere '+expected+'? Nessun rimborso.';content.append(title);
+            const actions=w.document.createElement('div');
+            const button=(label,fn)=>{const b=w.document.createElement('button');b.type='button';b.className='btn';b.textContent=label;b.addEventListener('click',fn);actions.append(b);return b;};
+            button('Annulla',()=>{closeChoice();el.focus();});
+            for(const choice of quote.choices)button(choice.currency==='none'?'Conferma':('Conferma · '+choice.cost+' '+(choice.currency==='oro'?'oro':'influenza')),()=>{
+              if(waiting||blocked)return;closeChoice();waiting=true;protect();const id=++sequence;
+              gearStatus('Salvataggio online in corso…');timer=setTimeout(()=>lockAfterError('Risposta non verificata'),65000);
+              gearPort.postMessage({type:'gear-edit',id,revision,operation:{...operation,currency:choice.currency}});
+            });
+            content.append(actions);dialog.append(content);w.document.body.append(dialog);actions.firstChild.focus();
+          };
+          if(gearPort)gearPort.onmessage=e=>{
+            const m=e.data;if(!waiting||m?.id!==sequence)return;
+            clearTimeout(timer);
+            if(m.type==='gear-error'){lockAfterError(m.message||'Modifica non verificata');return;}
+            if(m.type!=='gear-result')return;
+            try{
+              const result=m.result,c=result.copy;if(c.sourceRevision!==revision+1||!Array.isArray(c.prior?.battles)||!Array.isArray(c.prior?.events))throw Error();
+              const fresh=prepare(c,D,true);if(fresh.legacy)throw Error();
+              fresh.db.list[0].data.campaignHistory=clone(c.prior.battles);fresh.db.list[0].data.campaignEvents=clone(c.prior.events);
+              army().data=S=fresh.db.list[0].data;applyAlias(S);raceTheme(S);revision=c.sourceRevision;waiting=false;
+              render();protect();gearStatus('Salvato · Revisione '+revision+' · '+result.rating+' pt · Oro: '+(S.oro??0)+' · Influenza: '+S.infl);
+            }catch{lockAfterError('Salvataggio non verificato');}
+          };
           const protect=()=>{
             for(const control of w.document.querySelectorAll('#app :is(button,input,select,textarea),#bcAppHeader :is(button,input,select,textarea)')){
               if(control.dataset.inspectionPage)continue;
+              if(gearField(control)){control.disabled=waiting||blocked;continue;}
               if(control.tagName==='INPUT'&&['text','number'].includes(control.type)||control.tagName==='TEXTAREA')control.readOnly=true;
               else control.disabled=true;
             }
             for(const b of nav.querySelectorAll('button')){if(b.dataset.inspectionPage===tab)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');}
           };
-          const capture=e=>{const target=e.target?.closest?.('[data-inspection-page]');if(e.type==='click'&&target&&nav.contains(target)){
+          const capture=e=>{
+            if(gearField(e.target)){
+              if(e.type==='change'){e.preventDefault();e.stopImmediatePropagation();chooseGear(e.target);return;}
+              if(!waiting&&!blocked&&['click','keydown','input'].includes(e.type)){e.stopImmediatePropagation();return;}
+            }
+            const target=e.target?.closest?.('[data-inspection-page]');if(e.type==='click'&&target&&nav.contains(target)){
             e.preventDefault();e.stopImmediatePropagation();tab=target.dataset.inspectionPage;render();protect();w.scrollTo(0,0);return;
           }if(['click','keydown'].includes(e.type)&&e.target?.closest?.('summary')&&!e.target?.closest?.('button,input,select,textarea,a'))return;
           if(e.type==='keydown'&&(target&&nav.contains(target)||!['Enter',' '].includes(e.key)))return;
@@ -226,7 +269,7 @@
         if(restored&&postSeq===0)showPost('Bozza locale recuperata');
         w.document.getElementById('bcAppHeader').hidden=false;
         w.document.getElementById('app').hidden=false;
-        status.textContent=inspection?'Schede originali · '+prepared.db.list[0].name+' · Consultazione della revisione '+event.data.copy.sourceRevision+' · Nessun salvataggio':scheduled?'Bozza ufficiale offline · '+prepared.db.list[0].name+' · Avversario: '+scheduled.opponent.name+' ('+scheduled.opponent.rating+' pt) · Non convalidata online':official?'Battaglia ufficiale · '+prepared.db.list[0].name+' · Dati battaglia condivisi, schede locali':(online?'Amichevole ONLINE · ':'')+'Copia TEMPORANEA · '+prepared.db.list[0].name+' · revisione '+event.data.copy.sourceRevision+(prepared.legacy?' · Vecchi profili demo convertiti solo nella copia in modelli di Minas Tirith.':'')+' · Nessun salvataggio ufficiale.';
+        status.textContent=inspection?'Schede originali · '+prepared.db.list[0].name+(gearMode?' · Modifica equipaggiamento · Revisione '+event.data.copy.sourceRevision+' · Oro: '+(S.oro??0)+' · Influenza: '+S.infl:' · Consultazione della revisione '+event.data.copy.sourceRevision+' · Nessun salvataggio'):scheduled?'Bozza ufficiale offline · '+prepared.db.list[0].name+' · Avversario: '+scheduled.opponent.name+' ('+scheduled.opponent.rating+' pt) · Non convalidata online':official?'Battaglia ufficiale · '+prepared.db.list[0].name+' · Dati battaglia condivisi, schede locali':(online?'Amichevole ONLINE · ':'')+'Copia TEMPORANEA · '+prepared.db.list[0].name+' · revisione '+event.data.copy.sourceRevision+(prepared.legacy?' · Vecchi profili demo convertiti solo nella copia in modelli di Minas Tirith.':'')+' · Nessun salvataggio ufficiale.';
       }catch(error){if(event.data.scheduled)event.ports?.[0]?.postMessage({type:'fatal'});status.textContent='Impossibile avviare: '+error.message;status.setAttribute('role','alert');console.error(error);}
     });
     w.parent.postMessage({type:'bc-friendly-ready'},'*');

@@ -232,6 +232,30 @@ try:
       pg.locator('.cp-company-summary').wait_for()
       assert pg.evaluate('cid=>test.roster(cid)',cid)==original
       print('CAMPAIGN ORIGINAL CARDS INSPECTION PASSED',flush=True)
+      if pg is a:
+        pg.get_by_role('button',name='Modifica equipaggiamento',exact=True).click()
+        edit=pg.frame_locator('#bcCampaignPreview iframe')
+        edit.get_by_text('Modifica equipaggiamento',exact=False).wait_for()
+        edit.locator('details[data-k="h.0.aw"] summary').click()
+        gear=edit.locator('select[data-p="h.0.g.aw.0"]')
+        assert gear.is_enabled()
+        assert edit.locator('input[data-p="h.0.name"]').get_attribute('readonly') is not None
+        gear.select_option('Spear')
+        edit.get_by_role('button',name='Annulla',exact=True).click()
+        assert gear.input_value()=='' and pg.evaluate('test.gearCalls()')==0
+        gear.select_option('Spear')
+        edit.get_by_role('button',name='Conferma · 1 oro',exact=True).click()
+        edit.get_by_text('Salvato · Revisione',exact=False).wait_for()
+        assert gear.input_value()=='Spear' and pg.evaluate('test.gearCalls()')==1
+        if not gear.is_visible(): edit.locator('details[data-k="h.0.aw"] summary').click()
+        gear.select_option('')
+        edit.get_by_role('button',name='Conferma',exact=True).click()
+        edit.get_by_text('Conflitto simulato.',exact=False).wait_for()
+        assert gear.is_disabled() and gear.input_value()=='Spear'
+        pg.get_by_role('button',name='Torna alla compagnia',exact=True).click()
+        pg.locator('.cp-company-summary').wait_for()
+        assert pg.evaluate('cid=>test.roster(cid)',cid)==original
+        print('CAMPAIGN GEAR CARD BRIDGE PASSED: cancel, simulated receipt, conflict, readonly fields, canonical emulator untouched',flush=True)
       assert pg.evaluate("()=>document.querySelector('#bcCampaignPreview').scrollWidth<=document.querySelector('#bcCampaignPreview').clientWidth+1")
       pg.get_by_role('button',name='Storico della compagnia',exact=True).click()
       pg.get_by_role('heading',name='Storico della compagnia',exact=True).wait_for()
