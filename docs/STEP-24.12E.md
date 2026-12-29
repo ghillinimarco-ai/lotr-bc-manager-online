@@ -28,3 +28,7 @@ Suite codice, dominio, sicurezza, integrazione superate; il test browser ha supe
 - [ ] 6. Regressione generale rapida: accedere a propria compagnia, aprire schede, consultare battaglie e storico, notifiche e uscire dalla modalità; nessun nuovo APK o collaudo dedicato A–D richiesto.
 
 Non procedere a 24.12N1 senza approvazione manuale E. Approvati D e tutti i sottopassi precedenti; nessuna ripetizione dedicata necessaria.
+
+
+## E1 — Rifinitura pulsanti (29/12/2026)
+L'utente conferma il funzionamento di E e richiede allineamento estetico dei pulsanti alla modalità offline, più uscita compatta. Ripresi direttamente da tablet.css i colori crema–oro, il rilievo, Georgia per le azioni principali, acciaio scuro per le secondarie; conservate le tiles illustrate e la differenziazione delle azioni critiche. Header con pulsante testuale Esci campagna (nome accessibile invariato), larghezza contenuta e target 44 px. Nessuna modifica alla logica, Firebase, Worker, APK o produzione. Test browser esteso a stile effettivo e misura del nuovo pulsante durante il reflow. Collaudo in corso; N1 resta sospeso.

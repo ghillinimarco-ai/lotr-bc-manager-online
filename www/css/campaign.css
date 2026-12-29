@@ -377,3 +377,42 @@ html.bc-campaign-mode body > #bcAppHeader,html.bc-campaign-mode body > #app,html
 @media(prefers-reduced-motion:reduce){
  #bcCampaignPreview.cp-workspace :is(button,summary),#bcCampaignOffline.cp-workspace :is(button,summary){transition:none!important;animation:none!important;scroll-behavior:auto}
 }
+
+/* 24.12E1 — native app button palette and bevel from tablet.css.
+   Illustrated navigation/admin tiles and battle iframe stay unchanged. */
+#bcCampaignPreview.cp-workspace,
+#bcCampaignOffline.cp-workspace:not([data-view=game]){
+ --cp-button-steel:color-mix(in srgb,var(--ac,#385c98) 25%,#a5aeb7);
+ --cp-button-dark:linear-gradient(180deg,color-mix(in srgb,var(--ac,#385c98) 22%,#354353),#202936);
+ --cp-button-gold:linear-gradient(180deg,#fff1bc,#e4c16d 55%,#b58a37);
+}
+#bcCampaignPreview.cp-workspace > :is(header,main) button:where(:not(.cp-plaque,.cp-admin-tile)),
+#bcCampaignPreview.cp-workspace > main.cp-subpage button:where(:not(.cp-plaque,.cp-admin-tile)),
+#bcCampaignOffline.cp-workspace:not([data-view=game]) button{
+ color:#fff9ed;border:1px solid var(--cp-button-steel);border-radius:8px;
+ background:var(--cp-button-dark);box-shadow:0 3px 0 #090e15;
+ font:700 .94rem/1.3 system-ui,sans-serif;white-space:normal;
+}
+#bcCampaignPreview.cp-workspace > :is(header,main) button.cp-primary:where(:not(.cp-plaque,.cp-admin-tile)),
+#bcCampaignPreview.cp-workspace > main.cp-subpage button.cp-primary:where(:not(.cp-plaque,.cp-admin-tile)),
+#bcCampaignPreview.cp-workspace .cp-home-card button.cp-primary,
+#bcCampaignOffline.cp-workspace:not([data-view=game]) button.cp-primary{
+ color:#271d0b;border-color:#fff1bc;background:var(--cp-button-gold);
+ box-shadow:0 4px 0 #79591f;font:800 1rem/1.25 Georgia,"Times New Roman",serif;
+}
+#bcCampaignPreview.cp-workspace > header button.cp-exit{
+ flex:0 0 auto;max-width:45%;min-height:44px;padding:8px 13px;
+ font:800 clamp(12px,1.5vw,14px)/1.2 Georgia,"Times New Roman",serif;
+ font-variant:small-caps;letter-spacing:.035em;box-shadow:0 3px 0 #79591f;
+ overflow-wrap:anywhere;
+}
+#bcCampaignPreview.cp-workspace .cp-overview-grid .cp-member > button{margin:4px 6px 4px 0}
+#bcCampaignPreview.cp-workspace .cp-admin-critical [data-cloud=forceClose],
+#bcCampaignPreview.cp-workspace > main.cp-subpage :is(form[data-cloud-form=forceClose],form[data-cloud-form=normalClose],form[data-cloud-form=memberDeparture],form[data-cloud-form=transferOwnership],form[data-cloud-form=recoverOwner],form[data-cloud-form=reject],form[data-cloud-form=turnClose]) button{
+ background:linear-gradient(180deg,#885548,#633e35);color:#fff4df;border-color:#dc9a82;box-shadow:0 3px 0 #341e19;
+}
+#bcCampaignPreview.cp-workspace > :is(header,main) button:where(:not(.cp-plaque,.cp-admin-tile)):disabled,
+#bcCampaignPreview.cp-workspace > main.cp-subpage button:where(:not(.cp-plaque,.cp-admin-tile)):disabled,
+#bcCampaignOffline.cp-workspace:not([data-view=game]) button:disabled{opacity:.5;box-shadow:none}
+#bcCampaignPreview.cp-workspace > :is(header,main) button:where(:not(.cp-plaque,.cp-admin-tile)):active:not(:disabled),
+#bcCampaignOffline.cp-workspace:not([data-view=game]) button:active:not(:disabled){box-shadow:0 1px 0 #090e15;transform:translateY(1px)}

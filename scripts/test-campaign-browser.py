@@ -60,14 +60,15 @@ try:
         for width,height in [(320,640),(844,390),(640,480),(1280,800)]:
           pg.set_viewport_size({'width':width,'height':height})
           metrics=pg.locator('#bcCampaignPreview').evaluate("""e=>{
-            const main=e.querySelector('main'),nav=e.querySelector('nav');
+            const main=e.querySelector('main'),nav=e.querySelector('nav'),exit=e.querySelector('header .cp-exit');
             const visible=n=>n.getClientRects().length>0;
             const labels=[...e.querySelectorAll('header .cp-plaque span,nav .cp-plaque span,.cp-home-actions .cp-plaque span')].filter(visible);
             return {workspace:e.scrollWidth<=e.clientWidth+1,main:main.scrollWidth<=main.clientWidth+1,height:main.clientHeight,
               nav:!visible(nav)||(getComputedStyle(nav).flexWrap==='nowrap'&&new Set([...nav.querySelectorAll('button')].filter(visible).map(b=>Math.round(b.getBoundingClientRect().top))).size===1),
-              labels:labels.every(n=>n.scrollWidth<=n.clientWidth+1&&n.scrollHeight<=n.clientHeight+1)};
+              labels:labels.every(n=>n.scrollWidth<=n.clientWidth+1&&n.scrollHeight<=n.clientHeight+1),
+              exit:!visible(exit)||(exit.offsetHeight>=44&&exit.offsetHeight<=65&&exit.scrollWidth<=exit.clientWidth+1&&exit.scrollHeight<=exit.clientHeight+1)};
           }""")
-          assert metrics['workspace'] and metrics['main'] and metrics['height']>=85 and metrics['nav'] and metrics['labels'], (label,width,height,metrics)
+          assert metrics['workspace'] and metrics['main'] and metrics['height']>=85 and metrics['nav'] and metrics['labels'] and metrics['exit'], (label,width,height,metrics)
       finally:
         pg.set_viewport_size(original_viewport)
       # Resizing the viewport can clamp scrollLeft; the selected tab must be
@@ -332,6 +333,7 @@ try:
       assert pg.locator('.cp-home-actions .cp-plaque img').count()==3
       assert pg.locator('#bcCampaignPreview').evaluate("e=>getComputedStyle(e).colorScheme==='dark' && getComputedStyle(e).backgroundImage!=='none' && getComputedStyle(e.querySelector('.cp-home-actions')).backgroundImage!=='none'")
       assert pg.locator('#bcCampaignPreview > header [data-cloud=close]').get_attribute('aria-label')=='Esci dalla modalità campagna'
+      assert pg.locator('#bcCampaignPreview > header .cp-exit').evaluate("""b=>{const s=getComputedStyle(b);return !b.querySelector('img')&&!b.classList.contains('cp-plaque')&&b.textContent==='Esci campagna'&&s.backgroundImage.includes('255, 241, 188')&&s.fontFamily.includes('Georgia')&&s.fontVariantCaps==='small-caps'&&s.boxShadow!=='none'}""")
       assert pg.locator('.cp-home-actions .cp-plaque span').evaluate_all("spans=>spans.every(s=>s.scrollHeight<=s.clientHeight+1 && s.scrollWidth<=s.clientWidth+1)")
       assert pg.locator('.cp-home-actions .cp-plaque img').evaluate_all('(imgs)=>imgs.every(e=>e.complete && e.naturalWidth>0)')
       if pg==a: check_reflow(pg,'home campagne')
@@ -346,7 +348,10 @@ try:
       assert pg.locator('#bcCampaignPreview > nav .cp-plaque span').evaluate_all("spans=>spans.every(s=>s.parentElement.hidden || (s.scrollHeight<=s.clientHeight+1 && s.scrollWidth<=s.clientWidth+1))")
       assert pg.locator('#bcCampaignPreview > nav').evaluate("n=>getComputedStyle(n).flexWrap==='nowrap' && new Set([...n.querySelectorAll('button:not([hidden])')].map(e=>Math.round(e.getBoundingClientRect().top))).size===1")
       assert pg.get_by_role('button',name='Aggiorna',exact=True).count()==0
-      if pg==a: check_reflow(pg,'panoramica')
+      if pg==a:
+        check_reflow(pg,'panoramica')
+        assert pg.locator('#bcCampaignPreview main button.cp-primary').first.evaluate("""b=>{const s=getComputedStyle(b);return s.backgroundImage.includes('255, 241, 188')&&s.backgroundImage.includes('181, 138, 55')&&s.fontFamily.includes('Georgia')&&s.boxShadow!=='none'}""")
+        assert pg.locator('#bcCampaignPreview main button:not(.cp-primary)').first.evaluate("""b=>{const s=getComputedStyle(b);return s.backgroundImage.includes('32, 41, 54')&&s.boxShadow!=='none'}""")
       if pg.viewport_size['width']<500:
         assert pg.locator('#bcCampaignPreview > nav').evaluate("n=>n.scrollWidth>n.clientWidth")
       pg.locator('#bcCampaignPreview > nav [data-cloud=section][data-id=manage]').click()
