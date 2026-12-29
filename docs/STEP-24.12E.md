@@ -32,3 +32,12 @@ Non procedere a 24.12N1 senza approvazione manuale E. Approvati D e tutti i sott
 
 ## E1 — Rifinitura pulsanti (29/12/2026)
 L'utente conferma il funzionamento di E e richiede allineamento estetico dei pulsanti alla modalità offline, più uscita compatta. Ripresi direttamente da tablet.css i colori crema–oro, il rilievo, Georgia per le azioni principali, acciaio scuro per le secondarie; conservate le tiles illustrate e la differenziazione delle azioni critiche. Header con pulsante testuale Esci campagna (nome accessibile invariato), larghezza contenuta e target 44 px. Nessuna modifica alla logica, Firebase, Worker, APK o produzione. Test browser esteso a stile effettivo e misura del nuovo pulsante durante il reflow. Collaudo in corso; N1 resta sospeso.
+
+### Esito tecnico E1
+- Commit applicativo `be0b09bb31e86c5bc5d2672d99720793ae401bc2`; [workflow #151](https://github.com/ghillinimarco-ai/lotr-bc-manager-online/actions/runs/52623847714) riuscito: 1813/1813 controlli numericamente riportati, 74/74 validazioni, test Playwright a due client con nuovi assert di stile/uscita, 32 verifiche reflow, zero vulnerabilità npm. Artefatto ZIP `18188527586`: hash dei blob e SW corrispondenti al commit, icone PNG rigenerate ma pixel identici, Firebase isolato invariato. Candidata privata **66** pubblicata, accesso del solo proprietario. Main e produzione invariati; nessun APK.
+- Collaudo manuale finale E1 (non ripetere il collaudo di E già confermato):
+  - [ ] 1. Pulsanti principali: doratura luminosa, rilievo e Georgia coerenti con modalità offline.
+  - [ ] 2. Pulsanti secondari: grafica acciaio scuro, testo leggibile e ombre, anche nei sottomenu; operazioni critiche distinte.
+  - [ ] 3. Smartphone: Esci campagna compatto, leggibile, testata meno alta, tiles di navigazione ancora in fila scorrevole; apertura e uscita corrette.
+  - [ ] 4. Tablet/PC e rotazione: pulsanti coerenti, nessun taglio; ritorno alle campagne tramite tile distinta e uscita verso app principale.
+Attendere approvazione E1/E definitiva prima di avviare N1.
