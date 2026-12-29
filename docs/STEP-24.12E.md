@@ -12,3 +12,19 @@ Suite CI completa per chiusura blocco grafico. Candidata 64 invariata fino a suc
 
 ### Prima esecuzione #149
 Suite codice, dominio, sicurezza, integrazione superate; il test browser ha superato reflow di simulazione, regolamento, home, panoramica e gestione, ma ha rilevato che il ritorno da viewport ampia a stretta può azzerare lo scroll della barra e nascondere la scheda selezionata. Corretto il renderer: riuso della funzione di scorrimento della scheda attiva anche al resize, listener rimosso al dispose; test preesistente mantenuto e nuovo controllo esplicito di visibilità dopo resize. Candidata 64 invariata. Nuova CI completa.
+
+### Esito tecnico E — 29/12/2026
+- Commit iniziale `84cf3b892c7d4b80441215f522db859917ec5145`; commit finale `16ddeb939592d61f2018adb6a0714f9f0fd604b6`.
+- [Workflow #150](https://github.com/ghillinimarco-ai/lotr-bc-manager-online/actions/runs/52620663009): 1813/1813 controlli numericamente riportati, 74/74 validazioni, test grafico multiplayer a due client (390 e 1000 px) superato, 8 gruppi × 4 viewport = 32 verifiche reflow, navigazione da tastiera e reduced motion, 0 vulnerabilità npm (completo e produzione), PWA build riuscita e deploy ufficiale saltato.
+- Artefatto ZIP 18186773623 verificato: JS/CSS corrispondenti ai blob, SW versionato al commit finale, configurazione isolata lotr-bc-campaign-test. PWA privata candidata **65** pubblicata con successo. Icone PNG rigenerate dalla build con pixel identici alla candidata 64.
+- Main invariato `916b8880dfcd4d6c040ca89614429f9ba4b3aee5`; nessun intervento su Firebase, Worker, APK o PWA ufficiale. Nessuna modifica alle regole funzionali o dipendenze. Verifica zoom nativo e percezione visiva su dispositivi reali riservata al manuale, APK 24.13.
+
+### Collaudo manuale E (in attesa)
+- [ ] 1. Smartphone verticale: home, schede attive e archivi espandibili; icone in unica fila, scroll orizzontale delle sole barre, testi leggibili.
+- [ ] 2. Rotazione smartphone/tablet: aprire Gestione o Notifiche e ruotare più volte; la scheda resta selezionata e visibile, nessuna perdita di stato durante il resize.
+- [ ] 3. Tablet/PC: pannelli affiancati e adattivi in panoramica, gestione, regolamento, cronache, notifiche e turni; nessun overflow orizzontale della pagina.
+- [ ] 4. Accessibilità: navigare da tastiera (Tab, Invio) e provare ingrandimento browser/testo; focus visibile, scheda attiva raggiungibile, campi e messaggi leggibili; verifica zoom nativo manuale non sostituita dal test reflow.
+- [ ] 5. Verifica errori e ritorni: simulazione classifica locale con spareggi duplicati, messaggio raggiungibile, annulla/torna; non confermare azioni amministrative reali.
+- [ ] 6. Regressione generale rapida: accedere a propria compagnia, aprire schede, consultare battaglie e storico, notifiche e uscire dalla modalità; nessun nuovo APK o collaudo dedicato A–D richiesto.
+
+Non procedere a 24.12N1 senza approvazione manuale E. Approvati D e tutti i sottopassi precedenti; nessuna ripetizione dedicata necessaria.
