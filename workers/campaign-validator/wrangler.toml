@@ -1,0 +1,11 @@
+name = "lotr-bc-campaign-validator-test"
+main = "index.mjs"
+compatibility_date = "2026-12-29"
+workers_dev = true
+preview_urls = false
+
+[build]
+command = "node ../../scripts/build-campaign-validator.cjs"
+
+[observability]
+enabled = false

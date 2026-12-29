@@ -8,6 +8,21 @@ const compact=expression=>expression.replace(/('(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])
 import {removeRedundant,compactRemoteWildcards,expandRemoteWildcards} from './remote-rule-compaction.mjs';
 const visit=o=>Object.fromEntries(Object.entries(o).map(([k,v])=>[k,(k==='.read'||k==='.write')&&typeof v==='string'?'('+allow+')&&('+removeRedundant(compact(v))+')':typeof v==='string'?compact(v):v&&typeof v==='object'?visit(v):v]));
 const qualified={rules:{...visit(source),testAccess:{'.read':false,'.write':false}}};
+// C2: a dormant, test-only service UID configured by the database owner.
+// It has no read grant and no ordinary test allowlist membership. Only a
+// revision-checked roster + rating update with an immutable audit timestamp
+// can pass these additional grants. The service must not write middle because
+// equipment edits do not change that projection.
+const node=qualified.rules.campaignCloudV1.$cid;
+const tech="auth!=null&&auth.uid==root.child('testAccess/g').val()";
+const old="data.parent().parent()",fresh="newData.parent().parent()";
+const rev=p=>p+".child('companies/'+$uid+'/revision').val()";
+node.rosters.$uid['.write']+='||('+tech+'&&newData.exists()&&'+rev(fresh)+'=='+rev(old)+'+1)';
+node.companies.$uid['.write']+='||('+tech+"&&auth.uid!=$uid&&data.child('state').val()=='approved'&&newData.child('state').val()=='approved'&&newData.child('revision').val()==data.child('revision').val()+1&&"+old+".child('members/'+$uid+'/state').val()=='active'&&"+old+".child('members/'+$uid+'/kind').val()=='player'&&root.child('accountBackups/'+$uid+'/closed').val()!=true&&!root.child('campaignOfficialControlV1/'+$cid+'/locks/'+$uid).exists()&&"+old+".child('meta/status').val().matches(/^(active|preparation)$/)&&"+fresh+".child('rosters/'+$uid).val()!="+old+".child('rosters/'+$uid).val()&&newData.child('origin').val()==data.child('origin').val()&&newData.child('reason').val()==data.child('reason').val()&&newData.child('summary/name').val()==data.child('summary/name').val()&&newData.child('summary/faction').val()==data.child('summary/faction').val()&&newData.child('summary/hasWanderer').val()==data.child('summary/hasWanderer').val()&&"+fresh+".child('meta/gear/'+$uid+'/'+newData.child('revision').val()).val()==now)";
+const auditNew="newData.parent().parent().parent().parent()",auditOld="data.parent().parent().parent().parent()";
+node.meta.gear={$uid:{$ver:{'.write':tech+'&&newData.exists()','.validate':"!data.exists()&&newData.val()==now&&"+rev(auditNew)+"+''==$ver&&"+rev(auditNew)+"=="+rev(auditOld)+"+1"}}};
+// Creation of a campaign cannot create an audit event, because its parent
+// create grant requires companies absent and audit validation needs a new revision.
 const result=compactRemoteWildcards(qualified);
 if(JSON.stringify(expandRemoteWildcards(result))!==JSON.stringify(qualified))throw Error('Wildcard rename not reversible');
 const content=JSON.stringify(result)+'\n';
