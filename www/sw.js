@@ -58,6 +58,7 @@ const SHELL=[
     'assets/images/campaign/notifications.jpg',
     'assets/images/campaign/manage.jpg',
     'assets/images/campaign/back.jpg',
+    'assets/images/campaign/return-campaigns.jpg',
     'assets/images/campaign/cover.jpg',
 
     // Core scripts

@@ -45,7 +45,7 @@ try:
     workspace=a.locator('#bcCampaignPreview')
     assert workspace.evaluate("(e)=>e.tagName==='SECTION' && !e.closest('dialog')")
     assert not a.locator('#bcAppHeader').is_visible() and not a.locator('#app').is_visible()
-    a.get_by_role('button',name='Torna alle armate').click()
+    a.get_by_role('button',name='Esci dalla modalità campagna').click()
     assert a.locator('#bcAppHeader').is_visible() and a.locator('#app').is_visible()
     a.locator('#campaign-menu').click()
     a.get_by_role('button',name='Crea campagna',exact=True).click()
@@ -227,11 +227,19 @@ try:
       pg.wait_for_function("Array.from(document.querySelectorAll('#bcCampaignPreview main img')).every(e=>e.complete && e.naturalWidth>0)")
       assert card.locator('.cp-cover img').evaluate("(e)=>e.complete && e.naturalWidth>0 && e.getAttribute('src')==='assets/images/campaign/cover.jpg'")
       assert pg.locator('.cp-home-actions .cp-plaque img').count()==3
+      assert pg.locator('#bcCampaignPreview').evaluate("e=>getComputedStyle(e).colorScheme==='dark' && getComputedStyle(e).backgroundImage!=='none' && getComputedStyle(e.querySelector('.cp-home-actions')).backgroundImage!=='none'")
+      assert pg.locator('#bcCampaignPreview > header [data-cloud=close]').get_attribute('aria-label')=='Esci dalla modalità campagna'
+      assert pg.locator('.cp-home-actions .cp-plaque span').evaluate_all("spans=>spans.every(s=>s.scrollHeight<=s.clientHeight+1 && s.scrollWidth<=s.clientWidth+1)")
       assert pg.locator('.cp-home-actions .cp-plaque img').evaluate_all('(imgs)=>imgs.every(e=>e.complete && e.naturalWidth>0)')
       card.get_by_role('button',name='Apri campagna',exact=True).click()
       pg.get_by_role('heading',name='Panoramica campagna',exact=True).wait_for()
       pg.wait_for_function("Array.from(document.querySelectorAll('#bcCampaignPreview > nav .cp-plaque img')).every(e=>e.complete && e.naturalWidth>0)")
-      assert pg.locator('#bcCampaignPreview > nav .cp-plaque').count()==7
+      assert pg.locator('#bcCampaignPreview > nav .cp-plaque').count()==8
+      assert pg.locator('#bcCampaignPreview > nav [data-cloud=list] img').evaluate("(e)=>e.complete && e.naturalWidth>0 && e.getAttribute('src')==='assets/images/campaign/return-campaigns.jpg'")
+      assert pg.locator('#bcCampaignPreview > nav [data-cloud=list]').get_attribute('aria-label')=='Torna alle campagne'
+      assert pg.locator('#bcCampaignPreview > main [data-cloud=list]').count()==0
+      assert pg.locator('#bcCampaignPreview').evaluate("e=>getComputedStyle(e).colorScheme==='dark' && getComputedStyle(e.querySelector('header')).backgroundImage!=='none' && getComputedStyle(e.querySelector('nav')).backgroundImage!=='none'")
+      assert pg.locator('#bcCampaignPreview > nav .cp-plaque span').evaluate_all("spans=>spans.every(s=>s.parentElement.hidden || (s.scrollHeight<=s.clientHeight+1 && s.scrollWidth<=s.clientWidth+1))")
       assert pg.locator('#bcCampaignPreview > nav').evaluate("n=>getComputedStyle(n).flexWrap==='nowrap' && new Set([...n.querySelectorAll('button:not([hidden])')].map(e=>Math.round(e.getBoundingClientRect().top))).size===1")
       assert pg.get_by_role('button',name='Aggiorna',exact=True).count()==0
       if pg.viewport_size['width']<500:
@@ -703,7 +711,7 @@ try:
       current=pg.evaluate('cid=>test.roster(cid)',cid)
       assert len(current['prior']['battles'])==1 and current['prior']['battles'][0]['id']==post['history'][0]['id']
       assert current['data']['infl']==post['infl']
-      pg.get_by_role('button',name='Torna alle armate').click()
+      pg.get_by_role('button',name='Esci dalla modalità campagna').click()
       assert pg.locator('#bcAppHeader').is_visible() and not pg.locator('#bcCampaignPreview').is_visible()
     # UI: an absent participant leaves a reservation locked, founder closes
     # without consent, while the other account has no admin control.

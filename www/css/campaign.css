@@ -153,3 +153,30 @@ html.bc-campaign-mode body > #bcAppHeader,html.bc-campaign-mode body > #app,html
 #bcCampaignPreview.cp-workspace .cp-campaign-fold[open] > summary{border-bottom:1px solid #d6b66a66}
 #bcCampaignPreview.cp-workspace .cp-campaign-fold > .cp-home-list{padding:12px}
 @media(max-height:500px) and (orientation:landscape){#bcCampaignPreview.cp-workspace > nav button.cp-plaque{flex-basis:65px;width:65px}}
+
+/* 24.12B4 — same faction-aware fantasy surfaces as the main app. The light
+   root theme must not leak into the campaign header, list or illustrated bars. */
+#bcCampaignPreview.cp-workspace{
+ --cp-faction-ac:var(--ac,#385c98);
+ --cp-panel:color-mix(in srgb,var(--cp-faction-ac) 16%,#202832);
+ --cp-ivory:#fff6dd;
+ --cp-gold:#d6b66a;
+ color:var(--cp-ivory);color-scheme:dark;
+ background:radial-gradient(ellipse at 50% 0%,var(--cp-panel),#111923 73%);
+}
+#bcCampaignPreview.cp-workspace[data-view=list]{background:radial-gradient(ellipse at 50% 0%,var(--cp-panel),#111923 73%)}
+#bcCampaignPreview.cp-workspace > header{background:linear-gradient(180deg,var(--cp-panel),#171c24);color:var(--cp-ivory);border-bottom:1px solid var(--cp-gold)}
+#bcCampaignPreview.cp-workspace .cp-heading h1{color:var(--cp-ivory);text-shadow:0 2px 4px #0006}
+#bcCampaignPreview.cp-workspace .cp-heading small{color:#c7cbd0}
+#bcCampaignPreview.cp-workspace > nav,#bcCampaignPreview.cp-workspace .cp-home-actions{background:radial-gradient(ellipse at 50% 0%,var(--cp-panel),#171c24 90%);border:1px solid #d6b66a88;box-shadow:inset 0 0 0 1px #151b22,0 5px 16px #0004}
+#bcCampaignPreview.cp-workspace[data-view=list] > main{color:var(--cp-ivory)}
+#bcCampaignPreview.cp-workspace > nav button.cp-plaque{flex-basis:clamp(100px,22vw,130px);width:clamp(100px,22vw,130px)}
+#bcCampaignPreview.cp-workspace > nav .cp-plaque[data-cloud=list] img{filter:none}
+#bcCampaignPreview.cp-workspace .cp-plaque span{top:59.5%;height:20%;left:13%;right:13%;font-size:clamp(8px,11cqi,18px);line-height:1;white-space:normal;overflow-wrap:normal;text-shadow:0 1px #fff9}
+#bcCampaignPreview.cp-workspace .cp-plaque span.cp-plaque-long{font-size:clamp(7px,9.5cqi,16px);line-height:.98}
+#bcCampaignPreview.cp-workspace > header .cp-plaque{width:103px;max-width:29%}
+@media(max-width:480px){#bcCampaignPreview.cp-workspace > header .cp-plaque{width:91px}}
+@media(max-height:500px) and (orientation:landscape){
+ #bcCampaignPreview.cp-workspace > header .cp-plaque{width:75px}
+ #bcCampaignPreview.cp-workspace > nav button.cp-plaque{flex-basis:78px;width:78px}
+}
