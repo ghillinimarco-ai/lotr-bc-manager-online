@@ -343,3 +343,37 @@ html.bc-campaign-mode body > #bcAppHeader,html.bc-campaign-mode body > #app,html
 #bcCampaignOffline.cp-workspace:not([data-view=game]) > header button{max-width:45%}
 #bcCampaignOffline.cp-workspace:not([data-view=game]) button.cp-primary{background:linear-gradient(180deg,#f3d994,#c39d53);color:#211b14;border-color:#ffe3a3}
 #bcCampaignOffline.cp-workspace:not([data-view=game]) :is(button,input,summary):focus-visible{outline:2px solid #f3d994;outline-offset:2px}
+
+/* 24.12E — responsive/accessibility polish across the campaign workspace.
+   Never hide overflow as a substitute for reflow. Preserve the battle iframe. */
+#bcCampaignPreview.cp-workspace > main:not(:has(iframe)),
+#bcCampaignOffline.cp-workspace:not([data-view=game]) > main{min-width:0;overflow-wrap:anywhere;scroll-padding-block:12px}
+#bcCampaignPreview.cp-workspace > main :where(button,select,input,textarea,fieldset,details,pre),
+#bcCampaignOffline.cp-workspace:not([data-view=game]) > main :where(button,select,input,textarea,fieldset,details,pre){max-width:100%;min-width:0}
+#bcCampaignPreview.cp-workspace > main :where(button,summary),
+#bcCampaignOffline.cp-workspace:not([data-view=game]) > main :where(button,summary){scroll-margin-block:8px}
+#bcCampaignPreview.cp-workspace :is(button,input,select,textarea,summary,h2):focus-visible,
+#bcCampaignOffline.cp-workspace:not([data-view=game]) :is(button,input,select,textarea,summary,h2):focus-visible{outline:2px solid #f3d994;outline-offset:2px}
+#bcCampaignPreview.cp-workspace > main summary{min-height:44px}
+#bcCampaignPreview.cp-workspace > main [role=alert]{overflow-wrap:anywhere;border:1px solid #bc8270;border-radius:8px;background:#30252a;color:#ffcab8;padding:10px 12px}
+#bcCampaignPreview.cp-workspace > main [role=alert]:empty{display:none}
+#bcCampaignPreview.cp-workspace > nav{scroll-padding-inline:12px}
+#bcCampaignPreview.cp-workspace .cp-home-actions{scroll-padding-inline:10px}
+@media(max-width:360px){
+ #bcCampaignPreview.cp-workspace .cp-home-actions{display:flex;flex-wrap:nowrap;justify-content:flex-start;overflow-x:auto;overflow-y:hidden;scrollbar-width:thin;overscroll-behavior-x:contain;touch-action:pan-x;padding:9px 10px 11px}
+ #bcCampaignPreview.cp-workspace .cp-home-actions .cp-plaque{flex:0 0 108px;width:108px;max-width:none;scroll-margin-inline:10px}
+ #bcCampaignPreview.cp-workspace .cp-admin-panel,#bcCampaignPreview.cp-workspace .cp-feed-card{padding:10px}
+ #bcCampaignPreview.cp-workspace .cp-feed-switch{grid-template-columns:minmax(0,1fr)}
+}
+@media(max-height:500px) and (orientation:landscape){
+ #bcCampaignPreview.cp-workspace > header{padding-block:4px;gap:8px}
+ #bcCampaignPreview.cp-workspace > header .cp-heading h1{font-size:clamp(18px,3vw,23px)}
+ #bcCampaignPreview.cp-workspace > header .cp-plaque{width:91px}
+ #bcCampaignPreview.cp-workspace > nav{margin-top:5px;padding-block:6px 8px}
+ #bcCampaignPreview.cp-workspace > nav button.cp-plaque{flex-basis:96px;width:96px}
+ #bcCampaignPreview.cp-workspace :is(header,nav) .cp-plaque span{height:22%;font-size:clamp(9px,11cqi,16px)}
+ #bcCampaignPreview.cp-workspace :is(header,nav) .cp-plaque span.cp-plaque-long{font-size:clamp(9px,9.5cqi,15px)}
+}
+@media(prefers-reduced-motion:reduce){
+ #bcCampaignPreview.cp-workspace :is(button,summary),#bcCampaignOffline.cp-workspace :is(button,summary){transition:none!important;animation:none!important;scroll-behavior:auto}
+}

@@ -52,6 +52,25 @@ try:
       page.evaluate('(code)=>test.verify(code)',code)
       pages.append((page,uid)); print('Account verified',who,flush=True)
     (a,au),(b,bu)=pages
+    # E: exercise the same live read-only view at compact phone, landscape,
+    # narrow equivalent reflow viewport and large tablet sizes; restore original.
+    def check_reflow(pg, label):
+      original_viewport=pg.viewport_size
+      try:
+        for width,height in [(320,640),(844,390),(640,480),(1280,800)]:
+          pg.set_viewport_size({'width':width,'height':height})
+          metrics=pg.locator('#bcCampaignPreview').evaluate("""e=>{
+            const main=e.querySelector('main'),nav=e.querySelector('nav');
+            const visible=n=>n.getClientRects().length>0;
+            const labels=[...e.querySelectorAll('header .cp-plaque span,nav .cp-plaque span,.cp-home-actions .cp-plaque span')].filter(visible);
+            return {workspace:e.scrollWidth<=e.clientWidth+1,main:main.scrollWidth<=main.clientWidth+1,height:main.clientHeight,
+              nav:!visible(nav)||(getComputedStyle(nav).flexWrap==='nowrap'&&new Set([...nav.querySelectorAll('button')].filter(visible).map(b=>Math.round(b.getBoundingClientRect().top))).size===1),
+              labels:labels.every(n=>n.scrollWidth<=n.clientWidth+1&&n.scrollHeight<=n.clientHeight+1)};
+          }""")
+          assert metrics['workspace'] and metrics['main'] and metrics['height']>=85 and metrics['nav'] and metrics['labels'], (label,width,height,metrics)
+      finally:
+        pg.set_viewport_size(original_viewport)
+      print('CAMPAIGN REFLOW PASSED:',label,flush=True)
     # Use the same campaign menu entrypoint as the app, not SDK writes from the test.
     a.locator('#campaign-menu').click()
     a.get_by_role('heading',name='Le mie campagne').wait_for()
@@ -72,6 +91,7 @@ try:
     assert a.locator('[data-cloud=section][data-id=manage]').get_attribute('aria-current')=='page'
     a.get_by_role('button',name='Simula classifica').click()
     a.get_by_role('heading',name='Simulazione classifica').wait_for()
+    check_reflow(a,'simulazione classifica')
     def check_subpage(pg, columns=None):
       shell=pg.locator('#bcCampaignPreview > main.cp-subpage')
       shell.wait_for()
@@ -92,6 +112,7 @@ try:
     a.get_by_role('button',name='Ricalcola esempio').click()
     a.get_by_role('alert').wait_for()
     assert a.get_by_role('alert').inner_text()=='Spareggi duplicati.'
+    assert a.get_by_role('alert').evaluate("""e=>{const r=e.getBoundingClientRect(),m=e.closest('main').getBoundingClientRect();return r.top>=m.top-1&&r.bottom<=m.bottom+1}""")
     a.get_by_role('button',name='Torna alla gestione').click()
     a.get_by_role('button',name='Simula classifica').click()
     a.get_by_text('Posizione 1 · Giocatore A',exact=True).wait_for()
@@ -102,6 +123,7 @@ try:
     assert a.locator('.cp-rule-layout').evaluate("e=>getComputedStyle(e).gridTemplateColumns.split(' ').length")==1
     assert a.locator('.cp-rule-fieldset').count()==4
     assert a.locator('.cp-rule-history').get_attribute('open') is None
+    check_reflow(a,'regolamento')
     a.locator('input[name=majorWin]').fill('7')
     written='Regola A\n<img src=x onerror=alert(1)> testo letterale'
     a.locator('textarea[name=narrativeRules]').fill(written)
@@ -309,6 +331,7 @@ try:
       assert pg.locator('#bcCampaignPreview > header [data-cloud=close]').get_attribute('aria-label')=='Esci dalla modalità campagna'
       assert pg.locator('.cp-home-actions .cp-plaque span').evaluate_all("spans=>spans.every(s=>s.scrollHeight<=s.clientHeight+1 && s.scrollWidth<=s.clientWidth+1)")
       assert pg.locator('.cp-home-actions .cp-plaque img').evaluate_all('(imgs)=>imgs.every(e=>e.complete && e.naturalWidth>0)')
+      if pg==a: check_reflow(pg,'home campagne')
       card.get_by_role('button',name='Apri campagna',exact=True).click()
       pg.get_by_role('heading',name='Panoramica campagna',exact=True).wait_for()
       pg.wait_for_function("Array.from(document.querySelectorAll('#bcCampaignPreview > nav .cp-plaque img')).every(e=>e.complete && e.naturalWidth>0)")
@@ -320,6 +343,7 @@ try:
       assert pg.locator('#bcCampaignPreview > nav .cp-plaque span').evaluate_all("spans=>spans.every(s=>s.parentElement.hidden || (s.scrollHeight<=s.clientHeight+1 && s.scrollWidth<=s.clientWidth+1))")
       assert pg.locator('#bcCampaignPreview > nav').evaluate("n=>getComputedStyle(n).flexWrap==='nowrap' && new Set([...n.querySelectorAll('button:not([hidden])')].map(e=>Math.round(e.getBoundingClientRect().top))).size===1")
       assert pg.get_by_role('button',name='Aggiorna',exact=True).count()==0
+      if pg==a: check_reflow(pg,'panoramica')
       if pg.viewport_size['width']<500:
         assert pg.locator('#bcCampaignPreview > nav').evaluate("n=>n.scrollWidth>n.clientWidth")
       pg.locator('#bcCampaignPreview > nav [data-cloud=section][data-id=manage]').click()
@@ -327,14 +351,29 @@ try:
       assert pg.locator('.cp-admin-layout').evaluate("(e)=>getComputedStyle(e).gridTemplateColumns.split(' ').length") == (1 if pg.viewport_size['width']<761 else 2)
       pg.wait_for_function("Array.from(document.querySelectorAll('.cp-admin-tile img')).every(e=>e.complete && e.naturalWidth>0)")
       assert pg.locator('.cp-admin-layout').evaluate("e=>e.scrollWidth<=e.clientWidth+1")
+      if pg==a: check_reflow(pg,'gestione')
       assert pg.locator('.cp-admin-fold[open]').count()==0
       assert pg.locator('.cp-admin-member').count()>=2
       assert pg.locator('.cp-admin-layout [data-cloud=invite]').count()==(1 if pg==a else 0)
       assert pg.locator('.cp-admin-layout [data-cloud=normalClose]').count()==(1 if pg==a else 0)
       if pg.viewport_size['width']<500:
         assert pg.locator('#bcCampaignPreview > nav').evaluate("n=>n.scrollLeft>0")
-      pg.locator('#bcCampaignPreview > nav [data-cloud=section][data-id=overview]').click()
-      pg.get_by_role('heading',name='Panoramica campagna',exact=True).wait_for()
+      if pg==a:
+        # Keyboard activation must retain navigation focus after asynchronous
+        # disable/enable, and the focus ring must remain visible.
+        key=pg.locator('#bcCampaignPreview > nav [data-cloud=section][data-id=overview]')
+        pg.keyboard.press('Tab')
+        key.focus()
+        key.press('Enter')
+        pg.get_by_role('heading',name='Panoramica campagna',exact=True).wait_for()
+        pg.locator('#bcCampaignPreview[aria-busy=true]').wait_for(state='detached')
+        assert key.evaluate("e=>document.activeElement===e&&getComputedStyle(e).outlineStyle!=='none'")
+        pg.emulate_media(reduced_motion='reduce')
+        assert key.evaluate("e=>getComputedStyle(e).transitionDuration==='0s'")
+        pg.emulate_media(reduced_motion='no-preference')
+      else:
+        pg.locator('#bcCampaignPreview > nav [data-cloud=section][data-id=overview]').click()
+        pg.get_by_role('heading',name='Panoramica campagna',exact=True).wait_for()
       pg.wait_for_function("document.querySelector('.cp-campaign-intro img')?.complete && document.querySelector('.cp-campaign-intro img')?.naturalWidth>0")
       pg.locator('[data-cloud=section][data-id=battles]').click()
       pg.get_by_role('button',name='Amichevole offline').wait_for()
@@ -699,6 +738,7 @@ try:
       assert layout.evaluate("(e)=>e.scrollWidth<=e.clientWidth+1")
       pg.wait_for_function("()=>[...document.querySelectorAll('.cp-feed-card img')].every(e=>e.complete&&e.naturalWidth>0)")
     check_feed(a)
+    check_reflow(a,'cronache')
     assert a.locator('[data-cloud=chronicleView][data-id=game]').get_attribute('aria-pressed')=='true'
     assert a.locator('[data-chronicle-event]').evaluate_all("els=>els.every((e,i)=>!i||Number(els[i-1].dataset.eventAt)>=Number(e.dataset.eventAt))")
     a.locator('[data-chronicle-event=result]').get_by_text('PV 5 – 3 · Punti campagna 3 – 1 · Online',exact=True).wait_for()
@@ -746,6 +786,7 @@ try:
     nc=a.locator('[data-notification]').filter(has_text='Risultato ufficiale confermato')
     nc.wait_for()
     check_feed(a)
+    check_reflow(a,'notifiche')
     assert nc.get_attribute('data-read')=='false'
     nc.get_by_role('button',name='Segna come letta').click()
     nc.get_by_text('Letta',exact=True).wait_for()
@@ -969,6 +1010,7 @@ try:
     check_subpage(a,1)
     check_subpage(b,2)
     assert b.locator('.cp-sub-calendar').count()==1
+    check_reflow(a,'turni e calendario')
     f=a.locator('form[data-cloud-form=turnSettings]')
     f.locator('select[name=pairing]').select_option('random')
     f.locator('input[name=battles]').fill('3')

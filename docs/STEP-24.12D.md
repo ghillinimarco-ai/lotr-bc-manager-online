@@ -83,14 +83,17 @@ Non procedere a D4 senza approvazione manuale D3.
 - Artefatto ZIP 18184113828 verificato: JS/CSS corrispondenti, SW versionato al commit di sicurezza, configurazione isolata lotr-bc-campaign-test. PWA privata candidata **64** pubblicata con successo. Icone PNG rigenerate dalla build con pixel identici alla candidata 63.
 - Main invariato `916b8880dfcd4d6c040ca89614429f9ba4b3aee5`; nessun intervento su Firebase, Worker, APK o PWA ufficiale. Nessuna modifica alle regole funzionali.
 
-### Collaudo manuale D4 (in attesa)
-- [ ] 1. Turni: configurazione, storico e calendario con pannelli coerenti; nessuna modifica necessaria.
-- [ ] 2. Calendario: abbinamenti, riposi, schede incontri, proroghe e motivazione non disputati, consultazione disponibile ai giocatori; verifica comandi solo su campagna di prova.
-- [ ] 3. Rettifiche/sostituzioni: pannelli gestione/storico e confronto Prima/Dopo; moduli e permessi coerenti.
-- [ ] 4. Inviti/iscrizione/importazione JSON: campi, QR, conferma e navigazione, senza modificare armate reali.
-- [ ] 5. Azioni critiche: ritiro, espulsione, trasferimento/recupero proprietà, chiusura, archivio/esportazione; aprire e annullare, non confermare su dati utili.
-- [ ] 6. Classifica e simulazione: schede, campi, ricalcolo locale, nessuna scrittura reale.
-- [ ] 7. Incontri offline preparati e storico compagnia, ricevute se disponibili: tema coerente, consultazione, nessuna regressione nel rientro.
-- [ ] 8. Smartphone/tablet/PC: leggibilità, scroll, focus, contrasto, pulsanti e ritorni, assenza overflow; consultazione senza permessi amministrativi.
+### Collaudo manuale D4 (approvato 8/8)
+- [x] 1. Turni: configurazione, storico e calendario con pannelli coerenti; nessuna modifica necessaria.
+- [x] 2. Calendario: abbinamenti, riposi, schede incontri, proroghe e motivazione non disputati, consultazione disponibile ai giocatori; verifica comandi solo su campagna di prova.
+- [x] 3. Rettifiche/sostituzioni: pannelli gestione/storico e confronto Prima/Dopo; moduli e permessi coerenti.
+- [x] 4. Inviti/iscrizione/importazione JSON: campi, QR, conferma e navigazione, senza modificare armate reali.
+- [x] 5. Azioni critiche: ritiro, espulsione, trasferimento/recupero proprietà, chiusura, archivio/esportazione; aprire e annullare, non confermare su dati utili.
+- [x] 6. Classifica e simulazione: schede, campi, ricalcolo locale, nessuna scrittura reale.
+- [x] 7. Incontri offline preparati e storico compagnia, ricevute se disponibili: tema coerente, consultazione, nessuna regressione nel rientro.
+- [x] 8. Smartphone/tablet/PC: leggibilità, scroll, focus, contrasto, pulsanti e ritorni, assenza overflow; consultazione senza permessi amministrativi.
 
 Non procedere a 24.12E senza approvazione manuale D4; dopo E seguirà il blocco narrativo 24.12N1–N6 prima dei tutorial.
+
+### Approvazione definitiva — 29/12/2026
+Marco ha confermato 8/8 controlli manuali D4 superati. Intero blocco 24.12D approvato. Autorizzato 24.12E, vedi [STEP-24.12E.md](STEP-24.12E.md).
