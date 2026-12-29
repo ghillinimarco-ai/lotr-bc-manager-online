@@ -65,3 +65,13 @@ Direzione estetica B2 approvata; B resta in attesa di collaudo di queste modific
 
 ## B4 — ultima rifinitura visiva (29 dicembre 2026)
 B3 approvata sul piano funzionale. Richiesti: rimozione delle superfici chiare non coerenti, targa illustrata per il ritorno alle campagne nella stessa fila delle altre, rinomina uscita dalla modalità campagna, migliore leggibilità delle etichette. Palette scura coerente con le schede fantasy dell'app principale (accento fazione mantenuto). Nuova targa con mappa, stendardi e freccia di ritorno, generata sul riferimento della targa esistente, inserita nella cache offline. Titolo e nome accessibile completi (Esci dalla modalità campagna / Torna alle campagne); etichette brevi Esci campagne / Campagne, Panoramica, Compagnia, Gestione e Incontri offline; testo posizionato dentro la fascia centrale delle targhe. Il ritorno generico rimane nei moduli Home di creazione/invito, dove la barra di navigazione della singola campagna non è disponibile. Nessun cambiamento alle operazioni o ai dati. B4 in attesa di verifica automatica e approvazione manuale prima di C.
+
+### Esito B4 — candidata revisione 55
+- Commit applicativo `033cfaafe3d93af4ab4ffa0f19f3877e415047a2`; [workflow #127](https://github.com/ghillinimarco-ai/lotr-bc-manager-online/actions/runs/52477716447) concluso con successo, scope full (1731/1731 automatici, 74/74 validazioni, test grafico due client compresi nuovi controlli tema, 8 targhe, etichette e comportamento, zero vulnerabilità npm).
+- Artefatto ZIP 18124979836 verificato: integrità, CSS/JS e nuova immagine corrispondenti, precedenti asset invariati, SW con commit e precache targa, configurazione lotr-bc-campaign-test. Pubblicato sulla [PWA isolata revisione 55](https://lotr-bc-campagne-test.artfulcardinal128.chatgpt.site/) con esito riuscito. Nessuna modifica alla PWA ufficiale, alle regole Firebase o generazione APK. La resa grafica sui dispositivi reali va confermata manualmente; l'anteprima locale non disponeva di un Chromium funzionante, il browser CI è invece passato.
+- Checklist finale B4 (prima di C):
+  1. [ ] Home e intestazione della campagna coerenti con il tema fantasy scuro: nessuna superficie bianca/azzurrina in alto o nella barra.
+  2. [ ] Targa Campagne illustrata nella stessa fila scorrevole, torna esattamente all'elenco senza pulsante testuale duplicato nelle schede.
+  3. [ ] Targa Esci campagne in alto, nome completo Esci dalla modalità campagna, torna alle armate; distinta dalla targa Campagne.
+  4. [ ] Smartphone e tablet: etichette brevi leggibili dentro le targhe, navigazione su una sola fila e archivio/menu B3 invariati.
+- Attesa approvazione manuale B4 prima di C.
