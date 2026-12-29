@@ -9,3 +9,6 @@
 
 ## Collaudo
 Suite CI completa per chiusura blocco grafico. Candidata 64 invariata fino a successo. Manuale E solo controllo generale, non ripetere tutte le checklist A–D. Android nativo e versione definitiva nello Step 24.13. Non avviare N1 prima dell'approvazione E.
+
+### Prima esecuzione #149
+Suite codice, dominio, sicurezza, integrazione superate; il test browser ha superato reflow di simulazione, regolamento, home, panoramica e gestione, ma ha rilevato che il ritorno da viewport ampia a stretta può azzerare lo scroll della barra e nascondere la scheda selezionata. Corretto il renderer: riuso della funzione di scorrimento della scheda attiva anche al resize, listener rimosso al dispose; test preesistente mantenuto e nuovo controllo esplicito di visibilità dopo resize. Candidata 64 invariata. Nuova CI completa.

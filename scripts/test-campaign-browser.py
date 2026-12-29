@@ -70,6 +70,9 @@ try:
           assert metrics['workspace'] and metrics['main'] and metrics['height']>=85 and metrics['nav'] and metrics['labels'], (label,width,height,metrics)
       finally:
         pg.set_viewport_size(original_viewport)
+      # Resizing the viewport can clamp scrollLeft; the selected tab must be
+      # brought back into view without changing the selected section.
+      pg.wait_for_function("""()=>{const n=document.querySelector('#bcCampaignPreview > nav'),c=n.querySelector('[aria-current=page]:not([hidden])');if(n.hidden||!c)return true;const a=c.getBoundingClientRect(),b=n.getBoundingClientRect();return a.left>=b.left-1&&a.right<=b.right+1}""")
       print('CAMPAIGN REFLOW PASSED:',label,flush=True)
     # Use the same campaign menu entrypoint as the app, not SDK writes from the test.
     a.locator('#campaign-menu').click()
