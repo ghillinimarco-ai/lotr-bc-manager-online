@@ -41,3 +41,7 @@ L'utente conferma il funzionamento di E e richiede allineamento estetico dei pul
   - [ ] 3. Smartphone: Esci campagna compatto, leggibile, testata meno alta, tiles di navigazione ancora in fila scorrevole; apertura e uscita corrette.
   - [ ] 4. Tablet/PC e rotazione: pulsanti coerenti, nessun taglio; ritorno alle campagne tramite tile distinta e uscita verso app principale.
 Attendere approvazione E1/E definitiva prima di avviare N1.
+
+
+## E2 — Ultima rifinitura intestazione e targhette (29/12/2026)
+L'utente apprezza E1 e richiede etichetta «Uscita modalità campagna», centrare il testo delle azioni nella pergamena effettiva, intestazione Campagne online come il masthead offline. Riutilizzate regole di tipografia/ornamenti originali; sulla home titolo centrato a tutta larghezza sotto riga account/uscita, due righe esplicite nelle tre targhette; corrette due differenti posizioni delle pergamene nella navigazione interna. Nessuna modifica funzionale. Esteso test browser a 390x844 e geometria dei rettangoli di testo rispetto alle immagini, titolo e uscita. Collaudo in corso; N1 sospeso fino ad approvazione.

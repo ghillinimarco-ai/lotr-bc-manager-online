@@ -57,7 +57,7 @@ try:
     def check_reflow(pg, label):
       original_viewport=pg.viewport_size
       try:
-        for width,height in [(320,640),(844,390),(640,480),(1280,800)]:
+        for width,height in [(320,640),(390,844),(844,390),(640,480),(1280,800)]:
           pg.set_viewport_size({'width':width,'height':height})
           metrics=pg.locator('#bcCampaignPreview').evaluate("""e=>{
             const main=e.querySelector('main'),nav=e.querySelector('nav'),exit=e.querySelector('header .cp-exit');
@@ -66,9 +66,11 @@ try:
             return {workspace:e.scrollWidth<=e.clientWidth+1,main:main.scrollWidth<=main.clientWidth+1,height:main.clientHeight,
               nav:!visible(nav)||(getComputedStyle(nav).flexWrap==='nowrap'&&new Set([...nav.querySelectorAll('button')].filter(visible).map(b=>Math.round(b.getBoundingClientRect().top))).size===1),
               labels:labels.every(n=>n.scrollWidth<=n.clientWidth+1&&n.scrollHeight<=n.clientHeight+1),
+              plaqueInk:labels.every(n=>{const b=n.parentElement.getBoundingClientRect(),r=document.createRange();r.selectNodeContents(n);const upper=n.parentElement.matches('[data-cloud=list],[data-id=chronicle],[data-id=notifications],[data-id=manage]');return [...r.getClientRects()].filter(t=>t.width>0).every(t=>t.left>=b.left+b.width*.13-1&&t.right<=b.right-b.width*.13+1&&t.top>=b.top+b.height*(upper?.56:.63)-1&&t.bottom<=b.top+b.height*(upper?.80:.85)+1)}),
+              masthead:e.dataset.view!=='list'||(()=>{const h=e.querySelector('.cp-heading h1'),s=getComputedStyle(h);return h.scrollWidth<=h.clientWidth+1&&s.fontVariantCaps==='small-caps'&&s.textAlign==='center'&&getComputedStyle(h,'::before').backgroundImage!=='none'&&getComputedStyle(h,'::after').backgroundImage!=='none'})(),
               exit:!visible(exit)||(exit.offsetHeight>=44&&exit.offsetHeight<=65&&exit.scrollWidth<=exit.clientWidth+1&&exit.scrollHeight<=exit.clientHeight+1)};
           }""")
-          assert metrics['workspace'] and metrics['main'] and metrics['height']>=85 and metrics['nav'] and metrics['labels'] and metrics['exit'], (label,width,height,metrics)
+          assert metrics['workspace'] and metrics['main'] and metrics['height']>=85 and metrics['nav'] and metrics['labels'] and metrics['plaqueInk'] and metrics['masthead'] and metrics['exit'], (label,width,height,metrics)
       finally:
         pg.set_viewport_size(original_viewport)
       # Resizing the viewport can clamp scrollLeft; the selected tab must be
@@ -81,7 +83,7 @@ try:
     workspace=a.locator('#bcCampaignPreview')
     assert workspace.evaluate("(e)=>e.tagName==='SECTION' && !e.closest('dialog')")
     assert not a.locator('#bcAppHeader').is_visible() and not a.locator('#app').is_visible()
-    a.get_by_role('button',name='Esci dalla modalità campagna').click()
+    a.get_by_role('button',name='Uscita modalità campagna').click()
     assert a.locator('#bcAppHeader').is_visible() and a.locator('#app').is_visible()
     a.locator('#campaign-menu').click()
     a.get_by_role('button',name='Crea campagna',exact=True).click()
@@ -332,8 +334,8 @@ try:
       assert card.locator('.cp-cover img').evaluate("(e)=>e.complete && e.naturalWidth>0 && e.getAttribute('src')==='assets/images/campaign/cover.jpg'")
       assert pg.locator('.cp-home-actions .cp-plaque img').count()==3
       assert pg.locator('#bcCampaignPreview').evaluate("e=>getComputedStyle(e).colorScheme==='dark' && getComputedStyle(e).backgroundImage!=='none' && getComputedStyle(e.querySelector('.cp-home-actions')).backgroundImage!=='none'")
-      assert pg.locator('#bcCampaignPreview > header [data-cloud=close]').get_attribute('aria-label')=='Esci dalla modalità campagna'
-      assert pg.locator('#bcCampaignPreview > header .cp-exit').evaluate("""b=>{const s=getComputedStyle(b);return !b.querySelector('img')&&!b.classList.contains('cp-plaque')&&b.textContent==='Esci campagna'&&s.backgroundImage.includes('255, 241, 188')&&s.fontFamily.includes('Georgia')&&s.fontVariantCaps==='small-caps'&&s.boxShadow!=='none'}""")
+      assert pg.locator('#bcCampaignPreview > header [data-cloud=close]').get_attribute('aria-label')=='Uscita modalità campagna'
+      assert pg.locator('#bcCampaignPreview > header .cp-exit').evaluate("""b=>{const s=getComputedStyle(b);return !b.querySelector('img')&&!b.classList.contains('cp-plaque')&&b.textContent==='Uscita modalità campagna'&&s.backgroundImage.includes('255, 241, 188')&&s.fontFamily.includes('Georgia')&&s.fontVariantCaps==='small-caps'&&s.boxShadow!=='none'}""")
       assert pg.locator('.cp-home-actions .cp-plaque span').evaluate_all("spans=>spans.every(s=>s.scrollHeight<=s.clientHeight+1 && s.scrollWidth<=s.clientWidth+1)")
       assert pg.locator('.cp-home-actions .cp-plaque img').evaluate_all('(imgs)=>imgs.every(e=>e.complete && e.naturalWidth>0)')
       if pg==a: check_reflow(pg,'home campagne')
@@ -864,7 +866,7 @@ try:
       current=pg.evaluate('cid=>test.roster(cid)',cid)
       assert len(current['prior']['battles'])==1 and current['prior']['battles'][0]['id']==post['history'][0]['id']
       assert current['data']['infl']==post['infl']
-      pg.get_by_role('button',name='Esci dalla modalità campagna').click()
+      pg.get_by_role('button',name='Uscita modalità campagna').click()
       assert pg.locator('#bcAppHeader').is_visible() and not pg.locator('#bcCampaignPreview').is_visible()
     # UI: an absent participant leaves a reservation locked, founder closes
     # without consent, while the other account has no admin control.
