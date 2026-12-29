@@ -1,0 +1,118 @@
+name: Cloudflare - primo deploy isolato C2
+
+on:
+  push:
+    branches: [feature/campaign-step24]
+    paths:
+      - '.github/workflows/campaign-cloudflare-bootstrap.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: campaign-cloudflare-test-deployment
+  cancel-in-progress: false
+
+jobs:
+  bootstrap:
+    name: Crea solo il validatore test non configurato
+    if: github.repository == 'ghillinimarco-ai/lotr-bc-manager-online' && github.ref == 'refs/heads/feature/campaign-step24' && github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+
+      - name: Compila e testa senza credenziali
+        shell: bash
+        run: |
+          set -euo pipefail
+          node scripts/build-campaign-validator.cjs
+          node --test scripts/test-campaign-validator.cjs scripts/test-campaign-equipment.cjs
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import worker from './workers/campaign-validator/index.mjs';
+          let outbound = 0;
+          globalThis.fetch = () => { outbound++; throw Error('Forbidden network call'); };
+          for (const method of ['GET','POST','OPTIONS']) {
+            const req = new Request('https://isolated.invalid/v1/equipment', {method});
+            const res = await worker.fetch(req, {});
+            assert.equal(res.status, 503);
+            assert.equal((await res.json()).code, 'VERIFY');
+          }
+          assert.equal(outbound, 0);
+          console.log('[OK] Missing configuration: fail closed, zero outbound calls');
+          JS
+          for f in index.mjs handler.mjs firebase.mjs dist/engine.mjs; do
+            node --check "workers/campaign-validator/$f"
+          done
+          grep -Fxq 'name = "lotr-bc-campaign-validator-test"' workers/campaign-validator/wrangler.toml
+
+      - name: Pubblica esclusivamente un nuovo Worker di test (nessun binding)
+        shell: bash
+        working-directory: workers/campaign-validator
+        env:
+          CF_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_TEST_ACCOUNT_ID }}
+          CF_API_TOKEN: ${{ secrets.CLOUDFLARE_TEST_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          [[ -n "$CF_API_TOKEN" && "$CF_ACCOUNT_ID" =~ ^[[:xdigit:]]{32}$ ]] || { echo "::error::Credenziali mancanti"; exit 1; }
+          umask 077
+          response=$(mktemp)
+          trap 'rm -f "$response"' EXIT
+          base="https://api.cloudflare.com/client/v4/accounts/$CF_ACCOUNT_ID/workers"
+          worker=lotr-bc-campaign-validator-test
+          request() {
+            local method="$1" endpoint="$2" http
+            shift 2
+            http=$(curl --silent --show-error --proto '=https' --max-time 60 \
+              --request "$method" --header "Authorization: Bearer $CF_API_TOKEN" \
+              --output "$response" --write-out '%{http_code}' "$@" "$base/$endpoint")
+            if [[ "$http" != 2* ]] || ! jq -e '.success == true' "$response" >/dev/null; then
+              echo "::error::Operazione Cloudflare non confermata (HTTP $http)."
+              jq -r '.errors[]?.code | select(type=="number")' "$response" 2>/dev/null || true
+              exit 1
+            fi
+          }
+          request GET subdomain
+          jq -e '.result.subdomain == "ghillini-marco"' "$response" >/dev/null || { echo "::error::Sottodominio non corrispondente a quello approvato"; exit 1; }
+          request GET workers
+          jq -e '.result | type == "array" and length == 0' "$response" >/dev/null || { echo "::error::Bootstrap consentito solo su account senza Worker; nessuna sovrascrittura"; exit 1; }
+          request PUT "scripts/$worker" \
+            -F 'metadata={"main_module":"index.mjs","compatibility_date":"2026-12-29","bindings":[],"observability":{"enabled":false}};type=application/json' \
+            -F 'index.mjs=@index.mjs;filename=index.mjs;type=application/javascript+module' \
+            -F 'handler.mjs=@handler.mjs;filename=handler.mjs;type=application/javascript+module' \
+            -F 'firebase.mjs=@firebase.mjs;filename=firebase.mjs;type=application/javascript+module' \
+            -F 'dist/engine.mjs=@dist/engine.mjs;filename=dist/engine.mjs;type=application/javascript+module'
+          echo '[OK] Versione iniziale caricata, nessun binding Firebase'
+          request POST "scripts/$worker/subdomain" \
+            -H 'Content-Type: application/json' --data '{"enabled":true,"previews_enabled":false}'
+          jq -e '.result.enabled == true and .result.previews_enabled == false' "$response" >/dev/null
+          echo '[OK] workers.dev abilitato, preview URLs disabilitati'
+
+      - name: Verifica pubblica fail-closed senza token
+        shell: bash
+        run: |
+          set -euo pipefail
+          base=https://lotr-bc-campaign-validator-test.ghillini-marco.workers.dev
+          response=$(mktemp)
+          trap 'rm -f "$response"' EXIT
+          status=000
+          for attempt in 1 2 3 4 5 6; do
+            status=$(curl --silent --show-error --proto '=https' --max-time 15 -o "$response" -w '%{http_code}' "$base/v1/equipment") || status=000
+            if [[ "$status" == 503 ]] && jq -e '.code == "VERIFY"' "$response" >/dev/null; then break; fi
+            sleep 10
+          done
+          [[ "$status" == 503 ]] && jq -e '.code == "VERIFY"' "$response" >/dev/null
+          for method in POST OPTIONS; do
+            status=$(curl --silent --show-error --proto '=https' --max-time 15 --request "$method" -H 'Origin: https://lotr-bc-campagne-test.artfulcardinal128.chatgpt.site' -o "$response" -w '%{http_code}' "$base/v1/equipment")
+            [[ "$status" == 503 ]] && jq -e '.code == "VERIFY"' "$response" >/dev/null
+          done
+          echo '[OK] GET, POST e OPTIONS bloccati fino alla configurazione.'
+          echo "### Worker isolato pubblicato, non configurato" >> "$GITHUB_STEP_SUMMARY"
+          echo "$base — HTTP 503 VERIFY (atteso); nessun binding Firebase e nessuna modifica a Firebase." >> "$GITHUB_STEP_SUMMARY"
