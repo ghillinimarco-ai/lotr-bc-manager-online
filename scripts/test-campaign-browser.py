@@ -23,6 +23,16 @@ def export_pdf(page,button,prefix):
     page.locator('[data-pdf-status]').wait_for()
     assert 'PDF pronto:' in page.locator('[data-pdf-status]').inner_text()
     return data
+def reveal_admin_action(page, action):
+    control=page.locator('.cp-admin-layout [data-cloud="'+action+'"]')
+    control.wait_for(state='attached')
+    fold=control.locator('xpath=ancestor::details[1]')
+    assert fold.count()==1
+    if fold.get_attribute('open') is None:
+        fold.locator('summary').click()
+    control.wait_for()
+    return control
+
 try:
   with sync_playwright() as pw:
     browser=pw.chromium.launch(executable_path=chrome,headless=True,args=['--no-sandbox','--no-proxy-server'])
@@ -291,11 +301,19 @@ try:
       assert pg.get_by_role('button',name='Aggiorna',exact=True).count()==0
       if pg.viewport_size['width']<500:
         assert pg.locator('#bcCampaignPreview > nav').evaluate("n=>n.scrollWidth>n.clientWidth")
-        pg.locator('#bcCampaignPreview > nav [data-cloud=section][data-id=manage]').click()
-        pg.get_by_role('heading',name='Gestione campagna',exact=True).wait_for()
+      pg.locator('#bcCampaignPreview > nav [data-cloud=section][data-id=manage]').click()
+      pg.locator('.cp-admin-layout').wait_for()
+      assert pg.locator('.cp-admin-layout').evaluate("(e)=>getComputedStyle(e).gridTemplateColumns.split(' ').length") == (1 if pg.viewport_size['width']<761 else 2)
+      pg.wait_for_function("Array.from(document.querySelectorAll('.cp-admin-tile img')).every(e=>e.complete && e.naturalWidth>0)")
+      assert pg.locator('.cp-admin-layout').evaluate("e=>e.scrollWidth<=e.clientWidth+1")
+      assert pg.locator('.cp-admin-fold[open]').count()==0
+      assert pg.locator('.cp-admin-member').count()>=2
+      assert pg.locator('.cp-admin-layout [data-cloud=invite]').count()==(1 if pg==a else 0)
+      assert pg.locator('.cp-admin-layout [data-cloud=normalClose]').count()==(1 if pg==a else 0)
+      if pg.viewport_size['width']<500:
         assert pg.locator('#bcCampaignPreview > nav').evaluate("n=>n.scrollLeft>0")
-        pg.locator('#bcCampaignPreview > nav [data-cloud=section][data-id=overview]').click()
-        pg.get_by_role('heading',name='Panoramica campagna',exact=True).wait_for()
+      pg.locator('#bcCampaignPreview > nav [data-cloud=section][data-id=overview]').click()
+      pg.get_by_role('heading',name='Panoramica campagna',exact=True).wait_for()
       pg.wait_for_function("document.querySelector('.cp-campaign-intro img')?.complete && document.querySelector('.cp-campaign-intro img')?.naturalWidth>0")
       pg.locator('[data-cloud=section][data-id=battles]').click()
       pg.get_by_role('button',name='Amichevole offline').wait_for()
@@ -832,8 +850,8 @@ try:
     for pg in (a,b):
       pg.get_by_role('button',name='Gestisci campagna',exact=True).click()
     assert not b.get_by_role('button',name='Simula classifica').count()
-    assert not b.get_by_role('button',name='Forza chiusura campagna').count()
-    a.get_by_role('button',name='Forza chiusura campagna').click()
+    assert not b.locator('[data-cloud=forceClose]').filter(has_text='Forza chiusura campagna').count()
+    reveal_admin_action(a,'forceClose').click()
     form=a.locator('form[data-cloud-form=forceClose]')
     form.locator('textarea').fill('Giocatore non disponibile')
     form.locator('input[type=checkbox]').check()
@@ -843,7 +861,7 @@ try:
     b.locator('#bcCampaignPreview > nav [aria-current=page]').click()
     b.get_by_text('Chiusura forzata',exact=True).wait_for()
     assert len(b.evaluate('cid=>test.roster(cid)',cid)['prior']['battles'])==1
-    a.get_by_role('button',name='Archivia campagna').click()
+    reveal_admin_action(a,'archive').click()
     a.get_by_text('Archiviata · Libera',exact=True).wait_for()
     for pg in (a,b):
       pg.get_by_role('button',name='Notifiche',exact=True).click()
@@ -983,10 +1001,10 @@ try:
     print('TURN CLOSURE UI PASSED: decisions, reasons, history, two clients',flush=True)
     # 24.11A: real departure flow and public history on a previously used campaign.
     b.get_by_role('button',name='Gestisci campagna',exact=True).click()
-    b.get_by_role('button',name='Ritirati dalla campagna',exact=True).wait_for()
-    assert not b.get_by_role('button',name='Espelli partecipante',exact=True).count()
+    reveal_admin_action(b,'memberDeparture')
+    assert not b.locator('[data-cloud=memberDeparture]').filter(has_text='Espelli partecipante').count()
     a.get_by_role('button',name='Gestisci campagna',exact=True).click()
-    a.get_by_role('button',name='Espelli partecipante',exact=True).click()
+    reveal_admin_action(a,'memberDeparture').click()
     f=a.locator('form[data-cloud-form=memberDeparture]')
     f.locator('textarea').fill('Motivo espulsione collaudo')
     f.locator('input[name=confirm]').check()
@@ -1015,22 +1033,22 @@ try:
     b.locator('input[name=code]').fill(inv)
     b.locator('form[data-cloud-form=join] button').click()
     b.get_by_role('button',name='Gestisci campagna',exact=True).click()
-    assert not b.get_by_role('button',name='Trasferisci proprietà',exact=True).count()
+    assert not b.locator('[data-cloud=transferOwnership]').filter(has_text='Trasferisci proprietà').count()
     a.locator('#bcCampaignPreview > nav [aria-current=page]').click()
-    a.get_by_role('button',name='Nomina admin',exact=True).click()
-    a.get_by_role('button',name='Trasferisci proprietà',exact=True).click()
+    reveal_admin_action(a,'appoint').click()
+    reveal_admin_action(a,'transferOwnership').click()
     f=a.locator('form[data-cloud-form=transferOwnership]')
     f.locator('textarea').fill('Passaggio proprietà collaudo')
     f.locator('input[name=confirm]').check()
     f.get_by_role('button',name='Conferma trasferimento').click()
-    a.get_by_role('button',name='Ritirati dalla campagna',exact=True).wait_for()
-    assert not a.get_by_role('button',name='Trasferisci proprietà',exact=True).count()
+    reveal_admin_action(a,'memberDeparture')
+    assert not a.locator('[data-cloud=transferOwnership]').filter(has_text='Trasferisci proprietà').count()
     b.locator('#bcCampaignPreview > nav [aria-current=page]').click()
-    b.get_by_role('button',name='Revoca admin',exact=True).wait_for()
-    assert not b.get_by_role('button',name='Ritirati dalla campagna',exact=True).count()
-    b.get_by_role('button',name='Revoca admin',exact=True).click()
+    reveal_admin_action(b,'revokeAdmin')
+    assert not b.locator('[data-cloud=memberDeparture]').filter(has_text='Ritirati dalla campagna').count()
+    reveal_admin_action(b,'revokeAdmin').click()
     a.locator('#bcCampaignPreview > nav [aria-current=page]').click()
-    a.get_by_role('button',name='Ritirati dalla campagna',exact=True).click()
+    reveal_admin_action(a,'memberDeparture').click()
     f=a.locator('form[data-cloud-form=memberDeparture]')
     f.locator('input[name=confirm]').check()
     f.get_by_role('button',name='Conferma ritiro',exact=True).click()
@@ -1101,10 +1119,10 @@ try:
     # G: the founder downloads a complete historical archive without granting
     # export to the other member; final deletion remains unavailable.
     a.get_by_role('button',name='Gestisci campagna',exact=True).click()
-    a.get_by_role('button',name='Concludi campagna',exact=True).click()
+    reveal_admin_action(a,'normalClose').click()
     a.locator('form[data-cloud-form=normalClose] input[type=checkbox]').check()
     a.locator('form[data-cloud-form=normalClose] button').click()
-    a.get_by_role('button',name='Archivia campagna',exact=True).wait_for()
+    reveal_admin_action(a,'archive')
     a.get_by_role('button',name='Torna alle campagne',exact=True).click()
     a.locator('[data-campaign-group=archive] summary').wait_for()
     concluded_card=a.locator('[data-campaign-group=archive] [data-campaign-card]').filter(has_text='Browser admin changes')
@@ -1113,7 +1131,7 @@ try:
     assert concluded_card.locator('[data-campaign-status=concluded]').is_visible()
     concluded_card.get_by_role('button',name='Apri campagna').click()
     a.get_by_role('button',name='Gestisci campagna',exact=True).click()
-    a.get_by_role('button',name='Archivia campagna',exact=True).click()
+    reveal_admin_action(a,'archive').click()
     with a.expect_download() as downloaded:
         a.get_by_role('button',name='Esporta archivio JSON',exact=True).click()
     arc=json.loads(Path(downloaded.value.path()).read_text())

@@ -184,3 +184,34 @@ html.bc-campaign-mode body > #bcAppHeader,html.bc-campaign-mode body > #app,html
 /* 24.12C1 original cards: remain in the campaign workspace, independent iframe. */
 #bcCampaignPreview.cp-workspace:is([data-view=inspection],[data-view=equipment]) > main{display:flex;flex-direction:column;max-width:none;padding:0;overflow:hidden}
 #bcCampaignPreview.cp-workspace:is([data-view=inspection],[data-view=equipment]) .cp-friendly-frame{flex:1 1 0;min-height:0;height:0;width:100%;margin:0;border:0;border-radius:0}
+
+/* 24.12D1 — management only: same fantasy surfaces, responsive two-panel layout. */
+#bcCampaignPreview.cp-workspace .cp-admin-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start}
+#bcCampaignPreview.cp-workspace .cp-admin-stack{display:grid;gap:14px;min-width:0;align-content:start}
+#bcCampaignPreview.cp-workspace .cp-admin-panel,#bcCampaignPreview.cp-workspace .cp-admin-critical{min-width:0;padding:16px;color:var(--cp-ivory);background:radial-gradient(ellipse at 50% 0%,var(--cp-panel),#171c24 92%);border:1px solid #d6b66a99;border-radius:12px;box-shadow:0 4px 12px #0004;overflow-wrap:anywhere}
+#bcCampaignPreview.cp-workspace .cp-admin-panel>h3{margin:0 0 12px;padding-bottom:8px;color:var(--cp-ivory);border-bottom:1px solid #d6b66a55;font-size:clamp(1.1rem,2vw,1.35rem)}
+#bcCampaignPreview.cp-workspace .cp-admin-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(185px,100%),1fr));gap:8px}
+#bcCampaignPreview.cp-workspace .cp-admin-tile{display:flex;align-items:center;text-align:left;gap:11px;min-width:0;min-height:72px;margin:0;padding:8px;background:#1a222b;border:1px solid #8e7850;color:var(--cp-ivory);font:700 1rem/1.2 Georgia,serif}
+#bcCampaignPreview.cp-workspace .cp-admin-tile img{width:62px;height:58px;object-fit:contain;flex:0 0 auto;border-radius:6px;pointer-events:none}
+#bcCampaignPreview.cp-workspace .cp-admin-tile span{min-width:0;overflow-wrap:anywhere}
+#bcCampaignPreview.cp-workspace .cp-admin-tile:hover{border-color:var(--cp-gold);background:#303943}
+#bcCampaignPreview.cp-workspace .cp-admin-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+#bcCampaignPreview.cp-workspace .cp-admin-actions button{margin:0;max-width:100%;overflow-wrap:anywhere}
+#bcCampaignPreview.cp-workspace .cp-admin-member{margin:0;background:#171d25;color:var(--cp-ivory);border:1px solid #8e7850;border-radius:9px}
+#bcCampaignPreview.cp-workspace .cp-admin-members{display:grid;gap:8px}
+#bcCampaignPreview.cp-workspace .cp-admin-member-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:5px 10px}
+#bcCampaignPreview.cp-workspace .cp-admin-member-head strong{font:700 1.08rem/1.25 Georgia,serif}
+#bcCampaignPreview.cp-workspace .cp-admin-muted{color:#c7cbd0;font-size:.88rem}
+#bcCampaignPreview.cp-workspace .cp-admin-badge{display:inline-block;padding:3px 8px;border:1px solid #a48d59;border-radius:20px;font-size:.78rem;line-height:1.35;font-weight:700;color:#e8d8ae;background:#30332d}
+#bcCampaignPreview.cp-workspace .cp-admin-badge[data-company-state=approved]{color:#bceac2;background:#203d2c;border-color:#76a984}
+#bcCampaignPreview.cp-workspace .cp-admin-badge[data-company-state=pending]{color:#ffe0a2;background:#4b3520;border-color:#c49b58}
+#bcCampaignPreview.cp-workspace .cp-admin-badge[data-company-state=rejected]{color:#ffd0c7;background:#482d2b;border-color:#bd807b}
+#bcCampaignPreview.cp-workspace .cp-admin-fold>summary{cursor:pointer;padding:9px 0;color:#f3dfae;font-weight:700;overflow-wrap:anywhere}
+#bcCampaignPreview.cp-workspace .cp-admin-member-fold{margin-top:8px;border-top:1px solid #d6b66a33}
+#bcCampaignPreview.cp-workspace .cp-admin-fold-body{padding-bottom:4px}
+#bcCampaignPreview.cp-workspace .cp-admin-critical{padding:10px 16px;border-color:#bc8270}
+#bcCampaignPreview.cp-workspace .cp-admin-critical>summary{color:#ffcab8}
+#bcCampaignPreview.cp-workspace .cp-admin-critical [data-cloud=forceClose]{background:#623b32;color:#fff4df;border-color:#dc9a82}
+#bcCampaignPreview.cp-workspace .cp-admin-layout :is(button,summary):focus-visible{outline:2px solid var(--cp-gold);outline-offset:3px}
+@media(max-width:760px){#bcCampaignPreview.cp-workspace .cp-admin-layout{grid-template-columns:minmax(0,1fr);gap:12px}#bcCampaignPreview.cp-workspace .cp-admin-panel{padding:12px}}
+@media(max-width:420px){#bcCampaignPreview.cp-workspace .cp-admin-tiles{grid-template-columns:minmax(0,1fr)}}
