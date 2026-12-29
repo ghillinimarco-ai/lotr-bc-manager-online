@@ -24,6 +24,9 @@ def export_pdf(page,button,prefix):
     assert 'PDF pronto:' in page.locator('[data-pdf-status]').inner_text()
     return data
 def reveal_admin_action(page, action):
+    # The asynchronous navigation replaces the entire management body. Wait for
+    # the current render before inspecting the initially collapsed details.
+    page.locator('#bcCampaignPreview[aria-busy=true]').wait_for(state='detached')
     control=page.locator('.cp-admin-layout [data-cloud="'+action+'"]')
     control.wait_for(state='attached')
     fold=control.locator('xpath=ancestor::details[1]')
