@@ -206,14 +206,14 @@
           const gearPort=gearMode?event.ports[0]:null;
           const gearField=el=>gearMode&&el?.tagName==='SELECT'&&/^([ht])\.(\d+)\.g\.(aw|eq)\.(\d+)$/.test(el.dataset.p||'')&&!!S[el.dataset.p[0]]?.[Number(el.dataset.p.split('.')[1])]?.model;
           const gearStatus=message=>{status.textContent=message;};
-          const lockAfterError=message=>{clearTimeout(timer);waiting=false;blocked=true;protect();gearStatus(message+' · Torna alla compagnia e riapri le schede.');};
+          const lockAfterError=message=>{clearTimeout(timer);waiting=false;blocked=true;protect();gearStatus(message+' · Torna alla compagnia e riapri le schede.');w.infoBox?.([message,'Torna alla compagnia e riapri le schede.']);};
           const closeChoice=()=>{dialog?.remove();dialog=null;};
           const chooseGear=el=>{
             const [,kind,i,slot,p]=/^([ht])\.(\d+)\.g\.(aw|eq)\.(\d+)$/.exec(el.dataset.p),index=Number(i),position=Number(p);
             const expected=S[kind][index].g[slot][position]||'',item=el.value;
             el.value=expected;if(waiting||blocked||dialog||expected===item)return;
             const operation={kind,index,slot,position,expected,item};
-            let quote;try{quote=w.BCCampaignEquipment.quote(S,operation);}catch(e){gearStatus(e.message);return;}
+            let quote;try{quote=w.BCCampaignEquipment.quote(S,operation);}catch(e){gearStatus(e.message);w.infoBox?.([e.message]);return;}
             dialog=w.document.createElement('div');dialog.className='mdl';const content=w.document.createElement('div');content.className='mb';content.setAttribute('role','dialog');content.setAttribute('aria-modal','true');
             const title=w.document.createElement('p');title.textContent=item?'Confermi '+item+(expected?' al posto di '+expected:'')+'?':'Rimuovere '+expected+'? Nessun rimborso.';content.append(title);
             const actions=w.document.createElement('div');

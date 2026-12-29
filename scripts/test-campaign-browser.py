@@ -250,8 +250,9 @@ try:
         if not gear.is_visible(): edit.locator('details[data-k="h.0.aw"] summary').click()
         gear.select_option('')
         edit.get_by_role('button',name='Conferma',exact=True).click()
-        edit.get_by_text('Conflitto simulato.',exact=False).wait_for()
+        edit.get_by_role('dialog').get_by_text('Conflitto simulato.',exact=True).wait_for()
         assert gear.is_disabled() and gear.input_value()=='Spear'
+        edit.get_by_role('button',name='OK',exact=True).click()
         pg.get_by_role('button',name='Torna alla compagnia',exact=True).click()
         pg.locator('.cp-company-summary').wait_for()
         assert pg.evaluate('cid=>test.roster(cid)',cid)==original
