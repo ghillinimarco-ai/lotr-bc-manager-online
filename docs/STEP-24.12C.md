@@ -20,3 +20,8 @@
 4. [ ] Verificare smartphone e tablet, ritorno alle campagne e alle armate; nessuna modifica al risultato e al rating del secondo account.
 5. [ ] Verificare una amichevole o battaglia ufficiale già preparata e il normale rientro (stesso motore, nessun nuovo permesso). 
 Attendere approvazione manuale C1 prima di C2. C non concluso: la gestione ordinaria modificabile e il salvataggio condiviso saranno trattati separatamente.
+
+## Esito C1 — candidata 56 (29 dicembre 2026)
+- Commit applicativo `34df1f1c34fb2bef4cec9b0868e164661803cdb3`; [workflow #128](https://github.com/ghillinimarco-ai/lotr-bc-manager-online/actions/runs/52480817289) full superato: 1731/1731 (11 + 339 + 95 + 34 + 273 + 134 + 32 + 685 + 128), 74/74 validazioni, CAMPAIGN ORIGINAL CARDS INSPECTION PASSED per ciascuno dei due client, integrazione grafica completa superata, zero vulnerabilità npm.
+- Artefatto ZIP 18128101031 verificato: integrità, fonti JS/CSS esatte, asset invariati rispetto alla candidata 55, SW con commit e configurazione Firebase isolata. [PWA isolata revisione 56](https://lotr-bc-campagne-test.artfulcardinal128.chatgpt.site/) pubblicata con esito riuscito. Nessuna modifica alle regole Firebase, alla PWA ufficiale o all'APK.
+- C1 in attesa dei 5 test manuali; C2 non avviato. Il salvataggio ordinario condiviso resta volutamente non implementato: soluzione preferibile senza servizio a pagamento da verificare mediante modello strutturato/operazioni consentite, evitando di concedere sovrascrittura libera del JSON. Non garantire ancora la fattibilità/margine delle regole. Qualora non fosse possibile, sottoporre le alternative all'utente prima di cambiare il modello di sicurezza o attivare servizi.
