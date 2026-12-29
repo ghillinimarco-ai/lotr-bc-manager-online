@@ -85,7 +85,21 @@ test('remote alpha renaming is reversible and retains the exact allowlist on eve
    else assert.equal(r[k],v);
   }
  }
- const {testAccess,...rules}=restored;assert.deepEqual(testAccess,{'.read':false,'.write':false});check(cloud,rules);assert.ok(grants>70);
+ const {testAccess,...rules}=restored;assert.deepEqual(testAccess,{'.read':false,'.write':false});
+ // The ONLY added grants are the dormant technical write branches, restricted
+ // to the canonical pair and the revision-tagged audit. Strip precisely these
+ // after independent guard checks, then compare EVERY old client grant exactly.
+ const tech="auth!=null&&auth.uid==root.child('testAccess/g').val()";
+ const node=rules.campaignCloudV1.$cid;
+ const roster=node.rosters.$uid,company=node.companies.$uid;
+ const split=(n)=>{const delimiter='||('+tech+'&&',i=n['.write'].indexOf(delimiter);assert.ok(i>0);assert.equal(n['.write'].indexOf(delimiter,i+1),-1);const added=n['.write'].slice(i);n['.write']=n['.write'].slice(0,i);return added;};
+ assert.equal(split(roster),'||('+tech+"&&newData.exists()&&newData.parent().parent().child('companies/'+$uid+'/revision').val()==data.parent().parent().child('companies/'+$uid+'/revision').val()+1)");
+ const added=split(company);
+ const expected=["auth.uid!=$uid","data.child('state').val()=='approved'","newData.child('state').val()=='approved'","newData.child('revision').val()==data.child('revision').val()+1","data.parent().parent().child('members/'+$uid+'/state').val()=='active'","data.parent().parent().child('members/'+$uid+'/kind').val()=='player'","root.child('accountBackups/'+$uid+'/closed').val()!=true","!root.child('campaignOfficialControlV1/'+$cid+'/locks/'+$uid).exists()","data.parent().parent().child('meta/status').val().matches(/^(active|preparation)$/)","newData.parent().parent().child('rosters/'+$uid).val()!=data.parent().parent().child('rosters/'+$uid).val()","newData.child('origin').val()==data.child('origin').val()","newData.child('reason').val()==data.child('reason').val()","newData.child('summary/name').val()==data.child('summary/name').val()","newData.child('summary/faction').val()==data.child('summary/faction').val()","newData.child('summary/hasWanderer').val()==data.child('summary/hasWanderer').val()","newData.parent().parent().child('meta/gear/'+$uid+'/'+newData.child('revision').val()).val()==now"];
+ assert.equal(added,'||('+tech+'&&'+expected.join('&&')+')');
+ assert.deepEqual(node.meta.gear,{$uid:{$ver:{'.write':tech+'&&newData.exists()','.validate':"!data.exists()&&newData.val()==now&&newData.parent().parent().parent().parent().child('companies/'+$uid+'/revision').val()+''==$ver&&newData.parent().parent().parent().parent().child('companies/'+$uid+'/revision').val()==data.parent().parent().parent().parent().child('companies/'+$uid+'/revision').val()+1"}}});
+ delete node.meta.gear;
+ check(cloud,rules);assert.ok(grants>70);
 });
 test('remote compact preserves opaque literals and distinct wildcard bindings',async()=>{
  const {compactRemoteWildcards,expandRemoteWildcards,removeRedundant}=await import('../tests/campaign/remote-rule-compaction.mjs');
