@@ -57,3 +57,8 @@ Direzione estetica B2 approvata; B resta in attesa di collaudo di queste modific
 4. [ ] Smartphone: tutte le targhe su una fila scorrevole, ultima targa raggiungibile, selezione evidenziata e nessun overflow della pagina.
 5. [ ] Tablet orizzontale: stessa fila, comportamento adattivo, illustrazioni e titoli leggibili.
 6. [ ] Schede principali prive del pulsante Aggiorna; riaprendo/selezionando di nuovo una scheda i dati si aggiornano. Verificare che ritorno alle campagne e alle armate funzionino.
+
+## Esito B3 — candidata revisione 54 (29 dicembre 2026)
+- Commit applicativo `d4b63842c534fb08705894bc8a0156d9d6a183fa`; primo [workflow #125](https://github.com/ghillinimarco-ai/lotr-bc-manager-online/actions/runs/52405322439) fallito nel test grafico per selettore ambiguo fra targa e comando contestuale (nessun deploy). Correzione del solo selettore: `4e539c7522e82747118d1ab762342f30e7b9e2a3`.
+- [Workflow #126](https://github.com/ghillinimarco-ai/lotr-bc-manager-online/actions/runs/52405673151) scope full, concluso con successo: 1731/1731 (11 + 339 + 95 + 34 + 273 + 134 + 32 + 685 + 128), 74/74 validazioni, integrazione grafica due client superata (home, fila scorrevole, archivio, concluse e archiviate, regressione multiplayer), 0 vulnerabilità npm.
+- Artefatto ZIP 18095847129 verificato: integrità, CSS/JS esatti, asset invariati rispetto alla candidata 53, SW con commit `4e539c7522e82747118d1ab762342f30e7b9e2a3`, configurazione Firebase isolata. [PWA isolata revisione 54](https://lotr-bc-campagne-test.artfulcardinal128.chatgpt.site/) pubblicata con esito riuscito. Nessuna modifica Firebase o PWA ufficiale, nessun APK. Attesa del collaudo manuale B3 (6 controlli) prima del C.
