@@ -1,0 +1,155 @@
+name: Cloudflare - identita Firebase tecnica isolata
+
+on:
+  push:
+    branches: [feature/campaign-step24]
+    paths:
+      - '.github/workflows/campaign-cloudflare-service-bootstrap.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: campaign-cloudflare-test-deployment
+  cancel-in-progress: false
+
+jobs:
+  provision:
+    name: Identita tecnica e binding (solo test, senza concessione DB)
+    if: github.repository == 'ghillinimarco-ai/lotr-bc-manager-online' && github.ref == 'refs/heads/feature/campaign-step24' && github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+
+      - name: Crea identita non personale e configura esclusivamente il Worker test
+        env:
+          CF_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_TEST_ACCOUNT_ID }}
+          CF_API_TOKEN: ${{ secrets.CLOUDFLARE_TEST_API_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --input-type=module <<'JS'
+          import fs from 'node:fs';
+          import {randomBytes} from 'node:crypto';
+          import {setTimeout as delay} from 'node:timers/promises';
+          class Gate extends Error {}
+          const check=(v,m)=>{if(!v)throw new Gate(m)};
+          const project='lotr-bc-campaign-test';
+          const db='https://lotr-bc-campaign-test-default-rtdb.europe-west1.firebasedatabase.app';
+          const serviceEmail='campaign-validator-test@lotr-bc-campaign-test.invalid';
+          const worker='lotr-bc-campaign-validator-test';
+          const origin='https://lotr-bc-campagne-test.artfulcardinal128.chatgpt.site';
+          const endpoint='https://'+worker+'.ghillini-marco.workers.dev/v1/equipment';
+          const account=process.env.CF_ACCOUNT_ID,cfToken=process.env.CF_API_TOKEN;
+          const source=fs.readFileSync('tests/campaign/online-test-config.js','utf8');
+          const field=name=>source.match(new RegExp(name+':\\s*"([^"]+)"'))?.[1];
+          const key=field('apiKey');
+          let stage='preflight',uid;
+          const request=async(url,options={})=>fetch(url,{...options,redirect:'error',signal:AbortSignal.timeout(30000)});
+          const json=async r=>{try{return await r.json()}catch{throw new Gate('Risposta JSON non valida nella fase '+stage)}};
+          const cfBase='https://api.cloudflare.com/client/v4/accounts/'+account+'/workers/';
+          const cf=async(method,path,body)=>{
+            const r=await request(cfBase+path,{method,headers:{Authorization:'Bearer '+cfToken,'Content-Type':'application/json'},...(body?{body:JSON.stringify(body)}:{})});
+            const j=await json(r);
+            check(r.ok&&j.success===true,'API Cloudflare non confermata: HTTP '+r.status);
+            return j.result;
+          };
+          const authBase='https://identitytoolkit.googleapis.com/v1/';
+          const auth=async(action,body)=>{
+            const r=await request(authBase+action+'?key='+encodeURIComponent(key),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+            const j=await json(r);
+            if(!r.ok){
+              const code=j.error?.message;
+              const safe=['EMAIL_EXISTS','OPERATION_NOT_ALLOWED','INVALID_EMAIL','TOO_MANY_ATTEMPTS_TRY_LATER','INVALID_LOGIN_CREDENTIALS','USER_DISABLED','API_KEY_INVALID'].includes(code)?code:'non esposto';
+              throw new Gate('Firebase Auth non confermata: HTTP '+r.status+' ('+safe+')');
+            }
+            return j;
+          };
+          function claim(record){
+            const raw=record.idToken?.split('.');
+            check(raw?.length===3,'Token Auth non valido');
+            const c=JSON.parse(Buffer.from(raw[1],'base64url').toString('utf8'));
+            check(c.aud===project&&c.iss==='https://securetoken.google.com/'+project&&c.sub===record.localId&&c.email===serviceEmail&&c.firebase?.sign_in_provider==='password','Token non corrispondente a identita e progetto di test');
+            return c;
+          }
+          async function probe(method,headers={},body){
+            const r=await request(endpoint,{method,headers,...(body?{body:JSON.stringify(body)}:{})});
+            return {status:r.status,headers:r.headers,code:method==='OPTIONS'&&r.status===204?null:(await json(r)).code};
+          }
+          try{
+            check(/^[0-9a-f]{32}$/i.test(account||'')&&cfToken,'Secret Cloudflare mancanti');
+            check(key&&field('projectId')===project&&field('databaseURL')===db&&field('authDomain')===project+'.firebaseapp.com'&&field('messagingSenderId')==='1089099164341','Configurazione Firebase non corrispondente al progetto isolato');
+            const cfg=await request(authBase+'projects?key='+encodeURIComponent(key));
+            const cfgJson=await json(cfg);
+            check(cfg.ok&&(cfgJson.projectId===project||cfgJson.projectId==='1089099164341')&&cfgJson.authorizedDomains?.includes(project+'.firebaseapp.com'),'Identity Toolkit non conferma il progetto isolato');
+            check((await cf('GET','subdomain'))?.subdomain==='ghillini-marco','Account Cloudflare inatteso');
+            const secrets=await cf('GET','scripts/'+worker+'/secrets');
+            check(Array.isArray(secrets)&&secrets.length===0,'Worker gia configurato oppure risposta inattesa: nessuna sovrascrittura');
+            const cold=await probe('GET');
+            check(cold.status===503&&cold.code==='VERIFY','Worker non risulta nello stato iniziale');
+            console.log('[OK] Firebase test e Worker isolato non configurato verificati');
+
+            stage='creazione Auth';
+            const password=randomBytes(36).toString('base64url')+'Aa1!';
+            console.log('::add-mask::'+password);
+            const signed=await auth('accounts:signUp',{email:serviceEmail,password,returnSecureToken:true});
+            check(typeof signed.localId==='string'&&/^[A-Za-z0-9_-]{1,128}$/.test(signed.localId),'UID non valido');
+            uid=signed.localId;
+            console.log('::add-mask::'+signed.idToken);
+            if(signed.refreshToken)console.log('::add-mask::'+signed.refreshToken);
+            claim(signed);
+            console.log('[OK] Identita tecnica creata nel solo progetto test; UID: '+uid);
+            stage='verifica Auth e assenza accesso database';
+            const logged=await auth('accounts:signInWithPassword',{email:serviceEmail,password,returnSecureToken:true});
+            console.log('::add-mask::'+logged.idToken);
+            if(logged.refreshToken)console.log('::add-mask::'+logged.refreshToken);
+            claim(logged);
+            check(logged.localId===uid,'UID non corrispondente al login tecnico');
+            for(const p of ['testAccess','campaignCloudV1','accountBackups']){
+              const r=await request(db+'/'+p+'.json?auth='+encodeURIComponent(logged.idToken));
+              check(r.status===401||r.status===403,'Lettura tecnica non negata su '+p+' (HTTP '+r.status+')');
+              await r.body?.cancel();
+            }
+            console.log('[OK] Accesso tecnico Auth valido; tre letture protette negate');
+
+            stage='salvataggio binding Cloudflare';
+            const values={FIREBASE_API_KEY:key,GEAR_SERVICE_UID:uid,GEAR_SERVICE_EMAIL:serviceEmail,GEAR_SERVICE_PASSWORD:password};
+            const bindings=Object.fromEntries(Object.entries(values).map(([name,text])=>[name,{name,text,type:'secret_text'}]));
+            await cf('PATCH','scripts/'+worker+'/secrets-bulk',{secrets:bindings});
+            const bound=await cf('GET','scripts/'+worker+'/secrets');
+            check(Array.isArray(bound)&&bound.length===4&&Object.keys(values).every(k=>bound.some(b=>b.name===k&&b.type==='secret_text')),'Quattro binding segreti non confermati');
+            console.log('[OK] Quattro secret server-side confermati');
+
+            stage='verifica live del Worker senza grant DB';
+            let ready=false;
+            for(let attempt=0;attempt<8;attempt++){
+              try{const res=await probe('GET');if(res.status===405&&res.code==='METHOD'){ready=true;break}}catch{}
+              await delay(5000);
+            }
+            check(ready,'Il Worker non risponde ancora come configurato');
+            const anon=await probe('POST',{'Content-Type':'application/json',Origin:origin},{});
+            check(anon.status===401&&anon.code==='AUTH','Richiesta anonima non negata');
+            const foreign=await probe('POST',{'Content-Type':'application/json',Origin:'https://example.invalid'},{});
+            check(foreign.status===403&&foreign.code==='ORIGIN','Origine estranea non negata');
+            const cors=await probe('OPTIONS',{Origin:origin,'Access-Control-Request-Method':'POST'});
+            check(cors.status===204&&cors.headers.get('access-control-allow-origin')===origin,'Preflight PWA test non confermato');
+            const service=await probe('POST',{'Content-Type':'application/json',Origin:origin,Authorization:'Bearer '+logged.idToken},{
+              campaignId:'00000000000000000000000000000000',revision:1,operation:{kind:'h',index:0,slot:'aw',position:0,expected:'',item:'Spear',currency:'oro'}
+            });
+            check(service.status===401&&service.code==='AUTH','Identita tecnica non bloccata come giocatore');
+            console.log('[OK] Worker live: metodo, anonimato, CORS e impersonazione tecnica controllati');
+            fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,'### Identita tecnica test configurata, senza concessione DB\nUID non personale: `'+uid+'`\n\nQuattro secret verificati; tre letture RTDB negate; richieste anonime e identita tecnica come giocatore respinte. Nessuna modifica alle regole o ai dati.\n');
+          }catch(e){
+            console.error('::error::Fase '+stage+': '+(e instanceof Gate?e.message:'Errore non esposto per proteggere le credenziali'));
+            if(uid)console.error('Identita tecnica creata (UID '+uid+'); non rieseguire ciecamente il bootstrap: verificare binding e stato prima del recupero.');
+            process.exitCode=1;
+          }
+          JS
