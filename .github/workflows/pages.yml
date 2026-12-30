@@ -114,7 +114,7 @@ jobs:
         run: |
           node tests/campaign/generate-remote-rules.mjs
           git diff --exit-code -- tests/campaign/remote.rules.json
-          npx --yes firebase-tools@14.19.1 emulators:exec --config tests/campaign/firebase-remote-emulator.json --only auth,database --project demo-bc-campaign "node scripts/test-campaign-remote-access.mjs && node scripts/test-campaign-gear-rules.mjs"
+          npx --yes firebase-tools@14.19.1 emulators:exec --config tests/campaign/firebase-remote-emulator.json --only auth,database --project demo-bc-campaign "node scripts/test-campaign-remote-access.mjs && node scripts/test-campaign-gear-rules.mjs && node scripts/test-campaign-story-rules.mjs"
 
       - name: Audit dipendenze
         run: |

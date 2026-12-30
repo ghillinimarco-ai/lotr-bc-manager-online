@@ -6,7 +6,7 @@ const source=expandRemoteWildcards(JSON.parse(fs.readFileSync('tests/campaign/cl
 const allow="auth!=null&&auth.token.email_verified==true&&(auth.token.email==root.child('testAccess/a').val()||auth.token.email==root.child('testAccess/b').val())";
 const compact=expression=>expression.replace(/('(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*"|\/(?:\\.|[^/\\\n])+\/[a-z]*)|[ \t\r\n]+/g,(raw,literal)=>literal||'');
 import {removeRedundant,compactRemoteWildcards,expandRemoteWildcards} from './remote-rule-compaction.mjs';
-const visit=o=>Object.fromEntries(Object.entries(o).map(([k,v])=>[k,(k==='.read'||k==='.write')&&typeof v==='string'?'('+allow+')&&('+removeRedundant(compact(v))+')':typeof v==='string'?compact(v):v&&typeof v==='object'?visit(v):v]));
+const visit=o=>Object.fromEntries(Object.entries(o).map(([k,v])=>[k,(k==='.read'||k==='.write')&&typeof v==='string'?allow+'&&('+removeRedundant(compact(v))+')':typeof v==='string'?compact(v):v&&typeof v==='object'?visit(v):v]));
 const qualified={rules:{...visit(source),testAccess:{'.read':false,'.write':false}}};
 // C2: a dormant, test-only service UID configured by the database owner.
 // It has no read grant and no ordinary test allowlist membership. Only a
@@ -23,6 +23,14 @@ const auditNew="newData.parent().parent().parent().parent()",auditOld="data.pare
 node.meta.gear={$uid:{$ver:{'.write':tech+'&&newData.exists()','.validate':"!data.exists()&&newData.val()==now&&"+rev(auditNew)+"+''==$ver&&"+rev(auditNew)+"=="+rev(auditOld)+"+1"}}};
 // Creation of a campaign cannot create an audit event, because its parent
 // create grant requires companies absent and audit validation needs a new revision.
+// N3A: the allowlist is a conjunction; its enclosing parentheses are
+// redundant with the following && (including the C2 || service clause).
+// Keep the inner email OR and the entire original rule expression grouped.
+// Narrative projects are private to a *different* service principal.
+// No client, including an administrator, can read the hidden graph directly.
+// testAccess/n is not provisioned by this commit.
+const narrativeService="auth!=null&&auth.uid==root.child('testAccess/n').val()";
+qualified.rules.campaignStoryV1={$cid:{'.read':narrativeService,'.write':narrativeService+"&&$cid.matches(/^[a-f0-9]{32}$/)&&newData.exists()"}};
 const result=compactRemoteWildcards(qualified);
 if(JSON.stringify(expandRemoteWildcards(result))!==JSON.stringify(qualified))throw Error('Wildcard rename not reversible');
 const content=JSON.stringify(result)+'\n';

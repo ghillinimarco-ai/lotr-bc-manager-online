@@ -1,0 +1,75 @@
+/* N3A emulator only — privilege boundary, REST ETag, denial checks.
+ * No production credentials, no remote calls. */
+import assert from 'node:assert/strict';
+import {initializeApp,deleteApp} from 'firebase/app';
+import {getAuth,connectAuthEmulator,createUserWithEmailAndPassword,sendEmailVerification,applyActionCode,reload} from 'firebase/auth';
+import F from '../tests/campaign/narrative-fixtures.js';
+import {remoteProject,projectView,reviseProject} from '../src/campaign-story-domain.mjs';
+const h=process.env.FIREBASE_DATABASE_EMULATOR_HOST,a=process.env.FIREBASE_AUTH_EMULATOR_HOST;
+if(!/^127\.0\.0\.1:\d+$/.test(h)||!/^127\.0\.0\.1:\d+$/.test(a))throw Error('Loopback only');
+for(const n of ['HTTP_PROXY','http_proxy','HTTPS_PROXY','https_proxy'])delete process.env[n];
+const ns='demo-bc-campaign-default-rtdb',cfg={apiKey:'fake-api-key',projectId:'demo-bc-campaign',databaseURL:'http://'+h+'/?ns='+ns};
+const apps=[],checks=[];
+const ok=(v,label)=>{assert.ok(v,label);checks.push(label)};
+async function user(name){
+ const app=initializeApp(cfg,name);apps.push(app);
+ const auth=getAuth(app);connectAuthEmulator(auth,'http://'+a,{disableWarnings:true});
+ const email=name+'@example.test';
+ const {user}=await createUserWithEmailAndPassword(auth,email,'test-only-password');
+ await sendEmailVerification(user);
+ const codes=await (await fetch('http://'+a+'/emulator/v1/projects/demo-bc-campaign/oobCodes')).json();
+ await applyActionCode(auth,codes.oobCodes.find(c=>c.email===email).oobCode);await reload(user);
+ return {email,uid:user.uid,token:await user.getIdToken(true)};
+}
+async function rest(path,token,{method='GET',body,etag,readEtag=false}={}){
+ const url='http://'+h+'/'+path+'.json?ns='+ns+(token==='owner'||!token?'':'&auth='+encodeURIComponent(token));
+ return fetch(url,{method,headers:{'Content-Type':'application/json',...(token==='owner'?{Authorization:'Bearer owner'}:{}),...(etag?{'if-match':etag}:{}),...(readEtag?{'X-Firebase-ETag':'true'}:{})},body:body===undefined?undefined:JSON.stringify(body)});
+}
+const path='campaignStoryV1/'+'e'.repeat(32),other='campaignStoryV1/'+'f'.repeat(32);
+const denied=async(p,t,opts,label)=>{const r=await rest(p,t,opts);ok([401,403].includes(r.status),label+' HTTP '+r.status)};
+const context=(u,admin=false)=>({uid:u.uid,verified:true,allowlisted:true,accountClosed:false,member:{state:'active',kind:'player',admin}});
+try{
+ const [A,B,G,S,X]=await Promise.all(['story-admin','story-player','story-gear-service','story-narrative-service','story-outsider'].map(user));
+ const conf={a:A.email,b:B.email,g:G.uid}; // n deliberately absent initially
+ ok((await rest('testAccess','owner',{method:'PUT',body:conf})).ok,'Owner provisions existing test UID slots');
+ await denied(path,S.token,{},'Unprovisioned narrative service cannot read');
+ await denied(path,S.token,{method:'PUT',body:{x:1}},'Unprovisioned narrative service cannot write');
+ ok((await rest('testAccess','owner',{method:'PUT',body:{...conf,n:S.uid}})).ok,'Separate narrative UID provisioned only in emulator');
+ const state={project:remoteProject(F.sample()),history:[],revision:1};
+ const empty=await rest(path,S.token,{readEtag:true});ok(empty.ok&&await empty.json()===null,'Narrative service reads individual empty path');
+ const tag=empty.headers.get('etag');ok(!!tag,'RTDB provides ETag');
+ ok((await rest(path,S.token,{method:'PUT',body:state,etag:tag})).ok,'CAS initial write accepted');
+ for(const [name,u] of [['admin',A],['player',B],['gear',G],['outsider',X]]){
+  await denied(path,u.token,{},name+' cannot read full graph directly');
+  await denied(path+'/project/nodes/0',u.token,{},name+' cannot read child graph directly');
+  await denied(path,u.token,{method:'PUT',body:state},name+' cannot write project');
+ }
+ await denied(path,null,{},'Unauthenticated read refused');
+ await denied('campaignStoryV1',S.token,{},'Service cannot list projects');
+ await denied('testAccess',S.token,{},'Narrative service cannot read allowlist');
+ await denied('testAccess/n',S.token,{method:'PUT',body:A.uid},'Narrative service cannot reassign its privileges');
+ await denied('campaignCloudV1/'+'e'.repeat(32),S.token,{},'Narrative service cannot read ordinary campaign');
+ await denied('campaignCloudV1/'+'e'.repeat(32),S.token,{method:'PUT',body:{meta:{status:'active'}}},'Narrative service cannot write ordinary campaign');
+ await denied('accountBackups/'+A.uid,S.token,{},'Narrative service cannot read personal backup');
+ await denied('accountBackups/'+A.uid,S.token,{method:'PUT',body:{closed:true}},'Narrative service cannot write personal backup');
+ await denied('campaignStoryV1/not-a-campaign-id',S.token,{method:'PUT',body:state},'Invalid campaign ID refused');
+ await denied(path,S.token,{method:'DELETE'},'Service cannot delete campaign record');
+ const before=await rest(path,S.token,{readEtag:true}),stored=await before.json(),rev=before.headers.get('etag');
+ ok(stored.revision===1&&!!rev,'Stored canonical project read');
+ const player=projectView(context(B),stored.project,stored.history),admin=projectView(context(A,true),stored.project,stored.history);
+ ok(player.nodes.length===1&&!JSON.stringify(player).includes('Il ponte delle nebbie'),'Server helper progressive view excludes future');
+ ok(admin.project.nodes.length===6,'Server helper admin full graph');
+ const next={...stored,revision:2,project:reviseProject(context(A,true),stored.project,F.cases.revisionFuture(),stored.history)};
+ const alternative=F.cases.revisionFuture();F.node(alternative,'luce').title='Un nuovo giorno diverso';
+ const competing={...next,project:reviseProject(context(A,true),stored.project,alternative,stored.history)};
+ const pair=await Promise.all([rest(path,S.token,{method:'PUT',body:next,etag:rev}),rest(path,S.token,{method:'PUT',body:competing,etag:rev})]);
+ ok(pair.filter(r=>r.ok).length===1&&pair.filter(r=>r.status===412).length===1,'Concurrent CAS requests: exactly one accepted');
+ const latest=await (await rest(path,S.token)).json();
+ ok(latest.revision===2,'Exactly one revision stored');
+ ok(await (await rest(other,S.token)).json()===null,'Second campaign untouched');
+ ok((await rest('testAccess','owner',{method:'PUT',body:conf})).ok,'Revoke separate service UID');
+ await denied(path,S.token,{},'Revoked service read refused');
+ await denied(path,S.token,{method:'PUT',body:state},'Revoked service write refused');
+ console.log('NARRATIVE PRIVATE STORE RULES: '+checks.length+' passed');
+}catch(e){console.error('NARRATIVE PRIVATE STORE FAILED after '+checks.length,e);process.exitCode=1}
+finally{await Promise.all(apps.map(deleteApp))}
