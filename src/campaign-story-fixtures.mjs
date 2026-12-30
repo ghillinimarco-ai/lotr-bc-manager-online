@@ -36,7 +36,7 @@ function counts(slots){
  for(const s of slots){if(!s.pair)continue;const {good,evil}=s.pair;for(const x of [good,evil])players.set(x.uid,(players.get(x.uid)||0)+1);const key=good.uid+'|'+evil.uid;pairs.set(key,(pairs.get(key)||0)+1);}
  return {players,pairs};
 }
-function checkPlan(project,source){
+export function checkFixturePlan(project,source){
  ok(exact(source,['campaignId','nodeId','projectRevision','revision','slots'])&&valid(source.campaignId,ID)&&int(source.revision,1,2147483647),'Piano non valido');
  const n=encounter(project,source);ok(Array.isArray(source.slots)&&source.slots.length===n.battles,'Numero slot non valido');
  const slots=source.slots.map((s,i)=>{
@@ -52,7 +52,7 @@ export function openFixturePlan({campaignId,project,history,members,actor}){
  const players=eligible(members),m=actorMember(members,actor);ok(m.admin===true,'Amministratore richiesto');
  const p=remoteProject(project),view=projectView({...actor,member:m},p,history),n=p.nodes.find(x=>x.id===view.current);
  ok(n?.type==='encounter','Il percorso ha raggiunto un finale');ok(players.some(x=>x.side==='good')&&players.some(x=>x.side==='evil'),'Serve almeno una compagnia approvata per schieramento');
- return checkPlan(p,{campaignId,nodeId:n.id,projectRevision:p.revision,revision:1,slots:Array.from({length:n.battles},(_,i)=>({number:i+1,pair:null}))});
+ return checkFixturePlan(p,{campaignId,nodeId:n.id,projectRevision:p.revision,revision:1,slots:Array.from({length:n.battles},(_,i)=>({number:i+1,pair:null}))});
 }
 function candidates(n,plan,players,unavailable){
  ok(Array.isArray(unavailable)&&unavailable.every(x=>valid(x,UID)),'Disponibilità non valida');const blocked=new Set(unavailable),c=counts(plan.slots),pairs=[];
@@ -64,7 +64,7 @@ function candidates(n,plan,players,unavailable){
  return pairs.sort((a,b)=>a.rank[0]-b.rank[0]||a.rank[1]-b.rank[1]||a.rank[2]-b.rank[2]);
 }
 export function eligibleFixturePairs(project,source,members,unavailable=[]){
- const plan=checkPlan(project,source),n=encounter(project,plan);if(plan.slots.every(s=>s.pair!==null))return [];
+ const plan=checkFixturePlan(project,source),n=encounter(project,plan);if(plan.slots.every(s=>s.pair!==null))return [];
  return candidates(n,plan,eligible(members),unavailable).map(({good,evil})=>({good,evil}));
 }
 // Feasibility diagnostic for a *snapshot* of available players. Max flow with
@@ -72,7 +72,7 @@ export function eligibleFixturePairs(project,source,members,unavailable=[]){
 // A shortfall is informational: future availability or an authorized N4D
 // exception may change it. This never creates, reserves or excludes a slot.
 export function fixtureCapacity(project,source,members,unavailable=[]){
- const plan=checkPlan(project,source),n=encounter(project,plan),players=eligible(members),list=candidates(n,plan,players,unavailable),c=counts(plan.slots);
+ const plan=checkFixturePlan(project,source),n=encounter(project,plan),players=eligible(members),list=candidates(n,plan,players,unavailable),c=counts(plan.slots);
  const assigned=plan.slots.filter(s=>s.pair!==null).length,remaining=n.battles-assigned;
  const edges=Array.from({length:players.length+2},()=>[]),index=new Map(players.map((p,i)=>[p.uid,i+1])),sink=edges.length-1;
  function link(a,b,cap){const f={to:b,cap,back:edges[b].length},r={to:a,cap:0,back:edges[a].length};edges[a].push(f);edges[b].push(r);}
@@ -90,7 +90,7 @@ export function fixtureCapacity(project,source,members,unavailable=[]){
 }
 // Optimistic domain guard only: persistence must use CAS and recheck actual locks.
 export function planFixturePair({project,source,expected,members,actor,number,goodUid,evilUid,unavailable=[],random}){
- const plan=checkPlan(project,source),n=encounter(project,plan),players=eligible(members),m=actorMember(members,actor);
+ const plan=checkFixturePlan(project,source),n=encounter(project,plan),players=eligible(members),m=actorMember(members,actor);
  ok(int(expected,1,2147483646)&&expected===plan.revision,'Piano aggiornato: ricarica');ok(int(number,1,n.battles)&&plan.slots[number-1].pair===null,'Slot occupato o non valido');
  const list=candidates(n,plan,players,unavailable);let chosen;
  if(n.pairing==='random'){
@@ -101,13 +101,13 @@ export function planFixturePair({project,source,expected,members,actor,number,go
   else ok(m.kind==='player'&&(m.uid===goodUid||m.uid===evilUid),'Solo un giocatore coinvolto può proporre la coppia');
   chosen=list.find(x=>x.good.uid===goodUid&&x.evil.uid===evilUid);ok(chosen,'Coppia Bene/Male non disponibile');
  }
- plan.slots[number-1].pair={good:clone(chosen.good),evil:clone(chosen.evil)};plan.revision++;return checkPlan(project,plan);
+ plan.slots[number-1].pair={good:clone(chosen.good),evil:clone(chosen.evil)};plan.revision++;return checkFixturePlan(project,plan);
 }
 // Only removes a planning proposal; it cannot cancel an official reservation.
 export function removePlannedPair({project,source,expected,members,actor,number}){
- const plan=checkPlan(project,source),n=encounter(project,plan);eligible(members);const m=actorMember(members,actor);
+ const plan=checkFixturePlan(project,source),n=encounter(project,plan);eligible(members);const m=actorMember(members,actor);
  ok(int(expected,1,2147483646)&&expected===plan.revision,'Piano aggiornato: ricarica');ok(int(number,1,n.battles),'Slot non valido');const s=plan.slots[number-1];
- ok(s.pair&&(m.admin===true||n.pairing==='free'&&[s.pair.good.uid,s.pair.evil.uid].includes(m.uid)),'Rimozione proposta non consentita');s.pair=null;plan.revision++;return checkPlan(project,plan);
+ ok(s.pair&&(m.admin===true||n.pairing==='free'&&[s.pair.good.uid,s.pair.evil.uid].includes(m.uid)),'Rimozione proposta non consentita');s.pair=null;plan.revision++;return checkFixturePlan(project,plan);
 }
 const resultKeys=['campaignId','nodeId','projectRevision','number','matchId','source','goodUid','evilUid','goodSnapshotId','evilSnapshotId','goodPoints','evilPoints'];
 function points(a,b,t){
@@ -119,7 +119,7 @@ function points(a,b,t){
 // This first milestone accepts actual official results only; N4D adds separately
 // typed administrative exceptions and extra battles. No result or branch written.
 export function aggregateFixtureResults(project,source,evidence){
- const plan=checkPlan(project,source),n=encounter(project,plan);ok(Array.isArray(evidence)&&evidence.length<=n.battles,'Troppi risultati');
+ const plan=checkFixturePlan(project,source),n=encounter(project,plan);ok(Array.isArray(evidence)&&evidence.length<=n.battles,'Troppi risultati');
  const seenSlots=new Set(),seenMatches=new Set(),totals={good:0,evil:0};
  for(const r of evidence){
   ok(exact(r,resultKeys)&&r.campaignId===plan.campaignId&&r.nodeId===plan.nodeId&&r.projectRevision===plan.projectRevision&&int(r.number,1,n.battles)&&valid(r.matchId,UID)&&['online','offline'].includes(r.source)&&int(r.goodPoints,0,999)&&int(r.evilPoints,0,999),'Risultato non valido');

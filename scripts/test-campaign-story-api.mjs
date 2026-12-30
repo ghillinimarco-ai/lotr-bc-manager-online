@@ -5,6 +5,9 @@ import {initializeApp,deleteApp} from 'firebase/app';
 import {getAuth,connectAuthEmulator,createUserWithEmailAndPassword,sendEmailVerification,applyActionCode,reload} from 'firebase/auth';
 import F from '../tests/campaign/narrative-fixtures.js';
 import {createStoryHandler,StoryError} from '../workers/campaign-story/handler.mjs';
+import {createNarrativeRepository} from '../src/campaign-story-repository.mjs';
+import {createNarrativeReservationRepository} from '../src/campaign-story-reservations.mjs';
+import C from '../www/js/campaign-company.js';
 const h=process.env.FIREBASE_DATABASE_EMULATOR_HOST,a=process.env.FIREBASE_AUTH_EMULATOR_HOST;
 if(!/^127\.0\.0\.1:\d+$/.test(h)||!/^127\.0\.0\.1:\d+$/.test(a))throw Error('Loopback only');
 for(const n of ['HTTP_PROXY','http_proxy','HTTPS_PROXY','https_proxy'])delete process.env[n];
@@ -62,9 +65,44 @@ try{
  ok((await rest('testAccess','owner',{method:'PUT',body:conf})).ok,'Restore player allowlist');
  await send(A,{action:'archive',id:a.id,revision:latest.revision},200);await send(A,{action:'revise',id:a.id,revision:latest.revision+1,project:F.cases.revisionFuture()},409);
  await send(A,{action:'archive',id:b.id,revision:b.revision},200);
+ // N4B1 internal repository, no new HTTP route, using the same actual ETag
+ // adapter and the already authorized emulator identities. No remote calls.
+ let consentBarrier=null;
+ const db={
+  get:async id=>{const r=await rest('campaignStoryV1/'+id,S.token,{readEtag:true});if(!r.ok)throw new StoryError(503,'VERIFY','Denied');return {raw:await r.json(),etag:r.headers.get('etag')}},
+  put:async(id,raw,etag)=>{if(consentBarrier){const b=consentBarrier;if(++b.count===2)b.release();await b.ready;}const r=await rest('campaignStoryV1/'+id,S.token,{method:'PUT',body:raw,etag});if(r.status===412)throw new StoryError(409,'RELOAD','Conflict');if(!r.ok)throw new StoryError(503,'VERIFY','Denied')}
+ };
+ const actor=u=>({uid:u.uid,verified:true,allowlisted:true,accountClosed:false});
+ const ca=actor(A),cb=actor(B);
+ const opts={db,assertOpen:async actor=>{const u=[A,B].find(x=>x.uid===actor.uid);if(!u)throw Error('Denied');const r=await rest('accountBackups/'+u.uid+'/closed',u.token);if(!r.ok||await r.json()!==null)throw Error('Denied')},readClosed:async uid=>{const r=await rest('accountBackups/'+uid+'/closed',S.token);if(!r.ok)throw Error('Denied');return (await r.json())===true}};
+ const prep=createNarrativeRepository(opts),res=createNarrativeReservationRepository(opts),pp=F.sample();
+ F.node(pp,'passo').repeatPairs=true;
+ const cfg2={limit:20,founderPlayer:true,spectators:false,lateJoin:false,companyApproval:true,companies:'both',replacementAllowed:true};
+ let c=await prep.create(ca,'d'.repeat(32),cfg2,pp),cid=c.id;
+ c=await prep.issue(ca,cid,c.revision,{hash:'1'.repeat(64),kind:'player',maxUses:1,expires:Date.now()+3600000});
+ c=await prep.join(cb,cid,c.revision,'1'.repeat(64));c=await prep.setAdmin(ca,cid,c.revision,cb.uid,true);
+ const ga=await prep.stage(ca,cid,c.revision,C.starter('Bene test','Minas_Tirith'),'existing');c=await prep.approve(cb,cid,ga.campaignRevision,ga.snapshotId);
+ const ev=await prep.stage(cb,cid,c.revision,C.starter('Male test','Mordor'),'existing');c=await prep.approve(ca,cid,ev.campaignRevision,ev.snapshotId);
+ const rawA=await db.get(ga.snapshotId),rawB=await db.get(ev.snapshotId);
+ let v=await res.activate(ca,cid,c.revision);ok(v.status==='active'&&v.slots.length===3,'N4B active same campaign key');
+ await assert.rejects(prep.reviseProject(ca,cid,v.revision,F.cases.revisionFuture()));ok(true,'N4B old preparation mutation refused');
+ v=await res.propose(ca,cid,v.revision,1,{goodUid:ca.uid,evilUid:cb.uid},{mode:'default'});const mid=v.slots[0].id;
+ let release;const ready=new Promise(r=>{release=r});consentBarrier={count:0,ready,release};const timeout=setTimeout(release,5000);
+ const race=await Promise.allSettled([res.consent(ca,cid,v.revision,1,mid),res.consent(cb,cid,v.revision,1,mid)]);clearTimeout(timeout);consentBarrier=null;
+ ok(race.filter(x=>x.status==='fulfilled').length===1&&race.some(x=>x.status==='rejected'&&x.reason?.status===409),'N4B actual ETag one consent wins');
+ v=await res.read(ca,cid);v=await res.consent(v.slots[0].accept.good===null?ca:cb,cid,v.revision,1,mid);
+ ok(v.slots[0].status==='reserved'&&(await res.read(ca,cid)).ownLock===mid&&(await res.read(cb,cid)).ownLock===mid,'N4B both locks reserved atomically');
+ v=await res.propose(ca,cid,v.revision,2,{goodUid:ca.uid,evilUid:cb.uid},{mode:'default'});
+ await assert.rejects(res.consent(ca,cid,v.revision,2,v.slots[1].id));ok(true,'N4B second slot cannot lock same company');
+ for(const u of [A,B,X]){const rr=await rest('campaignStoryV1/'+cid,u.token);ok([401,403].includes(rr.status),'N4B active record direct read denied');const wr=await rest('campaignStoryV1/'+cid,u.token,{method:'PUT',body:(await db.get(cid)).raw});ok([401,403].includes(wr.status),'N4B active record direct write denied')}
+ v=await res.cancel(ca,cid,v.revision,1,mid);ok(v.ownLock===mid,'N4B first cancellation keeps lock');v=await res.cancel(cb,cid,v.revision,1,mid);ok(v.slots[0].status==='open'&&v.ownLock===null&&(await res.read(ca,cid)).ownLock===null,'N4B mutual cancellation releases both');
+ ok((await db.get(ga.snapshotId)).raw===rawA.raw&&(await db.get(ev.snapshotId)).raw===rawB.raw,'N4B immutable approved copies unchanged');
+ await assert.rejects(res.consent(ca,cid,v.revision,1,mid));ok(true,'N4B cancelled match cannot replay');
+
  ok((await rest('testAccess','owner',{method:'PUT',body:{a:A.email,b:B.email,g:G.uid}})).ok,'Revoke narrative service grant');
  await send(A,{action:'read',id:a.id},503);
  console.log('NARRATIVE WORKER EMULATOR API: '+checks.length+' passed');
 }catch(e){console.error('NARRATIVE WORKER TEST FAILED after '+checks.length,e);process.exitCode=1}
 finally{await Promise.all(apps.map(deleteApp))}
+
 

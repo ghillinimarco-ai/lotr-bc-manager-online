@@ -23,7 +23,7 @@ function indexRecord(raw,uid){
  if(raw===null)return {schema:1,kind:'narrative-index',uid,ids:[]};
  const v=decode(raw);ok(exact(v,['schema','kind','uid','ids'])&&v.schema===1&&v.kind==='narrative-index'&&v.uid===uid&&Array.isArray(v.ids)&&v.ids.length<=INDEX_MAX&&v.ids.every(i=>valid(i,ID))&&new Set(v.ids).size===v.ids.length,'Indice non valido');return v;
 }
-async function candidateRecord(raw,id){
+export async function candidateRecord(raw,id){
  const v=decode(raw);
  ok(exact(v,['schema','kind','campaignId','uid','revision','origin','previous','roster'])&&v.schema===1&&v.kind==='narrative-roster-candidate'&&valid(v.campaignId,ID)&&valid(v.uid,UID)&&int(v.revision,1,2147483647)&&['new','existing'].includes(v.origin)&&(v.revision===1?v.previous===null:valid(v.previous,ID)),'Copia non valida');
  const snap=company.snapshot(v.roster);

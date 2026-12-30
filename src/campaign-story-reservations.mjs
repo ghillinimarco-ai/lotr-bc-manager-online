@@ -1,0 +1,148 @@
+/* N4B1. Internal active campaign envelope, not yet reachable from HTTP/PWA.
+ * One campaign key, one ETag, both roster locks derived from reservation state.
+ * Schema 1 preparation stays byte-compatible. Schema 2 is intentionally refused
+ * by the old preparation API; active membership integration is a later gate.
+ * No room, results, game progression, or privileged arbitrary DB access. */
+import * as M from './campaign-story-membership.mjs';
+import {remoteProject,projectView} from './campaign-story-domain.mjs';
+import {openFixturePlan,checkFixturePlan,planFixturePair} from './campaign-story-fixtures.mjs';
+import {candidateRecord} from './campaign-story-repository.mjs';
+const MAX=320*1024,MAX_CANCELLATIONS=80,CANCEL_HEADROOM=4096,ID=/^[a-f0-9]{32}$/,UID=/^[A-Za-z0-9_-]{1,128}$/;
+const ok=(v,m='Operazione non consentita')=>{if(!v)throw Error(m)};
+const rec=v=>v!==null&&typeof v==='object'&&!Array.isArray(v);
+const exact=(v,k)=>rec(v)&&Object.keys(v).length===k.length&&k.every(x=>Object.hasOwn(v,x));
+const valid=(v,re)=>typeof v==='string'&&re.test(v)&&!['__proto__','constructor','prototype'].includes(v);
+const int=(v,a,b)=>Number.isSafeInteger(v)&&v>=a&&v<=b;
+const clone=v=>JSON.parse(JSON.stringify(v));
+const time=v=>int(v,0,Number.MAX_SAFE_INTEGER);
+const uidOf=a=>{ok(rec(a)&&valid(a.uid,UID)&&a.verified===true&&a.allowlisted===true&&a.accountClosed===false,'Account non autorizzato');return a.uid};
+const sideKeys=['good','evil'];
+function encode(v){const raw=JSON.stringify(v);ok(new TextEncoder().encode(raw).length<=MAX,'Archivio narrativo troppo grande');return raw}
+function decode(raw){ok(typeof raw==='string'&&raw.length<=MAX&&new TextEncoder().encode(raw).length<=MAX,'Archivio non valido');return JSON.parse(raw)}
+function member(s,uid,admin=false){const m=s.membership.members.find(x=>x.uid===uid);ok(m?.state==='active'&&(!admin||m.admin===true),'Partecipante non autorizzato');return m}
+function sideOf(pair,uid){return sideKeys.find(k=>pair[k].uid===uid)??null}
+function refOf(m){return {uid:m.uid,...m.company}}
+function sameRef(a,b){return ['uid','side','faction','revision','snapshotId'].every(k=>a?.[k]===b?.[k]);}
+function nodeOf(s){return s.membership.project.nodes.find(n=>n.id===s.plan.nodeId)}
+function cleanReason(v,required=false){ok(typeof v==='string'&&v.trim().length<=240&&!/[\x00-\x1f\x7f]/.test(v)&&(!required||v.trim()),'Motivazione non valida');return v.trim()}
+function scenarioFromNode(n){const {allowFixtureOverride,...v}=n.scenario;return clone(v)}
+// A fixed node scenario is referenced, not duplicated up to 40 times. The
+// project is frozen in this envelope. For explicit custom selections reuse
+// the existing project normalizer, including custom scenario limits.
+function canonicalScenario(project,node,choice){
+ ok(rec(choice)&&['standard','custom'].includes(choice.mode),'Scenario non valido');
+ const keys=choice.mode==='standard'?['mode','index']:['mode','revision','definition'];
+ ok(exact(choice,keys),'Scenario non valido');
+ if(choice.mode==='standard'){ok(int(choice.index,1,18),'Scenario standard non valido');return {mode:'standard',index:choice.index}}
+ const p=clone(project);p.nodes.find(x=>x.id===node.id).scenario={...choice,allowFixtureOverride:false};
+ const {allowFixtureOverride,...snap}=remoteProject(p).nodes.find(x=>x.id===node.id).scenario;return snap;
+}
+function checkedScenario(s,choice){
+ const n=nodeOf(s);ok(rec(choice),'Scenario non valido');
+ if(exact(choice,['mode'])&&choice.mode==='node'){ok(['standard','custom'].includes(n.scenario.mode),'Scenario del nodo non fisso');return {mode:'node'}}
+ ok(n.scenario.allowFixtureOverride||['manual','random'].includes(n.scenario.mode),'Scenario del nodo obbligatorio');
+ if(n.scenario.mode==='random'&&!n.scenario.allowFixtureOverride)ok(choice.mode==='standard','Sorteggio standard richiesto');
+ return canonicalScenario(s.membership.project,n,choice);
+}
+function resolveScenario(s,choice,random){
+ const n=nodeOf(s);ok(rec(choice),'Scelta scenario non valida');
+ if(exact(choice,['mode'])&&choice.mode==='default'){
+  if(['standard','custom'].includes(n.scenario.mode))return {mode:'node'};
+  if(n.scenario.mode==='random'){const r=random();ok(typeof r==='number'&&Number.isFinite(r)&&r>=0&&r<1,'Entropia non valida');return {mode:'standard',index:1+Math.floor(r*18)}}
+  throw Error('Seleziona uno scenario');
+ }
+ // An explicit choice in random mode is allowed only when the author enabled
+ // fixture overrides; the future server API must resolve custom choices from
+ // an authorized scenario source, not a browser-supplied definition.
+ ok(n.scenario.mode==='manual'||n.scenario.allowFixtureOverride,'Scenario imposto o sorteggiato dal nodo');
+ return checkedScenario(s,choice);
+}
+function accepted(v,created){return exact(v,sideKeys)&&sideKeys.every(k=>v[k]===null||time(v[k])&&v[k]>=created)}
+function locks(s){const result=new Map();for(let i=0;i<s.fixtures.length;i++){const f=s.fixtures[i];if(f?.reservedAt===null||!f)continue;const pair=s.plan.slots[i].pair;for(const k of sideKeys){const uid=pair[k].uid;ok(!result.has(uid),'Lock concorrenti non validi');result.set(uid,f.id)}}return result}
+function validateEnvelope(v){
+ ok(exact(v,['schema','kind','status','revision','membership','plan','fixtures','cancelled'])&&v.schema===2&&v.kind==='narrative-active'&&v.status==='active'&&int(v.revision,1,2147483647),'Campagna attiva non valida');
+ const membership=M.parseNarrativeMembership(encode(v.membership));ok(v.revision>membership.revision,'Revisione campagna non valida');
+ const plan=checkFixturePlan(membership.project,v.plan);ok(plan.campaignId===membership.id&&plan.nodeId===membership.project.root&&Array.isArray(v.fixtures)&&v.fixtures.length===plan.slots.length,'Piano non valido');
+ const ids=new Set(),s={...v,membership,plan,fixtures:[],cancelled:[]};
+ for(let i=0;i<v.fixtures.length;i++){
+  const f=v.fixtures[i],pair=plan.slots[i].pair;ok((f===null)===(pair===null),'Slot e proposta incoerenti');if(f===null){s.fixtures.push(null);continue;}
+  ok(exact(f,['id','scenario','createdAt','accept','reservedAt','cancel'])&&valid(f.id,ID)&&!ids.has(f.id)&&time(f.createdAt)&&accepted(f.accept,f.createdAt)&&accepted(f.cancel,f.createdAt),'Prenotazione non valida');ids.add(f.id);
+  for(const k of sideKeys){const m=member(s,pair[k].uid);ok(m.kind==='player'&&m.company&&sameRef(pair[k],refOf(m)),'Copia proposta superata')}
+  const both=f.accept.good!==null&&f.accept.evil!==null;ok(both?time(f.reservedAt)&&f.reservedAt===Math.max(f.accept.good,f.accept.evil):f.reservedAt===null,'Consensi incoerenti');
+  ok(f.cancel.good===null||f.cancel.evil===null,'Annullamento completo ancora riservato');
+  ok(f.reservedAt!==null?sideKeys.every(k=>f.cancel[k]===null||f.cancel[k]>=f.reservedAt):sideKeys.every(k=>f.cancel[k]===null),'Annullamento non valido');
+  s.fixtures.push({...f,scenario:checkedScenario(s,f.scenario),accept:clone(f.accept),cancel:clone(f.cancel)});
+ }
+ ok(Array.isArray(v.cancelled)&&v.cancelled.length<=MAX_CANCELLATIONS,'Storico annullamenti non valido');let last=membership.revision;
+ for(const c of v.cancelled){
+  ok(exact(c,['id','number','good','evil','by','reason','reserved','at','revision','createdAt','accept','cancel','reservedAt','scenario'])&&valid(c.id,ID)&&!ids.has(c.id)&&int(c.number,1,plan.slots.length)&&valid(c.good,UID)&&valid(c.evil,UID)&&c.good!==c.evil&&valid(c.by,UID)&&typeof c.reserved==='boolean'&&time(c.at)&&int(c.revision,last+1,v.revision)&&c.reason===cleanReason(c.reason)&&time(c.createdAt)&&c.at>=c.createdAt&&accepted(c.accept,c.createdAt)&&accepted(c.cancel,c.createdAt),'Annullamento storico non valido');
+  const g=membership.members.find(m=>m.uid===c.good),e=membership.members.find(m=>m.uid===c.evil),by=membership.members.find(m=>m.uid===c.by);ok(g?.company?.side==='good'&&e?.company?.side==='evil'&&by&&(!c.reserved||[c.good,c.evil].includes(c.by)),'Storico annullamenti incoerente');
+  ok(c.reserved?time(c.reservedAt)&&c.accept.good!==null&&c.accept.evil!==null&&c.reservedAt===Math.max(c.accept.good,c.accept.evil)&&sideKeys.every(k=>c.cancel[k]!==null&&c.cancel[k]>=c.reservedAt&&c.cancel[k]<=c.at):c.reservedAt===null&&(c.accept.good===null||c.accept.evil===null)&&sideKeys.every(k=>c.cancel[k]===null),'Prove annullamento non valide');
+  ids.add(c.id);last=c.revision;s.cancelled.push({...clone(c),scenario:checkedScenario(s,c.scenario)});
+ }
+ ok(s.cancelled.length+s.fixtures.filter(Boolean).length<=MAX_CANCELLATIONS,'Capacità annullamenti esaurita');locks(s);return s;
+}
+export function parseActiveNarrative(raw){return validateEnvelope(decode(raw))}
+export function serializeActiveNarrative(s){return encode(validateEnvelope(s))}
+// Reserve storage and cancellation count at admission of each proposal. A
+// later marker update or conversion to a cancellation record cannot strand
+// the admitted lock merely because another proposal consumed the headroom.
+function checkHeadroom(s){const raw=serializeActiveNarrative(s),occupied=s.fixtures.filter(Boolean).length;ok(new TextEncoder().encode(raw).length+occupied*CANCEL_HEADROOM+128<=MAX,'Spazio insufficiente per garantire gli annullamenti');}
+function fixture(s,number,id){ok(int(number,1,s.fixtures.length)&&valid(id,ID),'Slot non valido');const f=s.fixtures[number-1];ok(f?.id===id,'Proposta superata');return {f,pair:s.plan.slots[number-1].pair}}
+function view(s,actor){
+ const uid=uidOf(actor),m=member(s,uid),current=nodeOf(s),l=locks(s);
+ return {id:s.membership.id,status:s.status,revision:s.revision,nodeId:current.id,projectRevision:s.plan.projectRevision,role:m.admin?'admin':m.kind,ownLock:l.get(uid)??null,
+  slots:s.fixtures.map((f,i)=>{if(!f)return {number:i+1,status:'open'};const pair=s.plan.slots[i].pair,side=sideOf(pair,uid),status=f.reservedAt===null?'proposed':'reserved';
+   if(!m.admin&&!side)return {number:i+1,status};
+   return {number:i+1,status,id:f.id,good:pair.good.uid,evil:pair.evil.uid,scenario:f.scenario.mode==='node'?scenarioFromNode(current):clone(f.scenario),accept:clone(f.accept),cancel:clone(f.cancel),reservedAt:f.reservedAt};}),
+  ...(m.admin?{cancelled:clone(s.cancelled)}:{}),view:projectView({...actor,member:m},s.membership.project,[])};
+}
+export function createNarrativeReservationRepository({db,assertOpen,readClosed,clock=()=>Date.now(),random=()=>crypto.getRandomValues(new Uint32Array(1))[0]/4294967296,randomId=()=>crypto.randomUUID().replace(/-/g,'')}){
+ ok(typeof db?.get==='function'&&typeof db?.put==='function'&&typeof assertOpen==='function'&&typeof readClosed==='function'&&typeof random==='function'&&typeof randomId==='function','Adapter non valido');
+ async function verified(actor){const uid=uidOf(actor);await assertOpen(actor);return uid}
+ async function get(id){ok(valid(id,ID),'ID non valido');const r=await db.get(id);ok(rec(r)&&typeof r.etag==='string'&&typeof r.raw==='string','Campagna non disponibile');return r}
+ async function readState(id){const r=await get(id),s=parseActiveNarrative(r.raw);ok(s.membership.id===id,'Campagna non disponibile');return {s,etag:r.etag}}
+ async function commit(id,s,etag,actor,participants=[]){const raw=serializeActiveNarrative(s);await verified(actor);for(const uid of participants)ok(await readClosed(uid)===false,'Account chiuso o non verificato');await db.put(id,raw,etag);return view(s,actor)}
+ function now(){const t=clock();ok(time(t),'Data non valida');return t}
+ async function verifyPair(s,pair){for(const k of sideKeys){const p=pair[k],m=member(s,p.uid);ok(m.kind==='player'&&m.company&&sameRef(p,refOf(m)),'Copia non disponibile');ok(await readClosed(p.uid)===false,'Account chiuso o non verificato');const candidate=await get(p.snapshotId),c=await candidateRecord(candidate.raw,p.snapshotId);ok(c.campaignId===s.membership.id&&c.uid===p.uid&&c.revision===p.revision&&c.roster.data.bc===p.faction,'Copia non verificata')}}
+ function expected(s,rev){ok(int(rev,1,2147483646)&&s.revision===rev,'Campagna aggiornata: ricarica')}
+ async function activate(actor,id,revision){
+  const uid=await verified(actor),r=await get(id),membership=M.parseNarrativeMembership(r.raw);ok(membership.id===id&&membership.revision===revision&&int(revision,1,2147483646),'Campagna aggiornata');
+  const plan=openFixturePlan({campaignId:id,project:membership.project,history:[],members:membership.members,actor});
+  // No active membership commands yet; avoid stranding pending approvals at the internal gate.
+  ok(membership.proposals.length===0,'Completa prima le approvazioni in attesa');
+  const s={schema:2,kind:'narrative-active',status:'active',revision:revision+1,membership,plan,fixtures:plan.slots.map(()=>null),cancelled:[]};member(s,uid,true);
+  // At least one real approved, intact and open roster per side. All other
+  // selected pairs are checked again at proposal/consent.
+  const pair={};for(const k of sideKeys){const candidates=membership.members.filter(m=>m.state==='active'&&m.kind==='player'&&m.company?.side===k);let found=false;for(const m of candidates){if(await readClosed(m.uid)===false){pair[k]=refOf(m);found=true;break}}ok(found,'Schieramento non disponibile')}
+  await verifyPair(s,pair);checkHeadroom(s);return commit(id,s,r.etag,actor,sideKeys.map(k=>pair[k].uid));
+ }
+ async function read(actor,id){const uid=await verified(actor),{s}=await readState(id);member(s,uid);await verified(actor);return view(s,actor)}
+ async function propose(actor,id,revision,number,choice,scenarioChoice){
+  const uid=await verified(actor),{s,etag}=await readState(id);member(s,uid);expected(s,revision);ok(exact(choice,[])||exact(choice,['goodUid','evilUid']),'Abbinamento non valido');
+  const plan=planFixturePair({project:s.membership.project,source:s.plan,expected:s.plan.revision,members:s.membership.members,actor,number,...choice,random});
+  const pair=plan.slots[number-1].pair;await verifyPair(s,pair);const matchId=randomId();ok(valid(matchId,ID)&&!s.fixtures.some(f=>f?.id===matchId)&&!s.cancelled.some(c=>c.id===matchId),'Identificativo incontro non disponibile');
+  s.plan=plan;s.fixtures[number-1]={id:matchId,scenario:resolveScenario(s,scenarioChoice,random),createdAt:now(),accept:{good:null,evil:null},reservedAt:null,cancel:{good:null,evil:null}};s.revision++;checkHeadroom(s);
+  return commit(id,s,etag,actor,sideKeys.map(k=>pair[k].uid));
+ }
+ async function consent(actor,id,revision,number,matchId){
+  const uid=await verified(actor),{s,etag}=await readState(id);member(s,uid);expected(s,revision);const {f,pair}=fixture(s,number,matchId),side=sideOf(pair,uid);ok(side&&f.reservedAt===null&&f.accept[side]===null,'Consenso non disponibile');await verifyPair(s,pair);
+  const t=now();ok(t>=f.createdAt&&sideKeys.every(k=>f.accept[k]===null||t>=f.accept[k]),'Data non valida');const l=locks(s);ok(sideKeys.every(k=>!l.has(pair[k].uid)),'Compagnia già prenotata');
+  f.accept[side]=t;if(sideKeys.every(k=>f.accept[k]!==null))f.reservedAt=t;s.revision++;
+  return commit(id,s,etag,actor,sideKeys.map(k=>pair[k].uid));
+ }
+ function remove(s,number,f,pair,actor,why){
+  ok(s.cancelled.length<MAX_CANCELLATIONS,'Limite temporaneo storico annullamenti raggiunto');
+  // Authorization was checked for the real actor above. Remove the planning
+  // pair only after the actual cancellation protocol has succeeded.
+  ok(s.plan.revision<2147483647,'Revisione piano esaurita');s.plan.slots[number-1].pair=null;s.plan.revision++;s.plan=checkFixturePlan(s.membership.project,s.plan);
+  s.cancelled.push({id:f.id,number,good:pair.good.uid,evil:pair.evil.uid,by:actor.uid,reason:why,reserved:f.reservedAt!==null,at:now(),revision:s.revision+1,createdAt:f.createdAt,accept:clone(f.accept),cancel:clone(f.cancel),reservedAt:f.reservedAt,scenario:clone(f.scenario)});s.fixtures[number-1]=null;
+ }
+ async function cancel(actor,id,revision,number,matchId,reason=''){
+  const uid=await verified(actor),{s,etag}=await readState(id),m=member(s,uid);expected(s,revision);const {f,pair}=fixture(s,number,matchId),side=sideOf(pair,uid);
+  if(f.reservedAt===null){ok(side||m.admin,'Annullamento non consentito');remove(s,number,f,pair,actor,cleanReason(reason,!!m.admin&&!side))}
+  else{ok(side&&f.cancel[side]===null,'Annullamento reciproco richiesto');const t=now();ok(t>=f.reservedAt&&sideKeys.every(k=>f.cancel[k]===null||t>=f.cancel[k]),'Data non valida');f.cancel[side]=t;const why=cleanReason(reason);if(sideKeys.every(k=>f.cancel[k]!==null))remove(s,number,f,pair,actor,why)}
+  s.revision++;return commit(id,s,etag,actor);
+ }
+ return Object.freeze({activate,read,propose,consent,cancel});
+}
