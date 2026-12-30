@@ -13,4 +13,6 @@
 - Test locali mirati membership/repository/API: 48/48.
 - Bundle Worker esbuild: riuscito.
 - Test con adapter HTTP + reale persistenza ETag nell'emulatore aggiunti alla suite narrativa.
-- CI di regressione riuscita sul commit 94c516e3ec029013610ca09e96cb543e6ae52d0a (run 52813136915): 2115/2115 controlli automatici, 79/79 validazioni codice, 78/78 controlli namespace narrativo, multiplayer a due client superato, zero vulnerabilità npm; deploy ufficiale saltato. Nessun collaudo manuale richiesto per questa API disattivata.
+- CI di regressione da verificare sul commit. Nessun collaudo manuale richiesto per questa API disattivata.
+
+**Approvazione utente:** 30 dicembre 2026 — «Ok perfetto, prosegui».

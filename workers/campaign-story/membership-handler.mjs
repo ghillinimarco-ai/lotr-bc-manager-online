@@ -1,7 +1,8 @@
 /* Preparation API: internal candidate, disabled unless explicitly enabled.
  * No official battle, no arbitrary Firebase access, no raw approval evidence. */
 import {createNarrativeRepository} from '../../src/campaign-story-repository.mjs';
-import {starter,validateStarter} from '../../src/campaign-story-starters.mjs';
+import {foundationOptions,foundedStarter,validateFounded} from '../../src/campaign-story-starters.mjs';
+import {portableCandidate} from '../../src/campaign-story-import.mjs';
 import {StoryError} from './handler.mjs';
 const ID=/^[a-f0-9]{32}$/,CODE=/^[a-f0-9]{32}\.[a-f0-9]{32}$/,UID=/^[A-Za-z0-9_-]{1,128}$/;
 const MAX=320*1024;
@@ -10,7 +11,7 @@ const int=(v,a,b)=>Number.isSafeInteger(v)&&v>=a&&v<=b;
 const match=(v,r)=>typeof v==='string'&&r.test(v);
 const hex=b=>Array.from(b,v=>v.toString(16).padStart(2,'0')).join('');
 const hash=async(code)=>hex(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode('narrative-invite-v2:'+code))));
-const schema={create:['requestId','settings','project'],read:['id'],list:['offset'],invite:['id','revision','kind','maxUses','hours'],join:['code'],revokeInvite:['id','revision','code'],revise:['id','revision','project'],stageNew:['id','revision','name','faction'],pendingRoster:['id','snapshotId'],review:['id','revision','snapshotId','decision','reason'],withdraw:['id','revision','snapshotId'],setAdmin:['id','revision','target','enabled'],ownRoster:['id']};
+const schema={create:['requestId','settings','project'],read:['id'],list:['offset'],invite:['id','revision','kind','maxUses','hours'],join:['code'],revokeInvite:['id','revision','code'],revise:['id','revision','project'],foundationOptions:['faction'],stageNew:['id','revision','name','faction','command'],stageExisting:['id','revision','file'],pendingRoster:['id','snapshotId'],review:['id','revision','snapshotId','decision','reason'],withdraw:['id','revision','snapshotId'],setAdmin:['id','revision','target','enabled'],ownRoster:['id']};
 const invalid=()=>{throw new StoryError(400,'INVALID','Richiesta non valida.')};
 async function input(req){
  if(!/^application\/json(?:\s*;|$)/i.test(req.headers.get('content-type')||'')||!req.body)invalid();
@@ -26,7 +27,9 @@ async function input(req){
  if(v.action==='list'&&!int(v.offset,0,MAX))invalid();
  if(v.action==='invite'&&(!['player','observer'].includes(v.kind)||!int(v.maxUses,1,20)||!int(v.hours,1,720)))invalid();
  if(v.action==='revokeInvite'&&!v.code.startsWith(v.id+'.'))invalid();
- if(v.action==='stageNew'&&(typeof v.name!=='string'||typeof v.faction!=='string'))invalid();
+ if(v.action==='stageNew'&&(typeof v.name!=='string'||typeof v.faction!=='string'||!Array.isArray(v.command)))invalid();
+ if(v.action==='foundationOptions'&&typeof v.faction!=='string')invalid();
+ if(v.action==='stageExisting'&&!record(v.file))invalid();
  if(v.action==='review'&&(!['approved','rejected'].includes(v.decision)||typeof v.reason!=='string'||v.reason.length>240))invalid();
  if(v.action==='setAdmin'&&(!match(v.target,UID)||typeof v.enabled!=='boolean'))invalid();
  return v;
@@ -47,7 +50,7 @@ export function createMembershipHandler({identity,db,origin,clock=()=>Date.now()
    if(!match(verified?.uid,UID))return respond(401,{code:'AUTH'});
    const actor={uid:verified.uid,verified:true,allowlisted:true,accountClosed:false};
    await identity.assertOpen(actor.uid,token);
-   const repo=createNarrativeRepository({db,clock,assertOpen:async a=>{if(a.uid!==actor.uid)throw Error('Actor mismatch');await identity.assertOpen(a.uid,token)},validateInitial:validateStarter});
+   const repo=createNarrativeRepository({db,clock,assertOpen:async a=>{if(a.uid!==actor.uid)throw Error('Actor mismatch');await identity.assertOpen(a.uid,token)},validateInitial:x=>validateFounded(x,v.command)});
    let result;
    switch(v.action){
     case 'create':result=await repo.create(actor,v.requestId,v.settings,v.project);break;
@@ -61,7 +64,9 @@ export function createMembershipHandler({identity,db,origin,clock=()=>Date.now()
     case 'join':result=await repo.join(actor,v.code.split('.')[0],null,await hash(v.code));break;
     case 'revokeInvite':result=await repo.revokeInvite(actor,v.id,v.revision,await hash(v.code));break;
     case 'revise':result=await repo.reviseProject(actor,v.id,v.revision,v.project);break;
-    case 'stageNew':result=await repo.stage(actor,v.id,v.revision,starter(v.name,v.faction),'new');break;
+    case 'foundationOptions':result=foundationOptions(v.faction);break;
+    case 'stageNew':result=await repo.stage(actor,v.id,v.revision,foundedStarter(v.name,v.faction,v.command),'new');break;
+    case 'stageExisting':result=await repo.stage(actor,v.id,v.revision,portableCandidate(v.file),'existing');break;
     case 'pendingRoster':result=await repo.pendingRoster(actor,v.id,v.snapshotId);break;
     case 'review':result=await repo.review(actor,v.id,v.revision,v.snapshotId,v.decision,v.reason);break;
     case 'withdraw':result=await repo.withdraw(actor,v.id,v.revision,v.snapshotId);break;

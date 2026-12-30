@@ -22,3 +22,35 @@ export function validateStarter({origin,roster}){
  if(origin!=='new')return false;
  try{return JSON.stringify(starter(roster.name,roster.data.bc))===JSON.stringify(roster)}catch{return false}
 }
+
+// Foundation choices are indices into the deterministic original preset, not
+// client-submitted profiles, equipment, XP, or stats. Ranks follow slot order.
+import importData from './campaign-story-import-data.mjs';
+const exact=(v,k)=>v&&typeof v==='object'&&!Array.isArray(v)&&Object.keys(v).length===k.length&&k.every(x=>Object.hasOwn(v,x));
+export function foundationOptions(faction){
+ const {data}=starter('Compagnia',faction);
+ const eligible=importData.factions[faction].foundingEligible;
+ return {troops:data.t.map((u,index)=>({index,model:u.model,eligible:eligible[index]})),paths:importData.paths.slice()};
+}
+export function foundedStarter(name,faction,command){
+ const s=starter(name,faction),d=s.data,opts=foundationOptions(faction);
+ if(!Array.isArray(command)||command.length!==3||!command.every(v=>exact(v,['index','path','name'])&&Number.isSafeInteger(v.index)&&opts.troops[v.index]?.eligible===true&&opts.paths.includes(v.path)&&typeof v.name==='string'&&v.name.length<=60&&!/[\u0000-\u001f\u007f]/.test(v.name))||new Set(command.map(v=>v.index)).size!==3)throw Error('Fondazione non valida');
+ d.h=command.map(({index,path,name},slot)=>{
+  const t=d.t[index],h={...unit(true),...t};
+  h.name=name.trim();h.rank=slot===0?'Leader':'Sargente';h.pre=0;h.mfw=[1,1,1];h.path=path;
+  h.g=Object.fromEntries(Object.entries(heroSlots).map(([k,n])=>{
+   const values=(t.g[k]||[]).filter(Boolean);while(values.length<n)values.push('');return [k,values];
+  }));
+  const action='Heroic '+path;
+  if(importData.heroic.includes(action))h.g.ha[0]=action;
+  if(path==='Channeling'&&importData.wither)h.g.spl[0]=importData.wither;
+  h.advPending=0;h.advBonusPending=0;h.lvUp=false;h.kl=0;
+  return h;
+ });
+ const chosen=new Set(command.map(v=>v.index));d.t=d.t.filter((_,i)=>!chosen.has(i));
+ const snap=company.snapshot(s);return {name:snap.name,data:snap.data};
+}
+export function validateFounded({origin,roster},command){
+ if(origin!=='new')return false;
+ try{return JSON.stringify(foundedStarter(roster.name,roster.data.bc,command))===JSON.stringify(roster)}catch{return false}
+}
