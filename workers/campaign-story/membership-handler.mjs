@@ -37,6 +37,27 @@ async function input(req){
  if(v.action==='setAdmin'&&(!match(v.target,UID)||typeof v.enabled!=='boolean'))invalid();
  return v;
 }
+// Isolated test ceilings, not business limits for the future release.
+const QUOTA={daily:120,stage:80,create:16};
+const quotaError=code=>new StoryError(429,code,'Limite temporaneo di collaudo raggiunto.');
+async function reserve(db,uid,action,now,assertOpen){
+ const id=(await hash('quota:'+uid)).slice(0,32),day=Math.floor(now/86400000);
+ const r=await db.get(id);
+ let q={kind:'narrative-test-quota-v1',uid,day,units:0,stage:0,create:0};
+ if(r.raw!==null){
+  q=JSON.parse(r.raw);
+  if(!record(q)||Object.keys(q).length!==6||q.kind!=='narrative-test-quota-v1'||q.uid!==uid||!int(q.day,0,day)||!int(q.units,0,QUOTA.daily)||!int(q.stage,0,QUOTA.stage)||!int(q.create,0,QUOTA.create))throw new StoryError(503,'VERIFY','Quota non verificata.');
+  if(q.day!==day){q.day=day;q.units=0;}
+ }
+ // Weight by maximum number of large RTDB reads; reserve before all writes,
+ // including failed/stale requests. Never refund uncertain writes.
+ const cost=action==='list'?8:['create','join','stageNew','stageExisting'].includes(action)?5:3;
+ if(q.units+cost>QUOTA.daily)throw quotaError('DAILY_LIMIT');
+ const stage=['stageNew','stageExisting'].includes(action);
+ if(stage&&q.stage>=QUOTA.stage||action==='create'&&q.create>=QUOTA.create)throw quotaError('STORAGE_LIMIT');
+ q.units+=cost;if(stage)q.stage++;if(action==='create')q.create++;
+ await assertOpen();await db.put(id,JSON.stringify(q),r.etag);
+}
 export function createMembershipHandler({identity,db,origin,clock=()=>Date.now()}){
  return async req=>{
   const headers={'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','Vary':'Origin'};
@@ -53,6 +74,7 @@ export function createMembershipHandler({identity,db,origin,clock=()=>Date.now()
    if(!match(verified?.uid,UID))return respond(401,{code:'AUTH'});
    const actor={uid:verified.uid,verified:true,allowlisted:true,accountClosed:false};
    await identity.assertOpen(actor.uid,token);
+   await reserve(db,actor.uid,v.action,clock(),()=>identity.assertOpen(actor.uid,token));
    const repo=createNarrativeRepository({db,clock,assertOpen:async a=>{if(a.uid!==actor.uid)throw Error('Actor mismatch');await identity.assertOpen(a.uid,token)},validateInitial:x=>validateFounded(x,v.command),readClosed:uid=>identity.readClosed(uid)});
    let result;
    switch(v.action){

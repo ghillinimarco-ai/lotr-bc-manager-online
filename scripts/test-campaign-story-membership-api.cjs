@@ -225,3 +225,16 @@ test('foundation catalog and private enrollment capabilities, rejection reason a
  const again=await call('player',{action:'stageExisting',id,revision:5,file:{app:'lotr-bc-roster',version:1,armies:[foundedStarter('JSON','Minas_Tirith',command)]}});assert.equal(again.result.status,'pending');assert.equal((await call('owner',{action:'review',id,revision:6,snapshotId:again.result.snapshotId,decision:'approved',reason:''})).status,200);
  v=(await call('player',{action:'read',id})).result;assert.deepEqual(v.enrollment,{origins:['existing'],side:'good',newRequiresReview:true});assert.equal(v.ownDecision.action,'approved');
 });
+test('persistent weighted quota, concurrent reservation and lifetime staging cap fail closed',async()=>{
+ const {call,id,store}=await setup();
+ const quota=uid=>[...store.entries()].find(([k,r])=>{const x=JSON.parse(r.raw);return x.kind==='narrative-test-quota-v1'&&x.uid===uid});
+ const set=(uid,delta)=>{const [key,r]=quota(uid);store.set(key,{...r,raw:JSON.stringify({...JSON.parse(r.raw),...delta})})};
+ set('player',{units:117});
+ const pair=await Promise.all([call('player',{action:'read',id}),call('player',{action:'read',id})]);assert.equal(pair.filter(x=>x.status===200).length,1);assert.equal(JSON.parse(quota('player')[1].raw).units,120);
+ const deny=await call('player',{action:'list',offset:0});assert.equal(deny.status,429);assert.equal(deny.code,'DAILY_LIMIT');
+ assert.equal((await call('owner',{action:'read',id})).status,200);
+ set('player',{day:Math.floor(now/86400000)-1,stage:80});
+ const cap=await call('player',{action:'stageNew',id,revision:3,name:'Test',faction:'Minas_Tirith',command});assert.equal(cap.status,429);assert.equal(cap.code,'STORAGE_LIMIT');
+ assert.equal((await call('player',{action:'read',id})).status,200);assert.equal(JSON.parse(quota('player')[1].raw).units,3);
+ set('owner',{create:16});assert.equal((await call('owner',{action:'create',requestId:'b'.repeat(32),settings,project:F.sample()})).code,'STORAGE_LIMIT');
+});

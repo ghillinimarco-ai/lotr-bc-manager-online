@@ -12,7 +12,7 @@ const exact=(v,ks)=>record(v)&&Object.keys(v).length===ks.length&&ks.every(k=>Ob
 const valid=(v,re)=>typeof v==='string'&&re.test(v)&&!['__proto__','constructor','prototype'].includes(v);
 const uidOf=a=>{ok(record(a)&&valid(a.uid,UID)&&a.verified===true&&a.allowlisted===true&&a.accountClosed===false,'Account non autorizzato');return a.uid};
 const int=(v,min,max)=>Number.isSafeInteger(v)&&v>=min&&v<=max;
-const MAX=320*1024;
+const MAX=320*1024,INDEX_MAX=32,PAGE_SIZE=5;
 const encode=v=>{const s=JSON.stringify(v);ok(new TextEncoder().encode(s).length<=MAX,'Archivio troppo grande');return s};
 const decode=s=>{ok(typeof s==='string'&&s.length<=MAX&&new TextEncoder().encode(s).length<=MAX,'Archivio non valido');return JSON.parse(s)};
 const sha=async s=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s))),n=>n.toString(16).padStart(2,'0')).join('');
@@ -21,7 +21,7 @@ function member(s,uid){const m=s.members.find(x=>x.uid===uid);ok(m?.state==='act
 function player(s,uid){const m=member(s,uid);ok(m.kind==='player','Giocatore richiesto');return m}
 function indexRecord(raw,uid){
  if(raw===null)return {schema:1,kind:'narrative-index',uid,ids:[]};
- const v=decode(raw);ok(exact(v,['schema','kind','uid','ids'])&&v.schema===1&&v.kind==='narrative-index'&&v.uid===uid&&Array.isArray(v.ids)&&v.ids.every(i=>valid(i,ID))&&new Set(v.ids).size===v.ids.length,'Indice non valido');return v;
+ const v=decode(raw);ok(exact(v,['schema','kind','uid','ids'])&&v.schema===1&&v.kind==='narrative-index'&&v.uid===uid&&Array.isArray(v.ids)&&v.ids.length<=INDEX_MAX&&v.ids.every(i=>valid(i,ID))&&new Set(v.ids).size===v.ids.length,'Indice non valido');return v;
 }
 async function candidateRecord(raw,id){
  const v=decode(raw);
@@ -44,7 +44,7 @@ export function createNarrativeRepository({db,assertOpen,clock=()=>Date.now(),va
   const k=await key('narrative-index-v1',uid);
   for(let n=0;n<4;n++){
    const r=await get(k),v=indexRecord(r.raw,uid);if(v.ids.includes(id))return;
-   v.ids.push(id);
+   ok(v.ids.length<INDEX_MAX,'Limite temporaneo indice isolato raggiunto');v.ids.push(id);
    try{await write(k,encode(v),r.etag,actor);return}catch(e){if(e?.status!==409)throw e}
   }
   throw Error('Indice aggiornato: riprova');
@@ -62,14 +62,14 @@ export function createNarrativeRepository({db,assertOpen,clock=()=>Date.now(),va
   const uid=await verified(actor);ok(int(offset,0,MAX),'Pagina non valida');
   const r=await get(await key('narrative-index-v1',uid)),v=indexRecord(r.raw,uid),items=[];
   // Bound requests per page. Missing entries from failed CAS are skipped.
-  for(const id of v.ids.slice(offset,offset+20)){
+  for(const id of v.ids.slice(offset,offset+PAGE_SIZE)){
    const r=await get(id);if(r.raw===null)continue;
    const s=M.parseNarrativeMembership(r.raw);ok(s.id===id,'Indice non valido');
    if(!s.members.some(m=>m.uid===uid&&m.state==='active'))continue;
    const view=M.narrativeMembershipView(s,actor);
    items.push({id,title:s.project.title,mode:'narrative',status:s.status,role:view.role,revision:s.revision});
   }
-  await verified(actor);return {items,next:offset+20<v.ids.length?offset+20:null};
+  await verified(actor);return {items,next:offset+PAGE_SIZE<v.ids.length?offset+PAGE_SIZE:null};
  }
  async function issue(actor,id,revision,cap){await verified(actor);const {s,etag}=await state(id);const next=M.issueNarrativeInvite(s,revision,actor,cap,clock());await write(id,M.serializeNarrativeMembership(next),etag,actor);return M.narrativeMembershipView(next,actor)}
  async function join(actor,id,revision,hash){

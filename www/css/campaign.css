@@ -460,3 +460,17 @@ html.bc-campaign-mode body > #bcAppHeader,html.bc-campaign-mode body > #app,html
 @media(max-height:500px) and (orientation:landscape){
  #bcCampaignPreview.cp-workspace[data-view=list] > header .cp-heading h1{font-size:clamp(18px,3vw,26px)}
 }
+
+/* Narrative map, confined to the isolated preparation pane. */
+#bcCampaignPreview .cp-story-scroll{width:100%;max-width:100%;max-height:min(65vh,560px);overflow:auto;overscroll-behavior:contain;border:1px solid #aa9564;border-radius:12px;background:radial-gradient(ellipse at 30% 20%,#2e3941,#101923 80%);box-sizing:border-box;touch-action:pan-x pan-y;scrollbar-color:#bca16c #151e28}
+#bcCampaignPreview .cp-story-board{position:relative;isolation:isolate}
+#bcCampaignPreview .cp-story-board svg{position:absolute;inset:0;pointer-events:none}
+#bcCampaignPreview .cp-story-board button.cp-story-node{position:absolute;width:190px;height:138px;min-width:0;margin:0;padding:4px;box-sizing:border-box;background:linear-gradient(#303c44,#14202a);border:1px solid #9a8559;box-shadow:0 2px 6px #0008;color:#f8efd3;display:flex;flex-direction:column;align-items:center;justify-content:start;gap:3px;overflow:hidden;font-family:inherit;border-radius:9px}
+#bcCampaignPreview .cp-story-node img,#bcCampaignPreview .cp-story-empty{width:100%;height:65px;flex:none;object-fit:cover;border-radius:5px}
+#bcCampaignPreview .cp-story-empty{display:grid;place-items:center;background:#18242d;color:#d9bd83;font-size:25px}
+#bcCampaignPreview .cp-story-node strong{line-height:1.13;font-size:14px;max-width:100%;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+#bcCampaignPreview .cp-story-node small{font-size:11px;color:#edce8f}
+#bcCampaignPreview .cp-story-board button.cp-story-current{border:2px solid #f6db8b;box-shadow:0 0 0 2px #af924a,0 0 12px #dfbc5570}
+#bcCampaignPreview .cp-story-hint{font-size:.9em;color:#d9d4c3}
+#bcCampaignPreview .cp-story-editor-link{display:inline-block;color:#f6dfa6;text-decoration:underline;padding:8px;overflow-wrap:anywhere}
+#bcCampaignPreview [data-story-detail]:focus{outline:2px solid #e6c46e;outline-offset:3px}

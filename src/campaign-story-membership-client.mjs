@@ -18,7 +18,7 @@ export function makeNarrativeClient({config,origin,auth,uid,identityValid,fetche
    check();if(response.status===404)throw error('Servizio narrativo non ancora disponibile.',404,'DISABLED');
    let v;try{v=await response.json()}catch{throw error('Risposta non verificata. Ricarica prima di riprovare.',0,'VERIFY')}
    check();
-   if(!response.ok)throw error(response.status===409?'Operazione non confermata: ricarica la campagna e verifica lo stato.':response.status===401?'Account non disponibile.':'Operazione non consentita o non disponibile.',response.status,typeof v?.code==='string'?v.code:'VERIFY');
+   if(!response.ok)throw error(response.status===409?'Operazione non confermata: ricarica la campagna e verifica lo stato.':response.status===401?'Account non disponibile.':response.status===429?(v?.code==='STORAGE_LIMIT'?'Limite temporaneo di creazione/copie del collaudo raggiunto.':'Budget giornaliero di collaudo raggiunto. Riprova domani (UTC).'):'Operazione non consentita o non disponibile.',response.status,typeof v?.code==='string'?v.code:'VERIFY');
    if(!record(v)||Object.keys(v).length!==1||!Object.hasOwn(v,'result')||!record(v.result))throw error('Risposta non verificata. Ricarica prima di riprovare.',0,'VERIFY');
    return v.result;
   }catch(e){if(typeof e?.status==='number')throw e;throw error('Operazione non verificata. Non ripetere automaticamente: ricarica la campagna.',0,'VERIFY')}

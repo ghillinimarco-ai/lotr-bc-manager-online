@@ -85,3 +85,11 @@ test('proposal CAS failure never makes unreferenced snapshot reviewable',async()
  await assert.rejects(repo.pendingRoster(owner,c.id,entry[0]));await assert.rejects(repo.approve(owner,c.id,j.revision,entry[0]));
  assert.equal((await repo.read(owner,c.id)).proposals.length,0);
 });
+test('test discovery index is paged at five and bounded without deleting old entries',async()=>{
+ const {repo,m,owner,c}=await setup();
+ const [id,raw]=[...m.data.entries()].find(([k,v])=>JSON.parse(v).kind==='narrative-index');
+ const v=JSON.parse(raw);v.ids.push(...Array.from({length:31},(_,i)=>(i+1).toString(16).padStart(32,'0')));m.data.set(id,JSON.stringify(v));
+ const first=await repo.list(owner,0);assert.equal(first.next,5);assert.deepEqual(first.items.map(x=>x.id),[c.id]);
+ assert.equal((await repo.list(owner,5)).next,10);assert.equal((await repo.list(owner,30)).next,null);
+ await assert.rejects(repo.create(owner,'f'.repeat(32),settings(),F.sample()),/Limite temporaneo/);assert.equal(m.data.get(id),JSON.stringify(v));
+});
