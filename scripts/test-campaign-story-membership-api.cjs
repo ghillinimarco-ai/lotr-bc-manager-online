@@ -159,7 +159,7 @@ test('ownership transfer requires target acceptance, current revision and active
  const offer={action:'offerOwnership',id,revision:3,target:'player',reason:'Passaggio'};
  assert.equal((await call('owner',offer)).status,409);
  assert.equal((await call('owner',{action:'setAdmin',id,revision:3,target:'player',enabled:true})).status,200);
- const o=await call('owner',{...offer,revision:4});assert.equal(o.status,200);assert.equal(o.result.isOwner,true);
+ const o=await call('owner',{...offer,revision:4});assert.equal(o.status,200);assert.equal(o.result.isOwner,true);assert.deepEqual(o.result.ownershipOffer,{target:'player',expires:now+86400000});assert.equal((await call('player',{action:'read',id})).result.ownershipOffer.target,'player');
  assert.equal((await call('owner',{action:'acceptOwnership',id,revision:5})).status,409);
  assert.equal((await call('player',{action:'acceptOwnership',id,revision:4})).status,409);
  assert.equal((await call('owner',{action:'revokeOwnership',id,revision:5})).status,200);
@@ -200,10 +200,10 @@ test('point delegation only for new replacement; revocation, exact candidate and
  const p=await call('player',{action:'stageNew',id,revision:5,name:'New replacement',faction:'Minas_Tirith',command});assert.equal(p.result.status,'pending');
  const snapshotId=p.result.snapshotId,g={action:'delegateReview',id,revision:6,snapshotId,target:'other'};
  assert.equal((await call('player',g)).status,409);
- assert.equal((await call('owner',g)).status,200);
+ const delegated=await call('owner',g);assert.equal(delegated.status,200);assert.deepEqual(delegated.result.delegations,[{snapshotId,target:'other'}]);
  const v=await call('other',{action:'read',id});assert.equal(v.result.role,'player');assert.equal(v.result.delegatedProposals[0].snapshotId,snapshotId);assert.ok(!('audit' in v.result));
  assert.equal((await call('other',{action:'pendingRoster',id,snapshotId})).status,200);
- const r=await call('owner',{action:'revokeReview',id,revision:7,snapshotId});assert.equal(r.status,200);
+ const r=await call('owner',{action:'revokeReview',id,revision:7,snapshotId});assert.equal(r.status,200);assert.deepEqual(r.result.delegations,[]);
  assert.equal((await call('other',{action:'pendingRoster',id,snapshotId})).status,409);
  assert.equal((await call('other',{action:'review',id,revision:8,snapshotId,decision:'approved',reason:''})).status,409);
  assert.equal((await call('owner',{...g,revision:8})).status,200);
@@ -213,4 +213,15 @@ test('point delegation only for new replacement; revocation, exact candidate and
  assert.equal((await call('owner',{...g,revision:11,snapshotId:imp.result.snapshotId})).status,409);
  assert.equal((await call('other',{action:'review',id,revision:11,snapshotId:imp.result.snapshotId,decision:'approved',reason:''})).status,409);
  assert.equal((await call('owner',{action:'review',id,revision:11,snapshotId:imp.result.snapshotId,decision:'approved',reason:''})).status,200);
+});
+test('foundation catalog and private enrollment capabilities, rejection reason and blocked origins',async()=>{
+ const {call,id}=await setup({companies:'existing'});const {default:sides}=await import('../src/campaign-story-sides.mjs');const {foundedStarter}=await import('../src/campaign-story-starters.mjs');
+ const cat=await call('player',{action:'foundationCatalog'});assert.equal(cat.status,200);assert.deepEqual(cat.result.factions,Object.entries(sides).map(([id,side])=>({id,side})));assert.equal((await call('other',{action:'foundationCatalog',id})).status,400);
+ let v=(await call('player',{action:'read',id})).result;assert.deepEqual(v.enrollment,{origins:['existing'],side:null,newRequiresReview:false});assert.equal(v.ownDecision,null);assert.ok(!('ownerUid' in v)&&!('audit' in v)&&!('members' in v));
+ const staged=await call('player',{action:'stageExisting',id,revision:3,file:{app:'lotr-bc-roster',version:1,armies:[foundedStarter('JSON','Minas_Tirith',command)]}});assert.equal(staged.result.status,'pending');
+ v=(await call('player',{action:'read',id})).result;assert.deepEqual(v.enrollment.origins,[]);assert.equal(v.ownDecision.action,'submitted');
+ const rejected=await call('owner',{action:'review',id,revision:4,snapshotId:staged.result.snapshotId,decision:'rejected',reason:'Controllare equipaggiamento'});assert.equal(rejected.status,200);assert.equal(rejected.result.ownerUid,'owner');
+ v=(await call('player',{action:'read',id})).result;assert.deepEqual(v.enrollment.origins,['existing']);assert.equal(v.ownDecision.reason,'Controllare equipaggiamento');assert.ok(!('by' in v.ownDecision));
+ const again=await call('player',{action:'stageExisting',id,revision:5,file:{app:'lotr-bc-roster',version:1,armies:[foundedStarter('JSON','Minas_Tirith',command)]}});assert.equal(again.result.status,'pending');assert.equal((await call('owner',{action:'review',id,revision:6,snapshotId:again.result.snapshotId,decision:'approved',reason:''})).status,200);
+ v=(await call('player',{action:'read',id})).result;assert.deepEqual(v.enrollment,{origins:['existing'],side:'good',newRequiresReview:true});assert.equal(v.ownDecision.action,'approved');
 });

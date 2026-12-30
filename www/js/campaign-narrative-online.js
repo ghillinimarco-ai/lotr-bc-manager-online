@@ -1,6 +1,6 @@
-/* N3C3A. Online preparation only: independent from ordinary campaign state.
+/* N3C3B. Online preparation only: independent from ordinary campaign state.
  * No credential, roster, invite, or project persisted by this controller. */
-(function(root,factory){if(typeof module==='object'&&module.exports)module.exports=factory(require('./campaign-narrative.js'));else root.BCNarrativeOnline=factory(root.BCCampaignNarrative);})(typeof globalThis!=='undefined'?globalThis:this,function(N){
+(function(root,factory){if(typeof module==='object'&&module.exports)module.exports=factory(require('./campaign-narrative.js'),require('./campaign-company.js'));else root.BCNarrativeOnline=factory(root.BCCampaignNarrative,root.BCCampaignCompany);})(typeof globalThis!=='undefined'?globalThis:this,function(N,C){
 'use strict';
 const ID=/^[a-f0-9]{32}$/,CODE=/^[a-f0-9]{32}\.[a-f0-9]{32}$/,MAX=320*1024;
 const esc=x=>String(x??'').replace(/[&<>"']/g,k=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[k]));
@@ -25,24 +25,101 @@ function detail(v){
  if(!Array.isArray(nodes)||!nodes.length||nodes.length>64||!nodes.some(n=>n.id===v.view.current))throw Error('Percorso non verificato.');
  return {title:full?project.title:v.view.title,nodes,full,revision:full?project.revision:v.view.revision};
 }
-function renderDetail(v,uid){
- const p=detail(v),own=v.ownCompany,proposal=v.ownProposal,admin=v.role==='admin';
- const nodes=p.nodes.map(n=>`<article class="cp-member"><strong>${esc(n.title)}</strong><p>${n.type==='finale'?'Finale':'Incontro · '+esc(n.battles)+' battaglie'}</p><p style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(n.intro)}</p>${p.full&&n.next?'<p>'+Object.entries(n.next).map(([out,to])=>esc(({good:'Bene',evil:'Male',draw:'Pareggio'})[out])+': '+esc(p.nodes.find(x=>x.id===to)?.title||'')).join(' · ')+'</p>':''}</article>`).join('');
- return `<h2>${esc(p.title)}</h2><p>In preparazione · ${esc(role(v))} · Revisione ${v.revision}</p><p>Giocatori: ${esc(v.counts.players)} · Bene: ${esc(v.counts.good)} · Male: ${esc(v.counts.evil)}</p><div class="cp-toolbar">${btn('list','Torna alle narrative')}${btn('read','Ricarica',v.id)}</div><section class="cp-admin-panel"><h3>La mia compagnia</h3>${v.isPlayer?(own?'<p>'+esc(own.faction)+' · '+esc(own.side==='good'?'Bene':'Male')+' · Approvata</p>'+btn('own','Consulta copia',v.id):'<p>Nessuna compagnia approvata.</p>')+(proposal?'<p>Proposta in attesa di approvazione indipendente.</p>':''):'<p>Ruolo non giocante.</p>'}</section><section class="cp-admin-panel"><h3>Progetto narrativo</h3><p>${p.full?'Albero completo':'Rivelazione progressiva'} · Versione ${esc(p.revision)}</p>${nodes}</section>${admin?`<section class="cp-admin-panel"><h3>Amministrazione</h3><p>${esc(v.members?.filter(m=>m.state==='active').length??0)} partecipanti attivi · ${esc(v.proposals?.length??0)} proposte in attesa</p><form data-narrative-form="invite"><label>Ruolo invito<select name="kind"><option value="player">Giocatore</option>${v.settings?.spectators?'<option value="observer">Osservatore</option>':''}</select></label><label>Utilizzi<input type="number" name="uses" min="1" max="20" value="1" required></label><label>Validità (ore)<input type="number" name="hours" min="1" max="720" value="24" required></label><button class="cp-primary">Genera invito</button></form></section>`:''}`;
+const factionLabel=x=>String(x??'').replace(/_/g,' ');
+const sideLabel=x=>x==='good'?'Bene':x==='evil'?'Male':'Non assegnato';
+const originLabel=x=>x==='existing'?'Importata da JSON':'Nuova';
+const eventLabel={submitted:'Proposta inviata',approved:'Approvata',autoApproved:'Approvata automaticamente',rejected:'Rifiutata',withdrawn:'Proposta ritirata',adminGranted:'Admin nominato',adminRevoked:'Admin revocato',memberWithdrawn:'Partecipante ritirato',memberExpelled:'Partecipante espulso',memberClosed:'Account definitivamente chiuso',ownershipOffered:'Trasferimento proposto',ownershipRevoked:'Trasferimento revocato',ownershipTransferred:'Proprietà trasferita',ownershipRecovered:'Proprietà recuperata',reviewDelegated:'Revisione delegata',reviewDelegateRevoked:'Delega revocata'};
+const memberLabel=(v,id)=>{const index=(v.members||[]).findIndex(m=>m.uid===id);return (index>=0?'Partecipante '+(index+1)+' · ':'')+id;};
+function allowedOrigins(v){return v.isPlayer&&!v.ownProposal&&Array.isArray(v.enrollment?.origins)?v.enrollment.origins.filter(x=>['new','existing'].includes(x)):[];}
+function visibleProposals(v){return v.role==='admin'?(v.proposals||[]):(v.delegatedProposals||[]).filter(p=>p.origin==='new'&&p.previous!==null);}
+function canReview(v,p,uid){return !!p&&p.uid!==uid&&(v.role==='admin'||visibleProposals(v).some(x=>x.snapshotId===p.snapshotId&&x.origin==='new'&&x.previous!==null));}
+function parseCompany(text){
+ if(typeof text!=='string'||new TextEncoder().encode(text).length>256*1024)throw Error('Seleziona un JSON portabile di una sola compagnia, entro 256 KiB.');
+ const raw=JSON.parse(text),source=raw?.armies?.[0]?.data;
+ if(!source||source.recruitment||source.adv||source.tm?.run||source.tm?.acc)throw Error('Concludi le attività in corso prima di importare.');
+ const army=C.parsePortable(text),file=C.portable(C.snapshot(army),Number.isSafeInteger(raw.dataVersion)?raw.dataVersion:1);return {file,army};
 }
-function create({host,request,uid,alive,onBack}){
- let disposed=false,busy=false,current=null,offset=null,rows=[],createId=null,createPayload=null;
+function rosterHTML(r){
+ if(!record(r)||!record(r.data)||!Array.isArray(r.data.h)||!Array.isArray(r.data.t))throw Error('Copia non disponibile.');
+ const d=r.data,labels={bw:'Equipaggiamento base',aw:'Armi e armature',eq:'Equipaggiamento',inj:'Ferite',mn:'Regole minori',sp:'Regole speciali',cu:'Regole compagnia',spl:'Magia',ha:'Azioni eroiche',tk:'Temporaneo'};
+ const units=(rows,hero)=>rows.filter(u=>u.model).map(u=>`<article class="cp-member"><strong>${esc(u.name||u.model)}</strong><p>${esc(u.model)}${u.rank?' · '+esc(u.rank):''}${u.miss?' · Assente':''}</p><p>XP: ${esc(u.xp||0)}${hero?' · Path: '+esc(u.path||'—')+' · M/W/F: '+esc((u.mfw||[]).join('/')):''}</p>${Object.entries(u.g||{}).filter(([,a])=>Array.isArray(a)&&a.some(Boolean)).map(([k,a])=>'<p><b>'+esc(labels[k]||k)+':</b> '+esc(a.filter(Boolean).join(', '))+'</p>').join('')}</article>`).join('')||'<p>Nessun modello.</p>';
+ return `<section class="cp-admin-panel"><h3>${esc(r.name)}</h3><p>${esc(factionLabel(d.bc))} · Oro ${esc(d.oro??0)} · Influenza ${esc(d.infl??0)}${d.wand?' · Wanderer: '+esc(d.wand):''}</p><h4>Eroi</h4>${units(d.h,true)}<h4>Truppe</h4>${units(d.t,false)}<details><summary>Dati completi della copia e storico precedente (sola lettura)</summary><pre style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:24em;overflow:auto">${esc(JSON.stringify(d,null,2))}</pre></details></section>`;
+}
+function renderProposals(v,uid){
+ const rows=visibleProposals(v);if(v.role!=='admin'&&!rows.length)return '';
+ return `<section class="cp-admin-panel"><h3>${v.role==='admin'?'Compagnie da convalidare':'Convalide delegate'}</h3>${rows.map(p=>{const delegate=(v.delegations||[]).find(d=>d.snapshotId===p.snapshotId),eligible=(v.members||[]).filter(m=>m.state==='active'&&m.kind==='player'&&!m.admin&&m.uid!==p.uid);return `<article class="cp-member"><strong>${esc(factionLabel(p.faction))} · ${esc(sideLabel(p.side))}</strong><p>${esc(originLabel(p.origin))} · ${p.previous?'Sostituzione':'Prima iscrizione'} · ${esc(memberLabel(v,p.uid))}</p>${btn('inspect','Consulta proposta',p.snapshotId)}${p.uid===uid?'<p>La tua proposta richiede un altro amministratore.</p>':''}${delegate?'<p>Delega: '+esc(memberLabel(v,delegate.target))+'</p>':''}${v.isOwner&&p.origin==='new'&&p.previous!==null?(delegate?btn('revokeReview','Revoca delega',p.snapshotId):eligible.length?`<form data-narrative-form="delegateReview" data-id="${esc(p.snapshotId)}"><label>Delega puntuale<select name="target" required>${eligible.map(m=>'<option value="'+esc(m.uid)+'">'+esc(memberLabel(v,m.uid))+'</option>').join('')}</select></label><button>Conferma delega</button></form>`:''):' '}</article>`}).join('')||'<p>Nessuna proposta in attesa.</p>'}</section>`;
+}
+function renderAdmin(v,uid){
+ if(v.role!=='admin')return '';
+ const active=(v.members||[]).filter(m=>m.state==='active'),offer=v.ownershipOffer;
+ return `<section class="cp-admin-panel"><h3>Partecipanti e amministrazione</h3>${active.map(m=>`<article class="cp-member"><strong>${esc(memberLabel(v,m.uid))}</strong><p>${m.uid===v.ownerUid?'Fondatore':m.admin?'Amministratore':role({role:m.kind})}${m.uid===uid?' · Tu':''} · ${m.company?esc(factionLabel(m.company.faction)+' · '+sideLabel(m.company.side)):'Nessuna compagnia approvata'}</p><div class="cp-toolbar">${v.isOwner&&m.uid!==uid&&m.kind!=='observer'?btn(m.admin?'revokeAdmin':'grantAdmin',m.admin?'Revoca admin':'Nomina admin',m.uid):''}${v.isOwner&&m.admin&&m.uid!==uid?btn('offerOwnership','Proponi trasferimento',m.uid):''}${m.uid!==uid&&m.uid!==v.ownerUid&&(!m.admin||v.isOwner)?btn('expel','Espelli',m.uid):''}${m.uid!==uid&&m.uid!==v.ownerUid?btn('closedMember','Verifica account cancellato',m.uid):''}</div></article>`).join('')||'<p>Nessun partecipante attivo.</p>'}${offer&&offer.expires>Date.now()?`<p>Trasferimento in attesa verso ${esc(memberLabel(v,offer.target))} · scadenza ${esc(new Date(offer.expires).toLocaleString('it-IT'))}</p>${v.isOwner?btn('revokeOwnership','Revoca trasferimento'):offer.target===uid?btn('acceptOwnership','Accetta proprietà','','cp-primary'):''}`:''}${!v.isOwner?btn('recoverOwnership','Recupera proprietà (fondatore cancellato)'):''}<details><summary>Partecipanti ritirati, espulsi o chiusi</summary>${(v.members||[]).filter(m=>m.state!=='active').map(m=>'<p>'+esc(memberLabel(v,m.uid))+' · '+esc(({withdrawn:'Ritirato',expelled:'Espulso',closed:'Account chiuso'})[m.state]||m.state)+'</p>').join('')||'<p>Nessuno.</p>'}</details><details><summary>Registro amministrativo</summary>${(v.audit||[]).slice().reverse().map(e=>'<article class="cp-member"><p>'+esc(eventLabel[e.action]||e.action)+' · '+esc(new Date(e.at).toLocaleString('it-IT'))+'</p><p>'+esc(memberLabel(v,e.by))+' → '+esc(memberLabel(v,e.target))+'</p>'+(e.reason?'<p>'+esc(e.reason)+'</p>':'')+'</article>').join('')||'<p>Nessun evento.</p>'}</details><form data-narrative-form="revokeInvite"><label>Revoca codice invito<input name="code" required maxlength="65" autocomplete="off" spellcheck="false"></label><button>Revoca codice</button></form></section>`;
+}
+
+function renderDetail(v,uid){
+ const p=detail(v),own=v.ownCompany,proposal=v.ownProposal,admin=v.role==='admin',origins=allowedOrigins(v);
+ const nodes=p.nodes.map(n=>`<article class="cp-member"><strong>${esc(n.title)}</strong><p>${n.type==='finale'?'Finale':'Incontro · '+esc(n.battles)+' battaglie'}</p><p style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(n.intro)}</p>${p.full&&n.next?'<p>'+Object.entries(n.next).map(([out,to])=>esc(({good:'Bene',evil:'Male',draw:'Pareggio'})[out])+': '+esc(p.nodes.find(x=>x.id===to)?.title||'')).join(' · ')+'</p>':''}</article>`).join('');
+ return `<h2>${esc(p.title)}</h2><p>In preparazione · ${esc(role(v))} · Revisione ${v.revision}</p><p>Giocatori: ${esc(v.counts.players)} · Bene: ${esc(v.counts.good)} · Male: ${esc(v.counts.evil)}</p><div class="cp-toolbar">${btn('list','Torna alle narrative')}${btn('read','Ricarica',v.id)}</div><section class="cp-admin-panel"><h3>La mia compagnia</h3>${v.isPlayer?(own?'<p>'+esc(own.faction)+' · '+esc(own.side==='good'?'Bene':'Male')+' · Approvata</p>'+btn('own','Consulta copia',v.id):'<p>Nessuna compagnia approvata.</p>')+(proposal?'<p>Proposta in attesa di approvazione indipendente.</p>'+btn('inspect','Consulta la proposta',proposal.snapshotId)+btn('withdraw','Ritira proposta',proposal.snapshotId):'')+(v.ownDecision?.action==='rejected'?'<p>Ultima proposta rifiutata: '+esc(v.ownDecision.reason)+'</p>':'')+(origins.includes('new')?btn('newCompany',own?'Sostituisci con nuova compagnia':'Fonda compagnia'): '')+(origins.includes('existing')?btn('importCompany',own?'Sostituisci da JSON':'Importa compagnia da JSON'): ''):'<p>Ruolo non giocante.</p>'}</section><section class="cp-admin-panel"><h3>Progetto narrativo</h3><p>${p.full?'Albero completo':'Rivelazione progressiva'} · Versione ${esc(p.revision)}</p>${nodes}</section>${admin?`<section class="cp-admin-panel"><h3>Amministrazione</h3><p>${esc(v.members?.filter(m=>m.state==='active').length??0)} partecipanti attivi · ${esc(v.proposals?.length??0)} proposte in attesa</p><form data-narrative-form="invite"><label>Ruolo invito<select name="kind"><option value="player">Giocatore</option>${v.settings?.spectators?'<option value="observer">Osservatore</option>':''}</select></label><label>Utilizzi<input type="number" name="uses" min="1" max="20" value="1" required></label><label>Validità (ore)<input type="number" name="hours" min="1" max="720" value="24" required></label><button class="cp-primary">Genera invito</button></form></section>`:''}${renderProposals(v,uid)}${renderAdmin(v,uid)}${!v.isOwner?'<section class="cp-admin-panel">'+btn('leave','Ritirati dalla campagna')+'</section>':''}`;
+}
+function create({host,request,uid,alive,onBack,dataVersion=1}){
+ let disposed=false,busy=false,current=null,offset=null,rows=[],createId=null,createPayload=null,importDraft=null,foundation=null,reviewed=null,ownCopy=null;
  const check=()=>{if(disposed||!alive()||!host.isConnected)throw Error('Vista non più disponibile.');};
  const call=async data=>{check();const result=await request(data);check();return result};
  const paint=html=>{check();host.innerHTML='<div class="cp-toolbar">'+btn('back','Torna alle campagne')+'</div>'+html;host.querySelector('h2')?.setAttribute('tabindex','-1');};
  const displayError=e=>{if(disposed||!alive()||!host.isConnected)return;const p=host.querySelector('[role=alert]')||document.createElement('p');p.setAttribute('role','alert');p.textContent=e.message||'Operazione non disponibile.';if(!p.isConnected)host.prepend(p)};
  async function run(fn){if(busy||disposed)return;busy=true;host.setAttribute('aria-busy','true');try{await fn()}catch(e){displayError(e)}finally{busy=false;host.removeAttribute('aria-busy')}}
- function home(){current=null;paint('<h2>Campagne narrative</h2><p>Preparazione online · Nessuna battaglia ufficiale ancora disponibile.</p><div class="cp-toolbar">'+btn('new','Crea da progetto','','cp-primary')+btn('join','Entra con invito')+btn('list','Ricarica')+'</div><div class="cp-home-list">'+(rows.map(r=>`<article class="cp-card cp-home-card"><div class="cp-card-body"><span class="cp-state">Preparazione</span><h3>${esc(r.title)}</h3><p>Narrativa · ${esc(role(r))}</p>${btn('read','Apri campagna',r.id,'cp-primary')}</div></article>`).join('')||'<p>Nessuna campagna in questa pagina.</p>')+'</div>'+(offset!==null?btn('more','Carica altre campagne'):'') );}
+ function home(){current=null;importDraft=null;foundation=null;reviewed=null;ownCopy=null;paint('<h2>Campagne narrative</h2><p>Preparazione online · Nessuna battaglia ufficiale ancora disponibile.</p><div class="cp-toolbar">'+btn('new','Crea da progetto','','cp-primary')+btn('join','Entra con invito')+btn('list','Ricarica')+'</div><div class="cp-home-list">'+(rows.map(r=>`<article class="cp-card cp-home-card"><div class="cp-card-body"><span class="cp-state">Preparazione</span><h3>${esc(r.title)}</h3><p>Narrativa · ${esc(role(r))}</p>${btn('read','Apri campagna',r.id,'cp-primary')}</div></article>`).join('')||'<p>Nessuna campagna in questa pagina.</p>')+'</div>'+(offset!==null?btn('more','Carica altre campagne'):'') );}
  async function list(more=false){if(!more){current=null;rows=[];offset=null;paint('<h2>Campagne narrative</h2><p>Verifica campagne…</p>'+btn('list','Riprova'))}const page=await call({action:'list',offset:more?offset:0});if(!Array.isArray(page.items)||page.items.some(r=>!validId(r.id)||r.mode!=='narrative'||r.status!=='preparation')||!(page.next===null||Number.isSafeInteger(page.next)&&page.next>(more?offset:0)))throw Error('Elenco non verificato.');rows=more?[...rows,...page.items.filter(r=>!rows.some(x=>x.id===r.id))]:page.items;offset=page.next;home()}
- function show(v){detail(v);current=v;paint(renderDetail(v,uid));}
- async function read(id){if(!validId(id))throw Error('Campagna non valida.');current=null;paint('<h2>Verifica campagna…</h2>'+btn('list','Torna alle narrative'));show(await call({action:'read',id}))}
- function newForm(){current=null;createId=null;createPayload=null;paint('<h2>Crea campagna narrativa</h2><p>Esporta un progetto dall’editor narrativo, poi seleziona il file. Non vengono caricati dati delle compagnie personali.</p><form data-narrative-form="create"><label>Progetto JSON<input type="file" name="file" accept=".json,application/json" required></label><label>Giocatori (massimo 20)<input type="number" name="limit" min="1" max="20" value="20" required></label><label>Origine compagnie<select name="companies"><option value="both">Nuove o importate</option><option value="new">Solo nuove</option><option value="existing">Solo importate</option></select></label><label><input type="checkbox" name="founderPlayer" checked> Partecipo come giocatore</label><label><input type="checkbox" name="spectators"> Ammetti osservatori</label><label><input type="checkbox" name="lateJoin"> Consenti ingressi successivi</label><label><input type="checkbox" name="companyApproval" checked> Richiedi approvazione anche alle compagnie nuove</label><p>Le compagnie importate tramite JSON richiedono sempre approvazione amministrativa distinta.</p><label><input type="checkbox" name="replacementAllowed"> Consenti sostituzione</label><button class="cp-primary">Crea campagna</button></form>');}
- function joinForm(){current=null;paint('<h2>Entra con invito narrativo</h2><form data-narrative-form="join"><label>Codice invito<input name="code" required autocomplete="off" spellcheck="false" maxlength="65"></label><button class="cp-primary">Entra</button></form>');}
+ function show(v){detail(v);importDraft=null;foundation=null;reviewed=null;ownCopy=null;current=v;paint(renderDetail(v,uid));}
+ async function read(id){if(!validId(id))throw Error('Campagna non valida.');current=null;importDraft=null;foundation=null;reviewed=null;ownCopy=null;paint('<h2>Verifica campagna…</h2>'+btn('list','Torna alle narrative'));show(await call({action:'read',id}))}
+ function newForm(){current=null;importDraft=null;foundation=null;reviewed=null;ownCopy=null;createId=null;createPayload=null;paint('<h2>Crea campagna narrativa</h2><p>Esporta un progetto dall’editor narrativo, poi seleziona il file. Non vengono caricati dati delle compagnie personali.</p><form data-narrative-form="create"><label>Progetto JSON<input type="file" name="file" accept=".json,application/json" required></label><label>Giocatori (massimo 20)<input type="number" name="limit" min="1" max="20" value="20" required></label><label>Origine compagnie<select name="companies"><option value="both">Nuove o importate</option><option value="new">Solo nuove</option><option value="existing">Solo importate</option></select></label><label><input type="checkbox" name="founderPlayer" checked> Partecipo come giocatore</label><label><input type="checkbox" name="spectators"> Ammetti osservatori</label><label><input type="checkbox" name="lateJoin"> Consenti ingressi successivi</label><label><input type="checkbox" name="companyApproval" checked> Richiedi approvazione anche alle compagnie nuove</label><p>Le compagnie importate tramite JSON richiedono sempre approvazione amministrativa distinta.</p><label><input type="checkbox" name="replacementAllowed"> Consenti sostituzione</label><button class="cp-primary">Crea campagna</button></form>');}
+ function joinForm(){current=null;importDraft=null;foundation=null;reviewed=null;ownCopy=null;paint('<h2>Entra con invito narrativo</h2><form data-narrative-form="join"><label>Codice invito<input name="code" required autocomplete="off" spellcheck="false" maxlength="65"></label><button class="cp-primary">Entra</button></form>');}
+ const backDetail=()=>btn('read','Torna alla campagna',current.id);
+ const requireCurrent=()=>{if(!current)throw Error('Campagna non disponibile.');return current};
+ async function mutate(action,extra={}){
+  const {id,revision}=requireCurrent();current=null;importDraft=null;foundation=null;reviewed=null;ownCopy=null;
+  paint('<h2>Verifica operazione…</h2>'+btn('read','Ricarica campagna',id)+btn('list','Torna alle narrative'));
+  const result=await call({action,id,revision,...extra});
+  if(action==='leave'&&extra.target===uid){if(result.left!==true||result.id!==id)throw Error('Ritiro non verificato.');return list()}
+  if(['stageNew','stageExisting'].includes(action)){
+   if(!validId(result.snapshotId)||!['pending','approved'].includes(result.status)||(action==='stageExisting'&&result.status!=='pending'))throw Error('Iscrizione non verificata. Ricarica.');
+   return read(id);
+  }
+  if(result.id!==id)throw Error('Campagna non verificata.');show(result);
+ }
+ async function newCompany(){
+  const v=requireCurrent();if(!allowedOrigins(v).includes('new'))throw Error('Fondazione non disponibile.');
+  const result=await call({action:'foundationCatalog'}),rows=result.factions;
+  if(!Array.isArray(rows)||!rows.length||rows.length>100||rows.some(x=>!record(x)||typeof x.id!=='string'||!['good','evil'].includes(x.side)))throw Error('Catalogo non disponibile.');
+  const choices=rows.filter(x=>!v.enrollment.side||x.side===v.enrollment.side);foundation={id:v.id,revision:v.revision,rows:choices};
+  paint('<h2>Fonda compagnia</h2>'+backDetail()+'<form data-narrative-form="foundationFaction"><label>Fazione<select name="faction" required>'+choices.map(x=>'<option value="'+esc(x.id)+'">'+esc(factionLabel(x.id)+' · '+sideLabel(x.side))+'</option>').join('')+'</select></label><button class="cp-primary">Scegli eroi</button></form>');
+ }
+ async function chooseFoundation(faction){
+  const v=requireCurrent(),draft=foundation;if(!draft||draft.id!==v.id||draft.revision!==v.revision||!draft.rows.some(x=>x.id===faction))throw Error('Fazione non disponibile.');
+  const result=await call({action:'foundationOptions',faction});
+  if(!Array.isArray(result.troops)||!Array.isArray(result.paths)||result.troops.length>200||result.paths.length>40||result.troops.filter(x=>x.eligible===true).length<3)throw Error('Fondazione non disponibile.');
+  const troops=result.troops.filter(x=>x.eligible===true),paths=result.paths;foundation={...draft,faction,troops,paths};
+  const opts=troops.map(t=>'<option value="'+esc(t.index)+'">'+esc(t.model)+' · '+esc(t.index+1)+'</option>');
+  paint('<h2>Fonda compagnia · '+esc(factionLabel(faction))+'</h2>'+backDetail()+'<form data-narrative-form="stageNew"><label>Nome compagnia<input name="name" required maxlength="60"></label>'+['Leader','Sergente I','Sergente II'].map((role,i)=>`<fieldset><legend>${role}</legend><label>Modello<select name="index${i}" required>${opts.map((o,j)=>j===i?o.replace('<option ','<option selected '):o).join('')}</select></label><label>Nome (facoltativo)<input name="name${i}" maxlength="60"></label><label>Path<select name="path${i}" required>${paths.map(p=>'<option value="'+esc(p)+'">'+esc(p)+'</option>').join('')}</select></label></fieldset>`).join('')+'<p>'+ (v.enrollment.newRequiresReview?'La compagnia sarà sottoposta a convalida indipendente.':'La fondazione iniziale sarà verificata dal server.')+'</p><label><input type="checkbox" name="confirm" required> Confermo la fondazione della copia indipendente.</label><button class="cp-primary">Fonda e iscrivi</button></form>');
+ }
+ function importCompany(){const v=requireCurrent();if(!allowedOrigins(v).includes('existing'))throw Error('Importazione non disponibile.');importDraft=null;paint('<h2>Importa compagnia da JSON</h2>'+backDetail()+'<p>Seleziona un file portabile di una sola compagnia. La copia sarà indipendente e richiederà sempre la convalida di un altro amministratore o del fondatore. Il server convalida e separa lo storico precedente; le fotografie e i dati privati non fanno parte della copia.</p><form data-narrative-form="previewImport"><label>File compagnia<input type="file" name="file" accept=".json,application/json" required></label><button class="cp-primary">Mostra anteprima</button></form>');}
+ async function inspect(snapshotId){
+  const v=requireCurrent(),p=[...(v.ownProposal?[v.ownProposal]:[]),...visibleProposals(v)].find(x=>x.snapshotId===snapshotId);if(!p)throw Error('Proposta non disponibile.');
+  reviewed=null;paint('<h2>Verifica proposta…</h2>'+backDetail());const result=await call({action:'pendingRoster',id:v.id,snapshotId});
+  if(result.snapshotId!==snapshotId||result.origin!==p.origin||result.roster?.data?.bc!==p.faction)throw Error('Proposta non verificata.');
+  reviewed={id:v.id,revision:v.revision,snapshotId};
+  paint('<h2>Compagnia proposta</h2>'+backDetail()+'<p>'+esc(originLabel(p.origin))+' · '+esc(sideLabel(p.side))+' · Revisione copia '+esc(p.revision)+'</p>'+rosterHTML(result.roster)+(canReview(v,p,uid)?'<form data-narrative-form="review"><label>Decisione<select name="decision"><option value="approved">Ammetti compagnia</option><option value="rejected">Rifiuta compagnia</option></select></label><label>Motivazione (obbligatoria per il rifiuto)<textarea name="reason" maxlength="240"></textarea></label><label><input name="confirm" type="checkbox" required> Ho verificato la copia e confermo la decisione.</label><button class="cp-primary">Conferma decisione</button></form>':'<p>Non puoi convalidare questa proposta.</p>'));
+ }
+ function confirmation(a,target=''){
+  const v=requireCurrent(),m=(v.members||[]).find(x=>x.uid===target&&x.state==='active');
+  const admin=v.role==='admin',owner=v.isOwner,offer=v.ownershipOffer;
+  const checks={grantAdmin:owner&&m&&m.uid!==uid&&!m.admin&&m.kind!=='observer',revokeAdmin:owner&&m&&m.uid!==uid&&m.admin,expel:admin&&m&&m.uid!==uid&&m.uid!==v.ownerUid&&(!m.admin||owner),closedMember:admin&&m&&m.uid!==uid&&m.uid!==v.ownerUid,offerOwnership:owner&&m&&m.uid!==uid&&m.admin,revokeOwnership:owner&&offer&&offer.expires>Date.now(),acceptOwnership:admin&&!owner&&offer?.target===uid&&offer.expires>Date.now(),recoverOwnership:admin&&!owner,leave:!owner,withdraw:v.ownProposal?.snapshotId===target,revokeReview:owner&&(v.delegations||[]).some(x=>x.snapshotId===target)};
+  if(!checks[a])throw Error('Operazione non disponibile.');
+  const names={grantAdmin:'Nomina amministratore',revokeAdmin:'Revoca amministratore',expel:'Espulsione partecipante',closedMember:'Verifica account definitivamente chiuso',offerOwnership:'Proponi trasferimento della proprietà',revokeOwnership:'Revoca trasferimento',acceptOwnership:'Accetta proprietà',recoverOwnership:'Recupera proprietà',leave:'Ritiro dalla campagna',withdraw:'Ritira proposta',revokeReview:'Revoca delega'};
+  const reason=['expel','offerOwnership','recoverOwnership','leave'].includes(a),required=reason&&a!=='leave';
+  const note={expel:'L’accesso verrà revocato; lo storico resta conservato.',leave:'L’accesso verrà revocato; lo storico resta conservato.',closedMember:'Non viene cancellato alcun account: il server verifica la chiusura definitiva già avvenuta.',recoverOwnership:'Consentito solo se il server verifica la chiusura definitiva del fondatore.',offerOwnership:'Il destinatario deve accettare entro 24 ore; qualsiasi modifica intermedia invalida l’offerta.',acceptOwnership:'Diventerai il nuovo fondatore.'};
+  paint('<h2>'+esc(names[a])+'</h2>'+backDetail()+(m?'<p>'+esc(memberLabel(v,m.uid))+'</p>':'')+(note[a]?'<p>'+esc(note[a])+'</p>':'')+'<form data-narrative-form="confirmAdmin" data-action="'+esc(a)+'" data-id="'+esc(target)+'">'+(reason?'<label>Motivazione<textarea name="reason" maxlength="240" '+(required?'required':'')+'></textarea></label>':'')+'<label><input name="confirm" type="checkbox" required> Confermo l’operazione.</label><button class="cp-primary">Conferma</button></form>');
+ }
+
  async function form(f){const e=f.elements,action=f.dataset.narrativeForm;
   if(action==='create'){
    const file=e.file.files[0];if(!file||file.size>MAX)throw Error('Seleziona un progetto JSON senza immagini personali, entro 320 KiB.');
@@ -53,18 +130,60 @@ function create({host,request,uid,alive,onBack}){
    show(await call({action:'create',requestId:createId,settings,project}));createId=null;createPayload=null;
   }else if(action==='join'){
    const code=e.code.value.trim();if(!CODE.test(code))throw Error('Codice narrativo non valido.');show(await call({action:'join',code}));
+  }else if(action==='foundationFaction'){
+   await chooseFoundation(e.faction.value);
+  }else if(action==='stageNew'){
+   const v=requireCurrent(),d=foundation;if(!d||d.id!==v.id||d.revision!==v.revision||!allowedOrigins(v).includes('new')||!e.confirm.checked)throw Error('Fondazione non verificata.');
+   const command=[0,1,2].map(i=>({index:Number(e['index'+i].value),path:e['path'+i].value,name:e['name'+i].value.trim()}));
+   if(new Set(command.map(x=>x.index)).size!==3||command.some(x=>!d.troops.some(t=>t.index===x.index)||!d.paths.includes(x.path)))throw Error('Scegli tre modelli distinti e Path validi.');
+   await mutate('stageNew',{name:e.name.value.trim(),faction:d.faction,command});
+  }else if(action==='previewImport'){
+   const v=requireCurrent(),file=e.file.files[0];if(!allowedOrigins(v).includes('existing')||!file||file.size>256*1024)throw Error('Seleziona un JSON portabile entro 256 KiB.');
+   const {file:raw,army}=parseCompany(await file.text());check();importDraft={id:v.id,revision:v.revision,file:raw};
+   paint('<h2>Anteprima compagnia importata</h2>'+backDetail()+rosterHTML(army)+'<p>La verifica definitiva avviene sul server. L’origine delle progressioni deve essere controllata da un amministratore distinto.</p><form data-narrative-form="stageExisting"><label><input name="confirm" type="checkbox" required> Confermo l’invio in convalida.</label><button class="cp-primary">Invia in convalida</button></form>');
+  }else if(action==='stageExisting'){
+   const v=requireCurrent(),d=importDraft;if(!e.confirm.checked||!d||d.id!==v.id||d.revision!==v.revision||!allowedOrigins(v).includes('existing'))throw Error('Importazione non verificata.');await mutate('stageExisting',{file:d.file});
+  }else if(action==='review'){
+   const v=requireCurrent(),r=reviewed,p=visibleProposals(v).find(x=>x.snapshotId===r?.snapshotId),reason=e.reason.value.trim(),decision=e.decision.value;
+   if(!r||r.id!==v.id||r.revision!==v.revision||!canReview(v,p,uid)||!e.confirm.checked||!['approved','rejected'].includes(decision)||decision==='rejected'&&!reason)throw Error('Controlla la decisione e la motivazione.');await mutate('review',{snapshotId:r.snapshotId,decision,reason});
+  }else if(action==='delegateReview'){
+   const v=requireCurrent(),p=(v.proposals||[]).find(x=>x.snapshotId===f.dataset.id),target=e.target.value,m=(v.members||[]).find(x=>x.uid===target);
+   if(!v.isOwner||!p||p.origin!=='new'||p.previous===null||!m||m.admin||m.state!=='active'||m.kind!=='player'||m.uid===p.uid||(v.delegations||[]).some(x=>x.snapshotId===p.snapshotId))throw Error('Delega non disponibile.');await mutate('delegateReview',{snapshotId:p.snapshotId,target});
+  }else if(action==='revokeInvite'){
+   const v=requireCurrent(),code=e.code.value.trim();if(v.role!=='admin'||!CODE.test(code)||!code.startsWith(v.id+'.'))throw Error('Codice non valido per la campagna.');await mutate('revokeInvite',{code});
+  }else if(action==='confirmAdmin'){
+   const v=requireCurrent(),a=f.dataset.action,target=f.dataset.id,reason=e.reason?.value.trim()||'';if(!e.confirm.checked)throw Error('Conferma l’operazione.');
+   if(['expel','offerOwnership','recoverOwnership'].includes(a)&&!reason)throw Error('Motivazione obbligatoria.');
+   if(['grantAdmin','revokeAdmin'].includes(a))await mutate('setAdmin',{target,enabled:a==='grantAdmin'});
+   else if(a==='expel'||a==='leave')await mutate('leave',{target:a==='leave'?uid:target,reason});
+   else if(a==='closedMember')await mutate(a,{target});
+   else if(a==='offerOwnership')await mutate(a,{target,reason});
+   else if(a==='recoverOwnership')await mutate(a,{reason});
+   else if(['revokeOwnership','acceptOwnership'].includes(a))await mutate(a);
+   else if(['withdraw','revokeReview'].includes(a))await mutate(a,{snapshotId:target});
+   else throw Error('Operazione non disponibile.');
   }else if(action==='invite'){
    if(!current||current.role!=='admin')throw Error('Operazione non consentita.');const result=await call({action:'invite',id:current.id,revision:current.revision,kind:e.kind.value,maxUses:Number(e.uses.value),hours:Number(e.hours.value)});
    if(!CODE.test(result.code)||result.code.split('.')[0]!==current.id)throw Error('Invito non verificato.');show(result.view);const section=document.createElement('section'),label=document.createElement('label'),input=document.createElement('input');label.textContent='Codice invito (condividilo solo con il destinatario)';input.readOnly=true;input.value=result.code;label.append(input);section.append(label);host.prepend(section);input.focus();input.select();
   }
  }
- async function action(a,id){if(a==='back'){dispose();return onBack()}if(a==='list')return list();if(a==='more'&&offset!==null)return list(true);if(a==='new')return newForm();if(a==='join')return joinForm();if(a==='read')return read(id);if(a==='own'&&current?.id===id&&current.isPlayer&&current.ownCompany){const result=await call({action:'ownRoster',id});const r=result.roster;if(!record(r)||!record(r.data))throw Error('Copia non disponibile.');paint('<h2>'+esc(r.name)+'</h2><p>'+esc(r.data.bc)+' · Oro '+esc(r.data.oro)+' · Influenza '+esc(r.data.infl)+'</p><h3>Eroi</h3>'+((r.data.h||[]).map(u=>'<p>'+esc(u.name||u.model)+' · '+esc(u.rank)+'</p>').join(''))+'<h3>Truppe</h3>'+((r.data.t||[]).map(u=>'<p>'+esc(u.name||u.model)+'</p>').join(''))+btn('read','Torna alla campagna',id));}}
+ async function action(a,id){
+  if(a==='back'){dispose();return onBack()}if(a==='list')return list();if(a==='more'&&offset!==null)return list(true);if(a==='new')return newForm();if(a==='join')return joinForm();if(a==='read')return read(id);
+  if(a==='newCompany')return newCompany();if(a==='importCompany')return importCompany();if(a==='inspect')return inspect(id);
+  if(['grantAdmin','revokeAdmin','expel','closedMember','offerOwnership','revokeOwnership','acceptOwnership','recoverOwnership','leave','withdraw','revokeReview'].includes(a))return confirmation(a,id);
+  if(a==='own'&&current?.id===id&&current.isPlayer&&current.ownCompany){
+   const v=current;ownCopy=null;paint('<h2>Verifica compagnia…</h2>'+backDetail());const result=await call({action:'ownRoster',id});
+   if(result.revision!==v.ownCompany.revision||result.side!==v.ownCompany.side||result.roster?.data?.bc!==v.ownCompany.faction)throw Error('Copia aggiornata: ricarica.');ownCopy=result.roster;
+   paint('<h2>La mia compagnia</h2>'+backDetail()+rosterHTML(ownCopy)+btn('exportOwn','Esporta compagnia JSON',id));return;
+  }
+  if(a==='exportOwn'&&current?.id===id&&ownCopy){const file=C.portable(C.snapshot(ownCopy),dataVersion),blob=new Blob([JSON.stringify(file,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download=(String(ownCopy.name).replace(/[^\p{L}\p{N} _-]/gu,'_').slice(0,60)||'compagnia')+'.json';document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);}
+ }
  const click=e=>{const b=e.target.closest('[data-narrative-action]');if(b&&host.contains(b)){e.preventDefault();run(()=>action(b.dataset.narrativeAction,b.dataset.id));}};
  const submit=e=>{if(e.target.matches('[data-narrative-form]')){e.preventDefault();run(()=>form(e.target));}};
- function dispose(){disposed=true;host.removeEventListener('click',click);host.removeEventListener('submit',submit);host.replaceChildren();current=null;rows=[];offset=null;createId=null;createPayload=null;}
+ function dispose(){disposed=true;host.removeEventListener('click',click);host.removeEventListener('submit',submit);host.replaceChildren();current=null;rows=[];offset=null;createId=null;createPayload=null;importDraft=null;foundation=null;reviewed=null;ownCopy=null;}
  host.addEventListener('click',click);host.addEventListener('submit',submit);
  paint('<h2>Campagne narrative</h2><p role="status">Verifica campagne…</p>'+btn('list','Riprova'));
  run(()=>list());return Object.freeze({dispose});
 }
-return Object.freeze({create,parseProject,detail,renderDetail});
+return Object.freeze({create,parseProject,parseCompany,detail,renderDetail,rosterHTML,canReview,allowedOrigins});
 });

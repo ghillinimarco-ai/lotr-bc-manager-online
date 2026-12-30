@@ -4,6 +4,7 @@ import {createNarrativeRepository} from '../../src/campaign-story-repository.mjs
 import {foundationOptions,foundedStarter,validateFounded} from '../../src/campaign-story-starters.mjs';
 import {portableCandidate} from '../../src/campaign-story-import.mjs';
 import {StoryError} from './handler.mjs';
+import sides from '../../src/campaign-story-sides.mjs';
 const ID=/^[a-f0-9]{32}$/,CODE=/^[a-f0-9]{32}\.[a-f0-9]{32}$/,UID=/^[A-Za-z0-9_-]{1,128}$/;
 const MAX=320*1024;
 const record=v=>v!==null&&typeof v==='object'&&!Array.isArray(v);
@@ -11,7 +12,7 @@ const int=(v,a,b)=>Number.isSafeInteger(v)&&v>=a&&v<=b;
 const match=(v,r)=>typeof v==='string'&&r.test(v);
 const hex=b=>Array.from(b,v=>v.toString(16).padStart(2,'0')).join('');
 const hash=async(code)=>hex(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode('narrative-invite-v2:'+code))));
-const schema={create:['requestId','settings','project'],read:['id'],list:['offset'],invite:['id','revision','kind','maxUses','hours'],join:['code'],revokeInvite:['id','revision','code'],revise:['id','revision','project'],foundationOptions:['faction'],stageNew:['id','revision','name','faction','command'],stageExisting:['id','revision','file'],pendingRoster:['id','snapshotId'],review:['id','revision','snapshotId','decision','reason'],withdraw:['id','revision','snapshotId'],setAdmin:['id','revision','target','enabled'],ownRoster:['id'],leave:['id','revision','target','reason'],closedMember:['id','revision','target'],offerOwnership:['id','revision','target','reason'],revokeOwnership:['id','revision'],acceptOwnership:['id','revision'],recoverOwnership:['id','revision','reason'],delegateReview:['id','revision','snapshotId','target'],revokeReview:['id','revision','snapshotId']};
+const schema={create:['requestId','settings','project'],read:['id'],list:['offset'],invite:['id','revision','kind','maxUses','hours'],join:['code'],revokeInvite:['id','revision','code'],revise:['id','revision','project'],foundationCatalog:[],foundationOptions:['faction'],stageNew:['id','revision','name','faction','command'],stageExisting:['id','revision','file'],pendingRoster:['id','snapshotId'],review:['id','revision','snapshotId','decision','reason'],withdraw:['id','revision','snapshotId'],setAdmin:['id','revision','target','enabled'],ownRoster:['id'],leave:['id','revision','target','reason'],closedMember:['id','revision','target'],offerOwnership:['id','revision','target','reason'],revokeOwnership:['id','revision'],acceptOwnership:['id','revision'],recoverOwnership:['id','revision','reason'],delegateReview:['id','revision','snapshotId','target'],revokeReview:['id','revision','snapshotId']};
 const invalid=()=>{throw new StoryError(400,'INVALID','Richiesta non valida.')};
 async function input(req){
  if(!/^application\/json(?:\s*;|$)/i.test(req.headers.get('content-type')||'')||!req.body)invalid();
@@ -66,6 +67,7 @@ export function createMembershipHandler({identity,db,origin,clock=()=>Date.now()
     case 'join':result=await repo.join(actor,v.code.split('.')[0],null,await hash(v.code));break;
     case 'revokeInvite':result=await repo.revokeInvite(actor,v.id,v.revision,await hash(v.code));break;
     case 'revise':result=await repo.reviseProject(actor,v.id,v.revision,v.project);break;
+    case 'foundationCatalog':result={factions:Object.entries(sides).map(([id,side])=>({id,side}))};break;
     case 'foundationOptions':result=foundationOptions(v.faction);break;
     case 'stageNew':result=await repo.stage(actor,v.id,v.revision,foundedStarter(v.name,v.faction,v.command),'new');break;
     case 'stageExisting':result=await repo.stage(actor,v.id,v.revision,portableCandidate(v.file),'existing');break;

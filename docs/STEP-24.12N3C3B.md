@@ -1,0 +1,16 @@
+# Step 24.12N3C3B — Iscrizione e amministrazione narrativa
+30 dicembre 2026. C3A approvato da Marco («Ok procedi»). Preparazione isolata; nessun avvio di campagne ufficiali.
+
+## Funzioni collegate
+- Fondazione: catalogo fazioni e schieramenti autorevole da API già autenticata, scelta di tre modelli distinti, Leader/due Sergenti, Path e nomi. Staging server già validato; nuova iscrizione automatica solo se la configurazione lo consente. Sostituzione sempre soggetta a convalida e schieramento immutabile.
+- JSON portabile singola compagnia: anteprima locale, controlli formato/attività pendenti, ripulitura con il motore esistente (nessuna foto, note private o metadati estranei trasmessi), invio della copia e convalida distinta obbligatoria anche per fondatore/admin giocante. Nessuna riscrittura dell'armata personale. Anteprima server della proposta con equipaggiamento, eroi/truppe, risorse, XP, dati completi e storico precedente; approvazione/rifiuto con motivazione e conferma esplicita, ritiro della propria proposta. Il richiedente vede anche l'ultima decisione e motivazione; nessuna autoapprovazione JSON.
+- Consultazione copia approvata e download JSON portabile (non backup ripristinabile della campagna); nessuna modifica wargear o progressione narrativa in questa fase. La vista delle copie è per ora di sola lettura, non il motore completo delle schede offline.
+- Ruoli e azioni: nomina/revoca admin riservate al fondatore, ritiro/espulsione motivata, verifica marker account definitivamente chiuso, trasferimento consensuale e revoca, recupero proprietà verificato, convalida delegata solo su sostituzione nuova e revocabile dal fondatore, revoca invito con codice. Registro amministrativo riservato. Non vengono cancellati account o dati. L'interfaccia non sostituisce le autorizzazioni server/CAS.
+- DTO aggiuntivo: origini ammesse, lato fisso e ultima decisione propria; ownerUid/offerta/deleghe esclusivamente agli admin. API foundationCatalog restituisce solo fazioni/lato, nessuna nuova radice Firebase. Nessun campo strutturale di persistenza modificato. Nessun retry automatico dopo errore di mutazione; vista in verifica e ricarica esplicita; stesso requestId per creazione come C3A.
+
+## Limiti
+- I partecipanti amministrativi sono identificati per UID (e numero partecipante/fazione), non per nome profilo: non introdotta un'ulteriore lettura dell'account. Il codice di invito è necessario per revocarlo. Le immagini personalizzate rimangono non pubblicabili.
+- C3C deve collegare editor/mappa, completare i percorsi e definire limiti/rate/quote e gestione orfani prima di attivare il servizio. Incontri, wargear e rettifiche ufficiali restano da integrare col flusso di gioco; niente promessa di parità completa con modalità ordinaria. Worker v2 non abilitato, candidata rev.73 invariata. Nessun deploy Firebase/PWA/Worker o APK, main invariato.
+
+## Collaudo
+72/72 mirati locali (suite repository, API, membership, UI); 6 nuovi test numerici rispetto C3A, più asserzioni su proiezioni amministrative. Test mobile browser sintetico aggiunto a quello C3A: fondazione, scelta modelli distinti, ritiro, import, anteprima, rifiuto e approvazione indipendente, export. CI completo in attesa; nessun manuale prima di pubblicazione isolata C3C.

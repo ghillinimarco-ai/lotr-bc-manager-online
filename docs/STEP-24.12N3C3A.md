@@ -13,3 +13,6 @@
 
 ## Esito definitivo CI
 [Workflow #175](https://github.com/ghillinimarco-ai/lotr-bc-manager-online/actions/runs/52826135606), applicativo a460f28534a9fb5427e764b66c6512437f20a311: 2167/2167 controlli automatici numerici (incremento +9 rispetto B4), 80/80 validazioni codice. Test grafico multiplayer a due client, diagnostica mobile v1 e nuovo test preparazione mobile v2 con risposte sintetiche (creazione, retry esplicito stesso ID, invito, ingresso, vista progressiva, uscita, nessuna rete esterna) superati. Emulatore: 111/111 regole private e 33/33 API Worker, 262138 byte invariati. Entrambi gli audit npm con 0 vulnerabilità. Build PWA riuscita; deploy Pages saltato. Main verificato 916b8880dfcd4d6c040ca89614429f9ba4b3aee5; PWA rev.73 e Worker/Firebase invariati. Nessun APK. Attesa approvazione tecnica prima di N3C3B.
+
+## Approvazione
+Marco conferma «Ok procedi»: C3A approvato, autorizzato C3B. Nessuna autorizzazione alla produzione.

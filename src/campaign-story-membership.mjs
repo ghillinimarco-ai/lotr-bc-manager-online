@@ -291,13 +291,19 @@ export function reviseNarrativeMembershipProject(source,expected,actor,project){
 export function narrativeMembershipView(source,actor){
  const s=checked(source),uid=actorUid(actor),m=active(s,uid);
  const activePlayers=s.members.filter(x=>x.state==='active'&&x.kind==='player');
- // No roster, invitation hashes or third-party UIDs reach ordinary players.
+ const ownProposal=s.proposals.find(p=>p.uid===uid)??null;
+ const origins=m.kind==='player'&&!ownProposal&&(!m.company||s.settings.replacementAllowed)?['new','existing'].filter(x=>s.settings.companies==='both'||s.settings.companies===x):[];
+ const lastDecision=s.audit.findLast(e=>e.target===uid&&['submitted','approved','autoApproved','rejected','withdrawn'].includes(e.action));
+ const offer=s.audit.at(-1),ownershipOffer=offer?.action==='ownershipOffered'&&offer.revision===s.revision&&offer.by===s.owner?{target:offer.target,expires:offer.at+86400000}:null;
+ // Only own enrollment capabilities and decision are visible to non-admins.
+ // No roster, invitation hashes or additional third-party identifiers are exposed.
  return {id:s.id,mode:s.mode,revision:s.revision,status:s.status,role:m.admin?'admin':m.kind,isOwner:uid===s.owner,isPlayer:m.kind==='player',
   ownCompany:m.company?clone(m.company):null,
   counts:{players:activePlayers.length,good:activePlayers.filter(x=>x.company?.side==='good').length,evil:activePlayers.filter(x=>x.company?.side==='evil').length},
-  ownProposal:clone(s.proposals.find(p=>p.uid===uid)??null),
+  ownProposal:clone(ownProposal),enrollment:{origins,side:m.company?.side??null,newRequiresReview:!!m.company||s.settings.companyApproval},
+  ownDecision:lastDecision?{action:lastDecision.action,reason:lastDecision.reason,at:lastDecision.at}:null,
   ...(!m.admin?{delegatedProposals:clone(s.proposals.filter(p=>reviewDelegate(s,p)===uid))}:{}),
-  ...(m.admin?{settings:clone(s.settings),members:clone(s.members),proposals:clone(s.proposals),audit:clone(s.audit)}:{}),
+  ...(m.admin?{ownerUid:s.owner,ownershipOffer,settings:clone(s.settings),members:clone(s.members),proposals:clone(s.proposals),audit:clone(s.audit),delegations:s.proposals.flatMap(p=>{const target=reviewDelegate(s,p);return target?[{snapshotId:p.snapshotId,target}]:[]})}:{}),
   view:projectView(context(uid,m),s.project,[])};
 }
 // Gate for the future official fixture adapter; never starts a battle.
