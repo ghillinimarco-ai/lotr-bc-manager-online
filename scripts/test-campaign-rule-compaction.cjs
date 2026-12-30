@@ -74,7 +74,7 @@ test('remote alpha renaming is reversible and retains the exact allowlist on eve
  const remote=JSON.parse(fs.readFileSync('tests/campaign/remote.rules.json','utf8')).rules;
  const restored=expandRemoteWildcards(remote);
  assert.deepEqual(compactRemoteWildcards(restored),remote);
- const gate="(auth!=null&&auth.token.email_verified==true&&(auth.token.email==root.child('testAccess/a').val()||auth.token.email==root.child('testAccess/b').val()))&&(";
+ const gate="auth!=null&&auth.token.email_verified==true&&(auth.token.email==root.child('testAccess/a').val()||auth.token.email==root.child('testAccess/b').val())&&(";
  let grants=0;
  function check(c,r){
   assert.deepEqual(Object.keys(r).sort(),Object.keys(c).sort());
@@ -85,7 +85,9 @@ test('remote alpha renaming is reversible and retains the exact allowlist on eve
    else assert.equal(r[k],v);
   }
  }
- const {testAccess,...rules}=restored;assert.deepEqual(testAccess,{'.read':false,'.write':false});
+ const {testAccess,campaignStoryV1,...rules}=restored;assert.deepEqual(testAccess,{'.read':false,'.write':false});
+ const story="auth!=null&&auth.uid==root.child('testAccess/n').val()";
+ assert.deepEqual(campaignStoryV1,{$cid:{'.read':story,'.write':story+"&&$cid.matches(/^[a-f0-9]{32}$/)&&newData.exists()"}});
  // The ONLY added grants are the dormant technical write branches, restricted
  // to the canonical pair and the revision-tagged audit. Strip precisely these
  // after independent guard checks, then compare EVERY old client grant exactly.
