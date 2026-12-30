@@ -340,6 +340,7 @@ Le 78 preferenze originarie rimangono valide per le campagne libera/a turni. Son
 | 24.12N4 | Incontri ufficiali, slot, aggregazione, pareggio ed eccezioni | Concorrenza, integrazione e sicurezza |
 | 24.12N5 | Percorso condiviso, vista giocatori, cronache e finale | PWA isolata, due client, offline e storico |
 | 24.12N6 | Integrazione e collaudo narrativo | Suite completa, accettazione |
+| 24.12N7 | Navigazione adattiva per ruolo, modalità e deleghe (proposta da Marco, dettaglio grafico da approvare) | PWA isolata, verifica permessi e cambio ruolo |
 | 24.12F | Motore tutorial, sandbox senza Firebase, menu con immagini per 11 capitoli | Tutela progressi 1–9, isolamento offline |
 | 24.12G | Capitolo 10, giocatori incluse campagne narrative | PWA isolata, percorso completo |
 | 24.12H | Capitolo 11, amministrazione incluse campagne narrative | PWA isolata, percorso completo |
@@ -347,7 +348,11 @@ Le 78 preferenze originarie rimangono valide per le campagne libera/a turni. Son
 | 24.13 | Collaudo generale e APK candidata | Firma e ID invariati, aggiornamento senza disinstallare |
 | 24.14 | Preparazione e pubblicazione release stabile | Autorizzazione esplicita produzione, PWA ufficiale, APK |
 
-Ordine vincolante: A–E → N1–N6 → F–I → 24.13 → 24.14. Collaudi mirati per modifiche circoscritte; suite completa alla chiusura dei blocchi principali e per modifiche critiche. Non ridurre controlli main o release. Pubblicazione regole solo su lotr-bc-campaign-test dopo emulatore, autorizzazione permanente; produzione solo previa autorizzazione esplicita. APK solo da 24.13. Non avviare sottopasso seguente senza approvazione manuale del precedente. L'eliminazione fisica definitiva e il ripristino da JSON storico restano fuori perimetro già documentato.
+Ordine vincolante: A–E → N1–N6 → N7 → F–I → 24.13 → 24.14. Collaudi mirati per modifiche circoscritte; suite completa alla chiusura dei blocchi principali e per modifiche critiche. Non ridurre controlli main o release. Pubblicazione regole solo su lotr-bc-campaign-test dopo emulatore, autorizzazione permanente; produzione solo previa autorizzazione esplicita. APK solo da 24.13. Non avviare sottopasso seguente senza approvazione manuale del precedente. L'eliminazione fisica definitiva e il ripristino da JSON storico restano fuori perimetro già documentato.
 
 
 **Precisazione 24.12A (28 dicembre 2026):** disposizione generale approvata con correzione: ogni partecipante deve avere accesso diretto alla propria compagnia iscritta, consultabile e modificabile con i normali controlli (incluso wargear dopo il dopobattaglia). 24.12B introduce accesso e navigazione, 24.12C comprende un sottopasso funzionale dedicato per verificare/completare il salvataggio ordinario, con gate di sicurezza e collaudo prima di proseguire. Veste grafica definitiva coerente con app principale; il prototipo non definisce identità alternativa. Vedi [revisione 24.12A](STEP-24.12A.md).
+
+
+## Addendum menu per ruolo (richiesta Marco)
+Dopo N6 e prima di F–H: Step 24.12N7. Presentare preventivamente una proposta grafica distinta per giocatore, admin, fondatore e osservatore, considerando i ruoli combinati, le deleghe puntuali, lo stato campagna e la modalità (libera, a turni, narrativa). Calendario, mappa e regolamento consultabili secondo autorizzazioni e visibilità; gestione, editor e operazioni amministrative separati dai comandi giocatore. Le funzioni riservate al fondatore non diventano disponibili a un admin. Ridurre ingombro smartphone, conservare tap e stile app principale. La UI non sostituisce le autorizzazioni server; testare revoca, deep link e cambio ruolo, nessuna nuova concessione di permesso. Dettaglio UX da approvare a N7. Tutorial 10–11 successivi riflettono i menu definitivi. Nessun cambiamento dell'ordine N3C2–N6.
