@@ -138,6 +138,7 @@ const SHELL=[
     'js/campaign-narrative.js',
     'js/campaign-narrative-draft.js',
     'js/campaign-narrative-assets.js',
+    'js/campaign-narrative-preview.js',
     'js/campaign-narrative-editor.js',
     'js/custom-scenario-library.js',
     'js/custom-scenario-editor.js',

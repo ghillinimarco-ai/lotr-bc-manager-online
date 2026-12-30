@@ -7,10 +7,10 @@
 </header>
 <div class="project-controls"><label>Progetto<select id="draftSelect"></select></label><label>Titolo progetto<input id="draftTitle" maxlength="80"></label><button id="newDraft" type="button">Nuova bozza</button><button id="sampleDraft" type="button">Carica esempio</button><button id="deleteDraft" type="button" class="danger">Elimina bozza</button></div><div class="model-controls" aria-label="Modelli narrativi"><button id="duplicateDraft" type="button">Duplica progetto</button><button id="importDraft" type="button">Importa JSON</button><button id="exportDraft" type="button">Esporta JSON</button><input id="importDraftFile" type="file" accept=".json,application/json" hidden></div><div class="save-state" id="saveState" role="status"></div><div class="toolbar" role="toolbar" aria-label="Progetto">
 <button type="button" class="gold" id="addEncounter">＋ Incontro</button><button type="button" id="addFinal">＋ Finale</button>
-<button type="button" id="validate">Verifica grafo</button><button type="button" id="visibility">Visibilità progressiva</button><div class="spacer"></div>
+<button type="button" id="validate">Verifica grafo</button><button type="button" id="visibility">Visibilità progressiva</button><button type="button" class="gold" id="openPreview">Anteprima giocatore</button><div class="spacer"></div>
 
 </div>
-<div class="workspace">
+<div id="previewControls" class="toolbar" hidden><button type="button" id="exitPreview">← Torna all’editor</button><button type="button" id="restartPreview">Ricomincia percorso</button><label for="previewVisibility">Visibilità simulata</label><select id="previewVisibility"><option value="progressive">Progressiva</option><option value="full">Albero completo</option></select><span class="muted">Simulazione locale · nessun risultato ufficiale</span></div><div class="workspace">
 <section class="panel">
 <div class="panel-heading"><h2 id="mapTitle">Percorso narrativo</h2><div class="switch"><button type="button" id="mapMode" aria-pressed="true">Mappa</button><button type="button" id="listMode" aria-pressed="false">Elenco</button></div></div>
 <div class="legend"><span class="good"><i></i> Vittoria Bene</span><span class="evil"><i></i> Vittoria Male</span><span class="draw"><i></i> Pareggio</span></div>
@@ -18,11 +18,11 @@
 <div class="list-view" id="list" hidden></div>
 <div class="map-tools" id="mapTools"><button type="button" id="minus" aria-label="Riduci zoom">−</button><button type="button" id="plus" aria-label="Aumenta zoom">+</button><button type="button" id="fit">Adatta mappa</button><span class="muted" id="zoomText"></span></div>
 </section>
-<aside class="panel inspector" id="inspector"><h2>Dettagli del nodo</h2><div class="details-head" id="detailHead"></div><div class="node-actions" id="nodeActions"><button type="button" id="duplicateNode">Duplica nodo</button><button type="button" class="danger" id="deleteNode">Elimina nodo</button></div><div class="tabline"><button type="button" id="tabData" aria-pressed="true">Dati</button><button type="button" id="tabLinks" aria-pressed="false">Collegamenti</button><button type="button" id="tabImage" aria-pressed="false">Immagine</button></div><div id="fields"></div></aside>
+<aside class="panel inspector" id="inspector"><h2>Dettagli del nodo</h2><div class="details-head" id="detailHead"></div><div class="node-actions" id="nodeActions"><button type="button" id="duplicateNode">Duplica nodo</button><button type="button" class="danger" id="deleteNode">Elimina nodo</button></div><div class="tabline"><button type="button" id="tabData" aria-pressed="true">Dati</button><button type="button" id="tabLinks" aria-pressed="false">Collegamenti</button><button type="button" id="tabImage" aria-pressed="false">Immagine</button></div><div id="fields"></div><section id="previewDetails" hidden aria-labelledby="previewNodeTitle"></section></aside>
 <dialog id="deleteDialog" aria-labelledby="deleteTitle" aria-describedby="deleteSummary"><h2 id="deleteTitle">Elimina nodo</h2><p id="deleteSummary"></p><p id="deleteImpact"></p><div id="rootChoice" hidden><label for="newRoot">Scegli il nuovo incontro iniziale</label><select id="newRoot"></select></div><div class="confirm-actions"><button type="button" id="cancelDelete" autofocus>Annulla</button><button type="button" class="danger" id="confirmDelete">Elimina nodo</button></div></dialog>
 </div>
 <div class="message" id="message" role="status">Seleziona un incontro o un finale per modificarlo.</div>
 </div>
 <div class="prototype-footer">Bozze locali indipendenti. Nessuna pubblicazione o attivazione di campagne in questo step.</div>
 </div>
-<script src="js/custom-scenarios.js"></script><script src="js/campaign-narrative.js"></script><script src="js/campaign-narrative-draft.js"></script><script src="js/campaign-narrative-assets.js"></script><script src="js/campaign-narrative-editor.js"></script></body></html>
+<script src="js/custom-scenarios.js"></script><script src="js/campaign-narrative.js"></script><script src="js/campaign-narrative-draft.js"></script><script src="js/campaign-narrative-assets.js"></script><script src="js/campaign-narrative-preview.js"></script><script src="js/campaign-narrative-editor.js"></script></body></html>

@@ -80,3 +80,45 @@ def check_editor(browser):
     assert q.locator('#draftSelect option').count()==3
     assert q.evaluate('document.documentElement.scrollWidth <= document.documentElement.clientWidth+1')
     other.close();print('NARRATIVE TEMPLATE ASSETS PASSED: offline upload, digest, reopen, independent duplicate, portable transfer to fresh context, bad imports and fallback',flush=True)
+    # N2C: readonly preview, no persisted simulation or network access.
+    sim=browser.new_context(viewport={'width':390,'height':844});r=sim.new_page();req=[];err=[]
+    r.on('request',lambda e:req.append(e.url));r.on('pageerror',lambda e:err.append(str(e)))
+    r.goto('http://127.0.0.1:8076/narrative-editor.html')
+    r.locator('#openPreview').click();expect(r.locator('#message')).to_contain_text('Anteprima non disponibile')
+    r.locator('#sampleDraft').click();r.locator('#tabLinks').click()
+    before=r.evaluate("localStorage.getItem('bc.narrative.drafts.v1')")
+    sim.set_offline(True)
+    r.locator('#openPreview').click();r.locator('#previewVisibility').select_option('progressive')
+    assert r.locator('#list button').count()==1
+    assert r.locator('#mapNodes button').count()==1
+    assert not r.locator('#deleteNode').is_visible()
+    assert not r.locator('#list').get_by_text('Il ponte delle nebbie').count()
+    r.locator('#previewDetails [data-outcome=good]').click()
+    expect(r.locator('#previewNodeTitle')).to_have_text('Il ponte delle nebbie')
+    assert r.locator('#list button').count()==2
+    r.locator('#previewDetails [data-outcome=draw]').click()
+    expect(r.locator('.preview-result')).to_contain_text('Spareggio simulato 1 di 2')
+    r.locator('#previewDetails [data-outcome=draw]').click()
+    expect(r.locator('.preview-result')).to_contain_text('Spareggio simulato 2 di 2')
+    r.locator('#previewDetails [data-outcome=draw]').click()
+    expect(r.locator('.preview-result')).to_contain_text('Decisione amministrativa')
+    assert r.locator('#previewDetails [data-outcome=draw]').count()==0
+    r.locator('#previewDetails [data-outcome=good]').click()
+    expect(r.locator('.preview-result')).to_contain_text('Finale raggiunto')
+    r.locator('#previewVisibility').select_option('full');assert r.locator('#list button').count()==6
+    expect(r.locator('#list [data-node=n3] .preview-node-status')).to_have_text('Non seguito')
+    r.locator('#restartPreview').click();r.locator('#previewVisibility').select_option('progressive')
+    r.locator('#previewDetails [data-outcome=evil]').click()
+    r.locator('#previewDetails [data-outcome=draw]').click()
+    expect(r.locator('#previewNodeTitle')).to_have_text('La tregua')
+    assert r.evaluate('document.documentElement.scrollWidth <= document.documentElement.clientWidth+1')
+    r.set_viewport_size({'width':1280,'height':800});r.locator('#mapMode').click()
+    assert r.locator('#mapNodes button').count()==3
+    r.locator('#exitPreview').click()
+    assert r.locator('#tabLinks').get_attribute('aria-pressed')=='true'
+    assert r.locator('#list').is_visible()
+    assert r.evaluate("localStorage.getItem('bc.narrative.drafts.v1')")==before
+    assert r.locator('#list button').count()==6
+    assert not err,err
+    assert all(x.startswith('http://127.0.0.1:8076/') for x in req),req
+    sim.close();print('NARRATIVE PLAYER PREVIEW PASSED: progressive path, full tree, tiebreak/admin/finale, restart, offline, storage isolation and responsive views',flush=True)
