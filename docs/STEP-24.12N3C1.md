@@ -21,3 +21,6 @@ Non è ancora possibile creare o iscriversi a campagne narrative dall'app. Non a
 
 ## Esito tecnico N3C1
 [Workflow #167](https://github.com/ghillinimarco-ai/lotr-bc-manager-online/actions/runs/52796931885), commit `71cb26bded430892b9933837bc9eb0b29167689c`: scope full, conclusione success. 2064/2064 controlli numericamente riportati (11 selettore CI, 339 regole gioco, 95 connessione, 34 backup, 481 dominio campagne, 134 sicurezza fondamenta, 32 SDK amichevoli, 685 SDK cloud, 128 allowlist, 41 regole gear, 51 namespace privato, 33 API Worker). Incremento rispetto N3B: 24 unit e 9 emulatore. 79/79 validazioni codice. Browser multiplayer a due client, laboratori narrativa ed editor, regressione diagnostica smartphone superati. Audit npm completo e produzione: 0 vulnerabilità. Nessun deploy dell'artefatto CI, PWA candidata 73 invariata. Main verificato invariato. Nessun aggiornamento regole/Worker/Firebase o APK. N3C1 pronto per approvazione tecnica, C2 non avviato.
+
+## Approvazione N3C1
+Marco approva il gate tecnico e autorizza N3C2. Richiede inoltre di prevedere menu personalizzati in base a ruolo (giocatore, admin, fondatore) prima dei tutorial, senza interrompere il lavoro narrativo in corso.
