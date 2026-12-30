@@ -19,3 +19,6 @@ console.log('Preview isolated from production Firebase configuration.');
 // N1 lab is present only in the isolated preview, not production/APK.
 for(const filename of ['narrative-lab.html','narrative-lab.js','narrative-fixtures.js'])fs.copyFileSync(path.join('tests/campaign',filename),path.join(base,filename));
 if(!fs.existsSync(path.join(base,'js/campaign-narrative.js')))throw Error('Modello narrativo N1 mancante.');
+
+// N3B diagnostics only, never included in official/APK output.
+for(const filename of ['story-probe.html','story-probe.js','story-probe.css'])fs.copyFileSync(path.join('tests/campaign',filename),path.join(base,filename));
