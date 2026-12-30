@@ -29,3 +29,6 @@ Il workflow #160 ha dimostrato che RTDB elimina proprietà nulle e array vuoti s
 
 ## Gate di approvazione
 N3A non modifica interfaccia: nessun nuovo collaudo grafico manuale dedicato. Confermare i tre risultati tecnici (isolamento, round-trip e concorrenza, budget regole/architettura backend senza fallback free). Facoltativo controllo rapido su PWA revisione 71. Attendere approvazione N3A prima di N3B; non dichiarare N3 completato. Nuova identità narrativa dedicata da configurare solo nel successivo sottopasso isolato.
+
+## Approvazione
+30/12/2026 — Marco conferma «Ok proseguiamo» e autorizza N3B. Gate tecnico N3A approvato.
