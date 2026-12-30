@@ -32,7 +32,8 @@ def check_editor(browser):
     print('NARRATIVE DRAFT EDITOR PASSED: graph, duplicate/delete/cancel/root, reload, separate drafts, mobile reflow and offline isolation',flush=True)
     # N2B: actual canvas-sanitized upload, immutable local digest, JSON transfer,
     # independent duplication, malformed import refusal and unavailable image fallback.
-    import json, struct, zlib
+    import json, struct, zlib, re
+    from playwright.sync_api import expect
     def chunk(tag, data):
         return struct.pack('>I',len(data))+tag+data+struct.pack('>I',zlib.crc32(tag+data)&0xffffffff)
     png=b'\x89PNG\r\n\x1a\n'+chunk(b'IHDR',struct.pack('>IIBBBBB',4,3,8,2,0,0,0))+chunk(b'IDAT',zlib.compress((b'\x00'+b'\x30\x66\x99'*4)*3))+chunk(b'IEND',b'')
@@ -43,39 +44,39 @@ def check_editor(browser):
     p.locator('#list button').first.wait_for();p.locator('#tabImage').click()
     ctx.set_offline(True)
     p.locator('#node-image-file').set_input_files({'name':'test.png','mimeType':'image/png','buffer':png})
-    p.wait_for_function("document.querySelector('#message').textContent.includes('Immagine personale salvata')")
-    p.wait_for_function("document.querySelector('#list img[data-image-digest]')?.naturalWidth===4")
+    expect(p.locator('#message')).to_contain_text('Immagine personale salvata',timeout=15000)
+    expect(p.locator('#list img[data-image-digest]')).to_have_js_property('naturalWidth',4,timeout=15000)
     stored=p.evaluate("JSON.parse(localStorage.getItem('bc.narrative.drafts.v1'))")
     digest=stored['drafts'][0]['project']['nodes'][0]['image']['digest'];assert len(digest)==64
     assert 'base64' not in json.dumps(stored) and 'blob:' not in json.dumps(stored)
     p.locator('#duplicateDraft').click();assert p.locator('#draftSelect option').count()==2
     p.locator('#tabImage').click();p.get_by_role('button',name='Nessuna immagine',exact=True).click()
     p.locator('#draftSelect').select_option('d1')
-    p.wait_for_function("document.querySelector('#list img[data-image-digest]')?.naturalWidth===4")
+    expect(p.locator('#list img[data-image-digest]')).to_have_js_property('naturalWidth',4,timeout=15000)
     with p.expect_download() as downloaded:
         p.locator('#exportDraft').click()
     download=downloaded.value; payload=download.path().read_bytes(); model=json.loads(payload)
     assert model['format']=='bc-campaign-narrative-template' and len(model['images'])==1 and model['images'][0]['digest']==digest
-    ctx.set_offline(False);p.reload();p.wait_for_function("document.querySelector('#list img[data-image-digest]')?.naturalWidth===4")
+    ctx.set_offline(False);p.reload();expect(p.locator('#list img[data-image-digest]')).to_have_js_property('naturalWidth',4,timeout=15000)
     p.locator('#tabImage').click();p.locator('#node-image-file').set_input_files({'name':'bad.png','mimeType':'image/png','buffer':b'<svg onload="alert(1)"></svg>'})
-    p.wait_for_function("document.querySelector('#message').classList.contains('bad')")
+    expect(p.locator('#message')).to_have_class(re.compile(r'\bbad\b'),timeout=15000)
     assert p.locator('#list img[data-image-digest]').count()==1
     assert not err,err; assert all(r.startswith(('http://127.0.0.1:8076/','blob:http://127.0.0.1:8076/')) for r in req),req
     ctx.close()
     # New browser context has a different storage partition: transfer must include actual image bytes.
     other=browser.new_context(viewport={'width':390,'height':844});q=other.new_page();q.goto('http://127.0.0.1:8076/narrative-editor.html');q.locator('#list button').first.wait_for();other.set_offline(True)
     q.locator('#importDraftFile').set_input_files({'name':'model.json','mimeType':'application/json','buffer':payload})
-    q.wait_for_function("document.querySelector('#message').textContent.includes('Modello importato')")
+    expect(q.locator('#message')).to_contain_text('Modello importato',timeout=15000)
     assert q.locator('#draftSelect option').count()==2
-    q.wait_for_function("document.querySelector('#list img[data-image-digest]')?.naturalWidth===4")
+    expect(q.locator('#list img[data-image-digest]')).to_have_js_property('naturalWidth',4,timeout=15000)
     bad=json.loads(payload);bad['images'][0]['digest']='0'*64
     q.locator('#importDraftFile').set_input_files({'name':'bad.json','mimeType':'application/json','buffer':json.dumps(bad).encode()})
-    q.wait_for_function("document.querySelector('#message').textContent.includes('Importazione rifiutata')")
+    expect(q.locator('#message')).to_contain_text('Importazione rifiutata',timeout=15000)
     assert q.locator('#draftSelect option').count()==2
     missing=json.loads(payload)['project'];missing['nodes'][0]['image']['digest']='1'*64
     q.locator('#importDraftFile').set_input_files({'name':'missing.json','mimeType':'application/json','buffer':json.dumps(missing).encode()})
-    q.wait_for_function("document.querySelector('#message').textContent.includes('immagini personali non disponibili')")
-    q.wait_for_function("document.querySelector('#list .missing-image')?.textContent.includes('non disponibile')")
+    expect(q.locator('#message')).to_contain_text('immagini personali non disponibili',timeout=15000)
+    expect(q.locator('#list .missing-image')).to_contain_text('non disponibile',timeout=15000)
     assert q.locator('#draftSelect option').count()==3
     assert q.evaluate('document.documentElement.scrollWidth <= document.documentElement.clientWidth+1')
     other.close();print('NARRATIVE TEMPLATE ASSETS PASSED: offline upload, digest, reopen, independent duplicate, portable transfer to fresh context, bad imports and fallback',flush=True)
