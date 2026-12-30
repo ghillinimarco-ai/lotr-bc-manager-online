@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import {buildSync} from 'esbuild';
 const target=process.argv[2];
 if(!target||path.resolve(target)===path.resolve('www')||path.resolve(target)===path.resolve('.'))throw Error('Passare una cartella di build separata.');
 const base=path.resolve(target);
@@ -21,4 +22,9 @@ for(const filename of ['narrative-lab.html','narrative-lab.js','narrative-fixtur
 if(!fs.existsSync(path.join(base,'js/campaign-narrative.js')))throw Error('Modello narrativo N1 mancante.');
 
 // N3B diagnostics only, never included in official/APK output.
-for(const filename of ['story-probe.html','story-probe.js','story-probe.css'])fs.copyFileSync(path.join('tests/campaign',filename),path.join(base,filename));
+for(const filename of ['story-probe.html','story-probe-start.js','story-probe.css'])fs.copyFileSync(path.join('tests/campaign',filename),path.join(base,filename));
+
+// Standalone classic IIFE for mobile browsers; no dependency on a cached SDK module.
+buildSync({entryPoints:['tests/campaign/story-probe.js'],bundle:true,format:'iife',platform:'browser',target:'es2020',minify:true,outfile:path.join(base,'story-probe-mobile.js')});
+// Diagnostics require network and must never be redirected to cached index.html.
+const sw=path.join(base,'sw.js');let source=fs.readFileSync(sw,'utf8');const nav="if(request.mode==='navigate'){";if(!source.includes(nav))throw Error('Gestore navigazione PWA inatteso.');source=source.replace(nav,"if(request.mode==='navigate'&&url.pathname===new URL('story-probe.html',SCOPE).pathname)return;\n\n    "+nav);fs.writeFileSync(sw,source);

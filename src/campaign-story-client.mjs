@@ -7,7 +7,8 @@ export function makeStoryClient({config,origin,auth,uid,identityValid,fetcher=fe
   if(!identityValid()||auth.currentUser?.uid!==uid)throw Error('Account cambiato.');
   const token=await auth.currentUser.getIdToken();
   if(!identityValid()||auth.currentUser?.uid!==uid)throw Error('Account cambiato.');
-  let response;try{response=await fetcher(ENDPOINT,{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify(data),credentials:'omit',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(25000)})}catch{throw Error('Operazione non verificata. Non ripetere automaticamente: ricarica il progetto.')}
+  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),25000);
+  let response;try{response=await fetcher(ENDPOINT,{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify(data),credentials:'omit',cache:'no-store',redirect:'error',signal:controller.signal})}catch{throw Error('Operazione non verificata. Non ripetere automaticamente: ricarica il progetto.')}finally{clearTimeout(timer)}
   if(!identityValid()||auth.currentUser?.uid!==uid)throw Error('Account cambiato.');
   let v;try{v=await response.json()}catch{throw Error('Risposta non verificata.')}
   if(!response.ok)throw Object.assign(Error(v?.message||'Operazione non disponibile.'),{status:response.status,code:v?.code});

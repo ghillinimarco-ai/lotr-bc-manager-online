@@ -155,6 +155,12 @@ jobs:
         if: github.ref == 'refs/heads/feature/campaign-step24'
         run: node tests/campaign/prepare-remote-preview.mjs site
 
+      - name: Test avvio diagnostica narrativa mobile (isolato)
+        if: github.ref == 'refs/heads/feature/campaign-step24'
+        run: |
+          python -m pip install playwright==1.62.0
+          python scripts/test-campaign-story-probe.py
+
       - name: Carica regole Firebase combinate di collaudo
         if: github.ref == 'refs/heads/feature/campaign-step24'
         uses: actions/upload-artifact@v6

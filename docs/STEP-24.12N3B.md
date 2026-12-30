@@ -33,3 +33,6 @@ Aprire la PWA di prova su due dispositivi o profili browser separati; accedere r
 8. [ ] A archivia entrambi i progetti sintetici; riaprendoli risultano archiviati, senza comandi di modifica. Tornare all'app e verificare che compagnie e campagne ordinarie siano invariate.
 
 Stato: candidata 72 pubblicata, collaudo manuale ancora da eseguire; approvazione N3B sospesa fino al suo esito.
+
+## Revisione R1 — avvio smartphone
+Segnalato blocco su «Verifica account…» della rev. 72. Correzione esclusivamente alla diagnostica isolata: bundle classic IIFE autonomo, inizializzazione Firebase Auth con persistenza esplicita e senza iframe di popup, accesso email/password esplicito se assente, timeout e watchdog visibile, passaggio diretto al Worker senza connessione RTDB dal browser, esclusione diagnostica dal fallback navigazione service worker della candidata. Il Worker mantiene tutte le verifiche di accesso, la UI non modifica compagnie o campagne. Compatibilità timeout HTTP tramite AbortController. Test browser mobile con rete intercettata e credenziali sintetiche. Nessuna modifica alle regole o ai Worker distribuiti. In attesa del collaudo CI e della candidata corretta.
