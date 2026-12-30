@@ -133,6 +133,11 @@ const SHELL=[
     'js/tutorial.js',
     'js/interface-guards.js',
     'js/custom-scenarios.js',
+    'narrative-editor.html',
+    'css/campaign-narrative-editor.css',
+    'js/campaign-narrative.js',
+    'js/campaign-narrative-draft.js',
+    'js/campaign-narrative-editor.js',
     'js/custom-scenario-library.js',
     'js/custom-scenario-editor.js',
     'js/custom-scenario-library-ui.js',
@@ -304,7 +309,9 @@ self.addEventListener('fetch',event=>{
 
                 const cached=await cache.match(
 
-                    new URL('index.html',SCOPE).href
+                    url.pathname===new URL('narrative-editor.html',SCOPE).pathname
+                        ?new URL('narrative-editor.html',SCOPE).href
+                        :new URL('index.html',SCOPE).href
 
                 );
 

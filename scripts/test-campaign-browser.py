@@ -67,6 +67,8 @@ try:
     assert lab.evaluate('localStorage.length===0 && sessionStorage.length===0')
     local.close()
     print('NARRATIVE LOCAL LAB PASSED: 10/10 fictional cases, offline execution, no account/storage/network access',flush=True)
+    import runpy
+    runpy.run_path('scripts/test-narrative-editor-browser.py')['check_editor'](browser)
     pages=[]
     for who in ('alice','bob'):
       context=browser.new_context(viewport={'width':390,'height':844} if who=='alice' else {'width':1000,'height':900},has_touch=who=='alice')

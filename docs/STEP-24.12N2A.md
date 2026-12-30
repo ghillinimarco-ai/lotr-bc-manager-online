@@ -1,0 +1,18 @@
+# Step 24.12N2A — Editor locale dei progetti narrativi
+30 dicembre 2026. La proposta grafica N2 e il comando di eliminazione sono approvati da Marco. Riferimento: STEP-24.12N2-PROPOSTA.md. N1 approvato. Main 916b8880dfcd4d6c040ca89614429f9ba4b3aee5; sviluppo cb6eb125c0b507d0e011859cc9983c6742c5310e.
+
+## Perimetro
+Pagina dedicata `narrative-editor.html`, senza SDK Firebase né chiamate di rete (CSP connect-src none), modello N1 invariato. Controlli di creazione, duplicazione, cambiamento configurazione e collegamento, cancellazione confermata senza cascata e nuovo inizio. Mappa scorrevole, zoom/fit, drag e tastiera/coordinate, elenco su mobile, pannello dati/collegamenti/immagine. Configurazioni di aggregazione, abbinamenti, limiti partecipante, spareggio, scenari standard/manuali/casuali e definizione personalizzata JSON con motore esistente. Immagini integrate disponibili; file immagine/modelli narrativi in N2B. Anteprima giocatori in N2C.
+Archivio locale esclusivo `bc.narrative.drafts.v1`, massimo 8 bozze su dispositivo, nessun account/roster/campagna reale. Salvataggio automatico anche di bozze incomplete, validazione strutturale e controllo N1 esplicito prima della futura attivazione. Protezione da archivio corrotto, quota e concorrenza fra schede (nessuna sovrascrittura volontaria dello snapshot cambiato). Non sincronizzato, non backup. Nessun backend, Worker o regole modificati.
+
+## Collaudo
+80/80 unit locali (69 N1 + 11 nuovi draft). Test browser di integrazione aggiunto al workflow esistente; eseguibile locale Chromium assente, quindi esito grafico in attesa di CI. Nessun deploy ufficiale o nuovo APK.
+
+## Checklist manuale (dopo pubblicazione candidata)
+- [ ] 1. Aprire editor; caricare esempio, verificare albero valido, immagini e collegamenti Bene/Male/Pareggio; mappa/tablet e zoom/fit.
+- [ ] 2. Creare incontro/finale, modificare titolo e impostazioni, abbinamenti, punti narrativi, spareggio, scenario, regole; duplicare un nodo; spostare via drag e coordinate.
+- [ ] 3. Collegare i nuovi nodi, verificare grafo; provare ramo mancante/ciclo; completare progetto valido.
+- [ ] 4. Eliminare nodo: annullare, poi confermare; verificare che altri nodi restino e collegamenti siano scollegati; eliminare inizio scegliendo altro incontro.
+- [ ] 5. Creare seconda bozza, passare tra bozze, ricaricare; verificare titoli, immagini, configurazione, posizioni. Provare offline dopo apertura; nessuna modifica alle compagnie/campagne reali.
+- [ ] 6. Smartphone: elenco, mappa scorrevole, pannello e dialogo leggibili; tablet orizzontale affiancato; rientrare nella PWA di test e verificare una campagna esistente.
+Non procedere a N2B prima dell'approvazione manuale.
