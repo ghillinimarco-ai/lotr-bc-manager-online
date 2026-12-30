@@ -1,0 +1,29 @@
+name: Security lockfile repair (isolated branch)
+on:
+  push:
+    branches: [security/campaign-step24-glob]
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+      - name: Repair lock without scripts or forced upgrades
+        run: |
+          npm audit fix --package-lock-only --ignore-scripts --no-fund
+          git diff --exit-code -- package.json
+          git diff -- package-lock.json
+          npm ci --ignore-scripts --engine-strict --no-audit
+          npm audit --audit-level=info
+          npm audit --omit=dev --audit-level=info
+      - uses: actions/upload-artifact@v4
+        with:
+          name: verified-security-lock
+          path: package-lock.json
+          retention-days: 1
