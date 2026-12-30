@@ -23,7 +23,7 @@ function settings(s){
 }
 function member(uid,kind,admin){return {uid,kind,admin,state:'active',company:null}}
 function rosterRef(v){
- assert(exact(v,['revision','faction','side'])&&int(v.revision,1,2147483647)&&sideForFaction(v.faction)===v.side,'Riferimento compagnia non valido');
+ assert(exact(v,['revision','faction','side','snapshotId'])&&identifier(v.snapshotId,ID)&&int(v.revision,1,2147483647)&&sideForFaction(v.faction)===v.side,'Riferimento compagnia non valido');
  return clone(v);
 }
 function checked(s){
@@ -99,14 +99,14 @@ export function joinNarrativeMembership(source,expected,actor,hash,now){
 export function bindApprovedNarrativeRoster(source,expected,actor,evidence){
  return change(source,expected,actor,(s,uid)=>{
   active(s,uid,true);
-  assert(exact(evidence,['campaignId','uid','state','revision','origin','roster'])&&evidence.campaignId===s.id&&identifier(evidence.uid,UID)&&evidence.state==='approved'&&int(evidence.revision,1,2147483647)&&['new','existing'].includes(evidence.origin),'Copia approvata non disponibile');
+  assert(exact(evidence,['campaignId','uid','state','revision','origin','roster','snapshotId'])&&evidence.campaignId===s.id&&identifier(evidence.snapshotId,ID)&&identifier(evidence.uid,UID)&&evidence.state==='approved'&&int(evidence.revision,1,2147483647)&&['new','existing'].includes(evidence.origin),'Copia approvata non disponibile');
   assert(s.settings.companies==='both'||s.settings.companies===evidence.origin,'Origine compagnia non ammessa');
   const target=active(s,evidence.uid);assert(target.kind==='player','Giocatore richiesto');
   const previous=target.company;
   assert(previous===null?evidence.revision===1:s.settings.replacementAllowed&&evidence.revision===previous.revision+1,'Revisione compagnia non consentita');
   const snapshot=company.snapshot(evidence.roster);
   const side=fixedSide(context(target.uid,target),{state:'approved',roster:snapshot},previous?.side??null);
-  target.company={revision:evidence.revision,faction:snapshot.data.bc,side};
+  target.company={revision:evidence.revision,faction:snapshot.data.bc,side,snapshotId:evidence.snapshotId};
  });
 }
 export function reviseNarrativeMembershipProject(source,expected,actor,project){

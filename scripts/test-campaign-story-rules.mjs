@@ -5,6 +5,8 @@ import {initializeApp,deleteApp} from 'firebase/app';
 import {getAuth,connectAuthEmulator,createUserWithEmailAndPassword,sendEmailVerification,applyActionCode,reload} from 'firebase/auth';
 import F from '../tests/campaign/narrative-fixtures.js';
 import {remoteProject,projectView,reviseProject,serializeStory,parseStory} from '../src/campaign-story-domain.mjs';
+import {createNarrativeRepository} from '../src/campaign-story-repository.mjs';
+import C from '../www/js/campaign-company.js';
 import {createNarrativeMembership,issueNarrativeInvite,joinNarrativeMembership,revokeNarrativeInvite,narrativeMembershipView,serializeNarrativeMembership,parseNarrativeMembership} from '../src/campaign-story-membership.mjs';
 const h=process.env.FIREBASE_DATABASE_EMULATOR_HOST,a=process.env.FIREBASE_AUTH_EMULATOR_HOST;
 if(!/^127\.0\.0\.1:\d+$/.test(h)||!/^127\.0\.0\.1:\d+$/.test(a))throw Error('Loopback only');
@@ -100,6 +102,39 @@ try{
  await denied(membershipPath,A.token,{},'N3C1 admin cannot read private record directly');
  await denied(membershipPath,B.token,{method:'PUT',body:serializeNarrativeMembership(joined)},'N3C1 player cannot forge membership record');
  ok(parseStory(await(await rest(path,S.token)).json()).revision===2,'N3C1 prior record unchanged');
+ // N3C2A — actual adapter on the existing private ETag namespace.
+ const privateDb={
+  async get(id){const r=await rest('campaignStoryV1/'+id,S.token,{readEtag:true});assert.ok(r.ok);return {raw:await r.json(),etag:r.headers.get('etag')}},
+  async put(id,raw,etag){const r=await rest('campaignStoryV1/'+id,S.token,{method:'PUT',body:raw,etag});if(r.status===412)throw Object.assign(Error('CAS'),{status:409});assert.ok(r.ok)}
+ };
+ const verifyOpen=async actor=>{const u=[A,B].find(x=>x.uid===actor.uid);assert.ok(u);const r=await rest('accountBackups/'+u.uid+'/closed',u.token);assert.ok(r.ok&&await r.json()===null)};
+ const repository=createNarrativeRepository({db:privateDb,assertOpen:verifyOpen,clock:()=>now});
+ const cfg2={limit:2,founderPlayer:false,spectators:false,lateJoin:false,companyApproval:true,companies:'both',replacementAllowed:true};
+ const created=await repository.create(authA,'1'.repeat(32),cfg2,F.sample());
+ ok(created.mode==='narrative'&&created.id!==cid,'N3C2A separate campaign persisted');
+ const reopened=createNarrativeRepository({db:privateDb,assertOpen:verifyOpen,clock:()=>now});
+ ok((await reopened.list(authA)).items.some(x=>x.id===created.id),'N3C2A account index recovered across instances');
+ await assert.rejects(reopened.read(authB,created.id));
+ ok((await reopened.list(authB)).items.length===0,'N3C2A other account does not discover campaign');
+ const invite=await repository.issue(authA,created.id,created.revision,{hash:'2'.repeat(64),kind:'player',maxUses:1,expires:now+1000});
+ const enlisted=await repository.join(authB,created.id,invite.revision,'2'.repeat(64));
+ ok((await reopened.list(authB)).items.some(x=>x.id===created.id),'N3C2A joined campaign discoverable');
+ const army=C.starter('Esercito sintetico','Minas_Tirith');
+ const candidate=await repository.stage(authB,created.id,enlisted.revision,army,'existing');
+ army.data.infl=999;await assert.rejects(repository.ownRoster(authB,created.id));
+ ok(true,'N3C2A candidate not authoritative before approval');
+ const applied=await repository.approve(authA,created.id,enlisted.revision,candidate.snapshotId);
+ const copy=await reopened.ownRoster(authB,created.id);
+ ok(copy.side==='good'&&copy.roster.data.infl!==999&&copy.revision===1,'N3C2A persisted independent approved copy');
+ await denied('campaignStoryV1/'+candidate.snapshotId,B.token,{},'N3C2A player cannot read private snapshot directly');
+ await denied('campaignStoryV1/'+candidate.snapshotId,A.token,{method:'PUT',body:'forged'},'N3C2A admin cannot overwrite private snapshot directly');
+ await assert.rejects(repository.stage(authB,created.id,applied.revision,C.starter('Male','Mordor'),'existing'));
+ ok(true,'N3C2A opposite side replacement refused');
+ const replacement=await repository.stage(authB,created.id,applied.revision,C.starter('Bene','Rohan'),'existing');
+ const beforeCopy=(await privateDb.get(candidate.snapshotId)).raw;
+ await repository.approve(authA,created.id,applied.revision,replacement.snapshotId);
+ ok((await reopened.ownRoster(authB,created.id)).revision===2&&(await privateDb.get(candidate.snapshotId)).raw===beforeCopy,'N3C2A same side replacement and old snapshot intact');
+ ok(parseStory(await(await rest(path,S.token)).json()).revision===2,'N3C2A older narrative record unchanged');
  ok((await rest('testAccess','owner',{method:'PUT',body:conf})).ok,'Revoke separate service UID');
  await denied(path,S.token,{},'Revoked service read refused');
  await denied(path,S.token,{method:'PUT',body:payload},'Revoked service write refused');
