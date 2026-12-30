@@ -31,7 +31,7 @@ async function candidateRecord(raw,id){
  sideForFaction(snap.data.bc);ok(await key('narrative-roster-v1',raw)===id,'Integrità copia non verificata');
  return v;
 }
-export function createNarrativeRepository({db,assertOpen,clock=()=>Date.now()}){
+export function createNarrativeRepository({db,assertOpen,clock=()=>Date.now(),validateInitial=null}){
  ok(typeof db?.get==='function'&&typeof db?.put==='function'&&typeof assertOpen==='function','Adapter non valido');
  async function verified(actor){const uid=uidOf(actor);await assertOpen(actor);return uid}
  async function get(id){ok(valid(id,ID),'ID non valido');const r=await db.get(id);ok(record(r)&&typeof r.etag==='string'&&(r.raw===null||typeof r.raw==='string'),'Archivio non disponibile');return r}
@@ -81,31 +81,55 @@ export function createNarrativeRepository({db,assertOpen,clock=()=>Date.now()}){
   return M.narrativeMembershipView(next,actor);
  }
  async function stage(actor,id,revision,army,origin){
-  const uid=await verified(actor),{s}=await state(id),m=player(s,uid);
+  const uid=await verified(actor),{s,etag}=await state(id),m=player(s,uid);
   ok(s.revision===revision&&['new','existing'].includes(origin)&&(s.settings.companies==='both'||s.settings.companies===origin),'Revisione o origine non consentita');
   ok(!m.company||s.settings.replacementAllowed,'Sostituzione non consentita');
+  ok(!s.proposals.some(p=>p.uid===uid),'Esiste già una proposta in attesa');
   const snap=company.snapshot(army),side=sideForFaction(snap.data.bc);
   ok(!m.company||m.company.side===side,'Schieramento fisso');
   const candidate={schema:1,kind:'narrative-roster-candidate',campaignId:id,uid,revision:(m.company?.revision||0)+1,origin,previous:m.company?.snapshotId??null,roster:{name:snap.name,data:snap.data}};
   const raw=encode(candidate),snapshotId=await key('narrative-roster-v1',raw),r=await get(snapshotId);
   await candidateRecord(raw,snapshotId);
+  const automatic=!m.company&&!s.settings.companyApproval;
+  if(automatic)ok(typeof validateInitial==='function'&&await validateInitial({actor,campaignId:id,origin,roster:JSON.parse(JSON.stringify(candidate.roster))})===true,'Validazione automatica non disponibile');
+  const next=M.submitNarrativeProposal(s,revision,actor,evidence(candidate,snapshotId),automatic,clock());
   if(r.raw===null)await write(snapshotId,raw,r.etag,actor);else ok(r.raw===raw,'Conflitto identificativo copia');
-  return {snapshotId,revision:candidate.revision,faction:snap.data.bc,side};
+  await write(id,M.serializeNarrativeMembership(next),etag,actor);
+  return {snapshotId,revision:candidate.revision,faction:snap.data.bc,side,campaignRevision:next.revision,status:automatic?'approved':'pending'};
  }
- // Candidate becomes authoritative only when a distinct administrator binds
- // its exact content-addressed ID in the CAS-protected campaign aggregate.
- // No self-approval, auto-approval or delegated approval in this gate.
- async function approve(actor,id,revision,snapshotId){
+ function evidence(v,snapshotId){return {campaignId:v.campaignId,uid:v.uid,revision:v.revision,origin:v.origin,previous:v.previous,roster:v.roster,snapshotId}}
+ async function review(actor,id,revision,snapshotId,decision,reason=''){
   const uid=await verified(actor),{s,etag}=await state(id);
-  ok(member(s,uid).admin&&s.settings.companyApproval,'Approvazione amministrativa richiesta');
+  ok(member(s,uid).admin,'Approvazione amministrativa richiesta');
+  const p=s.proposals.find(x=>x.snapshotId===snapshotId);
+  ok(p&&p.uid!==uid,'Proposta non disponibile o auto-approvazione');
   const r=await get(snapshotId),v=await candidateRecord(r.raw,snapshotId);
-  ok(v.campaignId===id&&v.uid!==uid,'Copia non disponibile o auto-approvazione');
-  const m=player(s,v.uid);
-  ok(v.previous===(m.company?.snapshotId??null),'Copia superata');
-  const next=M.bindApprovedNarrativeRoster(s,revision,actor,{campaignId:id,uid:v.uid,state:'approved',revision:v.revision,origin:v.origin,roster:v.roster,snapshotId});
+  ok(v.campaignId===id&&v.uid===p.uid,'Copia non disponibile');
+  const next=M.decideNarrativeProposal(s,revision,actor,evidence(v,snapshotId),decision,reason,clock());
   await write(id,M.serializeNarrativeMembership(next),etag,actor);
   return M.narrativeMembershipView(next,actor);
  }
+ async function approve(actor,id,revision,snapshotId){return review(actor,id,revision,snapshotId,'approved')}
+ async function withdraw(actor,id,revision,snapshotId){
+  await verified(actor);const {s,etag}=await state(id);
+  const next=M.withdrawNarrativeProposal(s,revision,actor,snapshotId,clock());await write(id,M.serializeNarrativeMembership(next),etag,actor);return M.narrativeMembershipView(next,actor);
+ }
+ async function setAdmin(actor,id,revision,target,enabled){
+  await verified(actor);const {s,etag}=await state(id);
+  const next=M.setNarrativeAdmin(s,revision,actor,target,enabled,clock());await write(id,M.serializeNarrativeMembership(next),etag,actor);return M.narrativeMembershipView(next,actor);
+ }
+ async function pendingRoster(actor,id,snapshotId){
+  const uid=await verified(actor),{s}=await state(id),m=member(s,uid);
+  const p=s.proposals.find(x=>x.snapshotId===snapshotId);
+  ok(p&&(m.admin||p.uid===uid),'Proposta non disponibile');
+  const r=await get(snapshotId),v=await candidateRecord(r.raw,snapshotId);
+  ok(v.campaignId===id&&v.uid===p.uid&&v.revision===p.revision,'Proposta non verificata');
+  const latest=await state(id),current=member(latest.s,uid);
+  ok(latest.s.proposals.some(x=>x.snapshotId===snapshotId&&x.uid===p.uid)&&(current.admin||p.uid===uid),'Proposta aggiornata');
+  await verified(actor);return {snapshotId,origin:v.origin,roster:v.roster};
+ }
+ async function revokeInvite(actor,id,revision,hash){await verified(actor);const {s,etag}=await state(id);const next=M.revokeNarrativeInvite(s,revision,actor,hash);await write(id,M.serializeNarrativeMembership(next),etag,actor);return M.narrativeMembershipView(next,actor)}
+ async function reviseProject(actor,id,revision,project){await verified(actor);const {s,etag}=await state(id);const next=M.reviseNarrativeMembershipProject(s,revision,actor,project);await write(id,M.serializeNarrativeMembership(next),etag,actor);return M.narrativeMembershipView(next,actor)}
  async function ownRoster(actor,id){
   const uid=await verified(actor),{s}=await state(id),m=player(s,uid);
   ok(m.company,'Compagnia non approvata');
@@ -114,5 +138,5 @@ export function createNarrativeRepository({db,assertOpen,clock=()=>Date.now()}){
   const latest=await state(id);ok(player(latest.s,uid).company?.snapshotId===m.company.snapshotId,'Compagnia aggiornata');
   await verified(actor);return {revision:v.revision,side:m.company.side,roster:v.roster};
  }
- return Object.freeze({create,read,list,issue,join,stage,approve,ownRoster});
+ return Object.freeze({create,read,list,issue,join,stage,approve,review,withdraw,setAdmin,pendingRoster,revokeInvite,reviseProject,ownRoster});
 }

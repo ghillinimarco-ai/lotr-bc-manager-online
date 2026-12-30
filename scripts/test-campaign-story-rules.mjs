@@ -123,7 +123,7 @@ try{
  const candidate=await repository.stage(authB,created.id,enlisted.revision,army,'existing');
  army.data.infl=999;await assert.rejects(repository.ownRoster(authB,created.id));
  ok(true,'N3C2A candidate not authoritative before approval');
- const applied=await repository.approve(authA,created.id,enlisted.revision,candidate.snapshotId);
+ const applied=await repository.approve(authA,created.id,candidate.campaignRevision,candidate.snapshotId);
  const copy=await reopened.ownRoster(authB,created.id);
  ok(copy.side==='good'&&copy.roster.data.infl!==999&&copy.revision===1,'N3C2A persisted independent approved copy');
  await denied('campaignStoryV1/'+candidate.snapshotId,B.token,{},'N3C2A player cannot read private snapshot directly');
@@ -132,9 +132,26 @@ try{
  ok(true,'N3C2A opposite side replacement refused');
  const replacement=await repository.stage(authB,created.id,applied.revision,C.starter('Bene','Rohan'),'existing');
  const beforeCopy=(await privateDb.get(candidate.snapshotId)).raw;
- await repository.approve(authA,created.id,applied.revision,replacement.snapshotId);
+ await repository.approve(authA,created.id,replacement.campaignRevision,replacement.snapshotId);
  ok((await reopened.ownRoster(authB,created.id)).revision===2&&(await privateDb.get(candidate.snapshotId)).raw===beforeCopy,'N3C2A same side replacement and old snapshot intact');
  ok(parseStory(await(await rest(path,S.token)).json()).revision===2,'N3C2A older narrative record unchanged');
+ // N3C2B — proposal, audit and role changes on actual private persistence.
+ const last=await reopened.read(authA,created.id);
+ const grant=await repository.setAdmin(authA,created.id,last.revision,B.uid,true);
+ ok((await reopened.read(authB,created.id)).role==='admin','N3C2B founder grants second administrator');
+ const pending=await repository.stage(authB,created.id,grant.revision,C.starter('Bene nuova','Rivendell'),'existing');
+ ok((await reopened.pendingRoster(authA,created.id,pending.snapshotId)).roster.name==='Bene nuova','N3C2B pending copy review after reconnect');
+ await assert.rejects(repository.approve(authB,created.id,pending.campaignRevision,pending.snapshotId));
+ ok(true,'N3C2B self-approval denied even for administrator');
+ const roleRevoked=await repository.setAdmin(authA,created.id,pending.campaignRevision,B.uid,false);
+ ok((await reopened.read(authB,created.id)).role==='player','N3C2B revocation persisted');
+ await assert.rejects(repository.approve(authB,created.id,roleRevoked.revision,pending.snapshotId));
+ const decisions=await Promise.allSettled([repository.approve(authA,created.id,roleRevoked.revision,pending.snapshotId),repository.review(authA,created.id,roleRevoked.revision,pending.snapshotId,'rejected','Test rifiuto')]);
+ ok(decisions.filter(x=>x.status==='fulfilled').length===1,'N3C2B concurrent decisions: one CAS winner');
+ const afterDecision=await reopened.read(authA,created.id);
+ ok(afterDecision.proposals.length===0&&['approved','rejected'].includes(afterDecision.audit.at(-1).action),'N3C2B decision and audit persisted together');
+ ok(!('audit' in await reopened.read(authB,created.id)),'N3C2B audit not exposed to ordinary player');
+
  ok((await rest('testAccess','owner',{method:'PUT',body:conf})).ok,'Revoke separate service UID');
  await denied(path,S.token,{},'Revoked service read refused');
  await denied(path,S.token,{method:'PUT',body:payload},'Revoked service write refused');
