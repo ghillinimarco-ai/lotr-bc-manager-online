@@ -23,3 +23,6 @@ Limiti iniziali proposti: 64 nodi, 1–40 battaglie/incontro, 1–5 spareggi, 1�
 - [ ] 4. Dopo caricamento disattivare rete, premere Esegui tutti i 10 casi: 10/10. Riattivare rete; nessuna richiesta di login Firebase o modifica dei dati. Non serve ricaricare in offline.
 - [ ] 5. Rientrare nell’app privata: campagne libere/a turni e grafica approvata inalterate (controllo rapido, non ripetere collaudi precedenti).
 Non procedere a N2 prima dell'approvazione manuale.
+
+## Approvazione definitiva N1 — 30/12/2026
+Marco conferma tutti e 5 i test manuali superati, approva N1 e autorizza N2. Candidata 68 approvata. Non ripetere i collaudi dedicati N1. Prima di implementare la grafica importante N2 viene presentata una proposta visiva separata, non modificando la candidata.
