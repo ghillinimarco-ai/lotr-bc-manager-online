@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Collaudo N1 · Campagne narrative</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top,#303943,#101720 75%);color:#fff6dd;font:16px/1.5 system-ui,sans-serif;min-height:100vh}main{max-width:1000px;margin:auto;padding:16px}h1,h2,h3{font-family:Georgia,serif;color:#fff6dd;line-height:1.2}h1{font-size:clamp(23px,5vw,36px);margin:8px 0 12px}h2{font-size:1.35rem;margin-top:0}p{margin:8px 0 14px}a{color:#fff1bc}section{border:1px solid #d6b66a99;border-radius:12px;background:#1a222d;padding:16px;margin:16px 0}label{display:block;font-weight:700;margin-bottom:6px}select,textarea,button{font:inherit;max-width:100%;min-height:44px;padding:8px 12px;border:1px solid #85919c;border-radius:8px;color:#fff9ed;background:#111923}select,textarea{width:100%}textarea{font:13px/1.4 monospace;resize:vertical;min-height:180px}button{cursor:pointer;font-weight:700;white-space:normal;background:linear-gradient(180deg,#354353,#202936);box-shadow:0 3px #090e15}button.primary{color:#271d0b;background:linear-gradient(180deg,#fff1bc,#e4c16d 55%,#b58a37);border-color:#fff1bc;box-shadow:0 4px #79591f;font-family:Georgia,serif; font-weight:800}button:focus-visible,select:focus-visible,textarea:focus-visible,a:focus-visible{outline:2px solid #fff1bc;outline-offset:3px}.actions{display:flex;flex-wrap:wrap;gap:10px;margin:12px 0}#status{padding:10px;border:1px solid #85919c;border-radius:8px;overflow-wrap:anywhere}#status[data-result=valid]{border-color:#8dcc98;color:#c8f2cd;background:#20382b}#status[data-result=invalid]{border-color:#d99481;color:#ffded2;background:#492c30}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(230px,100%),1fr));gap:10px}.node{border:1px solid #9a8757;border-radius:8px;padding:12px;background:#141a22;overflow-wrap:anywhere}.node h3{margin:0 0 6px;font-size:1.1rem}.node p{margin:5px 0}.muted{color:#c7cbd0;font-size:.9rem}details{margin-top:12px}summary{cursor:pointer;color:#f3dfae;min-height:44px}
+</style>
+<script defer src="js/custom-scenarios.js"></script>
+<script defer src="js/campaign-narrative.js"></script>
+<script defer src="narrative-fixtures.js"></script>
+<script defer src="narrative-lab.js"></script>
+</head>
+<body><main>
+<a href="./">Torna all'app di collaudo</a>
+<h1>Campagne narrative · Collaudo N1</h1>
+<p>Prova locale del modello narrativo. Esempi fittizi, nessun accesso ad account, Firebase, armate o campagne reali. Non è ancora l'editor grafico.</p>
+<section><h2>Verifica il progetto</h2>
+<label for="case">Caso di collaudo</label><select id="case">
+<option value="valid">1. Grafo ramificato valido</option>
+<option value="linear">2. Percorso lineare valido</option>
+<option value="cycle">3. Ciclo (da rifiutare)</option>
+<option value="orphan">4. Nodo isolato (da rifiutare)</option>
+<option value="missing">5. Collegamento mancante (da rifiutare)</option>
+<option value="duplicate">6. ID duplicato (da rifiutare)</option>
+<option value="noDraw">7. Ramo pareggio mancante (da rifiutare)</option>
+<option value="revisionFuture">8. Revisione di un nodo futuro (valida)</option>
+<option value="revisionReached">9. Modifica di un nodo raggiunto (da rifiutare)</option>
+<option value="revisionBypassed">10. Modifica di un ramo non seguito (da rifiutare)</option>
+</select>
+<div class="actions"><button type="button" class="primary" id="run">Esegui verifica</button><button type="button" id="all">Esegui tutti i 10 casi</button></div>
+<div id="status" role="status" aria-live="polite">Seleziona un caso.</div>
+<details><summary>JSON tecnico del progetto dimostrativo</summary><label for="json">Modifica soltanto dati fittizi</label><textarea id="json" spellcheck="false"></textarea><div class="actions"><button id="validate" type="button">Valida JSON</button></div></details>
+</section>
+<section id="overview" hidden><h2 id="projectTitle">Riepilogo del grafo</h2><p id="projectInfo"></p><div class="grid" id="nodes"></div></section>
+</main></body></html>

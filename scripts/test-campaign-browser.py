@@ -7,6 +7,8 @@ if os.environ.get('FIREBASE_DATABASE_EMULATOR_HOST')!='127.0.0.1:9051' or os.env
 root=Path(tempfile.mkdtemp(prefix='campaign-browser-'))
 shutil.copytree('www',root,dirs_exist_ok=True)
 shutil.copyfile('tests/campaign/browser/index.html',root/'cloud-test.html')
+for filename in ('narrative-lab.html','narrative-lab.js','narrative-fixtures.js'):
+    shutil.copyfile('tests/campaign/'+filename,root/filename)
 subprocess.run(['node_modules/.bin/esbuild','tests/campaign/browser/harness.mjs','--bundle','--platform=browser','--target=chrome100','--format=esm','--outfile='+str(root/'cloud-test.js')],check=True)
 chrome=os.environ.get('CAMPAIGN_CHROME') or shutil.which('google-chrome') or shutil.which('chromium')
 if not chrome: raise RuntimeError('Chromium/Chrome not installed')
@@ -39,6 +41,32 @@ def reveal_admin_action(page, action):
 try:
   with sync_playwright() as pw:
     browser=pw.chromium.launch(executable_path=chrome,headless=True,args=['--no-sandbox','--no-proxy-server'])
+    # The N1 test lab must work offline after loading; it uses only the
+    # local model and fictional fixtures, never the existing accounts.
+    local=browser.new_context(viewport={'width':390,'height':844})
+    lab=local.new_page()
+    lab_requests=[]
+    lab.on('request',lambda request: lab_requests.append(request.url))
+    lab.goto('http://127.0.0.1:8076/narrative-lab.html')
+    lab.locator('#status[data-result=valid]').wait_for()
+    assert lab.locator('#nodes article').count()==6
+    assert '3 incontri' in lab.locator('#projectInfo').inner_text()
+    local.set_offline(True)
+    lab.get_by_role('button',name='Esegui tutti i 10 casi').click()
+    assert 'COLLAUDO 10/10' in lab.locator('#status[data-result=valid]').inner_text()
+    for case in ('linear','revisionFuture','cycle','orphan','missing','duplicate','noDraw','revisionReached','revisionBypassed'):
+      lab.locator('#case').select_option(case)
+      lab.get_by_role('button',name='Esegui verifica',exact=True).click()
+      assert lab.locator('#status').get_attribute('data-result')==('valid' if case in ('linear','revisionFuture') else 'invalid'),case
+    lab.locator('details summary').click()
+    lab.locator('#json').fill('{')
+    lab.get_by_role('button',name='Valida JSON').click()
+    assert 'JSON RIFIUTATO' in lab.locator('#status[data-result=invalid]').inner_text()
+    assert lab.evaluate('document.documentElement.scrollWidth <= document.documentElement.clientWidth+1')
+    assert all(url.startswith('http://127.0.0.1:8076/') for url in lab_requests),lab_requests
+    assert lab.evaluate('localStorage.length===0 && sessionStorage.length===0')
+    local.close()
+    print('NARRATIVE LOCAL LAB PASSED: 10/10 fictional cases, offline execution, no account/storage/network access',flush=True)
     pages=[]
     for who in ('alice','bob'):
       context=browser.new_context(viewport={'width':390,'height':844} if who=='alice' else {'width':1000,'height':900},has_touch=who=='alice')

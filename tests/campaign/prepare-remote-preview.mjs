@@ -15,3 +15,7 @@ const manifestFile=path.join(base,'manifest.webmanifest');
 const manifest=JSON.parse(fs.readFileSync(manifestFile,'utf8'));
 manifest.name='BC Manager — Test campagna';manifest.short_name='BC Test';fs.writeFileSync(manifestFile,JSON.stringify(manifest,null,2)+'\n');
 console.log('Preview isolated from production Firebase configuration.');
+
+// N1 lab is present only in the isolated preview, not production/APK.
+for(const filename of ['narrative-lab.html','narrative-lab.js','narrative-fixtures.js'])fs.copyFileSync(path.join('tests/campaign',filename),path.join(base,filename));
+if(!fs.existsSync(path.join(base,'js/campaign-narrative.js')))throw Error('Modello narrativo N1 mancante.');

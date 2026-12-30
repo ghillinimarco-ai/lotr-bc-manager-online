@@ -49,3 +49,6 @@ L'utente apprezza E1 e richiede etichetta «Uscita modalità campagna», centrar
 ### Esito tecnico E2
 - Commit applicativo `9e8a93f5887496a01f78076fae63c6d8e457622b`; [workflow #152](https://github.com/ghillinimarco-ai/lotr-bc-manager-online/actions/runs/52626766777) superato: 1813/1813 controlli numericamente riportati, 74/74 validazioni, test Playwright a due client con 8 schermate × 5 viewport = 40 verifiche di reflow, nuovo controllo geometrico del testo delle targhette e masthead, 0 vulnerabilità npm. Artefatto ZIP `18187699341` verificato (hash JS/CSS, SW, isolamento Firebase e PNG pixel identici); candidata privata **67** pubblicata. Main, Firebase, Worker, APK e PWA ufficiale invariati.
 - Collaudo manuale finale E2: [ ] 1. Leggere tutte le tre targhette home nel perimetro della pergamena, su smartphone e tablet. [ ] 2. Titolo Campagne online in stile dell'app principale, ornamenti e maiuscolette; controllare menu interno. [ ] 3. Pulsante Uscita modalità campagna leggibile, compatto e funzionante. Resa percepita sul dispositivo reale da confermare. Attendere approvazione E definitiva prima di avviare N1.
+
+## Approvazione definitiva — 29/12/2026
+Marco: tutti e 3 i test manuali E2 superati, Step 24.12E definitivamente approvato. Autorizzato N1; non riaprire i collaudi dedicati A–E. Candidata 67 approvata.
