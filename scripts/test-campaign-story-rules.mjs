@@ -5,6 +5,7 @@ import {initializeApp,deleteApp} from 'firebase/app';
 import {getAuth,connectAuthEmulator,createUserWithEmailAndPassword,sendEmailVerification,applyActionCode,reload} from 'firebase/auth';
 import F from '../tests/campaign/narrative-fixtures.js';
 import {remoteProject,projectView,reviseProject,serializeStory,parseStory} from '../src/campaign-story-domain.mjs';
+import {createNarrativeMembership,issueNarrativeInvite,joinNarrativeMembership,revokeNarrativeInvite,narrativeMembershipView,serializeNarrativeMembership,parseNarrativeMembership} from '../src/campaign-story-membership.mjs';
 const h=process.env.FIREBASE_DATABASE_EMULATOR_HOST,a=process.env.FIREBASE_AUTH_EMULATOR_HOST;
 if(!/^127\.0\.0\.1:\d+$/.test(h)||!/^127\.0\.0\.1:\d+$/.test(a))throw Error('Loopback only');
 for(const n of ['HTTP_PROXY','http_proxy','HTTPS_PROXY','https_proxy'])delete process.env[n];
@@ -72,6 +73,33 @@ try{
  const latest=parseStory(await (await rest(path,S.token)).json());
  ok(latest.revision===2,'Exactly one revision stored');
  ok(await (await rest(other,S.token)).json()===null,'Second campaign untouched');
+ // N3C1 — another record type uses the same restricted namespace.
+ const cid='a'.repeat(32),membershipPath='campaignStoryV1/'+cid,now=100000,hash='b'.repeat(64);
+ const authA=context(A,true),authB=context(B);
+ const membership=createNarrativeMembership(cid,authA,{limit:1,founderPlayer:false,spectators:false,lateJoin:false,companyApproval:true,companies:'both',replacementAllowed:true},F.sample());
+ const invitation=issueNarrativeInvite(membership,1,authA,{hash,kind:'player',maxUses:1,expires:now+1000},now);
+ const free=await rest(membershipPath,S.token,{readEtag:true});
+ ok(free.ok&&await free.json()===null,'N3C1 separate membership path initially empty');
+ ok((await rest(membershipPath,S.token,{method:'PUT',body:serializeNarrativeMembership(invitation),etag:free.headers.get('etag')})).ok,'N3C1 canonical record persisted');
+ const storedMembership=await rest(membershipPath,S.token,{readEtag:true});
+ const source=parseNarrativeMembership(await storedMembership.json()),lease=storedMembership.headers.get('etag');
+ ok(source.mode==='narrative'&&source.members[0].company===null&&source.invites[0].uses===0&&!!lease,'N3C1 round-trip, mode and null references preserved');
+ const joined=joinNarrativeMembership(source,source.revision,authB,hash,now),revoked=revokeNarrativeInvite(source,source.revision,authA,hash);
+ const competingMembership=await Promise.all([rest(membershipPath,S.token,{method:'PUT',body:serializeNarrativeMembership(joined),etag:lease}),rest(membershipPath,S.token,{method:'PUT',body:serializeNarrativeMembership(revoked),etag:lease})]);
+ ok(competingMembership.filter(r=>r.ok).length===1&&competingMembership.filter(r=>r.status===412).length===1,'N3C1 join versus revoke CAS: one winner');
+ const newMembership=parseNarrativeMembership(await(await rest(membershipPath,S.token)).json());
+ ok(newMembership.revision===3,'N3C1 only one revision persisted');
+ if(newMembership.members.length===2){
+  const view=narrativeMembershipView(newMembership,authB);
+  ok(view.view.nodes.length===1&&!JSON.stringify(view).includes(hash)&&newMembership.invites[0].uses===1,'N3C1 granted membership projection restricted');
+ } else {
+  assert.throws(()=>narrativeMembershipView(newMembership,authB));
+  assert.throws(()=>joinNarrativeMembership(newMembership,newMembership.revision,authB,hash,now));
+  ok(!newMembership.invites[0].enabled,'N3C1 revoked invite refuses membership');
+ }
+ await denied(membershipPath,A.token,{},'N3C1 admin cannot read private record directly');
+ await denied(membershipPath,B.token,{method:'PUT',body:serializeNarrativeMembership(joined)},'N3C1 player cannot forge membership record');
+ ok(parseStory(await(await rest(path,S.token)).json()).revision===2,'N3C1 prior record unchanged');
  ok((await rest('testAccess','owner',{method:'PUT',body:conf})).ok,'Revoke separate service UID');
  await denied(path,S.token,{},'Revoked service read refused');
  await denied(path,S.token,{method:'PUT',body:payload},'Revoked service write refused');
