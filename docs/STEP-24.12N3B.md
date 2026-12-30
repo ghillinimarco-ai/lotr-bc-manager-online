@@ -16,3 +16,20 @@ Workflow [#162](https://github.com/ghillinimarco-ai/lotr-bc-manager-online/actio
 - Regole `remote.rules.json` isolate pubblicate sulla console Firebase; confronto con versione precedente conferma esclusivamente la compattazione equivalente e la nuova radice narrativa; rilettura dopo ricarica identica alla candidata da 262121 byte (23 byte residui). Piano Spark confermato. Nessuna modifica alle radici dati esistenti o a `testAccess/a,b,g`.
 - Grant `testAccess/n` non ancora inserito, in attesa di autorizzazione puntuale all'identità nuova. Candidata PWA #162, artefatto 18245615605 SHA-256 `4108f036c1c279d938d02fa3bc26b5fd37efae2a68c3c18d7aeb50aacb45572c`, verificato e preparato, non ancora pubblicato: revisione 71 resta attiva.
 - Main verificato identico a `916b8880dfcd4d6c040ca89614429f9ba4b3aee5`. Nessuna produzione, nessun APK, nessun servizio a pagamento. N3B non ancora approvabile; completare il grant, pubblicare revisione candidata e verificare due account. N3C non avviato.
+
+## Attivazione e pubblicazione candidata — 30 dicembre 2026
+Marco ha autorizzato esplicitamente il grant. Dalla console del solo progetto `lotr-bc-campaign-test` è stato aggiunto `testAccess/n` con l'identità tecnica indicata sopra; confermato il valore persistito, senza alterare `a`, `b`, `g`. Non sono state modificate ulteriormente le regole. Artefatto #162 verificato SHA-256 e pubblicato sulla PWA isolata (accesso custom invariato), revisione **72**, deployment `appgdep_6b350c50d044819184bd47fce4bd6674` riuscito. Sorgente Site `9c0b47bfe915b1f33f91eef69bd4633dc070a9c3`. Il browser non autenticato è stato indirizzato al login del sito riservato: il test con due account Firebase spetta a Marco. Nessuna pubblicazione ufficiale, nessun APK, nessun costo attivato. Main verificato identico prima della pubblicazione. N3C non ancora avviato.
+
+### Collaudo manuale candidato (8 test)
+Aprire la PWA di prova su due dispositivi o profili browser separati; accedere rispettivamente con i due account Firebase autorizzati, poi aprire [diagnostica narrativa](https://lotr-bc-campagne-test.artfulcardinal128.chatgpt.site/story-probe.html) su entrambi. Se viene chiesto il login ChatGPT, accedere al sito riservato prima dell'account applicativo.
+
+1. [ ] A crea un progetto di esempio e vede tutti e sei i nodi; annotare ID.
+2. [ ] B tenta di aprire l'ID prima dell'invito: accesso negato.
+3. [ ] A genera invito, B lo accetta e vede solo il nodo iniziale, senza comandi amministrativi; il codice non è riutilizzabile.
+4. [ ] Ricaricare entrambe le pagine e riaprire lo stesso ID: dati, ruoli e visibilità sono conservati.
+5. [ ] A revisiona un finale futuro; il titolo del finale cambia per A, B non vede i rami futuri; la revisione dell'archivio aumenta.
+6. [ ] A esegue Prova revisione concorrente: esattamente una modifica accettata, seconda rifiutata.
+7. [ ] A crea secondo esempio ad albero completo, genera nuovo invito e B lo accetta: B vede tutti e sei i nodi, senza comandi admin. Il primo progetto è indipendente.
+8. [ ] A archivia entrambi i progetti sintetici; riaprendoli risultano archiviati, senza comandi di modifica. Tornare all'app e verificare che compagnie e campagne ordinarie siano invariate.
+
+Stato: candidata 72 pubblicata, collaudo manuale ancora da eseguire; approvazione N3B sospesa fino al suo esito.
