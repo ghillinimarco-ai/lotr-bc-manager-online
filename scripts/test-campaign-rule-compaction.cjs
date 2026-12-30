@@ -69,11 +69,11 @@ test('non interpreta wildcard in testo o dati e preserva espressioni dinamiche',
 });
 
 test('remote alpha renaming is reversible and retains the exact allowlist on every client grant',async()=>{
- const {compactRemoteWildcards,expandRemoteWildcards,removeRedundant}=await import('../tests/campaign/remote-rule-compaction.mjs');
+ const {compactNarrativeRemoteWildcards,expandRemoteWildcards,removeRedundant}=await import('../tests/campaign/remote-rule-compaction.mjs');
  const cloud=expandRemoteWildcards(JSON.parse(fs.readFileSync('tests/campaign/cloud.rules.json','utf8'))).rules;
  const remote=JSON.parse(fs.readFileSync('tests/campaign/remote.rules.json','utf8')).rules;
  const restored=expandRemoteWildcards(remote);
- assert.deepEqual(compactRemoteWildcards(restored),remote);
+ assert.deepEqual(compactNarrativeRemoteWildcards(restored),remote);
  const gate="auth!=null&&auth.token.email_verified==true&&(auth.token.email==root.child('testAccess/a').val()||auth.token.email==root.child('testAccess/b').val())&&(";
  let grants=0;
  function check(c,r){
