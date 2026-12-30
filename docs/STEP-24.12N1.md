@@ -11,3 +11,15 @@ Limiti iniziali proposti: 64 nodi, 1–40 battaglie/incontro, 1–5 spareggi, 1�
 
 ## Collaudo
 69/69 unit test locali Node: inclusi grafi validi/invalidi, scenari, asset, versionamento, bounds e indipendenza. Workflow invariato: nuovi percorsi e test grafico trasversale selezionano full in modo conservativo. Laboratorio N1 solo nella candidata isolata tramite prepare-remote-preview, con CSP connect-src none, senza SDK, account o storage. Eseguibile offline dopo apertura; non precache di ricarica offline in N1. Test Playwright aggiunto ai controlli già esistenti: 10 esempi fittizi, esecuzione offline, nessuna richiesta esterna o storage, validazione JSON errato e reflow. Candidata 67 invariata fino al successo.
+
+## Esito tecnico N1
+- Commit applicativo `6784ee55bb740da6c996defc53a75eb4bf6b0fae`; [workflow #153](https://github.com/ghillinimarco-ai/lotr-bc-manager-online/actions/runs/52648675330) full riuscito, 1882/1882 controlli numericamente riportati (69 nuovi di N1, 383 dominio campagne), 75/75 validazioni, 40 reflow e grafica a due client superati, laboratorio 10/10 casi eseguiti offline con controllo assenza richieste esterne e storage, 0 vulnerabilità npm. Deploy ufficiale saltato.
+- Artefatto ZIP `18197693089` verificato (hash modulo e 3 file laboratorio, SW, isolamento Firebase). Differenze da candidata 67 solo questi quattro nuovi file, SW versionato, icone PNG rigenerate pixel identici; app esistente invariata. Candidata privata **68** pubblicata; main, Firebase, Worker, APK e PWA ufficiale invariati. [Laboratorio N1](https://lotr-bc-campagne-test.artfulcardinal128.chatgpt.site/narrative-lab.html).
+
+## Collaudo manuale N1 (attesa approvazione)
+- [ ] 1. Aprire il laboratorio, caso 1: progetto valido, 3 incontri/3 finali, 8 collegamenti e tre metodi di aggregazione; caso 2: percorso lineare valido.
+- [ ] 2. Casi 3–7: rifiuto ciclo, nodo isolato, destinazione mancante, duplicato e assenza ramo pareggio; messaggi comprensibili.
+- [ ] 3. Casi 8–10: futura accettata, raggiunto e non seguito rifiutati.
+- [ ] 4. Dopo caricamento disattivare rete, premere Esegui tutti i 10 casi: 10/10. Riattivare rete; nessuna richiesta di login Firebase o modifica dei dati. Non serve ricaricare in offline.
+- [ ] 5. Rientrare nell’app privata: campagne libere/a turni e grafica approvata inalterate (controllo rapido, non ripetere collaudi precedenti).
+Non procedere a N2 prima dell'approvazione manuale.
