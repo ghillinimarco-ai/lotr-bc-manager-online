@@ -28,3 +28,14 @@ for(const filename of ['story-probe.html','story-probe-start.js','story-probe.cs
 buildSync({entryPoints:['tests/campaign/story-probe.js'],bundle:true,format:'iife',platform:'browser',target:'es2020',minify:true,outfile:path.join(base,'story-probe-mobile.js')});
 // Diagnostics require network and must never be redirected to cached index.html.
 const sw=path.join(base,'sw.js');let source=fs.readFileSync(sw,'utf8');const nav="if(request.mode==='navigate'){";if(!source.includes(nav))throw Error('Gestore navigazione PWA inatteso.');source=source.replace(nav,"if(request.mode==='navigate'&&url.pathname===new URL('story-probe.html',SCOPE).pathname)return;\n\n    "+nav);fs.writeFileSync(sw,source);
+
+// N3C3A UI only in the isolated preview; no official HTML changes.
+const mainHtml=fs.readFileSync(index,'utf8');
+const cloudTag='<script src="js/campaign-cloud-ui.js"></script>';
+if(!mainHtml.includes(cloudTag))throw Error('Punto di integrazione campagne mancante.');
+fs.writeFileSync(index,mainHtml.replace(cloudTag, '<script src="js/custom-scenarios.js"></script>\n<script src="js/campaign-narrative.js"></script>\n<script src="js/campaign-narrative-online.js"></script>\n'+cloudTag));
+if(!fs.existsSync(path.join(base,'js/campaign-narrative-online.js')))throw Error('UI narrativa mancante.');
+const cache=fs.readFileSync(sw,'utf8');
+const anchor="    'js/campaign-narrative.js',";
+if(!cache.includes(anchor))throw Error('Cache narrativa mancante.');
+fs.writeFileSync(sw,cache.replace(anchor,anchor+"\n    'js/campaign-narrative-online.js',"));
