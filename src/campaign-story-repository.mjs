@@ -76,7 +76,7 @@ export function createNarrativeRepository({db,assertOpen,clock=()=>Date.now(),va
   const uid=await verified(actor),{s,etag}=await state(id);
   const old=s.members.find(m=>m.uid===uid);
   if(old?.state==='active'){await addIndex(uid,id,actor);return M.narrativeMembershipView(s,actor)}
-  const next=M.joinNarrativeMembership(s,revision,actor,hash,clock());
+  const next=M.joinNarrativeMembership(s,revision===null?s.revision:revision,actor,hash,clock());
   await addIndex(uid,id,actor);await write(id,M.serializeNarrativeMembership(next),etag,actor);
   return M.narrativeMembershipView(next,actor);
  }

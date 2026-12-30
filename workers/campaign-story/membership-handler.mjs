@@ -1,0 +1,78 @@
+/* Preparation API: internal candidate, disabled unless explicitly enabled.
+ * No official battle, no arbitrary Firebase access, no raw approval evidence. */
+import {createNarrativeRepository} from '../../src/campaign-story-repository.mjs';
+import {starter,validateStarter} from '../../src/campaign-story-starters.mjs';
+import {StoryError} from './handler.mjs';
+const ID=/^[a-f0-9]{32}$/,CODE=/^[a-f0-9]{32}\.[a-f0-9]{32}$/,UID=/^[A-Za-z0-9_-]{1,128}$/;
+const MAX=320*1024;
+const record=v=>v!==null&&typeof v==='object'&&!Array.isArray(v);
+const int=(v,a,b)=>Number.isSafeInteger(v)&&v>=a&&v<=b;
+const match=(v,r)=>typeof v==='string'&&r.test(v);
+const hex=b=>Array.from(b,v=>v.toString(16).padStart(2,'0')).join('');
+const hash=async(code)=>hex(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode('narrative-invite-v2:'+code))));
+const schema={create:['requestId','settings','project'],read:['id'],list:['offset'],invite:['id','revision','kind','maxUses','hours'],join:['code'],revokeInvite:['id','revision','code'],revise:['id','revision','project'],stageNew:['id','revision','name','faction'],pendingRoster:['id','snapshotId'],review:['id','revision','snapshotId','decision','reason'],withdraw:['id','revision','snapshotId'],setAdmin:['id','revision','target','enabled'],ownRoster:['id']};
+const invalid=()=>{throw new StoryError(400,'INVALID','Richiesta non valida.')};
+async function input(req){
+ if(!/^application\/json(?:\s*;|$)/i.test(req.headers.get('content-type')||'')||!req.body)invalid();
+ const l=Number(req.headers.get('content-length')||0);if(!int(l,0,MAX))invalid();
+ const reader=req.body.getReader(),chunks=[];let total=0;
+ try{for(;;){const {done,value}=await reader.read();if(done)break;total+=value.length;if(total>MAX){await reader.cancel();invalid()}chunks.push(value)}}finally{reader.releaseLock()}
+ const buf=new Uint8Array(total);let at=0;for(const c of chunks){buf.set(c,at);at+=c.length}
+ let v;try{v=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(buf))}catch{invalid()}
+ if(!record(v)||typeof v.action!=='string'||!Object.hasOwn(schema,v.action)||Object.keys(v).length!==schema[v.action].length+1||!schema[v.action].every(k=>Object.hasOwn(v,k)))invalid();
+ for(const k of ['id','requestId','snapshotId'])if(Object.hasOwn(v,k)&&!match(v[k],ID))invalid();
+ if(Object.hasOwn(v,'revision')&&!int(v.revision,1,2147483646))invalid();
+ if(Object.hasOwn(v,'code')&&!match(v.code,CODE))invalid();
+ if(v.action==='list'&&!int(v.offset,0,MAX))invalid();
+ if(v.action==='invite'&&(!['player','observer'].includes(v.kind)||!int(v.maxUses,1,20)||!int(v.hours,1,720)))invalid();
+ if(v.action==='revokeInvite'&&!v.code.startsWith(v.id+'.'))invalid();
+ if(v.action==='stageNew'&&(typeof v.name!=='string'||typeof v.faction!=='string'))invalid();
+ if(v.action==='review'&&(!['approved','rejected'].includes(v.decision)||typeof v.reason!=='string'||v.reason.length>240))invalid();
+ if(v.action==='setAdmin'&&(!match(v.target,UID)||typeof v.enabled!=='boolean'))invalid();
+ return v;
+}
+export function createMembershipHandler({identity,db,origin,clock=()=>Date.now()}){
+ return async req=>{
+  const headers={'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','Vary':'Origin'};
+  const respond=(status,value)=>new Response(JSON.stringify(value),{status,headers});
+  const url=new URL(req.url);
+  if(url.pathname!=='/v2/narrative'||url.search||req.headers.get('Origin')!==origin)return respond(404,{code:'NOT_FOUND'});
+  Object.assign(headers,{'Access-Control-Allow-Origin':origin,'Access-Control-Allow-Methods':'POST, OPTIONS','Access-Control-Allow-Headers':'Authorization, Content-Type'});
+  if(req.method==='OPTIONS')return new Response(null,{status:204,headers});
+  if(req.method!=='POST')return respond(405,{code:'METHOD'});
+  const auth=req.headers.get('Authorization')||'';
+  if(!/^Bearer [A-Za-z0-9_.-]{1,8192}$/.test(auth))return respond(401,{code:'AUTH'});
+  try{
+   const v=await input(req),token=auth.slice(7),verified=await identity.verify(token);
+   if(!match(verified?.uid,UID))return respond(401,{code:'AUTH'});
+   const actor={uid:verified.uid,verified:true,allowlisted:true,accountClosed:false};
+   await identity.assertOpen(actor.uid,token);
+   const repo=createNarrativeRepository({db,clock,assertOpen:async a=>{if(a.uid!==actor.uid)throw Error('Actor mismatch');await identity.assertOpen(a.uid,token)},validateInitial:validateStarter});
+   let result;
+   switch(v.action){
+    case 'create':result=await repo.create(actor,v.requestId,v.settings,v.project);break;
+    case 'read':result=await repo.read(actor,v.id);break;
+    case 'list':result=await repo.list(actor,v.offset);break;
+    case 'invite':{
+     const code=v.id+'.'+hex(crypto.getRandomValues(new Uint8Array(16)));
+     const view=await repo.issue(actor,v.id,v.revision,{hash:await hash(code),kind:v.kind,maxUses:v.maxUses,expires:clock()+v.hours*3600000});
+     result={code,view};break;
+    }
+    case 'join':result=await repo.join(actor,v.code.split('.')[0],null,await hash(v.code));break;
+    case 'revokeInvite':result=await repo.revokeInvite(actor,v.id,v.revision,await hash(v.code));break;
+    case 'revise':result=await repo.reviseProject(actor,v.id,v.revision,v.project);break;
+    case 'stageNew':result=await repo.stage(actor,v.id,v.revision,starter(v.name,v.faction),'new');break;
+    case 'pendingRoster':result=await repo.pendingRoster(actor,v.id,v.snapshotId);break;
+    case 'review':result=await repo.review(actor,v.id,v.revision,v.snapshotId,v.decision,v.reason);break;
+    case 'withdraw':result=await repo.withdraw(actor,v.id,v.revision,v.snapshotId);break;
+    case 'setAdmin':result=await repo.setAdmin(actor,v.id,v.revision,v.target,v.enabled);break;
+    case 'ownRoster':result=await repo.ownRoster(actor,v.id);break;
+   }
+   return respond(200,{result});
+  }catch(e){
+   if(e instanceof StoryError)return respond(e.status,{code:e.code});
+   // No internal error, identifiers, private record or credential leaked.
+   return respond(409,{code:'NOT_AVAILABLE'});
+  }
+ };
+}

@@ -152,6 +152,29 @@ try{
  ok(afterDecision.proposals.length===0&&['approved','rejected'].includes(afterDecision.audit.at(-1).action),'N3C2B decision and audit persisted together');
  ok(!('audit' in await reopened.read(authB,created.id)),'N3C2B audit not exposed to ordinary player');
 
+ // N3C2B2 HTTP transport exercises real emulator ETags and account marker.
+ const {createMembershipHandler}=await import('../workers/campaign-story/membership-handler.mjs');
+ const apiOrigin='https://test.invalid';
+ const api=createMembershipHandler({db:privateDb,origin:apiOrigin,clock:()=>now,identity:{
+  verify:async token=>{const u=[A,B].find(x=>x.token===token);assert.ok(u);return {uid:u.uid}},
+  assertOpen:async(uid,token)=>{const u=[A,B].find(x=>x.uid===uid&&x.token===token);assert.ok(u);await verifyOpen(u)}
+ }});
+ const call=async(u,body)=>{const r=await api(new Request('https://worker.invalid/v2/narrative',{method:'POST',headers:{Origin:apiOrigin,Authorization:'Bearer '+u.token,'Content-Type':'application/json'},body:JSON.stringify(body)}));return {status:r.status,...await r.json()}};
+ const nc=await call(A,{action:'create',requestId:'9'.repeat(32),settings:{...cfg2,companyApproval:false},project:F.sample()});
+ ok(nc.status===200,'N3C2B2 authenticated create via HTTP adapter');
+ const nid=nc.result.id;
+ ok((await call(B,{action:'read',id:nid})).status===409,'N3C2B2 outsider cannot read');
+ const ni=await call(A,{action:'invite',id:nid,revision:1,kind:'player',maxUses:1,hours:1});
+ ok(ni.status===200,'N3C2B2 server-generated invitation');
+ const nj=await call(B,{action:'join',code:ni.result.code});
+ ok(nj.status===200&&nj.result.revision===3,'N3C2B2 join without client-supplied revision');
+ const ns=await call(B,{action:'stageNew',id:nid,revision:3,name:'Compagnia nuova',faction:'Minas_Tirith'});
+ ok(ns.status===200&&ns.result.status==='approved'&&ns.result.side==='good','N3C2B2 validated server starter persisted');
+ const nr=await call(B,{action:'ownRoster',id:nid});
+ ok(nr.status===200&&nr.result.roster.data.oro===4&&nr.result.roster.data.infl===0,'N3C2B2 actual saved starter reloaded');
+ ok((await call(B,{action:'stageNew',id:nid,revision:4,name:'Forged',faction:'Minas_Tirith',oro:500})).status===400,'N3C2B2 forged resource field rejected');
+ ok((await call(B,{action:'stageNew',id:nid,revision:4,name:'Wrong side',faction:'Mordor'})).status===409,'N3C2B2 opposite faction replacement denied');
+ ok((await call(B,{action:'ownRoster',id:nid})).result.roster.data.oro===4,'N3C2B2 original starter remains untouched');
  ok((await rest('testAccess','owner',{method:'PUT',body:conf})).ok,'Revoke separate service UID');
  await denied(path,S.token,{},'Revoked service read refused');
  await denied(path,S.token,{method:'PUT',body:payload},'Revoked service write refused');
