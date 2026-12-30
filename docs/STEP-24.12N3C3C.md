@@ -35,3 +35,6 @@ Conferma specifica del grant ricevuta da Marco ("ok prosegui pure"). Pubblicate 
   8. Rientro in app dopo chiusura/riapertura: dati persistenti, campagne precedenti e armate personali invariate.
   Non creare o cancellare account reali per questo collaudo; non avviare battaglie narrative, non ancora incluse. CPU reale Workers Free e limiti provvisori da osservare; riportare eventuali errori prima di ripetere operazioni.
 N3C/N3 in attesa dell'approvazione manuale; N4 e tutorial non avviati.
+
+## Approvazione definitiva N3 — 31 dicembre 2026
+Marco: «Tutti e 8 i test dello Step 24.12N3C superati. Step 24.12N3 definitivamente approvato. Procedi con lo Step 24.12N4.» 8/8 manuali superati, candidata 74 approvata. N3 chiuso. Candidato 74, Worker e Firebase isolati restano attivi. N4 autorizzato; nessun deploy produzione/APK.
