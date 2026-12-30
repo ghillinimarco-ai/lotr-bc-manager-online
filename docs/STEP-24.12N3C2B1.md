@@ -15,3 +15,6 @@ N3C2A approvato da Marco. Prosegue N3C2B con B1 autorizzazioni e proposte in pre
 
 ## Esito tecnico N3C2B1
 [Workflow #169](https://github.com/ghillinimarco-ai/lotr-bc-manager-online/actions/runs/52809710386), commit `ad0833a02702ec94a1637e5f56a7fe45c65ee81b`, scope full: success. 2102/2102 controlli numericamente riportati (11 selettore, 339 regole gioco, 95 connessione, 34 backup, 501 dominio, 134 sicurezza fondamenta, 32 SDK amichevoli, 685 SDK cloud, 128 allowlist, 41 regole gear, 69 namespace privato, 33 API Worker). Incremento N3C2A: 8 unit e 7 emulatore. 79/79 validazioni; browser multiplayer e diagnostica mobile superati; audit produzione e completo: 0 vulnerabilità. Verifiche CAS di proposta, ruolo, revoca e decisione con audit; privacy e auto-approvazione condizionata testate localmente. Main verificato invariato. Nessun deploy, PWA rev.73 invariata, Worker/Firebase e APK non modificati. Gate tecnico pronto per approvazione, B2 non avviato; nessun collaudo grafico dedicato.
+
+## Approvazione
+Marco conferma «Ok procedi»: N3C2B1 approvato, autorizzato B2. Nessuna autorizzazione alla produzione.
