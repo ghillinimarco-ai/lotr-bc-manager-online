@@ -16,3 +16,6 @@ Archivio locale esclusivo `bc.narrative.drafts.v1`, massimo 8 bozze su dispositi
 - [ ] 5. Creare seconda bozza, passare tra bozze, ricaricare; verificare titoli, immagini, configurazione, posizioni. Provare offline dopo apertura; nessuna modifica alle compagnie/campagne reali.
 - [ ] 6. Smartphone: elenco, mappa scorrevole, pannello e dialogo leggibili; tablet orizzontale affiancato; rientrare nella PWA di test e verificare una campagna esistente.
 Non procedere a N2B prima dell'approvazione manuale.
+
+## Audit di sicurezza CI #154
+Regressione funzionale e test grafico editor/multiplayer superati. Audit bloccato per nuova vulnerabilità moderata preesistente `minimatch` GHSA-p9q2-3w37-w9wr (11.0.10, corretto da 11.0.25). Nessun artefatto pubblicato. Aggiornamento lock mirato tramite npm: minimatch 11.0.31, dipendenze di sviluppo brace-expansion 5.1.6 e @isaacs/nonrecursive-glob-match 1.1.14; nessuna modifica alle dipendenze dirette o runtime. Audit locale lock completo e solo produzione: 0 vulnerabilità. Nuovo workflow completo obbligatorio per confermare.
