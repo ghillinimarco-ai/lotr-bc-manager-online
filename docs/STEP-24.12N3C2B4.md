@@ -11,4 +11,9 @@
 
 ## Verifiche
 - 93/93 test mirati locali (dominio, repository, membership, handler, API).
-- Aggiunti test emulatori lettura marker, negazione payload/scrittura, import con approvazione disattivata, ritiro, trasferimento, chiusura e recupero; test CI in attesa.
+- Aggiunti test emulatori lettura marker, negazione payload/scrittura, import con approvazione disattivata, ritiro, trasferimento, chiusura e recupero; test CI superato.
+
+## Esito CI definitivo — 30 dicembre 2026
+- Commit applicativo 980a7e2c9b09de064091f6e287df3b28d58097d8; [workflow #174](https://github.com/ghillinimarco-ai/lotr-bc-manager-online/actions/runs/52823819214) riuscito, suite completa 2158/2158 (inclusi 515 test dominio, 111 regole private narrative e 33 API Worker su emulatore), 79/79 validazioni codice. Test grafico multiplayer a due client e diagnostica mobile superati; due audit npm, zero vulnerabilità. Build PWA riuscita, deploy GitHub Pages saltato.
+- I workflow #172 e #173 hanno rilevato rispettivamente la necessità di modellare il nuovo grant terminale e l'effetto della compattazione sulle regole cloud ordinarie. Correzioni verificate in #174, senza indebolire i controlli.
+- Main verificato invariato: 916b8880dfcd4d6c040ca89614429f9ba4b3aee5. Nessun deploy PWA, Firebase o Worker, nessun APK. PWA isolata resta rev.73, /v2/narrative disattivato. In attesa dell'approvazione del sottopasso prima di continuare.
