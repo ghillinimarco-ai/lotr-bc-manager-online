@@ -1,0 +1,33 @@
+name: Cloudflare - verifica narrativa N3B senza modifiche
+on:
+  push:
+    branches: [feature/campaign-step24]
+    paths: ['.github/workflows/campaign-story-verify.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.repository == 'ghillinimarco-ai/lotr-bc-manager-online' && github.ref == 'refs/heads/feature/campaign-step24'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Verifica le risposte HTTP senza autenticazione
+        shell: bash
+        run: |
+          set -euo pipefail
+          base=https://lotr-bc-campaign-story-test.ghillini-marco.workers.dev/v1/story
+          origin=https://lotr-bc-campagne-test.artfulcardinal128.chatgpt.site
+          r=$(mktemp); h=$(mktemp)
+          trap 'rm -f "$r" "$h"' EXIT
+          check() {
+            local method="$1" source="$2" status="$3" code="$4" actual
+            actual=$(curl --silent --show-error --proto '=https' --max-time 20 -X "$method" -H "Origin: $source" -H 'Content-Type: application/json' -H 'Access-Control-Request-Method: POST' -D "$h" -o "$r" --write-out '%{http_code}' "$base")
+            echo "$method → HTTP $actual (previsto $status); content type: $(grep -i '^content-type:' "$h" | tr -d '\r' || true)"
+            [[ "$actual" == "$status" ]] || return 1
+            if [[ "$code" == NONE ]]; then [[ ! -s "$r" ]]; grep -Fiq "access-control-allow-origin: $origin" "$h"; else jq -e --arg c "$code" '.code == $c' "$r" >/dev/null; fi
+          }
+          check GET "$origin" 405 METHOD
+          check POST "$origin" 401 AUTH
+          check POST https://example.invalid 403 ORIGIN
+          check OPTIONS "$origin" 204 NONE
+          echo '[OK] metodo, autenticazione, origine e preflight verificati'
