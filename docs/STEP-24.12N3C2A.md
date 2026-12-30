@@ -12,3 +12,6 @@ Actor e assertOpen forniti esclusivamente da adapter server fidato (non JSON cli
 
 ## Esito tecnico N3C2A
 [Workflow #168](https://github.com/ghillinimarco-ai/lotr-bc-manager-online/actions/runs/52802256001), commit `208e25596ffb3655010a95d54754de136bf1bc0d`, scope full: success. 2087/2087 controlli numericamente riportati (11 selettore, 339 regole gioco, 95 connessione, 34 backup, 493 dominio, 134 sicurezza fondamenta, 32 SDK amichevoli, 685 SDK cloud, 128 allowlist, 41 regole gear, 62 namespace privato, 33 API Worker). Incremento N3C1: 12 unit e 11 emulatore. 79/79 validazioni; multiplayer browser e diagnostica mobile superati; audit npm produzione e completo: 0 vulnerabilità. Verifiche effettive su emulatore delle copie, indice recuperabile, approvazione distinta, rifiuto accesso diretto, sostituzione stesso lato e storico immutato. Main verificato invariato, nessun deploy, PWA rev.73 invariata, Worker/Firebase e APK non modificati. Gate tecnico pronto per approvazione, C2B non avviato; nessun collaudo grafico dedicato.
+
+## Approvazione
+Marco conferma «Ok procedi»: N3C2A approvato, autorizzato N3C2B. Nessuna autorizzazione alla produzione.
