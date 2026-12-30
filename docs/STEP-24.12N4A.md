@@ -14,3 +14,6 @@ N4C: ponte con il motore esistente, esiti online/offline doppiamente confermati,
 
 ## Esito GitHub — 31 dicembre 2026
 [Workflow completo](https://github.com/ghillinimarco-ai/lotr-bc-manager-online/actions/runs/52864037913) success, commit applicativo `23e685785c5d49f0ace99838ab7d96a8a7414c9f`. **2205/2205 controlli numerici** (11 selettore, 339 regole gioco, 95 connessione, 34 backup, 562 dominio campagne, 134 sicurezza fondamenta, 32 SDK amichevoli, 685 SDK cloud, 128 allowlist, 41 regole gear, 111 namespace narrativo, 33 API Worker). 80/80 validazioni codice. Browser multiplayer e diagnostiche narrative mobile superati; audit completo/produzione zero vulnerabilità. Regole isolate rigenerate e verificate su emulatore, immutate (262138 byte). Artefatto CI PWA creato, non pubblicato perché nessuna funzione runtime è cambiata. Main verificato a `916b8880dfcd4d6c040ca89614429f9ba4b3aee5`. N4A pronto per approvazione tecnica; N4B non iniziato.
+
+## Approvazione Marco — 31 dicembre 2026
+«Step 24.12N4A approvato. Procedi con lo Step 24.12N4B.» N4A definitivamente approvato; N4B autorizzato. Nessuna pubblicazione runtime.
