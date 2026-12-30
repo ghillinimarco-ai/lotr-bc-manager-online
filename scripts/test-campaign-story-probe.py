@@ -30,13 +30,13 @@ def handler(route,broken=False):
 chrome=shutil.which('google-chrome') or shutil.which('chromium');assert chrome
 with sync_playwright() as pw:
  browser=pw.chromium.launch(executable_path=chrome,headless=True,args=['--no-sandbox','--no-proxy-server'])
- ctx=browser.new_context(viewport={'width':390,'height':844},is_mobile=True,has_touch=True,service_workers='block');ctx.route('**/*',handler);page=ctx.new_page();errors=[];page.on('pageerror',lambda e: errors.append(str(e)))
+ ctx=browser.new_context(viewport={'width':390,'height':844},is_mobile=True,has_touch=True,service_workers='block');ctx.route('**/*',lambda route:handler(route));page=ctx.new_page();errors=[];page.on('pageerror',lambda e: errors.append(str(e)))
  page.goto(origin+'/story-probe.html');page.locator('#loginForm').wait_for(timeout=15000);assert 'Accedi' in page.locator('#status').inner_text();assert page.locator('#actions').is_hidden();assert page.locator('#startupHelp').is_visible()
  page.locator('#email').fill(email);page.locator('#password').fill('synthetic-password');page.locator('#loginButton').click();page.locator('#actions').wait_for(timeout=20000);assert page.locator('#password').input_value()=='';assert 'Account di test' in page.locator('#status').inner_text()
  page.once('dialog',lambda dialog:dialog.accept());page.locator('#create').click();page.locator('#result').get_by_text('Progetto sintetico').wait_for();assert not errors,errors
  page.locator('#changeAccount').click();page.locator('#loginForm').wait_for(timeout=15000);assert page.locator('#actions').is_hidden();ctx.close()
  ctx=browser.new_context(viewport={'width':390,'height':844},is_mobile=True,has_touch=True,service_workers='block');ctx.route('**/*',lambda route:handler(route,True));page=ctx.new_page();page.goto(origin+'/story-probe.html');page.get_by_text('Avvio non riuscito.',exact=False).wait_for(timeout=20000);assert page.locator('#actions').is_hidden();assert page.locator('#startupHelp').is_visible();ctx.close()
- ctx=browser.new_context(viewport={'width':390,'height':844},service_workers='block');ctx.route('**/*',handler);page=ctx.new_page();page.goto('https://wrong.example.invalid/story-probe.html');page.get_by_text('Ambiente di test non valido.',exact=True).wait_for();assert page.locator('#actions').is_hidden();ctx.close();browser.close()
+ ctx=browser.new_context(viewport={'width':390,'height':844},service_workers='block');ctx.route('**/*',lambda route:handler(route));page=ctx.new_page();page.goto('https://wrong.example.invalid/story-probe.html');page.get_by_text('Ambiente di test non valido.',exact=True).wait_for();assert page.locator('#actions').is_hidden();ctx.close();browser.close()
 assert not unexpected,unexpected
 assert not any('firebasedatabase.app' in u for u in requests)
 print('NARRATIVE MOBILE PROBE: login, password clear, authenticated operation, logout, startup failure, wrong origin, no RTDB traffic — passed')
