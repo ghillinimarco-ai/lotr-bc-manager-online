@@ -69,3 +69,22 @@ export function reviseProject(context,before,after,history){
  authorize(context,true);const old=remoteProject(before),next=remoteProject(after);
  return N.revise(old,next,checkedPath(old,history));
 }
+// RTDB removes null properties and empty arrays from structured objects.
+// Store this bounded canonical envelope as a JSON string; all writes use
+// the whole record, conditional on its ETag. No image bytes or accounts.
+const MAX_STORY_BYTES=320*1024;
+function checkedStory(value){
+ assert(exact(value,['revision','project','history'])&&Number.isSafeInteger(value.revision)&&value.revision>=1&&value.revision<=2147483647,'Revisione archivio non valida');
+ const project=remoteProject(value.project);checkedPath(project,value.history);
+ return {revision:value.revision,project,history:clone(value.history)};
+}
+export function serializeStory(value){
+ const raw=JSON.stringify(checkedStory(value));
+ assert(new TextEncoder().encode(raw).length<=MAX_STORY_BYTES,'Archivio narrativo troppo grande');
+ return raw;
+}
+export function parseStory(raw){
+ assert(typeof raw==='string'&&raw.length<=MAX_STORY_BYTES&&new TextEncoder().encode(raw).length<=MAX_STORY_BYTES,'Archivio narrativo non valido');
+ let decoded;try{decoded=JSON.parse(raw)}catch{throw Error('Archivio narrativo non valido')}
+ return checkedStory(decoded);
+}

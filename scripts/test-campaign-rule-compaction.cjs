@@ -87,7 +87,7 @@ test('remote alpha renaming is reversible and retains the exact allowlist on eve
  }
  const {testAccess,campaignStoryV1,...rules}=restored;assert.deepEqual(testAccess,{'.read':false,'.write':false});
  const story="auth!=null&&auth.uid==root.child('testAccess/n').val()";
- assert.deepEqual(campaignStoryV1,{$cid:{'.read':story,'.write':story+"&&$cid.matches(/^[a-f0-9]{32}$/)&&newData.exists()"}});
+ assert.deepEqual(campaignStoryV1,{$cid:{'.read':story,'.write':story+"&&$cid.matches(/^[a-f0-9]{32}$/)&&newData.isString()&&newData.val().length<=327680"}});
  // The ONLY added grants are the dormant technical write branches, restricted
  // to the canonical pair and the revision-tagged audit. Strip precisely these
  // after independent guard checks, then compare EVERY old client grant exactly.

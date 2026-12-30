@@ -30,7 +30,7 @@ test('remote rules only remove redundant outer parentheses and add private names
  const raw=fs.readFileSync('tests/campaign/remote.rules.json','utf8'),j=JSON.parse(raw);
  assert.ok(Buffer.byteLength(raw)<=262144);
  const grant="auth!=null&&auth.uid==root.child('testAccess/n').val()";
- assert.deepEqual(j.rules.campaignStoryV1,{$c:{'.read':grant,'.write':grant+"&&$c.matches(/^[a-f0-9]{32}$/)&&newData.exists()"}});
+ assert.deepEqual(j.rules.campaignStoryV1,{$c:{'.read':grant,'.write':grant+"&&$c.matches(/^[a-f0-9]{32}$/)&&newData.isString()&&newData.val().length<=327680"}});
  delete j.rules.campaignStoryV1;
  const allow="auth!=null&&auth.token.email_verified==true&&(auth.token.email==root.child('testAccess/a').val()||auth.token.email==root.child('testAccess/b').val())";
  const prefix=allow+'&&(';let n=0;
@@ -39,3 +39,5 @@ test('remote rules only remove redundant outer parentheses and add private names
  const digest=crypto.createHash('sha256').update(JSON.stringify(j)+'\n').digest('hex');
  assert.equal(digest,'165c38b1f93141ad10b5c285b2719f4d9dfdb363adaac1fe77b7d0d6bb1093ea');
 });
+test('canonical text envelope preserves null threshold and empty history',async()=>{const d=await domain,p=F.sample(),state={revision:1,project:p,history:[]};const raw=d.serializeStory(state),v=d.parseStory(raw);assert.equal(v.project.nodes.find(n=>n.id==='ponte').aggregation.threshold,null);assert.deepEqual(v.history,[]);assert.equal(d.serializeStory(v),raw)});
+test('stored story rejects malformed, oversize, wrong revision, unknown fields and invalid history',async()=>{const d=await domain,p=F.sample();for(const raw of [null,{},'invalid',' '.repeat(320*1024+1),JSON.stringify({revision:0,project:p,history:[]}),JSON.stringify({revision:1,project:p,history:[],account:'x'}),JSON.stringify({revision:1,project:p,history:[{from:'passo',outcome:'evil',to:'ponte'}]})])assert.throws(()=>d.parseStory(raw));});
