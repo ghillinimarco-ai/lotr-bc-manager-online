@@ -56,6 +56,11 @@ try{
  await denied('campaignCloudV1/'+'e'.repeat(32),S.token,{method:'PUT',body:{meta:{status:'active'}}},'Narrative service cannot write ordinary campaign');
  await denied('accountBackups/'+A.uid,S.token,{},'Narrative service cannot read personal backup');
  await denied('accountBackups/'+A.uid,S.token,{method:'PUT',body:{closed:true}},'Narrative service cannot write personal backup');
+ const marker=await rest('accountBackups/'+A.uid+'/closed',S.token);
+ ok(marker.ok&&await marker.json()===null,'N3C2B4 narrative service reads only terminal marker');
+ await denied('accountBackups/'+A.uid+'/payload',S.token,{},'N3C2B4 narrative service cannot read payload');
+ await denied('accountBackups/'+A.uid+'/closed',S.token,{method:'PUT',body:true},'N3C2B4 service cannot forge terminal marker');
+ await denied('accountBackups/'+A.uid+'/closed',B.token,{},'N3C2B4 ordinary player cannot read another marker');
  await denied('campaignStoryV1/not-a-campaign-id',S.token,{method:'PUT',body:payload},'Invalid campaign ID refused');
  await denied(path,S.token,{method:'DELETE'},'Service cannot delete campaign record');
  await denied(path,S.token,{method:'PUT',body:state},'Service rejects structured object payload');
@@ -157,7 +162,8 @@ try{
  const apiOrigin='https://test.invalid';
  const api=createMembershipHandler({db:privateDb,origin:apiOrigin,clock:()=>now,identity:{
   verify:async token=>{const u=[A,B].find(x=>x.token===token);assert.ok(u);return {uid:u.uid}},
-  assertOpen:async(uid,token)=>{const u=[A,B].find(x=>x.uid===uid&&x.token===token);assert.ok(u);await verifyOpen(u)}
+  assertOpen:async(uid,token)=>{const u=[A,B].find(x=>x.uid===uid&&x.token===token);assert.ok(u);await verifyOpen(u)},
+  readClosed:async uid=>{const r=await rest('accountBackups/'+uid+'/closed',S.token);assert.ok(r.ok);const value=await r.json();assert.ok(value===null||value===true);return value===true}
  }});
  const call=async(u,body)=>{const r=await api(new Request('https://worker.invalid/v2/narrative',{method:'POST',headers:{Origin:apiOrigin,Authorization:'Bearer '+u.token,'Content-Type':'application/json'},body:JSON.stringify(body)}));return {status:r.status,...await r.json()}};
  const nc=await call(A,{action:'create',requestId:'9'.repeat(32),settings:{...cfg2,companyApproval:false},project:F.sample()});
@@ -197,8 +203,42 @@ try{
  const io=await call(B,{action:'ownRoster',id:iid});
  ok(io.status===200&&io.result.roster.data.infl===7&&io.result.roster.data.h[0].xp===5,'N3C2B3 imported roster reloaded');
  ok((await call(B,{action:'ownRoster',id:nid})).result.roster.data.infl===0,'N3C2B3 prior narrative campaign unaffected');
+ // N3C2B4: actual rules, ownership, terminal states and independent JSON
+ // admission with the ordinary new-company approval setting disabled.
+ const third=await call(A,{action:'create',requestId:'7'.repeat(32),settings:{...cfg2,companyApproval:false},project:F.sample()});
+ ok(third.status===200,'N3C2B4 campaign with automatic new company approval');
+ const tid=third.result.id,tinvite=await call(A,{action:'invite',id:tid,revision:1,kind:'player',maxUses:1,hours:1});
+ ok(tinvite.status===200&&(await call(B,{action:'join',code:tinvite.result.code})).status===200,'N3C2B4 third campaign membership');
+ const imp=await call(B,{action:'stageExisting',id:tid,revision:3,file});
+ ok(imp.status===200&&imp.result.status==='pending','N3C2B4 JSON always pending regardless of configuration');
+ const approveImport={action:'review',id:tid,revision:4,snapshotId:imp.result.snapshotId,decision:'approved',reason:''};
+ ok((await call(B,approveImport)).status===409&&(await call(A,approveImport)).status===200,'N3C2B4 independent approval enforced');
+ const tl=await call(B,{action:'leave',id:tid,revision:5,target:B.uid,reason:''});
+ ok(tl.status===200&&tl.result.left===true,'N3C2B4 withdrawal persists');
+ ok((await call(B,{action:'read',id:tid})).status===409&&(await call(B,{action:'join',code:tinvite.result.code})).status===409,'N3C2B4 withdrawal revokes access and rejoining');
+ const tadmin=await call(A,{action:'setAdmin',id:iid,revision:5,target:B.uid,enabled:true});
+ ok(tadmin.status===200,'N3C2B4 target promoted before transfer');
+ const offer=await call(A,{action:'offerOwnership',id:iid,revision:6,target:B.uid,reason:'Passaggio'});
+ ok(offer.status===200&&offer.result.isOwner,'N3C2B4 current owner makes transfer offer');
+ ok((await call(A,{action:'acceptOwnership',id:iid,revision:7})).status===409,'N3C2B4 only target may accept');
+ const acceptance=await call(B,{action:'acceptOwnership',id:iid,revision:7});
+ ok(acceptance.status===200&&acceptance.result.isOwner,'N3C2B4 confirmed target transfer persists');
+ ok((await call(A,{action:'read',id:iid})).result.isOwner===false,'N3C2B4 former organizer no longer owner');
+ const otherAdmin=await call(A,{action:'setAdmin',id:nid,revision:4,target:B.uid,enabled:true});
+ ok(otherAdmin.status===200,'N3C2B4 recovery candidate administrator');
+ ok((await call(B,{action:'recoverOwnership',id:nid,revision:5,reason:'Recupero'})).status===409,'N3C2B4 open founder cannot be recovered');
+ // Provision terminal marker as emulator owner (not a service permission).
+ ok((await rest('accountBackups/'+A.uid+'/closed','owner',{method:'PUT',body:true})).ok,'N3C2B4 terminal fixture set by emulator owner');
+ const closedMark=await rest('accountBackups/'+A.uid+'/closed',S.token);
+ ok(closedMark.ok&&await closedMark.json()===true,'N3C2B4 service reads terminal true');
+ const recovery=await call(B,{action:'recoverOwnership',id:nid,revision:5,reason:'Fondatore cancellato'});
+ ok(recovery.status===200&&recovery.result.isOwner&&recovery.result.members.find(x=>x.uid===A.uid).state==='closed','N3C2B4 verified recovery closes former owner');
+ const retired=await call(B,{action:'closedMember',id:iid,revision:8,target:A.uid});
+ ok(retired.status===200&&retired.result.members.find(x=>x.uid===A.uid).state==='closed','N3C2B4 closed former organizer reconciled');
+ ok((await call(A,{action:'read',id:iid})).status!==200,'N3C2B4 closed actor denied');
  ok((await rest('testAccess','owner',{method:'PUT',body:conf})).ok,'Revoke separate service UID');
  await denied(path,S.token,{},'Revoked service read refused');
+ await denied('accountBackups/'+A.uid+'/closed',S.token,{},'N3C2B4 revoked service cannot read terminal marker');
  await denied(path,S.token,{method:'PUT',body:payload},'Revoked service write refused');
  console.log('NARRATIVE PRIVATE STORE RULES: '+checks.length+' passed');
 }catch(e){console.error('NARRATIVE PRIVATE STORE FAILED after '+checks.length,e);process.exitCode=1}

@@ -11,7 +11,7 @@ const int=(v,a,b)=>Number.isSafeInteger(v)&&v>=a&&v<=b;
 const match=(v,r)=>typeof v==='string'&&r.test(v);
 const hex=b=>Array.from(b,v=>v.toString(16).padStart(2,'0')).join('');
 const hash=async(code)=>hex(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode('narrative-invite-v2:'+code))));
-const schema={create:['requestId','settings','project'],read:['id'],list:['offset'],invite:['id','revision','kind','maxUses','hours'],join:['code'],revokeInvite:['id','revision','code'],revise:['id','revision','project'],foundationOptions:['faction'],stageNew:['id','revision','name','faction','command'],stageExisting:['id','revision','file'],pendingRoster:['id','snapshotId'],review:['id','revision','snapshotId','decision','reason'],withdraw:['id','revision','snapshotId'],setAdmin:['id','revision','target','enabled'],ownRoster:['id']};
+const schema={create:['requestId','settings','project'],read:['id'],list:['offset'],invite:['id','revision','kind','maxUses','hours'],join:['code'],revokeInvite:['id','revision','code'],revise:['id','revision','project'],foundationOptions:['faction'],stageNew:['id','revision','name','faction','command'],stageExisting:['id','revision','file'],pendingRoster:['id','snapshotId'],review:['id','revision','snapshotId','decision','reason'],withdraw:['id','revision','snapshotId'],setAdmin:['id','revision','target','enabled'],ownRoster:['id'],leave:['id','revision','target','reason'],closedMember:['id','revision','target'],offerOwnership:['id','revision','target','reason'],revokeOwnership:['id','revision'],acceptOwnership:['id','revision'],recoverOwnership:['id','revision','reason'],delegateReview:['id','revision','snapshotId','target'],revokeReview:['id','revision','snapshotId']};
 const invalid=()=>{throw new StoryError(400,'INVALID','Richiesta non valida.')};
 async function input(req){
  if(!/^application\/json(?:\s*;|$)/i.test(req.headers.get('content-type')||'')||!req.body)invalid();
@@ -31,6 +31,8 @@ async function input(req){
  if(v.action==='foundationOptions'&&typeof v.faction!=='string')invalid();
  if(v.action==='stageExisting'&&!record(v.file))invalid();
  if(v.action==='review'&&(!['approved','rejected'].includes(v.decision)||typeof v.reason!=='string'||v.reason.length>240))invalid();
+ if(Object.hasOwn(v,'target')&&!match(v.target,UID))invalid();
+ if(Object.hasOwn(v,'reason')&&(typeof v.reason!=='string'||v.reason.length>240))invalid();
  if(v.action==='setAdmin'&&(!match(v.target,UID)||typeof v.enabled!=='boolean'))invalid();
  return v;
 }
@@ -50,7 +52,7 @@ export function createMembershipHandler({identity,db,origin,clock=()=>Date.now()
    if(!match(verified?.uid,UID))return respond(401,{code:'AUTH'});
    const actor={uid:verified.uid,verified:true,allowlisted:true,accountClosed:false};
    await identity.assertOpen(actor.uid,token);
-   const repo=createNarrativeRepository({db,clock,assertOpen:async a=>{if(a.uid!==actor.uid)throw Error('Actor mismatch');await identity.assertOpen(a.uid,token)},validateInitial:x=>validateFounded(x,v.command)});
+   const repo=createNarrativeRepository({db,clock,assertOpen:async a=>{if(a.uid!==actor.uid)throw Error('Actor mismatch');await identity.assertOpen(a.uid,token)},validateInitial:x=>validateFounded(x,v.command),readClosed:uid=>identity.readClosed(uid)});
    let result;
    switch(v.action){
     case 'create':result=await repo.create(actor,v.requestId,v.settings,v.project);break;
@@ -72,6 +74,14 @@ export function createMembershipHandler({identity,db,origin,clock=()=>Date.now()
     case 'withdraw':result=await repo.withdraw(actor,v.id,v.revision,v.snapshotId);break;
     case 'setAdmin':result=await repo.setAdmin(actor,v.id,v.revision,v.target,v.enabled);break;
     case 'ownRoster':result=await repo.ownRoster(actor,v.id);break;
+    case 'leave':result=await repo.leave(actor,v.id,v.revision,v.target,v.reason);break;
+    case 'closedMember':result=await repo.closedMember(actor,v.id,v.revision,v.target);break;
+    case 'offerOwnership':result=await repo.offerOwnership(actor,v.id,v.revision,v.target,v.reason);break;
+    case 'revokeOwnership':result=await repo.revokeOwnership(actor,v.id,v.revision);break;
+    case 'acceptOwnership':result=await repo.acceptOwnership(actor,v.id,v.revision);break;
+    case 'recoverOwnership':result=await repo.recoverOwnership(actor,v.id,v.revision,v.reason);break;
+    case 'delegateReview':result=await repo.delegateReview(actor,v.id,v.revision,v.snapshotId,v.target);break;
+    case 'revokeReview':result=await repo.revokeReview(actor,v.id,v.revision,v.snapshotId);break;
    }
    return respond(200,{result});
   }catch(e){

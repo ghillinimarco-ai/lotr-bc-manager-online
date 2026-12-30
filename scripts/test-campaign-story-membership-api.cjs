@@ -11,6 +11,7 @@ async function setup(extra={}){
  const store=new Map(),closed=new Set();let serial=0;
  const db={get:async k=>store.get(k)||{raw:null,etag:'0'},put:async(k,raw,etag)=>{if((store.get(k)?.etag||'0')!==etag)throw new StoryError(409,'RELOAD','conflict');store.set(k,{raw,etag:String(++serial)})}};
  const identity={verify:async token=>{if(!['owner','player','other','admin'].includes(token))throw new StoryError(401,'AUTH','private');return {uid:token}},assertOpen:async uid=>{if(closed.has(uid))throw new StoryError(403,'ACCESS','private')}};
+ identity.readClosed=async uid=>closed.has(uid);
  const handle=createMembershipHandler({identity,db,origin,clock:()=>now});
  const call=async(token,body,over={})=>{const r=await handle(new Request('https://worker.invalid/v2/narrative',{method:'POST',headers:{Origin:origin,Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify(body),...over}));return {status:r.status,...await r.json()}};
  const create=await call('owner',{action:'create',requestId:'a'.repeat(32),settings:{...settings,...extra},project:F.sample()});assert.equal(create.status,200,JSON.stringify(create));
@@ -97,7 +98,7 @@ test('portable import keeps resources and separate historical records, requires 
  const r=await call('player',{action:'ownRoster',id});assert.equal(r.result.roster.data.h[0].xp,5);
  assert.equal(army.data.campaignHistory.length,1);
 });
-test('portable imports with forged or unsupported fields and automatic approval rejected',async()=>{
+test('portable imports with forged or unsupported fields rejected; manual review even if auto setting off',async()=>{
  const {foundedStarter}=await import('../src/campaign-story-starters.mjs');
  const {call,id}=await setup({companyApproval:true});
  const valid=()=>({app:'lotr-bc-roster',version:1,armies:[foundedStarter('Test','Minas_Tirith',command)]});
@@ -105,8 +106,9 @@ test('portable imports with forged or unsupported fields and automatic approval 
   const file=valid();mutate(file);assert.notEqual((await call('player',{action:'stageExisting',id,revision:3,file})).status,200);
  }
  const other=await setup();
- assert.equal((await other.call('player',{action:'stageExisting',id:other.id,revision:3,file:valid()})).status,409);
- assert.equal((await other.call('player',{action:'read',id:other.id})).result.revision,3);
+ const imported=await other.call('player',{action:'stageExisting',id:other.id,revision:3,file:valid()});assert.equal(imported.status,200);assert.equal(imported.result.status,'pending');
+ assert.equal((await other.call('player',{action:'ownRoster',id:other.id})).status,409);
+ assert.equal((await other.call('owner',{action:'review',id:other.id,revision:4,snapshotId:imported.result.snapshotId,decision:'approved',reason:''})).status,200);
 });
 test('server foundation matches the actual offline promotion engine for all faction presets',async()=>{
  const fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
@@ -138,4 +140,77 @@ test('server foundation matches the actual offline promotion engine for all fact
   const snap=C.snapshot(base),candidate=foundedStarter('Test',faction,c);
   assert.deepEqual(JSON.parse(JSON.stringify(snap.data)),candidate.data,faction);
  }
+});
+
+test('withdrawal and expulsion revoke discovery, invitations, pending approval and roster access',async()=>{
+ const {call,id,invite}=await setup({companyApproval:true});
+ const x=await call('player',{action:'stageNew',id,revision:3,name:'Test',faction:'Minas_Tirith',command});assert.equal(x.result.status,'pending');
+ const reject={action:'leave',id,revision:4,target:'owner',reason:'No'};
+ assert.equal((await call('player',reject)).status,409);
+ assert.equal((await call('owner',{action:'leave',id,revision:4,target:'player',reason:''})).status,409);
+ const e=await call('owner',{action:'leave',id,revision:4,target:'player',reason:'Provvedimento'});assert.equal(e.status,200);
+ assert.equal(e.result.members.find(x=>x.uid==='player').state,'expelled');assert.equal(e.result.proposals.length,0);assert.equal(e.result.audit.at(-1).snapshotId,x.result.snapshotId);
+ assert.equal((await call('player',{action:'read',id})).status,409);assert.equal((await call('player',{action:'list',offset:0})).result.items.length,0);
+ assert.equal((await call('player',{action:'join',code:invite.result.code})).status,409);
+ assert.equal((await call('owner',{action:'review',id,revision:5,snapshotId:x.result.snapshotId,decision:'approved',reason:''})).status,409);
+});
+test('ownership transfer requires target acceptance, current revision and active admin; former organizer can leave',async()=>{
+ const {call,id}=await setup();
+ const offer={action:'offerOwnership',id,revision:3,target:'player',reason:'Passaggio'};
+ assert.equal((await call('owner',offer)).status,409);
+ assert.equal((await call('owner',{action:'setAdmin',id,revision:3,target:'player',enabled:true})).status,200);
+ const o=await call('owner',{...offer,revision:4});assert.equal(o.status,200);assert.equal(o.result.isOwner,true);
+ assert.equal((await call('owner',{action:'acceptOwnership',id,revision:5})).status,409);
+ assert.equal((await call('player',{action:'acceptOwnership',id,revision:4})).status,409);
+ assert.equal((await call('owner',{action:'revokeOwnership',id,revision:5})).status,200);
+ assert.equal((await call('player',{action:'acceptOwnership',id,revision:6})).status,409);
+ assert.equal((await call('owner',{...offer,revision:6})).status,200);
+ const a=await call('player',{action:'acceptOwnership',id,revision:7});assert.equal(a.status,200);assert.equal(a.result.isOwner,true);assert.equal(a.result.isPlayer,true);
+ assert.equal((await call('owner',{action:'read',id})).result.isOwner,false);
+ assert.equal((await call('owner',{action:'setAdmin',id,revision:8,target:'player',enabled:false})).status,409);
+ const left=await call('owner',{action:'leave',id,revision:8,target:'owner',reason:''});assert.equal(left.result.left,true);
+ assert.equal((await call('owner',{action:'read',id})).status,409);
+});
+test('account closure requires verified durable marker; recovery only active admin; closed accounts lose access',async()=>{
+ const {call,id,closed,invite}=await setup();
+ assert.equal((await call('player',{action:'recoverOwnership',id,revision:3,reason:'Recupero'})).status,409);
+ const g=await call('owner',{action:'setAdmin',id,revision:3,target:'player',enabled:true});assert.equal(g.status,200);
+ assert.equal((await call('player',{action:'recoverOwnership',id,revision:4,reason:'Recupero'})).status,409);
+ assert.equal((await call('player',{action:'closedMember',id,revision:4,target:'owner'})).status,409);
+ const other=await call('other',{action:'join',code:invite.result.code});assert.equal(other.status,200);
+ assert.equal((await call('player',{action:'closedMember',id,revision:5,target:'other'})).status,409);
+ closed.add('other');
+ const removed=await call('player',{action:'closedMember',id,revision:5,target:'other'});assert.equal(removed.status,200);assert.equal(removed.result.members.find(x=>x.uid==='other').state,'closed');
+ closed.add('owner');
+ const recovered=await call('player',{action:'recoverOwnership',id,revision:6,reason:'Fondatore cancellato'});assert.equal(recovered.status,200);assert.equal(recovered.result.isOwner,true);assert.equal(recovered.result.members.find(x=>x.uid==='owner').state,'closed');
+ assert.equal((await call('owner',{action:'read',id})).status,403);
+ assert.equal((await call('player',{action:'recoverOwnership',id,revision:7,reason:'Replay'})).status,409);
+});
+test('closed applicant cannot be approved and pending record is preserved until admin reconciles',async()=>{
+ const {call,id,closed}=await setup({companyApproval:true});
+ const a=await call('player',{action:'stageNew',id,revision:3,name:'Test',faction:'Minas_Tirith',command});assert.equal(a.result.status,'pending');
+ closed.add('player');
+ assert.equal((await call('owner',{action:'review',id,revision:4,snapshotId:a.result.snapshotId,decision:'approved',reason:''})).status,409);
+ const r=await call('owner',{action:'closedMember',id,revision:4,target:'player'});assert.equal(r.status,200);assert.equal(r.result.proposals.length,0);assert.equal(r.result.audit.at(-1).snapshotId,a.result.snapshotId);
+});
+test('point delegation only for new replacement; revocation, exact candidate and no imported approval bypass',async()=>{
+ const {call,id,invite}=await setup();
+ const first=await call('player',{action:'stageNew',id,revision:3,name:'First',faction:'Minas_Tirith',command});assert.equal(first.result.status,'approved');
+ const j=await call('other',{action:'join',code:invite.result.code});assert.equal(j.status,200);
+ const p=await call('player',{action:'stageNew',id,revision:5,name:'New replacement',faction:'Minas_Tirith',command});assert.equal(p.result.status,'pending');
+ const snapshotId=p.result.snapshotId,g={action:'delegateReview',id,revision:6,snapshotId,target:'other'};
+ assert.equal((await call('player',g)).status,409);
+ assert.equal((await call('owner',g)).status,200);
+ const v=await call('other',{action:'read',id});assert.equal(v.result.role,'player');assert.equal(v.result.delegatedProposals[0].snapshotId,snapshotId);assert.ok(!('audit' in v.result));
+ assert.equal((await call('other',{action:'pendingRoster',id,snapshotId})).status,200);
+ const r=await call('owner',{action:'revokeReview',id,revision:7,snapshotId});assert.equal(r.status,200);
+ assert.equal((await call('other',{action:'pendingRoster',id,snapshotId})).status,409);
+ assert.equal((await call('other',{action:'review',id,revision:8,snapshotId,decision:'approved',reason:''})).status,409);
+ assert.equal((await call('owner',{...g,revision:8})).status,200);
+ assert.equal((await call('other',{action:'review',id,revision:9,snapshotId,decision:'approved',reason:''})).status,200);
+ const {foundedStarter}=await import('../src/campaign-story-starters.mjs');
+ const imp=await call('player',{action:'stageExisting',id,revision:10,file:{app:'lotr-bc-roster',version:1,armies:[foundedStarter('JSON','Minas_Tirith',command)]}});assert.equal(imp.result.status,'pending');
+ assert.equal((await call('owner',{...g,revision:11,snapshotId:imp.result.snapshotId})).status,409);
+ assert.equal((await call('other',{action:'review',id,revision:11,snapshotId:imp.result.snapshotId,decision:'approved',reason:''})).status,409);
+ assert.equal((await call('owner',{action:'review',id,revision:11,snapshotId:imp.result.snapshotId,decision:'approved',reason:''})).status,200);
 });

@@ -32,6 +32,11 @@ test('remote rules only remove redundant outer parentheses and add private names
  const grant="auth!=null&&auth.uid==root.child('testAccess/n').val()";
  assert.deepEqual(j.rules.campaignStoryV1,{$c:{'.read':grant,'.write':grant+"&&$c.matches(/^[a-f0-9]{32}$/)&&newData.isString()&&newData.val().length<=327680"}});
  delete j.rules.campaignStoryV1;
+ assert.equal(j.rules.accountBackups.$u.closed['.read'],grant);
+ delete j.rules.accountBackups.$u.closed['.read'];
+ // Reverse only the two added alpha-renames before checking the pinned baseline digest.
+ function restore(o){for(const [k,v] of Object.entries(o)){if(v&&typeof v==='object')restore(v);else if(typeof v==='string')o[k]=v.replace(/\$q\b/g,'$rollId').replace(/\$z\b/g,'$connection');if(k==='$q'||k==='$z'){const entries=Object.entries(o).map(([a,b])=>[a==='$q'?'$rollId':a==='$z'?'$connection':a,b]);for(const a of Object.keys(o))delete o[a];Object.assign(o,Object.fromEntries(entries));}}}
+ restore(j);
  const allow="auth!=null&&auth.token.email_verified==true&&(auth.token.email==root.child('testAccess/a').val()||auth.token.email==root.child('testAccess/b').val())";
  const prefix=allow+'&&(';let n=0;
  function visit(o){for(const [k,v] of Object.entries(o)){if(v&&typeof v==='object')visit(v);else if((k==='.read'||k==='.write')&&typeof v==='string'&&v.startsWith(prefix)){o[k]='('+allow+')&&('+v.slice(prefix.length);n++}}}

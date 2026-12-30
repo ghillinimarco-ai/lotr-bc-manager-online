@@ -31,6 +31,9 @@ node.meta.gear={$uid:{$ver:{'.write':tech+'&&newData.exists()','.validate':"!dat
 // testAccess/n is not provisioned by this commit.
 const narrativeService="auth!=null&&auth.uid==root.child('testAccess/n').val()";
 qualified.rules.campaignStoryV1={$cid:{'.read':narrativeService,'.write':narrativeService+"&&$cid.matches(/^[a-f0-9]{32}$/)&&newData.isString()&&newData.val().length<=327680"}};
+// N3C2B4: the narrative service may read only the terminal account marker.
+// No read of parent, backup payload, or write grant.
+qualified.rules.accountBackups.$uid.closed['.read']=narrativeService;
 const result=compactRemoteWildcards(qualified);
 if(JSON.stringify(expandRemoteWildcards(result))!==JSON.stringify(qualified))throw Error('Wildcard rename not reversible');
 const content=JSON.stringify(result)+'\n';

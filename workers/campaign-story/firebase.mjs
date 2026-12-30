@@ -49,6 +49,12 @@ export function storyFirebaseAdapter(env,{fetcher=fetch}={}){
   if([401,403].includes(r.status))throw denied();if(!r.ok)throw unavailable();
   if(await r.json()!==null)throw denied();
  }
+ async function readClosed(uid){
+  if(typeof uid!=='string'||!UID.test(uid)||uid===service)throw denied();
+  const r=await rest('accountBackups/'+encodeURIComponent(uid)+'/closed',await serviceToken());
+  if(!r.ok)throw unavailable();const v=await r.json();
+  if(v!==true&&v!==null)throw unavailable();return v===true;
+ }
  function path(id){if(typeof id!=='string'||!ID.test(id))throw unavailable();return 'campaignStoryV1/'+id}
  async function get(id){
   const r=await rest(path(id),await serviceToken(),{headers:{'X-Firebase-ETag':'true'}});
@@ -60,5 +66,5 @@ export function storyFirebaseAdapter(env,{fetcher=fetch}={}){
   const r=await rest(path(id),await serviceToken(),{method:'PUT',headers:{'Content-Type':'application/json','if-match':etag},body:JSON.stringify(raw)});
   if(r.status===412)throw conflict();if(!r.ok)throw unavailable();
  }
- return {identity:{verify,assertOpen},db:{get,put}};
+ return {identity:{verify,assertOpen,readClosed},db:{get,put}};
 }

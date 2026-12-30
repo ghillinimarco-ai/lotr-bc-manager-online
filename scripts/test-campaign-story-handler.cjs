@@ -30,3 +30,15 @@ test('adapter fixed paths, verified Google lookup, separate service and conditio
  const id='a'.repeat(32),old=await db.get(id);await db.put(id,'data',old.etag);
  assert.equal(calls.filter(x=>x.url.includes('signInWithPassword')).length,1);assert.ok(calls.some(x=>x.url.startsWith(TEST_DB+'/accountBackups/a/closed.json?auth=')));const put=calls.find(x=>x.opt.method==='PUT');assert.ok(put.url.startsWith(TEST_DB+'/campaignStoryV1/'+id+'.json?auth='));assert.equal(put.opt.headers['if-match'],'"null_etag"');assert.equal(JSON.parse(put.opt.body),'data');await assert.rejects(db.get('../other'));
 });
+test('terminal marker adapter authenticates only as separate service, rejects unverified values and errors',async()=>{
+ const {storyFirebaseAdapter,TEST_PROJECT,TEST_DB}=await adapt,now=Math.floor(Date.now()/1000);
+ const tok=uid=>'x.'+Buffer.from(JSON.stringify({aud:TEST_PROJECT,iss:'https://securetoken.google.com/'+TEST_PROJECT,sub:uid,exp:now+600,iat:now,auth_time:now,firebase:{sign_in_provider:'password'}})).toString('base64url')+'.x';
+ let value=null,denied=false;const calls=[];
+ const fetcher=async(url,opt)=>{calls.push({url,opt});if(url.includes('signInWithPassword'))return Response.json({localId:'svc',idToken:tok('svc')});if(denied)return Response.json({}, {status:403});return Response.json(value)};
+ const {identity}=storyFirebaseAdapter({FIREBASE_API_KEY:'fake',STORY_SERVICE_UID:'svc',STORY_SERVICE_EMAIL:'campaign-story-test@lotr-bc-campaign-test.invalid',STORY_SERVICE_PASSWORD:'fake'},{fetcher});
+ assert.equal(await identity.readClosed('target'),false);value=true;assert.equal(await identity.readClosed('target'),true);
+ value=false;await assert.rejects(identity.readClosed('target'));denied=true;await assert.rejects(identity.readClosed('target'));
+ await assert.rejects(identity.readClosed('../other'));await assert.rejects(identity.readClosed('svc'));
+ assert.equal(calls.filter(x=>x.url.includes('signInWithPassword')).length,1);
+ for(const c of calls.filter(x=>!x.url.includes('signInWithPassword'))){const u=new URL(c.url);assert.equal(u.origin,TEST_DB);assert.equal(u.pathname,'/accountBackups/target/closed.json');assert.equal(u.searchParams.get('auth'),tok('svc'));assert.ok(!c.opt.method||c.opt.method==='GET')}
+});

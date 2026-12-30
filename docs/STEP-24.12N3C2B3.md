@@ -13,4 +13,6 @@
 - 52/52 controlli locali mirati (membership/repository/API), test di parità con il motore originale sulle 38 fazioni.
 - Bundle worker 246.5 KiB circa (esbuild, non compresso).
 - Aggiunti test emulatori del percorso API, fondazione, invito e importazione con approvazione indipendente, storico separato e isolamento copie.
-- CI completa riuscita: workflow #171, run 52820671748, commit 34b7d32c515d39403b05c45a3232b71515e7313e; 2129/2129 controlli automatici, 79/79 validazioni codice, 88/88 namespace narrativo, multiplayer a due client superato, 0 vulnerabilità npm, deploy saltato. Nessuna prova manuale dedicata finché l'API non è disponibile nella PWA.
+- CI di regressione in attesa. Nessuna prova manuale dedicata finché l'API non è disponibile nella PWA.
+
+**Approvazione utente (30 dicembre 2026):** «La convalida deve avvenire sempre da parte di un admin o del fondatore, che dovrà confermare e ammettere la compagnia caricata tramite Jason... Per il resto procedi pure». La politica definitiva è applicata in B4: ogni JSON richiede approvazione distinta anche quando la configurazione consente approvazione automatica delle compagnie nuove.

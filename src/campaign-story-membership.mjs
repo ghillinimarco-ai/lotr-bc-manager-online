@@ -32,9 +32,9 @@ function checked(s){
  assert(Array.isArray(s.members)&&s.members.length>=1&&Array.isArray(s.invites)&&s.invites.length<=40,'Archivio iscrizioni non valido');
  const uids=new Set(),hashes=new Set();
  const members=s.members.map(m=>{
-  assert(exact(m,['uid','kind','admin','state','company'])&&identifier(m.uid,UID)&&!uids.has(m.uid)&&['player','observer','organizer'].includes(m.kind)&&typeof m.admin==='boolean'&&['active','withdrawn','expelled'].includes(m.state),'Partecipante non valido');
+  assert(exact(m,['uid','kind','admin','state','company'])&&identifier(m.uid,UID)&&!uids.has(m.uid)&&['player','observer','organizer'].includes(m.kind)&&typeof m.admin==='boolean'&&['active','withdrawn','expelled','closed'].includes(m.state),'Partecipante non valido');
   uids.add(m.uid);
-  assert((m.uid!==s.owner||m.admin)&&(!m.admin||m.state==='active'&&(m.uid===s.owner||m.kind==='player'))&&(m.kind==='organizer')===(m.uid===s.owner&&!cfg.founderPlayer)&&!(m.uid===s.owner&&cfg.founderPlayer&&m.kind!=='player'),'Ruolo non valido');
+  assert((m.uid!==s.owner||m.admin&&m.state==='active')&&(!m.admin||m.state==='active'&&m.kind!=='observer')&&(m.kind==='organizer')===(m.uid===s.members[0]?.uid&&!cfg.founderPlayer)&&!(m.uid===s.members[0]?.uid&&cfg.founderPlayer&&m.kind!=='player'),'Ruolo non valido');
   assert(m.kind!=='observer'||cfg.spectators,'Osservatori non ammessi');
   assert(m.company===null||m.kind==='player','Compagnia non ammessa');
   return {...m,company:m.company===null?null:rosterRef(m.company)};
@@ -52,7 +52,7 @@ function checked(s){
  });
  let last=0;
  const audit=s.audit.map(e=>{
-  assert(exact(e,['action','by','target','snapshotId','reason','revision','at'])&&['submitted','approved','rejected','withdrawn','autoApproved','adminGranted','adminRevoked'].includes(e.action)&&uids.has(e.by)&&uids.has(e.target)&&(e.snapshotId===null||identifier(e.snapshotId,ID))&&typeof e.reason==='string'&&e.reason.length<=240&&int(e.revision,last+1,s.revision)&&nowValid(e.at),'Audit non valido');
+  assert(exact(e,['action','by','target','snapshotId','reason','revision','at'])&&['submitted','approved','rejected','withdrawn','autoApproved','adminGranted','adminRevoked','memberWithdrawn','memberExpelled','memberClosed','ownershipOffered','ownershipRevoked','ownershipTransferred','ownershipRecovered','reviewDelegated','reviewDelegateRevoked'].includes(e.action)&&uids.has(e.by)&&uids.has(e.target)&&(e.snapshotId===null||identifier(e.snapshotId,ID))&&typeof e.reason==='string'&&e.reason.length<=240&&int(e.revision,last+1,s.revision)&&nowValid(e.at),'Audit non valido');
   last=e.revision;return {...e};
  });
  return {...s,settings:cfg,members,invites,project,proposals,audit};
@@ -132,7 +132,7 @@ function binding(e){const {previous,...v}=e;return {...v,state:'approved'}}
 export function setNarrativeAdmin(source,expected,actor,target,enabled,at){
  return change(source,expected,actor,(s,uid)=>{
   active(s,uid,true);assert(uid===s.owner&&target!==uid&&typeof enabled==='boolean','Riservato al fondatore');
-  const m=active(s,target);assert(m.kind==='player'&&m.admin!==enabled,'Ruolo non modificabile');
+  const m=active(s,target);assert(m.kind!=='observer'&&m.admin!==enabled,'Ruolo non modificabile');
   m.admin=enabled;event(s,enabled?'adminGranted':'adminRevoked',uid,target,null,'',at);
  });
 }
@@ -146,7 +146,7 @@ export function submitNarrativeProposal(source,expected,actor,evidence,automatic
   const p=proposal(evidence);
   // Validate all binding invariants on a disposable copy before recording intent.
   bindRoster(clone(s),binding(evidence));
-  if(!m.company&&!s.settings.companyApproval){
+  if(!m.company&&!s.settings.companyApproval&&evidence.origin==='new'){
    assert(automatic===true,'Validazione automatica non disponibile');
    bindRoster(s,binding(evidence));event(s,'autoApproved',uid,uid,p.snapshotId,'',at);
   }else{
@@ -155,11 +155,46 @@ export function submitNarrativeProposal(source,expected,actor,evidence,automatic
   }
  });
 }
+// A point delegation is available only for replacement with a server-
+ // generated new company. JSON imports ALWAYS require a real admin/founder.
+function reviewDelegate(s,p){
+ if(!p||p.origin!=='new'||p.previous===null)return null;
+ for(let i=s.audit.length-1;i>=0;i--){
+  const e=s.audit[i];
+  if(['ownershipTransferred','ownershipRecovered'].includes(e.action))return null;
+  if(e.snapshotId!==p.snapshotId)continue;
+  if(['reviewDelegateRevoked','submitted','withdrawn','approved','rejected'].includes(e.action))return null;
+  if(e.action==='reviewDelegated'){
+   const m=s.members.find(x=>x.uid===e.target);
+   return e.by===s.owner&&m?.state==='active'&&m.kind==='player'&&m.uid!==p.uid?m.uid:null;
+  }
+ }
+ return null;
+}
+export function canReviewNarrativeProposal(source,actor,snapshotId){
+ const s=checked(source),uid=actorUid(actor),m=active(s,uid),p=s.proposals.find(x=>x.snapshotId===snapshotId);
+ return !!p&&p.uid!==uid&&(m.admin||reviewDelegate(s,p)===uid);
+}
+export function delegateNarrativeReview(source,expected,actor,snapshotId,target,at){
+ return change(source,expected,actor,(s,uid)=>{
+  active(s,uid,true);const p=s.proposals.find(x=>x.snapshotId===snapshotId),m=active(s,target);
+  assert(uid===s.owner&&p?.origin==='new'&&p.previous!==null&&target!==uid&&target!==p.uid&&m.kind==='player'&&!m.admin&&!reviewDelegate(s,p),'Delega non consentita');
+  event(s,'reviewDelegated',uid,target,snapshotId,'',at);
+ });
+}
+export function revokeNarrativeReview(source,expected,actor,snapshotId,at){
+ return change(source,expected,actor,(s,uid)=>{
+  active(s,uid,true);const p=s.proposals.find(x=>x.snapshotId===snapshotId),delegate=reviewDelegate(s,p);
+  assert(uid===s.owner&&delegate,'Delega non disponibile');
+  event(s,'reviewDelegateRevoked',uid,delegate,snapshotId,'',at);
+ });
+}
 export function decideNarrativeProposal(source,expected,actor,evidence,decision,reason,at){
  return change(source,expected,actor,(s,uid)=>{
-  active(s,uid,true);
+  const m=active(s,uid);
   assert(evidence.campaignId===s.id&&uid!==evidence.uid&&['approved','rejected'].includes(decision),'Approvazione distinta richiesta');
   const p=s.proposals.find(p=>p.uid===evidence.uid);
+  assert(m.admin||reviewDelegate(s,p)===uid,'Approvazione non autorizzata');
   assert(p&&JSON.stringify(p)===JSON.stringify(proposal(evidence)),'Proposta superata');
   const why=typeof reason==='string'?reason.trim():'';
   assert(why.length<=240&&!/[\u0000-\u001f\u007f]/.test(why)&&(decision!=='rejected'||why.length>0),'Motivazione richiesta o non valida');
@@ -175,6 +210,78 @@ export function withdrawNarrativeProposal(source,expected,actor,snapshotId,at){
   event(s,'withdrawn',uid,uid,p.snapshotId,'',at);
  });
 }
+
+function reasonText(reason,required=false){
+ const why=typeof reason==='string'?reason.trim():'';
+ assert(why.length<=240&&!/[\u0000-\u001f\u007f]/.test(why)&&(!required||why.length>0),'Motivazione richiesta o non valida');
+ return why;
+}
+// The caller may only set 'closed' after authoritative terminal marker
+// verification in the repository. No DTO can assert that marker itself.
+function deactivate(s,target,state,by,reason,at){
+ const pending=s.proposals.find(p=>p.uid===target.uid);
+ s.proposals=s.proposals.filter(p=>p.uid!==target.uid);
+ target.state=state;target.admin=false;
+ event(s,state==='withdrawn'?'memberWithdrawn':state==='expelled'?'memberExpelled':'memberClosed',by,target.uid,pending?.snapshotId??target.company?.snapshotId??null,reason,at);
+}
+export function leaveNarrativeMembership(source,expected,actor,target,reason,at){
+ return change(source,expected,actor,(s,uid)=>{
+  const by=active(s,uid),m=active(s,target);
+  assert(target!==s.owner,'Trasferisci prima la proprietà');
+  if(uid===target)deactivate(s,m,'withdrawn',uid,reasonText(reason),at);
+  else{
+   assert(by.admin&&(!m.admin||uid===s.owner),'Espulsione non autorizzata');
+   deactivate(s,m,'expelled',uid,reasonText(reason,true),at);
+  }
+ });
+}
+export function closeNarrativeMember(source,expected,actor,target,closedEvidence,at){
+ return change(source,expected,actor,(s,uid)=>{
+  active(s,uid,true);const m=active(s,target);
+  assert(target!==s.owner&&target!==uid&&closedEvidence===true,'Chiusura account non verificata');
+  deactivate(s,m,'closed',uid,'Account definitivamente chiuso',at);
+ });
+}
+export function offerNarrativeOwnership(source,expected,actor,target,reason,at){
+ return change(source,expected,actor,(s,uid)=>{
+  active(s,uid,true);const m=active(s,target,true);
+  assert(uid===s.owner&&target!==uid&&m.kind!=='observer','Trasferimento non autorizzato');
+  event(s,'ownershipOffered',uid,target,null,reasonText(reason,true),at);
+ });
+}
+// An offer is valid only on its exact revision, for at most 24 hours.
+// Any concurrent mutation invalidates it, so revocation/re-grant cannot
+// resurrect an old authorization.
+function liveOffer(s,at){
+ const e=s.audit.at(-1);
+ return e?.action==='ownershipOffered'&&e.by===s.owner&&e.revision===s.revision&&nowValid(at)&&at>=e.at&&at-e.at<=86400000?e:null;
+}
+export function revokeNarrativeOwnership(source,expected,actor,at){
+ return change(source,expected,actor,(s,uid)=>{
+  active(s,uid,true);const offer=liveOffer(s,at);
+  assert(uid===s.owner&&offer,'Nessuna offerta attiva');
+  event(s,'ownershipRevoked',uid,offer.target,null,'',at);
+ });
+}
+export function acceptNarrativeOwnership(source,expected,actor,at){
+ return change(source,expected,actor,(s,uid)=>{
+  active(s,uid,true);const offer=liveOffer(s,at);
+  assert(offer&&offer.target===uid&&uid!==s.owner,'Trasferimento non disponibile');
+  const former=s.owner;s.owner=uid;
+  event(s,'ownershipTransferred',uid,former,null,offer.reason,at);
+ });
+}
+export function recoverNarrativeOwnership(source,expected,actor,closedEvidence,reason,at){
+ return change(source,expected,actor,(s,uid)=>{
+  active(s,uid,true);const former=active(s,s.owner,true);
+  assert(uid!==s.owner&&closedEvidence===true,'Chiusura fondatore non verificata');
+  const why=reasonText(reason,true),pending=s.proposals.find(p=>p.uid===former.uid);
+  s.proposals=s.proposals.filter(p=>p.uid!==former.uid);
+  s.owner=uid;former.state='closed';former.admin=false;
+  event(s,'ownershipRecovered',uid,former.uid,pending?.snapshotId??former.company?.snapshotId??null,why,at);
+ });
+}
+
 export function reviseNarrativeMembershipProject(source,expected,actor,project){
  return change(source,expected,actor,(s,uid)=>{
   active(s,uid,true);const next=remoteProject(project);
@@ -189,6 +296,7 @@ export function narrativeMembershipView(source,actor){
   ownCompany:m.company?clone(m.company):null,
   counts:{players:activePlayers.length,good:activePlayers.filter(x=>x.company?.side==='good').length,evil:activePlayers.filter(x=>x.company?.side==='evil').length},
   ownProposal:clone(s.proposals.find(p=>p.uid===uid)??null),
+  ...(!m.admin?{delegatedProposals:clone(s.proposals.filter(p=>reviewDelegate(s,p)===uid))}:{}),
   ...(m.admin?{settings:clone(s.settings),members:clone(s.members),proposals:clone(s.proposals),audit:clone(s.audit)}:{}),
   view:projectView(context(uid,m),s.project,[])};
 }
