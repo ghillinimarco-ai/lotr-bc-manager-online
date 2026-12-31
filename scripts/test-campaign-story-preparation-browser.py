@@ -152,7 +152,9 @@ try:
      url=urlparse(route.request.url)
      if url.netloc!='narrative.test':return route.abort()
      if url.path=='/narrative-api':
-      r=send(uid,route.request.post_data_json);return route.fulfill(status=r['status'],content_type='application/json',body=json.dumps(r))
+      body=route.request.post_data_json;r=send(uid,body)
+      if body['action'] in ('commitBattleOnline','commitBattleOffline','declareBattleOffline') or r['status']!=200:print('SYNTHETIC API',uid,body['action'],r['status'],r.get('code',''),flush=True)
+      return route.fulfill(status=r['status'],content_type='application/json',body=json.dumps(r))
      if url.path=='/':return route.fulfill(content_type='text/html',body='<meta name="viewport" content="width=device-width, initial-scale=1"><section id="bcCampaignPreview" class="cp-workspace"><main><section id="host"></section></main></section>')
      file=site/url.path.lstrip('/')
      return route.fulfill(path=str(file)) if file.is_file() else route.abort()
@@ -198,7 +200,10 @@ try:
    frame.locator('#bcPostStatus').filter(has_text='Bozza locale salvata').wait_for(timeout=30000)
    frame.locator('[data-bc-lobby="match:post-commit"]').click()
    frame.get_by_role('dialog').get_by_role('button',name='Conferma',exact=True).click()
-   pg.get_by_text('Dopobattaglia registrato · Revisione 2',exact=False).wait_for(timeout=30000)
+   try:pg.get_by_text('Dopobattaglia registrato · Revisione 2',exact=False).wait_for(timeout=30000)
+   except Exception:
+    print('SYNTHETIC POST STATUS',pg.locator('body').inner_text()[:1000],frame.locator('body').inner_text()[-1800:] if pg.locator('iframe').count() else 'frame closed',flush=True)
+    raise
    assert pg.evaluate("localStorage.getItem('test-personal')==='preserve'")
   for uid,pg in clients.items():
    r=send(uid,{'action':'read','id':fixture['id']})
@@ -206,5 +211,46 @@ try:
    pg.context.close()
   browser.close()
  print('NARRATIVE REAL ENGINE MOBILE: two sandboxed clients, fixed setup, scores, MVP, official result, independent postbattle receipts — passed')
+finally:
+ server.terminate();server.wait(timeout=5)
+
+# N4C3B offline: real narrative API supplies the frozen packages; the actual
+# scheduled sandbox computes postbattle while disconnected, then the narrative
+# UI declares/commits those locally saved results. No synthetic history rows.
+server=subprocess.Popen(['node','scripts/test-campaign-story-room-browser-server.mjs','--offline'],stdin=subprocess.PIPE,stdout=subprocess.PIPE,text=True,bufsize=1)
+try:
+ fixture=json.loads(server.stdout.readline())
+ with sync_playwright() as pw:
+  browser=pw.chromium.launch(executable_path=chrome,headless=True,args=['--no-sandbox','--no-proxy-server'])
+  clients={}
+  for uid in ['player','other']:
+   ctx=browser.new_context(viewport={'width':390,'height':844},is_mobile=True,has_touch=True,service_workers='block')
+   page=ctx.new_page();page.on('dialog',lambda dialog:dialog.accept())
+   ctx.route('**/*',route_for(uid));page.goto('https://narrative.test/')
+   page.add_style_tag(path=str(site/'css/campaign.css'))
+   for name in ['custom-scenarios.js','campaign-company.js','campaign-narrative.js','campaign-ranking.js','campaign-friendly-bridge.js','campaign-friendly-mount.js','campaign-offline.js','campaign-narrative-online.js']:page.add_script_tag(path=str(site/'js'/name))
+   page.evaluate('''pkg=>{localStorage.setItem('test-personal','preserve');window.startPane=()=>{window.pane?.dispose();window.pane=BCNarrativeOnline.create({host:document.querySelector('#host'),uid:pkg.uid,alive:()=>true,onBack:()=>{},onOffline:()=>BCCampaignOffline.open({uid:pkg.uid,verified:true}),request:async d=>{const r=await fetch('/narrative-api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(d)}),v=await r.json();if(!r.ok)throw Error('API '+r.status+' '+d.action);return v.result}})};BCCampaignOffline.createStore(localStorage,pkg.uid).save(pkg);startPane()}''',fixture['packages'][uid])
+   clients[uid]=page
+   page.get_by_role('button',name='Apri campagna').click();page.get_by_role('button',name='Battaglia e dopobattaglia').click();page.get_by_role('button',name='Apri pacchetti offline').click()
+   page.get_by_role('button',name='Consulta copia').click();page.get_by_role('button',name='Apri battaglia offline / Riprendi bozza').click()
+   frame=page.frame_locator('#bcCampaignOffline iframe');frame.get_by_text('Bozza ufficiale offline ·',exact=False).wait_for(timeout=30000);frame.get_by_text('Bozza locale salvata',exact=False).wait_for()
+   ctx.set_offline(True)
+   child=page.locator('#bcCampaignOffline iframe').element_handle().content_frame()
+   assert child.evaluate("origin==='null'")
+   child.evaluate("S.adv={kind:'none',opp:BCCampaignOfflineOpponentRating,mine:rH()+rT()+rW(),diff:0}")
+   frame.locator('#tgo').click();assert frame.locator('#bcScenarioSelect').is_disabled();assert frame.locator('#bcScenarioSelect').input_value()=='Chance Encounter';frame.get_by_role('button',name='Inizia battaglia',exact=True).click()
+   child.evaluate('score=>{S.sc=score;S.h[0].bx=[false,false,false,true];save()}',[3,2] if uid=='player' else [2,3])
+   page.get_by_role('button',name='Esci e salva').click();page.get_by_text('Copia prenotata · Non convalidata online',exact=True).wait_for()
+   ctx.set_offline(False);page.get_by_role('button',name='Apri battaglia offline / Riprendi bozza').click();frame.get_by_text('Bozza ufficiale offline ·',exact=False).wait_for()
+   child=page.locator('#bcCampaignOffline iframe').element_handle().content_frame();assert child.evaluate('S.sc')==([3,2] if uid=='player' else [2,3])
+   ctx.set_offline(True);assert child.evaluate('endBattle()') is not False
+   frame.get_by_text('Bozza locale salvata',exact=False).wait_for();page.get_by_role('button',name='Esci e salva').click();page.get_by_text('Copia prenotata · Non convalidata online',exact=True).wait_for();page.get_by_role('button',name='Torna alle armate').click()
+   ctx.set_offline(False);page.evaluate('startPane()');page.get_by_role('button',name='Apri campagna').click();page.get_by_role('button',name='Battaglia e dopobattaglia').click();page.get_by_role('button',name='Conferma il mio risultato').click()
+  for uid,page in clients.items():
+   page.evaluate('startPane()');page.get_by_role('button',name='Apri campagna').click();page.get_by_role('button',name='Battaglia e dopobattaglia').click();page.get_by_role('button',name='Registra dopobattaglia').click();page.get_by_role('button',name='Battaglia e dopobattaglia').click();page.get_by_text('Dopobattaglia registrato · Revisione 2',exact=False).wait_for(timeout=30000)
+   assert page.evaluate("localStorage.getItem('test-personal')==='preserve'")
+   page.context.close()
+  browser.close()
+ print('NARRATIVE REAL ENGINE OFFLINE: two frozen packages, offline checkpoint and resume, real history, reciprocal declarations and independent postbattle receipts — passed')
 finally:
  server.terminate();server.wait(timeout=5)

@@ -17,3 +17,18 @@ Workflow #191 (`6071da08d14c3cc94ca75a15abbd1c3bb4ef232f`): 106/106 verifiche AP
 
 ## Consolidamento risorse e composizione
 Workflow #192 (`a31274bd8bfb025126e990a3aa1087109fe6e21e`): il collaudo grafico reale ha raggiunto stanza privata a due client, setup e scelta dello scenario, sincronizzazione dei due punteggi. Si è interrotto selezionando direttamente l'input MVP nascosto sotto l'indicatore grafico (intercetta i click il label): corretto il test per premere il label usato dall'utente. Aggiunto controllo conservativo della spesa minima rispetto a oro/influenza, accrediti scenario, reclutamento e Wanderer; ammessi i reclutati eroi della fazione prevista, controllati contro il Path iniziale. Controllo della composizione tramite il medesimo rapporto dell'app, con confronto rispetto ai sopravvissuti per non bloccare le perdite inevitabili. Rating aggiornato per il caso ferita alla gamba secondo il motore. 124/124 test locali; la validazione resta conservativa e non una riproduzione integrale di tutti i tiri e acquisti del dopobattaglia.
+
+## Checklist manuale candidata N4C (da eseguire solo dopo gate verificati e pubblicazione isolata)
+1. [ ] Prenotare un incontro Bene/Male con due account; avviare Online; l'altro account vede la stessa battaglia, nessun accesso a terzi.
+2. [ ] Completare setup con vantaggio assegnato alla compagnia corretta e scenario concordato non modificabile; doppia conferma.
+3. [ ] Giocare con timer, punteggi per criteri e dadi; controllare sincronizzazione e corretto ruolo di ciascun comando su smartphone e tablet.
+4. [ ] Uscire e riprendere la stessa stanza; non creare un nuovo incontro; verificare il recupero del collegamento e dei dati locali.
+5. [ ] Selezionare MVP sui due dispositivi, mettere in pausa e confermare; prima conferma blocca punteggio ma non ufficializza il risultato; seconda lo ufficializza.
+6. [ ] Calcolare dopobattaglia sui due dispositivi, completare ferite/avanzamenti/reclutamento se presenti; controllare variazioni di XP e risorse, ricevuta e storico.
+7. [ ] Registrare un solo dopobattaglia: esclusivamente il suo lock viene rilasciato; registrare il secondo, incontro concluso. Tentare riapertura, nessun doppio aggiornamento.
+8. [ ] Prenotare un incontro distinto in modalità Offline: scaricare entrambe le copie, disconnettere, aprire lo scenario concordato, salvare e riprendere.
+9. [ ] Dichiarare esiti incompatibili; verificare mancata ufficializzazione, correggere e confermare. Registrare i due dopobattaglia separatamente.
+10. [ ] Controllare isolamento delle compagnie personali/altre campagne e regressione di Libera/a turni. Nessun avanzamento automatico del nodo in N4C (step successivo).
+
+## Esito workflow #193 e verifica successiva
+Workflow #193 (`18c6b8c881e93aec341b868338ecfd3569aae7be`): 628/628 dominio campagne, 106/106 API narrative su emulatore, audit zero vulnerabilità. Il percorso grafico reale è arrivato a MVP, doppia conferma, calcolo e salvataggio della bozza locale; non è comparsa la ricevuta definitiva entro il timeout. Il blocco è effettivo e da diagnosticare; non è attribuito preventivamente al test. Aggiunta diagnostica esclusivamente nel fixture sintetico e callback interna opzionale di validazione, senza esporre dettagli HTTP o registrare dati reali. Aggiunta prova offline con copie congelate, motore effettivo, bozza persistente, dichiarazioni e ricevute; fixture locale costruito correttamente, esecuzione grafica ancora da verificare. Nessuna attivazione dei gate o pubblicazione.

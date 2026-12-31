@@ -77,7 +77,7 @@ export function stripNarrativeLabels(d){
  for(const kind of ['h','t'])for(const u of value[kind])delete u[FIELD];
  return value;
 }
-export function verifyNarrativeTransition({binding,side,base,post,result}){
+export function verifyNarrativeTransition({binding,side,base,post,result},diagnostic=null){
  try{
   const row=post.campaignHistory[0],source=units(base.data),after=units(post),played=source.filter(x=>!x.u.miss),records=new Map();
   ok(Array.isArray(row.units)&&row.units.length===played.length&&row.xp===row.units.reduce((n,u)=>n+u.xp,0));
@@ -143,5 +143,5 @@ export function verifyNarrativeTransition({binding,side,base,post,result}){
   const surviving={...base.data,h:source.filter(x=>x.kind==='h'&&found.has(x.key)).map(x=>x.u),t:source.filter(x=>x.kind==='t'&&found.has(x.key)).map(x=>x.u),wand:post.wand===base.data.wand?base.data.wand:''};
   ok(!narrativeCompositionWorsened(surviving,post));
   return true;
- }catch{return false}
+ }catch(e){if(typeof diagnostic==='function')diagnostic(e);return false}
 }

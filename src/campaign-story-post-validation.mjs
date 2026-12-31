@@ -6,7 +6,7 @@ import {verifyNarrativeTransition} from './campaign-story-roster-transition.mjs'
 import {portableCandidate} from './campaign-story-import.mjs';
 import company from '../www/js/campaign-company.js';
 const canonical=v=>JSON.stringify(v,(_k,x)=>x&&typeof x==='object'&&!Array.isArray(x)?Object.fromEntries(Object.keys(x).sort().map(k=>[k,x[k]])):x);
-function validatePost({binding,side,base,post,result},source){
+function validatePost({binding,side,base,post,result},source,diagnostic=null){
  try{
   if(binding.source!==source||!['good','evil'].includes(side)||base.data.bc!==post.bc||binding[side].faction!==post.bc)return false;
   const row=post.campaignHistory?.[0],other=side==='good'?'evil':'good';
@@ -16,9 +16,9 @@ function validatePost({binding,side,base,post,result},source){
   if(canonical(base.data.previousCampaignRecords??null)!==canonical(post.previousCampaignRecords??null))return false;
   const snap=company.snapshot({name:base.name,data:post});
   portableCandidate({app:'lotr-bc-roster',version:1,armies:[{name:snap.name,data:{...snap.data,campaignHistory:snap.prior.battles,campaignEvents:snap.prior.events}}]},{postbattle:true});
-  return verifyNarrativeTransition({binding,side,base,post,result});
- }catch{return false}
+  return verifyNarrativeTransition({binding,side,base,post,result},diagnostic);
+ }catch(e){if(typeof diagnostic==='function')diagnostic(e);return false}
 }
 
-export const validateNarrativeOfflinePost=value=>validatePost(value,'offline');
-export const validateNarrativeOnlinePost=value=>validatePost(value,'online');
+export const validateNarrativeOfflinePost=(value,diagnostic=null)=>validatePost(value,'offline',diagnostic);
+export const validateNarrativeOnlinePost=(value,diagnostic=null)=>validatePost(value,'online',diagnostic);
