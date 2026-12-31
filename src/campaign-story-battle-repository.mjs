@@ -9,6 +9,7 @@ import {battleSides as sides,otherSide,battleBinding,battlePoints,battleEvidence
 import {candidateRecord} from './campaign-story-repository.mjs';
 import {aggregateFixtureResults} from './campaign-story-fixtures.mjs';
 import {STANDARD_SCENARIOS} from './campaign-scenarios.mjs';
+import {labelNarrativeRoster,stripNarrativeLabels} from './campaign-story-roster-transition.mjs';
 import {validateCampaignData} from './campaign-story-import-history.mjs';
 import company from '../www/js/campaign-company.js';
 const ID=/^[a-f0-9]{32}$/,UID=/^[A-Za-z0-9_-]{1,128}$/,MAX=320*1024;
@@ -99,7 +100,7 @@ export function createNarrativeBattleRepository({db,assertOpen,readClosed,readOn
   const latest=await state(a,id),next=access(latest.s,uid,slot(latest.s,number,reservationId));
   ok(same(next.b,b)&&!next.m.receipts[k],'Battaglia aggiornata: ricarica');
   if(!next.m.result)await checkOpen(b);await verified(a);
-  return {...detail(latest.s,uid,i),own,opponent};
+  return {...detail(latest.s,uid,i),own:labelNarrativeRoster(own),opponent};
  }
  async function readCampaign(a,id){
   const {s}=await state(a,id),v=narrativeBattleMembershipSupport.view(s,a),e=s.battles?.map((_,i)=>battleEvidence(s,i)).filter(Boolean)??[];
@@ -144,7 +145,7 @@ export function createNarrativeBattleRepository({db,assertOpen,readClosed,readOn
  async function postMaterial(b,k,post){
   const {d,row}=postData(b,k,post);ready(d);
   const oldRaw=(await get(b[k].snapshotId)).raw,old=await candidateRecord(oldRaw,b[k].snapshotId);ok(old.campaignId===b.campaignId&&old.uid===b[k].uid&&old.revision===b[k].revision&&old.roster.data.bc===b[k].faction,'Copia non corrispondente');
-  const snap=company.snapshot({name:old.roster.name,data:d});
+  const snap=company.snapshot({name:old.roster.name,data:stripNarrativeLabels(d)});
   const candidate={...old,revision:old.revision+1,previous:b[k].snapshotId,roster:{name:snap.name,data:snap.data}};
   const nextRaw=encode(candidate),snapshotId=await key('narrative-roster-v1',nextRaw);
   await candidateRecord(nextRaw,snapshotId);

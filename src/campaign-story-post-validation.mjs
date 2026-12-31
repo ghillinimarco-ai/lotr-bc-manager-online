@@ -2,12 +2,13 @@
  * reciprocal result confirmation. Offline dice/choices are player declarations,
  * not server-replayed events (same trust model as ordinary offline battles).
  * No arbitrary import is approved by this function. */
+import {verifyNarrativeTransition} from './campaign-story-roster-transition.mjs';
 import {portableCandidate} from './campaign-story-import.mjs';
 import company from '../www/js/campaign-company.js';
 const canonical=v=>JSON.stringify(v,(_k,x)=>x&&typeof x==='object'&&!Array.isArray(x)?Object.fromEntries(Object.keys(x).sort().map(k=>[k,x[k]])):x);
-export function validateNarrativeOfflinePost({binding,side,base,post,result}){
+function validatePost({binding,side,base,post,result},source){
  try{
-  if(binding.source!=='offline'||!['good','evil'].includes(side)||base.data.bc!==post.bc||binding[side].faction!==post.bc)return false;
+  if(binding.source!==source||!['good','evil'].includes(side)||base.data.bc!==post.bc||binding[side].faction!==post.bc)return false;
   const row=post.campaignHistory?.[0],other=side==='good'?'evil':'good';
   if(row?.score?.[0]!==result[side+'Points']||row.score[1]!==result[other+'Points']||post.campaignHistory.length!==1)return false;
   // Imported historic data cannot be silently edited or installed via a
@@ -15,6 +16,9 @@ export function validateNarrativeOfflinePost({binding,side,base,post,result}){
   if(canonical(base.data.previousCampaignRecords??null)!==canonical(post.previousCampaignRecords??null))return false;
   const snap=company.snapshot({name:base.name,data:post});
   portableCandidate({app:'lotr-bc-roster',version:1,armies:[{name:snap.name,data:{...snap.data,campaignHistory:snap.prior.battles,campaignEvents:snap.prior.events}}]});
-  return true;
+  return verifyNarrativeTransition({binding,side,base,post,result});
  }catch{return false}
 }
+
+export const validateNarrativeOfflinePost=value=>validatePost(value,'offline');
+export const validateNarrativeOnlinePost=value=>validatePost(value,'online');

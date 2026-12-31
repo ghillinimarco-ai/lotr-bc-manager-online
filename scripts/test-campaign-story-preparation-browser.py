@@ -129,3 +129,80 @@ with sync_playwright() as pw:
  enter('other');page.get_by_role('button',name='Richiedi annullamento').click();page.get_by_label('Confermo.',exact=True).check();page.get_by_role('button',name='Conferma',exact=True).click();page.get_by_text('Battaglia 1 · Disponibile').wait_for();assert not errors,errors
  ctx.close();browser.close()
 print('NARRATIVE ACTIVE MOBILE: activation, proposal, distinct consents, observer privacy, mutual cancellation — passed')
+
+# N4C3B: two actual opaque game-engine frames, with actual Worker handler
+# and CAS repository via a local JSON-lines harness (no remote traffic).
+server=subprocess.Popen(['node','scripts/test-campaign-story-room-browser-server.mjs'],stdin=subprocess.PIPE,stdout=subprocess.PIPE,text=True,bufsize=1)
+try:
+ fixture=json.loads(server.stdout.readline())
+ rooms={}
+ def send(uid,body):
+  server.stdin.write(json.dumps({'uid':uid,'body':body})+'\n');server.stdin.flush()
+  r=json.loads(server.stdout.readline())
+  if body['action']=='openBattleRoom' and r['status']==200:rooms[uid]=r['result']
+  return r
+ with sync_playwright() as pw:
+  browser=pw.chromium.launch(executable_path=chrome,headless=True,args=['--no-sandbox','--no-proxy-server'])
+  clients={}
+  for uid in ['player','other']:
+   ctx=browser.new_context(viewport={'width':390,'height':844},is_mobile=True,has_touch=True,service_workers='block')
+   page=ctx.new_page();page.on('dialog',lambda dialog:dialog.accept())
+   def route_game(route,uid=uid):
+    url=urlparse(route.request.url)
+    if url.netloc!='narrative.test':return route.abort()
+    if url.path=='/narrative-api':
+     r=send(uid,route.request.post_data_json);return route.fulfill(status=r['status'],content_type='application/json',body=json.dumps(r))
+    if url.path=='/':return route.fulfill(content_type='text/html',body='<meta name="viewport" content="width=device-width, initial-scale=1"><section id="bcCampaignPreview" class="cp-workspace"><main><section id="host"></section></main></section>')
+    file=site/url.path.lstrip('/')
+    return route.fulfill(path=str(file)) if file.is_file() else route.abort()
+   ctx.route('**/*',route_game);page.goto('https://narrative.test/')
+   page.add_style_tag(path=str(site/'css/campaign.css'))
+   for name in ['custom-scenarios.js','campaign-company.js','campaign-narrative.js','campaign-friendly-bridge.js','campaign-friendly-mount.js','campaign-narrative-online.js']:page.add_script_tag(path=str(site/'js'/name))
+   page.evaluate('''uid=>{const wait=window.setTimeout.bind(window);window.setTimeout=(fn,ms,...a)=>wait(fn,ms===12000?700:ms,...a);localStorage.setItem('test-personal','preserve');window.pane=BCNarrativeOnline.create({host:document.querySelector('#host'),uid,alive:()=>true,onBack:()=>{},request:async d=>{const r=await fetch('/narrative-api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(d)}),v=await r.json();if(!r.ok)throw Error('API '+r.status+' '+d.action);return v.result}})}''',uid)
+   clients[uid]=page
+  a,b=clients['player'],clients['other']
+  a.get_by_role('button',name='Apri campagna').click()
+  a.get_by_role('button',name='Avvia battaglia online').click()
+  a.get_by_role('button',name='Battaglia e dopobattaglia').click()
+  a.get_by_role('button',name='Apri battaglia online').click()
+  b.get_by_role('button',name='Apri campagna').click()
+  b.get_by_role('button',name='Battaglia e dopobattaglia').click()
+  b.get_by_role('button',name='Apri battaglia online').click()
+  fa=a.frame_locator('iframe[title="Battaglia narrativa"]');fb=b.frame_locator('iframe[title="Battaglia narrativa"]')
+  for pg,frame in [(a,fa),(b,fb)]:
+   frame.locator('#friendly-status').filter(has_text='Battaglia ufficiale').wait_for(timeout=30000)
+   assert pg.locator('iframe').bounding_box()['height']>=440
+   assert pg.locator('iframe').element_handle().content_frame().evaluate("origin==='null'")
+  fa.locator('[data-bc-lobby="prepare"]').click(timeout=30000)
+  cp=rooms['player']['state'];delta=cp['hostCompany']['rating']-cp['guestCompany']['rating']
+  chooser=fa if abs(delta)<15 or delta<0 else fb
+  chooser.locator('[data-bc-lobby="adv:'+('none' if abs(delta)<15 else 'infl')+'"]').click(timeout=30000)
+  fa.locator('[data-bc-lobby="scenario:assigned"]').click(timeout=30000)
+  fa.locator('[data-bc-lobby="ready"]').click(timeout=30000);fb.locator('[data-bc-lobby="ready"]').click(timeout=30000)
+  fa.locator('[data-bc-lobby="match:start"]').click(timeout=30000)
+  fa.locator('[data-bc-online-criterion="0"]').select_option('3',timeout=30000)
+  fb.locator('.bc-scenario-totals').filter(has_text='0 – 3').wait_for(timeout=30000)
+  fb.locator('[data-bc-online-criterion="2"]').select_option('2',timeout=30000)
+  fa.locator('.bc-scenario-totals').filter(has_text='3 – 2').wait_for(timeout=30000)
+  for frame in [fa,fb]:
+   mvp=frame.locator('input[data-bx="h.0.3"]')
+   mvp.evaluate("e=>{let p=e.parentElement;while(p){if(p.tagName==='DETAILS')p.open=true;p=p.parentElement}}")
+   mvp.check();frame.locator('[data-bc-mvp-status]').filter(has_text='✓ MVP').wait_for()
+  fa.locator('[data-bc-lobby="match:finish"]').click()
+  fb.locator('[data-bc-lobby="match:cancel"]').wait_for(timeout=30000)
+  fb.locator('[data-bc-lobby="match:finish"]').click()
+  for pg,frame in [(a,fa),(b,fb)]:
+   frame.locator('[data-bc-lobby="match:apply"]').click(timeout=30000)
+   frame.locator('#bcPostStatus').filter(has_text='Bozza locale salvata').wait_for(timeout=30000)
+   frame.locator('[data-bc-lobby="match:post-commit"]').click()
+   frame.get_by_role('dialog').get_by_role('button',name='Conferma',exact=True).click()
+   pg.get_by_text('Dopobattaglia registrato · Revisione 2',exact=False).wait_for(timeout=30000)
+   assert pg.evaluate("localStorage.getItem('test-personal')==='preserve'")
+  for uid,pg in clients.items():
+   r=send(uid,{'action':'read','id':fixture['id']})
+   assert r['result']['slots'][0]['status']=='completed' and r['result']['ownCompany']['revision']==2
+   pg.context.close()
+  browser.close()
+ print('NARRATIVE REAL ENGINE MOBILE: two sandboxed clients, fixed setup, scores, MVP, official result, independent postbattle receipts — passed')
+finally:
+ server.terminate();server.wait(timeout=5)

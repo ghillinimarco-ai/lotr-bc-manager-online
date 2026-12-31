@@ -97,7 +97,7 @@ function renderFixtures(v,uid){
   (slot.status==='open'&&v.canPropose?btn('proposeFixture',v.pairing==='random'?'Sorteggia abbinamento':'Proponi abbinamento',String(slot.number),'cp-primary'):'')+
   (known&&slot.status==='proposed'&&side&&slot.accept[side]===null?btn('consentFixture','Conferma incontro',slot.id,'cp-primary'):'')+
   (known&&slot.status==='proposed'&&(side||admin)?btn('cancelFixture','Annulla proposta',slot.id):'')+
-  (known&&slot.status==='reserved'?(v.offlineBattleEnabled&&side&&slot.cancel.good===null&&slot.cancel.evil===null?btn('startOfflineBattle','Avvia battaglia offline',slot.id,'cp-primary'):!v.offlineBattleEnabled?'<p>In attesa di integrazione del motore battaglia.</p>':'')+(slot.cancel.good!==null||slot.cancel.evil!==null?'<p>Annullamento richiesto: serve il consenso di entrambi.</p>':'')+(side&&slot.cancel[side]===null?btn('cancelFixture','Richiedi annullamento',slot.id):''):'')+(v.offlineBattleEnabled&&known&&side&&['playing','postbattle','completed'].includes(slot.status)?btn('battleDetail','Battaglia e dopobattaglia',slot.id,'cp-primary'):'')+'</article>';
+  (known&&slot.status==='reserved'?(v.offlineBattleEnabled&&side&&slot.cancel.good===null&&slot.cancel.evil===null?(v.onlineBattleEnabled?btn('startOnlineBattle','Avvia battaglia online',slot.id,'cp-primary'):'')+btn('startOfflineBattle','Avvia battaglia offline',slot.id,'cp-primary'):!v.offlineBattleEnabled?'<p>In attesa di integrazione del motore battaglia.</p>':'')+(slot.cancel.good!==null||slot.cancel.evil!==null?'<p>Annullamento richiesto: serve il consenso di entrambi.</p>':'')+(side&&slot.cancel[side]===null?btn('cancelFixture','Richiedi annullamento',slot.id):''):'')+(v.offlineBattleEnabled&&known&&side&&['playing','postbattle','completed'].includes(slot.status)?btn('battleDetail','Battaglia e dopobattaglia',slot.id,'cp-primary'):'')+'</article>';
  }).join('')+(admin?'<details><summary>Storico annullamenti ('+(v.cancelled||[]).length+')</summary>'+(v.cancelled||[]).slice().reverse().map(c=>'<p>Battaglia '+esc(c.number)+' · '+esc(c.reserved?'Prenotazione annullata':'Proposta annullata')+(c.reason?' · '+esc(c.reason):'')+'</p>').join('')+'</details>':'')+'</section>';
 }
 function renderDetail(v,uid){
@@ -105,8 +105,43 @@ function renderDetail(v,uid){
  const nodes=p.nodes.map(n=>`<article class="cp-member" tabindex="-1" data-story-detail="${esc(n.id)}"><strong>${esc(n.title)}</strong><p>${n.type==='finale'?'Finale':'Incontro · '+esc(n.battles)+' battaglie'}</p><p style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(n.intro)}</p>${p.full&&n.next?'<p>'+Object.entries(n.next).map(([out,to])=>esc(({good:'Bene',evil:'Male',draw:'Pareggio'})[out])+': '+esc(p.nodes.find(x=>x.id===to)?.title||'')).join(' · ')+'</p>':''}</article>`).join('');
  return `<h2>${esc(p.title)}</h2><p>${v.status==='active'?'Attiva':'In preparazione'} · ${esc(role(v))} · Revisione ${v.revision}</p><p>Giocatori: ${esc(v.counts.players)} · Bene: ${esc(v.counts.good)} · Male: ${esc(v.counts.evil)}</p><div class="cp-toolbar">${btn('list','Torna alle narrative')}${btn('read','Ricarica',v.id)}</div>${renderFixtures(v,uid)}<section class="cp-admin-panel"><h3>La mia compagnia</h3>${v.isPlayer?(own?'<p>'+esc(own.faction)+' · '+esc(own.side==='good'?'Bene':'Male')+' · Approvata</p>'+btn('own','Consulta copia',v.id):'<p>Nessuna compagnia approvata.</p>')+(proposal?'<p>Proposta in attesa di approvazione indipendente.</p>'+btn('inspect','Consulta la proposta',proposal.snapshotId)+btn('withdraw','Ritira proposta',proposal.snapshotId):'')+(v.ownDecision?.action==='rejected'?'<p>Ultima proposta rifiutata: '+esc(v.ownDecision.reason)+'</p>':'')+(origins.includes('new')?btn('newCompany',own?'Sostituisci con nuova compagnia':'Fonda compagnia'): '')+(origins.includes('existing')?btn('importCompany',own?'Sostituisci da JSON':'Importa compagnia da JSON'): ''):'<p>Ruolo non giocante.</p>'}</section><section class="cp-admin-panel"><h3>Progetto narrativo</h3><p>${p.full?'Albero completo':'Rivelazione progressiva'} · Versione ${esc(p.revision)}</p>${mapHTML(p)}${admin&&p.full?'<div class="cp-toolbar">'+btn('exportProject','Esporta progetto corrente')+ (v.status==='preparation'?editorLink+btn('reviseProject','Pubblica nuova revisione','','cp-primary'):'')+'</div>':''}${nodes}</section>${admin?`<section class="cp-admin-panel"><h3>Amministrazione</h3><p>${esc(v.members?.filter(m=>m.state==='active').length??0)} partecipanti attivi · ${esc(v.proposals?.length??0)} proposte in attesa</p>${v.status==='active'&&!v.settings?.lateJoin?'<p>Ingressi tardivi non consentiti.</p>':`<form data-narrative-form="invite"><label>Ruolo invito<select name="kind"><option value="player">Giocatore</option>${v.settings?.spectators?'<option value="observer">Osservatore</option>':''}</select></label><label>Utilizzi<input type="number" name="uses" min="1" max="20" value="1" required></label><label>Validità (ore)<input type="number" name="hours" min="1" max="720" value="24" required></label><button class="cp-primary">Genera invito</button></form>`}</section>`:''}${renderProposals(v,uid)}${renderAdmin(v,uid)}${!v.isOwner&&!engaged(v,uid)?'<section class="cp-admin-panel">'+btn('leave','Ritirati dalla campagna')+'</section>':''}`;
 }
+// Private Worker room adapter. Only declared engine operations cross the
+// sandbox boundary. No auto-replay of writes; sync reconciles uncertain state.
+function narrativeRoomSession({request,scope,initial,alive,visibility=()=>document.visibilityState,interval=12000}){
+ let current=initial,closed=false,pending=false,timer=null,notify=()=>{},fail=()=>{},listened=false,connected=true;
+ const final=()=>!!current.state.match?.finish?.host&&!!current.state.match?.finish?.guest;
+ const snapshot=()=>({...current.state,connected:connected&&!closed&&alive(),pending,offset:current.offset??0});
+ function emit(){if(!closed)notify(snapshot())}
+ function accept(v){if(v?.roomId!==scope.roomId||!Number.isSafeInteger(v.revision)||v.revision<current.revision||!record(v.state)||v.state.role!==initial.state.role)throw Error('Stanza non verificata.');current={...v,offset:v.serverTime-Date.now()};connected=true;emit()}
+ function schedule(){clearTimeout(timer);if(!closed&&!final()&&alive())timer=setTimeout(()=>{if(visibility()==='hidden'){schedule();return}sync()},interval)}
+ async function sync(){if(closed||!alive())return;if(pending){schedule();return}pending=true;emit();try{accept(await request({action:'roomSync',...scope}))}catch(e){connected=false;emit();fail(e)}finally{pending=false;emit();schedule()}}
+ async function command(name,args){
+  if(closed||pending||!connected||!alive())throw Error('Connessione non pronta.');
+  clearTimeout(timer);pending=true;emit();
+  try{const r=await request({action:'roomCommand',...scope,roomRevision:current.revision,command:name,args});accept(r);return r.roll}
+  catch(e){connected=false;throw e}finally{pending=false;emit();if(!connected&&!closed)timer=setTimeout(sync,1000);else schedule()}
+ }
+ const session={temporary:true,official:true,code:'friendly',snapshot,subscribe(fn,err){if(listened||closed)throw Error('Sessione non disponibile.');listened=true;notify=fn;fail=err;emit();sync()},
+  reconnect:()=>{if(!pending&&!closed)sync()},leave:async()=>{closed=true;clearTimeout(timer)},close:()=>{throw Error('Chiusura non consentita.')},markApplied:()=>{throw Error('Registrazione ufficiale.')},
+  async verifiedResult(){
+   if(closed||pending||!connected||!final()||!alive())throw Error('Risultato non disponibile.');
+   pending=true;emit();
+   try{
+    const {id,number,matchId}=scope,d=await request({action:'readBattle',id,number,matchId});
+    if(d.binding?.matchId!==scope.roomId)throw Error('Collegamento non valido.');
+    const r=await request({action:'confirmBattleOnline',id,number,matchId,revision:d.revision}),m=current.state.match,host=current.state.role==='host',score=host?[m.hostScore.points,m.guestScore.points]:[m.guestScore.points,m.hostScore.points];
+    const side=host?d.binding.hostSide:d.binding.hostSide==='good'?'evil':'good',other=side==='good'?'evil':'good';
+    if(r.binding?.matchId!==scope.roomId||r.result?.[side+'Points']!==score[0]||r.result?.[other+'Points']!==score[1])throw Error('Risultato non verificato.');
+    return {id:'friendly-'+scope.roomId,temporary:true,score,duration:m.clock.acc+(m.clock.start?m.clock.stop-m.clock.start:0)};
+   }finally{pending=false;emit()}
+  }
+ };
+ for(const name of ['startSetup','selectAdvantage','selectScenario','confirmSetup','resetSetup','startMatch','clockAction','scoreCriterion','rollDice','confirmFinish','cancelFinish'])session[name]=(...args)=>command(name,args);
+ session.scoreAction=()=>{throw Error('Usa i criteri dello scenario concordato.')};
+ return Object.freeze(session);
+}
 function create({host,request,uid,alive,onBack,dataVersion=1,start='list',onOffline=null}){
- let disposed=false,busy=false,current=null,offset=null,rows=[],createId=null,createPayload=null,importDraft=null,foundation=null,reviewed=null,ownCopy=null,creationProject=null;
+ let disposed=false,busy=false,current=null,offset=null,rows=[],createId=null,createPayload=null,importDraft=null,foundation=null,reviewed=null,ownCopy=null,creationProject=null,mountedRoom=null;
  const check=()=>{if(disposed||!alive()||!host.isConnected)throw Error('Vista non più disponibile.');};
  const call=async data=>{check();const result=await request(data);check();return result};
  const paint=html=>{check();host.innerHTML='<div class="cp-toolbar">'+btn('back','Torna alle campagne')+'</div>'+html;host.querySelector('h2')?.setAttribute('tabindex','-1');};
@@ -277,7 +312,13 @@ function create({host,request,uid,alive,onBack,dataVersion=1,start='list',onOffl
   return {store,pkg,draft:pkg?store.draft(pkg):null};
  }
  async function battleDetail(id){
-  const {v,slot,args}=battleSlot(id),d=await call({action:'readBattle',...args}),b=d.binding,k=slotSide(slot,uid),local=localBattle(b,v,slot);
+  const {v,slot,args}=battleSlot(id),d=await call({action:'readBattle',...args}),b=d.binding,k=slotSide(slot,uid);
+  if(b.source==='online'){
+   if(!v.onlineBattleEnabled)throw Error('Battaglia online non disponibile.');
+   paint('<h2>Battaglia '+slot.number+' · Online</h2>'+backDetail()+'<p>'+esc(d.result?'Risultato ufficiale: Bene '+d.result.goodPoints+' – Male '+d.result.evilPoints:'Battaglia condivisa')+'</p>'+
+    (d.ownReceipt?'<p>Dopobattaglia registrato · Revisione '+esc(d.ownReceipt.revision)+'</p>'+btn('battleHistory','Consulta storico',id):btn('openBattleOnline','Apri battaglia online',id,'cp-primary'))+btn('battleDetail','Ricarica incontro',id));return;
+  }
+  const local=localBattle(b,v,slot);
   const row=local.draft?.db?.list?.[0]?.data?.campaignHistory?.[0],r=d.result;
   paint('<h2>Battaglia '+slot.number+' · Offline</h2>'+backDetail()+'<p>'+esc(r?'Risultato ufficiale: Bene '+r.goodPoints+' – Male '+r.evilPoints:'In attesa delle dichiarazioni dei due giocatori')+'</p>'+
    '<p>La tua dichiarazione: '+(d.confirmations[k]?'Registrata':'Assente')+' · Avversario: '+(d.confirmations[k==='good'?'evil':'good']?'Registrata':'Assente')+'</p>'+
@@ -288,11 +329,33 @@ function create({host,request,uid,alive,onBack,dataVersion=1,start='list',onOffl
     (r&&row&&!local.draft.progress?.ready?'<p>Completa ferite, avanzamenti e reclutamento prima di registrare.</p>':'')+
     (r&&!row?'<p>Serve la tua bozza locale della battaglia. Nessuna copia verrà sovrascritta.</p>':''))+btn('battleDetail','Ricarica incontro',id));
  }
+ async function openBattleOnline(id){
+  const {v,slot,args}=battleSlot(id);if(!v.onlineBattleEnabled)throw Error('Battaglia online non disponibile.');
+  const d=await call({action:'openBattleRoom',...args}),b=d.binding,k=slotSide(slot,uid);
+  if(b.source!=='online'||b.campaignId!==v.id||b.reservationId!==slot.id||b.number!==slot.number||b[k].uid!==uid||d.roomId!==b.matchId)throw Error('Collegamento non valido.');
+  const scope={...args,roomId:b.matchId},key='bc.campaign.narrative.draft.v1/'+[uid,v.id,b.matchId].join('/');
+  const session=narrativeRoomSession({request:call,scope,initial:d,alive:()=>!disposed&&alive()&&host.isConnected});
+  // Only the explicit return button is active while the sandbox is mounted.
+  host.innerHTML='<section class="cp-narrative-room"><div class="cp-game-toolbar"><strong>Battaglia narrativa online</strong>'+btn('closeBattleOnline','Torna all’incontro',id)+'</div><iframe title="Battaglia narrativa" class="cp-friendly-frame" sandbox="allow-scripts" hidden></iframe></section>';
+  const frame=host.querySelector('iframe');
+  try{mountedRoom=await window.BCCampaignFriendlyMount.mount(frame,{temporary:true,sourceRevision:b[k].revision,roster:d.own},session,key,{
+    commit:async(post)=>{
+     const fresh=await call({action:'readBattle',...args}),answer=await call({action:'commitBattleOnline',...args,revision:fresh.revision,post});
+     if(answer.binding?.matchId!==b.matchId||!answer.ownReceipt)throw Error('Ricevuta non verificata.');
+     return answer.ownReceipt;
+    },onCommitted:async()=>{if(mountedRoom){await mountedRoom.dispose();mountedRoom=null}if(!disposed&&alive())await battleDetail(id)}
+   });}catch(e){await session.leave();await battleDetail(id);throw e}
+ }
+ async function closeBattleOnline(id){
+  if(mountedRoom){if(!await mountedRoom.flush())throw Error('Bozza non confermata: riprova prima di uscire.');await mountedRoom.dispose();mountedRoom=null;}
+  return battleDetail(id);
+ }
  async function battleAction(a,id){
   const {v,slot,args}=battleSlot(id);
-  if(a==='startOfflineBattle'){
+  if(a==='startOfflineBattle'||a==='startOnlineBattle'){
+   if(a==='startOnlineBattle'&&!v.onlineBattleEnabled)throw Error('Battaglia online non disponibile.');
    if(slot.status!=='reserved'||slot.cancel.good!==null||slot.cancel.evil!==null)throw Error('Prenotazione non disponibile.');
-   if(!window.confirm('Confermi la modalità offline per entrambi i giocatori?'))return;
+   if(!window.confirm('Confermi la modalità '+(a==='startOnlineBattle'?'online':'offline')+' per entrambi i giocatori?'))return;
    await call({action:a,...args,revision:v.revision});return read(v.id);
   }
   if(a==='battleHistory'){const h=await call({action:a,...args});paint('<h2>Storico battaglia</h2>'+backDetail()+'<p>'+esc(h.battle.scenario)+' · '+esc(h.battle.score.join(' – '))+'</p>'+h.events.map(x=>'<p>'+esc(x.detail)+'</p>').join(''));return}
@@ -310,7 +373,9 @@ function create({host,request,uid,alive,onBack,dataVersion=1,start='list',onOffl
  }
  async function action(a,id){
   if(a==='battleDetail')return battleDetail(id);
-  if(['startOfflineBattle','prepareBattleOffline','openBattleOffline','declareBattleOffline','withdrawBattleOffline','commitBattleOffline','battleHistory'].includes(a))return battleAction(a,id);
+  if(a==='openBattleOnline')return openBattleOnline(id);
+  if(a==='closeBattleOnline')return closeBattleOnline(id);
+  if(['startOnlineBattle','startOfflineBattle','prepareBattleOffline','openBattleOffline','declareBattleOffline','withdrawBattleOffline','commitBattleOffline','battleHistory'].includes(a))return battleAction(a,id);
   if(a==='back'){dispose();return onBack()}if(a==='list')return list();if(a==='more'&&offset!==null)return list(true);if(a==='new'){if(createId)throw Error('Creazione precedente non verificata. Controlla l’elenco.');return newForm();}if(a==='editorNew')return openEditor('new');if(a==='editorResume')return openEditor('resume');if(a==='editorImport')return openEditor('import');if(a==='join')return joinForm();if(a==='read')return read(id);
   if(a==='activate'){
    const v=requireCurrent();if(v.status!=='preparation'||v.role!=='admin'||!v.activeEnabled)throw Error('Avvio non consentito.');
@@ -339,10 +404,10 @@ function create({host,request,uid,alive,onBack,dataVersion=1,start='list',onOffl
  }
  const click=e=>{const b=e.target.closest('[data-narrative-action]');if(b&&host.contains(b)){e.preventDefault();run(()=>action(b.dataset.narrativeAction,b.dataset.id));}};
  const submit=e=>{if(e.target.matches('[data-narrative-form]')){e.preventDefault();run(()=>form(e.target));}};
- function dispose(){disposed=true;host.removeEventListener('click',click);host.removeEventListener('submit',submit);host.replaceChildren();current=null;rows=[];offset=null;createId=null;createPayload=null;importDraft=null;foundation=null;reviewed=null;ownCopy=null;}
+ function dispose(){disposed=true;if(mountedRoom){mountedRoom.dispose().catch(()=>{});mountedRoom=null;}host.removeEventListener('click',click);host.removeEventListener('submit',submit);host.replaceChildren();current=null;rows=[];offset=null;createId=null;createPayload=null;importDraft=null;foundation=null;reviewed=null;ownCopy=null;}
  host.addEventListener('click',click);host.addEventListener('submit',submit);
  paint('<h2>Campagne narrative</h2><p role="status">Verifica campagne…</p>'+btn('list','Riprova'));
  if(start==='create')newForm();else run(()=>list());return Object.freeze({dispose});
 }
-return Object.freeze({create,parseProject,parseCompany,detail,renderDetail,rosterHTML,canReview,allowedOrigins,graphLayout,mapHTML});
+return Object.freeze({narrativeRoomSession,create,parseProject,parseCompany,detail,renderDetail,rosterHTML,canReview,allowedOrigins,graphLayout,mapHTML});
 });

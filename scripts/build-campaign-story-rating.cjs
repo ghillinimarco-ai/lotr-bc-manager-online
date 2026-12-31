@@ -1,0 +1,12 @@
+const fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
+const root=path.resolve(__dirname,'..'),read=n=>fs.readFileSync(path.join(root,'www/js',n+'.js'),'utf8').replace(/\r\n/g,'\n');
+const errors=[],s={S:{bc:'',h:[],t:[]},render(){},save(){},document:{addEventListener(){},querySelector(){return null}},console:{error(...a){errors.push(a.join(' '))}},setTimeout(){},setInterval(){},requestAnimationFrame(){},MutationObserver:class{observe(){}},addEventListener(){},BCRingInscription:{circle:()=>'',strip:()=>''}};
+s.window=s;const ctx=vm.createContext(s);
+for(const n of ['database','advancement-data','advancement-promotions','company-init','advancement'])vm.runInContext(read(n),ctx,{filename:n,timeout:5000});
+if(errors.length)throw Error(errors.join('\n'));
+const data=vm.runInContext(`JSON.stringify({D:{profiles:D.profiles,wg:D.wg,eq:D.eq},thresholds:BCAdvancementData.ratingThresholds,factions:Object.fromEntries(D.bcs.map(b=>[b.id,b.name])),mounts:Object.fromEntries(D.bcs.map(b=>[b.id,Object.fromEntries(b.models.map(m=>[m,Object.keys(D.wg.base).filter(g=>BCLegality.isPromotionMount({bc:b.id},{model:m},g))]).filter(([,g])=>g.length))]))})`,ctx);
+const rating=read('rating').split('const rH=')[0];
+if(!rating.includes('function troop(')||rating.includes('document.'))throw Error('Rating extraction no longer supported');
+const output="// Generated from the application's rating functions and patched catalogue.\nconst {D,thresholds,factions,mounts}="+data+";\nconst window={BCAdvancementData:{ratingThresholds:thresholds},BCLegality:{isPromotionMount:(a,u,item)=>mounts[a.bc]?.[u.model]?.includes(item)===true}};\n"+rating+"\nexport function narrativeSummary(army){const d=JSON.parse(JSON.stringify(army.data));for(const u of [...d.h,...d.t])for(const k of ['bw','aw','eq','mn','sp','cu','spl','ha','inj','tk'])u.g[k]??=[];const rating=d.h.reduce((n,u)=>n+hero(u,d).c.rating,0)+d.t.reduce((n,u)=>n+troop(u,d).c.rating,0)+(d.wand&&!d.ex?.w?.miss?70:0);if(!Number.isSafeInteger(rating)||rating<0||rating>1000000)throw Error('Rating non valido');return {name:army.name,faction:factions[d.bc],rating,hasWanderer:!!d.wand};}\n";
+const dst=path.join(root,'src/campaign-story-rating.mjs');
+if(process.argv.includes('--check')){if(fs.readFileSync(dst,'utf8')!==output)throw Error('Narrative rating out of date')}else fs.writeFileSync(dst,output);

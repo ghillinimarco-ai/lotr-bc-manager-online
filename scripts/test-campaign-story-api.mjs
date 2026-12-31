@@ -173,7 +173,7 @@ try{
   ok([401,403].includes(rr.status)&&[401,403].includes(wr.status),'N4C2 private campaign/copy/history protected by existing rules');
  }
  // N4C3A gated HTTP reader on the same real schema3 record.
- const offlineHttp=createMembershipHandler({origin,db,activeEnabled:true,offlineBattleEnabled:true,identity:{
+ const offlineHttp=createMembershipHandler({origin,db,activeEnabled:true,offlineBattleEnabled:true,onlineBattleEnabled:true,identity:{
   verify:async token=>{const u=actors.get(token);if(!u||u===S)throw new StoryError(401,'AUTH','Invalid');return {uid:u.uid}},
   assertOpen:async(uid,token)=>{const u=actors.get(token);if(u?.uid!==uid)throw new StoryError(403,'ACCESS','Denied');const r=await rest('accountBackups/'+uid+'/closed',token);if(!r.ok||await r.json()!==null)throw new StoryError(403,'ACCESS','Denied')},
   readClosed:opts.readClosed
@@ -185,6 +185,35 @@ try{
  ok(httpRead.status===200&&(await httpRead.json()).result.offlineBattleEnabled===true,'N4C3A gated schema3 campaign read');
  ok((await sendOffline(B,{action:'prepareBattleOffline',id:cid,number:1,matchId:bid})).status===409,'N4C3A cannot reprepare completed post');
  ok((await sendOffline(X,{action:'readBattle',id:cid,number:1,matchId:bid})).status===403,'N4C3A outsider refused');
+ // N4C3B — private online room with real database ETag, using two
+ // authenticated clients and the immutable booking of the second slot.
+ let ov=await battleRes.read(ca,cid);
+ ov=await battleRes.propose(ca,cid,ov.revision,2,{goodUid:ca.uid,evilUid:cb.uid},{mode:'default'});const omid=ov.slots[1].id;
+ ov=await battleRes.consent(ca,cid,ov.revision,2,omid);ov=await battleRes.consent(cb,cid,ov.revision,2,omid);
+ const oa={id:cid,number:2,matchId:omid};
+ const online=async(u,payload,status=200)=>{const r=await sendOffline(u,payload);ok(r.status===status,'N4C3B '+payload.action+' HTTP '+r.status);return (await r.json()).result};
+ const ost=await online(A,{action:'startOnlineBattle',...oa,revision:ov.revision});
+ const oh=await online(A,{action:'openBattleRoom',...oa}),og=await online(B,{action:'openBattleRoom',...oa});
+ const os={...oa,roomId:oh.roomId};
+ ok(oh.roomId===og.roomId&&oh.roomId!==omid&&oh.binding.good.revision===2,'N4C3B room fixed to advanced copies');
+ await online(B,{action:'roomSync',...os});
+ let o=await online(A,{action:'roomSync',...os});ok(o.state.guestOnline,'N4C3B presence');
+ const oc=async(u,command,args=[],status=200)=>online(u,{action:'roomCommand',...os,roomRevision:o.revision,command,args},status);
+ o=await oc(A,'startSetup');const oid=o.state.setup.id;
+ const delta=o.state.hostCompany.rating-o.state.guestCompany.rating,chooser=Math.abs(delta)<15?A:delta<0?A:B;
+ o=await oc(chooser,'selectAdvantage',[oid,Math.abs(delta)<15?'none':'infl','']);
+ await oc(A,'selectScenario',[oid,'manual',2],409);o=await oc(A,'selectScenario',[oid,'manual',1]);
+ o=await oc(A,'confirmSetup',[oid]);o=await oc(B,'confirmSetup',[oid]);o=await oc(A,'startMatch',[oid,'up',0]);
+ const raceRoom=await Promise.all([sendOffline(A,{action:'roomCommand',...os,roomRevision:o.revision,command:'scoreCriterion',args:[0,3]}),sendOffline(B,{action:'roomCommand',...os,roomRevision:o.revision,command:'scoreCriterion',args:[2,2]})]);
+ ok(raceRoom.map(x=>x.status).sort().join(',')==='200,409','N4C3B concurrent scores CAS one winner');
+ o=await online(A,{action:'roomSync',...os});
+ if(o.state.match.hostScore.points!==3)o=await oc(A,'scoreCriterion',[0,3]);
+ if(o.state.match.guestScore.points!==2)o=await oc(B,'scoreCriterion',[2,2]);
+ o=await oc(A,'confirmFinish');await online(A,{action:'confirmBattleOnline',...oa,revision:ost.revision},409);
+ o=await oc(B,'confirmFinish');const rr=await online(B,{action:'readBattle',...oa});
+ ok(rr.result.goodPoints===3&&rr.result.evilPoints===2,'N4C3B actual room final score persisted');
+ const keyRoom=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode('narrative-room-v1:'+os.roomId))),x=>x.toString(16).padStart(2,'0')).join('').slice(0,32);
+ for(const u of [A,B,X]){const rd=await rest('campaignStoryV1/'+keyRoom,u.token),wr=await rest('campaignStoryV1/'+keyRoom,u.token,{method:'PUT',body:(await db.get(keyRoom)).raw});ok([401,403].includes(rd.status)&&[401,403].includes(wr.status),'N4C3B private room direct access denied')}
  ok((await rest('testAccess','owner',{method:'PUT',body:{a:A.email,b:B.email,g:G.uid}})).ok,'Revoke narrative service grant');
  await send(A,{action:'read',id:a.id},503);
  console.log('NARRATIVE WORKER EMULATOR API: '+checks.length+' passed');

@@ -2,7 +2,8 @@
  * No official battle, no arbitrary Firebase access, no raw approval evidence. */
 import {createNarrativeReservationRepository,narrativeActiveMembershipSupport,narrativeBattleMembershipSupport} from '../../src/campaign-story-reservations.mjs';
 import {createNarrativeBattleRepository} from '../../src/campaign-story-battle-repository.mjs';
-import {validateNarrativeOfflinePost} from '../../src/campaign-story-post-validation.mjs';
+import {createNarrativeRoomRepository} from '../../src/campaign-story-online-room.mjs';
+import {validateNarrativeOfflinePost,validateNarrativeOnlinePost} from '../../src/campaign-story-post-validation.mjs';
 import {createNarrativeRepository} from '../../src/campaign-story-repository.mjs';
 import {foundationOptions,foundedStarter,validateFounded} from '../../src/campaign-story-starters.mjs';
 import {portableCandidate} from '../../src/campaign-story-import.mjs';
@@ -18,17 +19,18 @@ const hash=async(code)=>hex(new Uint8Array(await crypto.subtle.digest('SHA-256',
 const schema={create:['requestId','settings','project'],read:['id'],list:['offset'],invite:['id','revision','kind','maxUses','hours'],join:['code'],revokeInvite:['id','revision','code'],revise:['id','revision','project'],foundationCatalog:[],foundationOptions:['faction'],stageNew:['id','revision','name','faction','command'],stageExisting:['id','revision','file'],pendingRoster:['id','snapshotId'],review:['id','revision','snapshotId','decision','reason'],withdraw:['id','revision','snapshotId'],setAdmin:['id','revision','target','enabled'],ownRoster:['id'],leave:['id','revision','target','reason'],closedMember:['id','revision','target'],offerOwnership:['id','revision','target','reason'],revokeOwnership:['id','revision'],acceptOwnership:['id','revision'],recoverOwnership:['id','revision','reason'],delegateReview:['id','revision','snapshotId','target'],revokeReview:['id','revision','snapshotId']};
 const activeActions={activate:['id','revision'],proposeFixture:['id','revision','number','choice','scenario'],consentFixture:['id','revision','number','matchId'],cancelFixture:['id','revision','number','matchId','reason']};
 const offlineActions={startOfflineBattle:['id','revision','number','matchId'],readBattle:['id','number','matchId'],prepareBattleOffline:['id','number','matchId'],declareBattleOffline:['id','revision','number','matchId','post'],withdrawBattleOffline:['id','revision','number','matchId'],commitBattleOffline:['id','revision','number','matchId','post'],battleHistory:['id','number','matchId']};
+const onlineActions={startOnlineBattle:['id','revision','number','matchId'],openBattleRoom:['id','number','matchId'],roomSync:['id','number','matchId','roomId'],roomCommand:['id','number','matchId','roomId','roomRevision','command','args'],confirmBattleOnline:['id','revision','number','matchId'],commitBattleOnline:['id','revision','number','matchId','post']};
 const invalid=()=>{throw new StoryError(400,'INVALID','Richiesta non valida.')};
-async function input(req,activeEnabled,offlineBattleEnabled){
+async function input(req,activeEnabled,offlineBattleEnabled,onlineBattleEnabled){
  if(!/^application\/json(?:\s*;|$)/i.test(req.headers.get('content-type')||'')||!req.body)invalid();
  const l=Number(req.headers.get('content-length')||0);if(!int(l,0,MAX))invalid();
  const reader=req.body.getReader(),chunks=[];let total=0;
  try{for(;;){const {done,value}=await reader.read();if(done)break;total+=value.length;if(total>MAX){await reader.cancel();invalid()}chunks.push(value)}}finally{reader.releaseLock()}
  const buf=new Uint8Array(total);let at=0;for(const c of chunks){buf.set(c,at);at+=c.length}
  let v;try{v=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(buf))}catch{invalid()}
- const allowed=activeEnabled?{...schema,...activeActions,...(offlineBattleEnabled?offlineActions:{})}:schema;
+ const allowed=activeEnabled?{...schema,...activeActions,...(offlineBattleEnabled?offlineActions:{}),...(onlineBattleEnabled?onlineActions:{})}:schema;
  if(!record(v)||typeof v.action!=='string'||!Object.hasOwn(allowed,v.action)||Object.keys(v).length!==allowed[v.action].length+1||!allowed[v.action].every(k=>Object.hasOwn(v,k)))invalid();
- for(const k of ['id','requestId','snapshotId','matchId'])if(Object.hasOwn(v,k)&&!match(v[k],ID))invalid();
+ for(const k of ['id','requestId','snapshotId','matchId','roomId'])if(Object.hasOwn(v,k)&&!match(v[k],ID))invalid();
  if(Object.hasOwn(v,'revision')&&!int(v.revision,1,2147483646))invalid();
  if(Object.hasOwn(v,'code')&&!match(v.code,CODE))invalid();
  if(v.action==='list'&&!int(v.offset,0,MAX))invalid();
@@ -43,6 +45,7 @@ async function input(req,activeEnabled,offlineBattleEnabled){
  if(v.action==='setAdmin'&&(!match(v.target,UID)||typeof v.enabled!=='boolean'))invalid();
  if(Object.hasOwn(v,'number')&&!int(v.number,1,40))invalid();
  if(Object.hasOwn(v,'post')&&(!record(v.post)||Object.keys(v.post).length!==3||!match(v.post.id,ID)||!int(v.post.revision,1,2147483647)||typeof v.post.text!=='string'))invalid();
+ if(v.action==='roomCommand'&&(!int(v.roomRevision,1,1000000)||typeof v.command!=='string'||v.command.length>40||!Array.isArray(v.args)||v.args.length>5))invalid();
  if(v.action==='proposeFixture'){
   const c=v.choice,s=v.scenario;
   if(!record(c)||!(Object.keys(c).length===0||Object.keys(c).length===2&&match(c.goodUid,UID)&&match(c.evilUid,UID)))invalid();
@@ -74,8 +77,19 @@ async function reserve(db,uid,action,now,assertOpen){
  q.units+=cost;if(stage)q.stage++;if(action==='create')q.create++;
  await assertOpen();await db.put(id,JSON.stringify(q),r.etag);
 }
-export function createMembershipHandler({identity,db,origin,clock=()=>Date.now(),activeEnabled=false,offlineBattleEnabled=false}){
- offlineBattleEnabled=activeEnabled===true&&offlineBattleEnabled===true;
+// A distinct capped gameplay allowance avoids exhausting campaign administration
+// through heartbeats. No automatic retries of failed writes or quota refunds.
+async function reserveRoom(db,uid,action,now,assertOpen){
+ const id=(await hash('room-quota:'+uid)).slice(0,32),day=Math.floor(now/86400000),r=await db.get(id);
+ let q=r.raw===null?{kind:'narrative-room-quota-v1',uid,day,units:0}:JSON.parse(r.raw);
+ if(q.kind!=='narrative-room-quota-v1'||q.uid!==uid||!int(q.day,0,day)||!int(q.units,0,1800))throw new StoryError(503,'VERIFY','Quota non verificata.');
+ if(q.day!==day)q={...q,day,units:0};
+ const cost=action==='roomSync'?1:action==='roomCommand'?3:10;
+ if(q.units+cost>1800)throw quotaError('ROOM_LIMIT');
+ q.units+=cost;await assertOpen();await db.put(id,JSON.stringify(q),r.etag);
+}
+export function createMembershipHandler({identity,db,origin,clock=()=>Date.now(),activeEnabled=false,offlineBattleEnabled=false,onlineBattleEnabled=false}){
+ offlineBattleEnabled=activeEnabled===true&&offlineBattleEnabled===true;onlineBattleEnabled=offlineBattleEnabled&&onlineBattleEnabled===true;
  return async req=>{
   const headers={'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','Vary':'Origin'};
   const respond=(status,value)=>new Response(JSON.stringify(value),{status,headers});
@@ -87,15 +101,37 @@ export function createMembershipHandler({identity,db,origin,clock=()=>Date.now()
   const auth=req.headers.get('Authorization')||'';
   if(!/^Bearer [A-Za-z0-9_.-]{1,8192}$/.test(auth))return respond(401,{code:'AUTH'});
   try{
-   const v=await input(req,activeEnabled,offlineBattleEnabled),token=auth.slice(7),verified=await identity.verify(token);
+   const v=await input(req,activeEnabled,offlineBattleEnabled,onlineBattleEnabled),token=auth.slice(7),verified=await identity.verify(token);
    if(!match(verified?.uid,UID))return respond(401,{code:'AUTH'});
    const actor={uid:verified.uid,verified:true,allowlisted:true,accountClosed:false};
    await identity.assertOpen(actor.uid,token);
-   await reserve(db,actor.uid,v.action,clock(),()=>identity.assertOpen(actor.uid,token));
+   await (Object.hasOwn(onlineActions,v.action)?reserveRoom:reserve)(db,actor.uid,v.action,clock(),()=>identity.assertOpen(actor.uid,token));
    const opts={db,clock,assertOpen:async a=>{if(a.uid!==actor.uid)throw Error('Actor mismatch');await identity.assertOpen(a.uid,token)},validateInitial:x=>validateFounded(x,v.command),readClosed:uid=>identity.readClosed(uid)};
    const repo=createNarrativeRepository({...opts,activeSupport:offlineBattleEnabled?narrativeBattleMembershipSupport:activeEnabled?narrativeActiveMembershipSupport:null});
    let result;
-   if(offlineBattleEnabled&&Object.hasOwn(offlineActions,v.action)){
+   if(onlineBattleEnabled&&Object.hasOwn(onlineActions,v.action)){
+    let room;const battle=createNarrativeBattleRepository({...opts,readOnlineProof:b=>room.proof(b),validatePost:validateNarrativeOnlinePost});
+    room=createNarrativeRoomRepository({...opts,battle});
+    const {id,revision,number,matchId,roomId,roomRevision,command,args}=v,scope={id,number,matchId,roomId};
+    switch(v.action){
+     case 'startOnlineBattle':result=await battle.start(actor,id,revision,number,matchId,'online');break;
+     case 'openBattleRoom':result=await room.open(actor,id,number,matchId);break;
+     case 'roomSync':result=await room.sync(actor,scope);break;
+     case 'roomCommand':{
+      result=await room.command(actor,scope,roomRevision,command,args);
+      // Persist the official score as soon as the second durable finish is
+      // visible. If a distinct campaign CAS races, the final room stays
+      // immutable and confirmBattleOnline safely reconciles it on resume.
+      if(result.state.match?.finish?.host&&result.state.match.finish.guest){
+       const fresh=await battle.read(actor,id,number,matchId);
+       if(!fresh.result)await battle.confirmOnline(actor,id,fresh.revision,number,matchId);
+      }
+      break;
+     }
+     case 'confirmBattleOnline':result=await battle.confirmOnline(actor,id,revision,number,matchId);break;
+     case 'commitBattleOnline':result=await battle.commitPost(actor,id,revision,number,matchId,post);break;
+    }
+   }else if(offlineBattleEnabled&&Object.hasOwn(offlineActions,v.action)){
     const battle=createNarrativeBattleRepository({...opts,validatePost:validateNarrativeOfflinePost});
     const {id,revision,number,matchId,post}=v;
     switch(v.action){
@@ -146,8 +182,8 @@ export function createMembershipHandler({identity,db,origin,clock=()=>Date.now()
     case 'revokeReview':result=await repo.revokeReview(actor,v.id,v.revision,v.snapshotId);break;
    }
    if(activeEnabled){
-    if(result?.mode==='narrative')result={...result,activeEnabled:true,...(offlineBattleEnabled?{offlineBattleEnabled:true}:{})};
-    else if(result?.view?.mode==='narrative')result={...result,view:{...result.view,activeEnabled:true,...(offlineBattleEnabled?{offlineBattleEnabled:true}:{})}};
+    if(result?.mode==='narrative')result={...result,activeEnabled:true,...(offlineBattleEnabled?{offlineBattleEnabled:true}:{}),...(onlineBattleEnabled?{onlineBattleEnabled:true}:{})};
+    else if(result?.view?.mode==='narrative')result={...result,view:{...result.view,activeEnabled:true,...(offlineBattleEnabled?{offlineBattleEnabled:true}:{}),...(onlineBattleEnabled?{onlineBattleEnabled:true}:{})}};
    }
    return respond(200,{result});
   }catch(e){
