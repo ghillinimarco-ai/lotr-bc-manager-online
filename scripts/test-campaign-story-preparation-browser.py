@@ -26,7 +26,7 @@ with sync_playwright() as pw:
  # From scratch, unfinished graph blocked, local exit/resume, then optional JSON.
  page.get_by_role('button',name='Crea da zero').click()
  editor=page.frame_locator('iframe[data-story-editor]')
- editor.locator('#mapNodes button').first.wait_for()
+ editor.locator('#mapNodes button').first.wait_for(state='attached')
  assert editor.locator('#mapNodes button').count()==1
  editor.locator('#continueOnline').click()
  assert 'Impossibile continuare' in editor.locator('#message').inner_text()
@@ -35,7 +35,7 @@ with sync_playwright() as pw:
  editor.locator('#draftTitle').press('Tab')
  page.get_by_role('button',name='Torna alla scelta').click()
  page.get_by_role('button',name='Riprendi bozza locale').click()
- editor.locator('#mapNodes button').first.wait_for()
+ editor.locator('#mapNodes button').first.wait_for(state='attached')
  assert editor.locator('#draftTitle').input_value()=='Bozza R2'
  # Build a valid graph without using JSON, then enter settings (no online request).
  editor.locator('#addFinal').click()
@@ -48,7 +48,7 @@ with sync_playwright() as pw:
  page.get_by_role('heading',name='Impostazioni campagna narrativa').wait_for()
  assert page.evaluate('requests.length===0')
  page.get_by_role('button',name='Torna all’editor').click()
- editor.locator('#mapNodes button').first.wait_for()
+ editor.locator('#mapNodes button').first.wait_for(state='attached')
  assert editor.locator('#draftTitle').input_value()=='Bozza R2'
  editor.locator('#continueOnline').click()
  page.get_by_role('heading',name='Impostazioni campagna narrativa').wait_for()
