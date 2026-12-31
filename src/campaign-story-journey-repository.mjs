@@ -1,0 +1,118 @@
+/* N5B: private CAS parent for a multi-chapter narrative.
+ * Not routed. No write can become visible in the currently deployed N4D API.
+ * A completed chapter is immutable; only its pointer, next plan and all
+ * pending locks move together under the campaign ETag.
+ */
+import * as M from './campaign-story-membership.mjs';
+import {authorize} from './campaign-story-domain.mjs';
+import {parseNarrativeChapter,serializeNarrativeChapter,settledException} from './campaign-story-reservations.mjs';
+import {battleBinding,battleSides} from './campaign-story-battle-state.mjs';
+import {chapterHistory,checkNarrativeHistory,prepareNarrativeTransition,narrativeJourneyView,stageNarrativeArchive,verifyNarrativeArchive} from './campaign-story-progression.mjs';
+const ID=/^[a-f0-9]{32}$/,UID=/^[A-Za-z0-9_-]{1,128}$/,MAX=320*1024,MAX_REV=2147483647;
+const ok=(v,m='Percorso narrativo non valido')=>{if(!v)throw Error(m)};
+const copy=v=>JSON.parse(JSON.stringify(v));
+const rec=v=>v!==null&&typeof v==='object'&&!Array.isArray(v);
+const exact=(v,k)=>rec(v)&&Object.keys(v).length===k.length&&k.every(x=>Object.hasOwn(v,x));
+const int=(v,a,b)=>Number.isSafeInteger(v)&&v>=a&&v<=b;
+const id=v=>typeof v==='string'&&ID.test(v);
+const uid=v=>typeof v==='string'&&UID.test(v)&&!['__proto__','constructor','prototype'].includes(v);
+const bytes=v=>new TextEncoder().encode(v).length;
+const encode=v=>{const raw=JSON.stringify(v);ok(bytes(raw)<=MAX,'Archivio percorso troppo grande');return raw};
+const decode=raw=>{ok(typeof raw==='string'&&raw.length<=MAX&&bytes(raw)<=MAX,'Archivio percorso troppo grande');return JSON.parse(raw)};
+const chapterFields=['plan','fixtures','cancelled','battles','resolution'];
+const pendingFields=['archiveId','nodeId','number','reservationId','matchId','side','uid','snapshotId','revision'];
+const pendingKey=p=>p.archiveId+'|'+p.number+'|'+p.side;
+function compactChapter(s){return Object.fromEntries(chapterFields.map(k=>[k,copy(s[k])]))}
+function unpackChapter(s){return {schema:4,kind:'narrative-active',status:'active',revision:s.revision,membership:s.membership,...s.chapter}}
+function validate(v){
+ ok(exact(v,['schema','kind','revision','membership','history','chapter','pending'])&&v.schema===5&&v.kind==='narrative-journey'&&int(v.revision,1,MAX_REV),'Percorso non valido');
+ const membership=M.parseNarrativeMembership(encode(v.membership)),h=checkNarrativeHistory(membership.project,v.history);
+ ok(v.revision>=membership.revision&&v.revision>(h.events.at(-1)?.closedRevision??0),'Revisione percorso incoerente');
+ const s={schema:5,kind:'narrative-journey',revision:v.revision,membership,history:h.events,chapter:null,pending:[]};
+ if(h.current.type==='finale'){ok(v.chapter===null,'Non si può aprire una battaglia dopo il finale')}
+ else{
+  ok(exact(v.chapter,chapterFields),'Capitolo corrente non valido');
+  const current=parseNarrativeChapter(encode(unpackChapter({...s,chapter:v.chapter})),chapterHistory(s.history));
+  ok(current.schema===4&&current.plan.campaignId===membership.id,'Capitolo non corrispondente');s.chapter=compactChapter(current);
+ }
+ ok(Array.isArray(v.pending)&&v.pending.length<=20,'Indice dopobattaglia non valido');
+ const seen=new Set(),locked=new Set();
+ for(const p of v.pending){
+  ok(exact(p,pendingFields)&&id(p.archiveId)&&id(p.reservationId)&&id(p.matchId)&&uid(p.uid)&&id(p.snapshotId)&&int(p.revision,1,MAX_REV)&&battleSides.includes(p.side),'Riferimento dopobattaglia non valido');
+  const e=s.history.find(e=>e.archiveId===p.archiveId),m=membership.members.find(m=>m.uid===p.uid);
+  ok(e&&p.nodeId===e.from&&int(p.number,1,e.summary.required)&&!seen.has(pendingKey(p))&&!locked.has(p.uid)&&m?.kind==='player'&&m.company?.side===p.side&&m.company.snapshotId===p.snapshotId&&m.company.revision===p.revision,'Lock storico non coerente');
+  seen.add(pendingKey(p));locked.add(p.uid);s.pending.push(copy(p));
+ }
+ // Never allow a second official reservation while a previous postbattle
+ // is pending. Proposal options will also exclude these players in N5C.
+ if(s.chapter){const c=unpackChapter(s);for(let i=0;i<c.fixtures.length;i++){
+  const f=c.fixtures[i];if(!f||f.reservedAt===null||settledException(c,i))continue;
+  for(const k of battleSides)if(!c.battles[i]?.receipts[k])ok(!locked.has(c.plan.slots[i].pair[k].uid),'Compagnia bloccata in un capitolo precedente');
+ }}
+ return s;
+}
+export function parseNarrativeJourney(raw){return validate(decode(raw))}
+export function serializeNarrativeJourney(s){return encode(validate(s))}
+export function currentNarrativeChapter(s){
+ const v=validate(s);return v.chapter?unpackChapter(v):null;
+}
+export function journeyLocks(s){
+ const v=validate(s),locks=new Map(v.pending.map(p=>[p.uid,p.reservationId]));
+ if(v.chapter){const c=unpackChapter(v);for(let i=0;i<c.fixtures.length;i++){
+  const f=c.fixtures[i];if(!f||f.reservedAt===null||settledException(c,i))continue;
+  for(const side of battleSides)if(!c.battles[i]?.receipts[side]){const uid=c.plan.slots[i].pair[side].uid;ok(!locks.has(uid),'Lock concorrente');locks.set(uid,f.id)}
+ }}
+ return locks;
+}
+function member(s,actor){const m=s.membership.members.find(x=>x.uid===actor.uid);authorize({...actor,member:m});return m}
+function view(s,actor){
+ const m=member(s,actor),dto=narrativeJourneyView({...actor,member:m},s.membership.project,s.history);
+ return {...dto,id:s.membership.id,revision:s.revision,ownLock:journeyLocks(s).get(actor.uid)??null,pendingCount:s.pending.length,ownPending:s.pending.filter(p=>p.uid===actor.uid).map(({nodeId,number,reservationId,matchId})=>({nodeId,number,reservationId,matchId})),canOpenChapter:s.chapter!==null};
+}
+function rootJourney(raw){
+ const s=parseNarrativeChapter(raw,[]);ok(s.schema===4,'Schema risoluzione richiesto');
+ return validate({schema:5,kind:'narrative-journey',revision:s.revision,membership:s.membership,history:[],chapter:compactChapter(s),pending:[]});
+}
+function fromRaw(raw){
+ const v=decode(raw);return v.schema===5?validate(v):rootJourney(raw);
+}
+// Atomic change from a trusted, already-finalized current chapter. No branch,
+// score, identity, archive key or next node is accepted from a request.
+export async function planJourneyAdvance(source){
+ const s=validate(source);ok(s.chapter&&s.revision<MAX_REV,'Nessun capitolo da avanzare');
+ const raw=serializeNarrativeChapter(unpackChapter(s),chapterHistory(s.history));
+ const t=await prepareNarrativeTransition(raw,s.history),next=t.nextPlan;
+ const chapter=next?{plan:next,fixtures:next.slots.map(()=>null),cancelled:[],battles:next.slots.map(()=>null),resolution:{exceptions:[],decision:null,replans:[],abandonments:[]}}:null;
+ const updated=validate({...s,revision:s.revision+1,history:[...s.history,t.event],chapter,pending:[...s.pending,...t.pending]});
+ const parentRaw=serializeNarrativeJourney(updated);
+ return {transition:t,updated,parentRaw};
+}
+export function createNarrativeJourneyRepository({db,assertOpen,readClosed}){
+ ok(typeof db?.get==='function'&&typeof db?.put==='function'&&typeof assertOpen==='function'&&typeof readClosed==='function');
+ async function verified(actor){ok(uid(actor?.uid)&&actor.verified===true&&actor.allowlisted===true&&actor.accountClosed===false,'Account non autorizzato');await assertOpen(actor);ok(await readClosed(actor.uid)===false,'Account chiuso o non verificato')}
+ async function state(actor,id_){await verified(actor);ok(id(id_),'ID campagna non valido');const row=await db.get(id_);ok(rec(row)&&typeof row.etag==='string','Campagna non disponibile');const s=fromRaw(row.raw);ok(s.membership.id===id_,'Campagna non corrispondente');member(s,actor);return {...row,s}}
+ async function read(actor,id_){const {s}=await state(actor,id_);await verified(actor);return view(s,actor)}
+ async function advance(actor,id_,expected){
+  const {s,etag}=await state(actor,id_);ok(int(expected,1,MAX_REV-1),'Revisione non valida');
+  // A retry can only acknowledge a transition of this exact revision, not
+  // select a new branch or accidentally move into a subsequent chapter.
+  if(s.history.at(-1)?.closedRevision===expected){await verified(actor);return view(s,actor)}
+  ok(s.revision===expected,'Campagna aggiornata: ricarica');
+  const {transition,updated,parentRaw}=await planJourneyAdvance(s);
+  await stageNarrativeArchive({db,transition,assertOpen:()=>verified(actor)});
+  await verified(actor);try{await db.put(id_,parentRaw,etag)}catch(e){if((await db.get(id_)).raw!==parentRaw)throw e}
+  return view(updated,actor);
+ }
+ // Resolve pending work through the actual parent index; the caller cannot
+ // provide an archive key. Re-read parent after immutable archive check.
+ async function pendingBattle(actor,id_,nodeId,number,reservationId){
+  const {s}=await state(actor,id_),p=s.pending.find(x=>x.uid===actor.uid&&x.nodeId===nodeId&&x.number===number&&x.reservationId===reservationId);
+  ok(p,'Dopobattaglia non disponibile');const i=s.history.findIndex(e=>e.archiveId===p.archiveId),event=s.history[i];
+  const row=await db.get(event.archiveId),t=await verifyNarrativeArchive({raw:row.raw,events:s.history.slice(0,i),event,campaignId:id_});
+  ok(t.pending.some(x=>JSON.stringify(x)===JSON.stringify(p)),'Dopobattaglia storico non corrispondente');
+  const chapter=parseNarrativeChapter(t.archiveRaw,chapterHistory(s.history.slice(0,i))),b=battleBinding(chapter,number-1),meta=chapter.battles[number-1];
+  const latest=await state(actor,id_);ok(latest.s.pending.some(x=>JSON.stringify(x)===JSON.stringify(p)),'Dopobattaglia aggiornato: ricarica');await verified(actor);
+  return {binding:b,result:copy(meta.result),revision:latest.s.revision};
+ }
+ return Object.freeze({read,advance,pendingBattle});
+}

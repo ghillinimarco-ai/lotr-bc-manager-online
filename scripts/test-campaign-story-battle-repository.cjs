@@ -117,3 +117,47 @@ test('N5A consecutive chapters, progressive privacy, versioning and author-confi
  const final=J.narrativeJourneyView(player,revised,[...history,y.event]);assert.equal(final.view.current,'tregua');assert.equal(final.finale.winner,'neutral');assert.deepEqual(final.view.nodes.map(x=>x.id),['passo','torre','tregua']);
  const third=clone(revised);third.revision++;assert.throws(()=>J.reviseNarrativeJourney(admin,revised,third,[...history,y.event]),/Finale/);
 });
+
+test('N5B parent CAS advances once before postbattle, old pending binding and cross-chapter locks preserved',async()=>{
+ const J=await import('../src/campaign-story-journey-repository.mjs'),s=await setup({resolutionEnabled:true}),r=s.R.createNarrativeResolutionRepository(s.opts),journey=J.createNarrativeJourneyRepository(s.opts);
+ await assert.rejects(journey.advance(g,s.id,s.v.revision),/non concluso/);
+ const first=await onlineFinal(s);let v=await r.exclude(owner,s.id,first.revision,2,null,'excluded','Non disputata');v=await r.exclude(owner,s.id,v.revision,3,null,'excluded','Non disputata');
+ const base=s.raw();s.fail(s.id,'before');await assert.rejects(journey.advance(g,s.id,v.revision));assert.equal(s.raw(),base);
+ const read=await journey.read(g,s.id);assert.equal(read.view.current,'passo');assert.equal(read.ownLock,s.reservationId);
+ s.fail(s.id,'after');const next=await journey.advance(g,s.id,v.revision);assert.equal(next.view.current,'ponte');assert.equal(next.ownLock,s.reservationId);assert.equal(next.pendingCount,2);assert.equal(next.ownPending.length,1);assert.equal(next.chronicle.length,1);
+ const committed=s.raw(),parent=J.parseNarrativeJourney(committed);assert.equal(parent.schema,5);assert.equal(parent.chapter.plan.nodeId,'ponte');assert.equal(parent.pending.length,2);
+ assert.deepEqual(await journey.advance(e,s.id,v.revision),await journey.read(e,s.id));assert.equal(s.raw(),committed);
+ const pending=await journey.pendingBattle(g,s.id,'passo',1,s.reservationId);assert.deepEqual(pending.binding,first.binding);assert.deepEqual(pending.result,first.result);
+ await assert.rejects(journey.pendingBattle(owner,s.id,'passo',1,s.reservationId));await assert.rejects(journey.pendingBattle(observer,s.id,'passo',1,s.reservationId));await assert.rejects(journey.pendingBattle(g,s.id,'ponte',1,s.reservationId));s.blocked.add('g');await assert.rejects(journey.pendingBattle(g,s.id,'passo',1,s.reservationId));s.blocked.clear();
+ assert.equal((await journey.read(observer,s.id)).ownPending.length,0);assert.equal((await journey.read(observer,s.id)).view.nodes.length,2);
+ assert.throws(()=>s.R.parseActiveNarrative(committed,true,true));await assert.rejects(s.prep.read(owner,s.id)); // gate not wired
+ // Invalid pending copies and simultaneous reservations fail closed.
+ for(const mutate of [x=>x.pending.push(x.pending[0]),x=>x.pending[0].snapshotId='f'.repeat(32),x=>x.pending[0].archiveId='f'.repeat(32),x=>x.chapter.plan.nodeId='passo']){
+  const bad=clone(parent);mutate(bad);assert.throws(()=>J.serializeNarrativeJourney(bad));
+ }
+ const historical=JSON.parse(s.data.get(parent.history[0].archiveId));
+ const bad=clone(parent),c=bad.chapter;c.plan.slots[0].pair=clone(historical.plan.slots[0].pair);c.fixtures[0]=clone(historical.fixtures[0]);assert.throws(()=>J.serializeNarrativeJourney(bad),/capitolo precedente/);
+ s.data.set(parent.history[0].archiveId,'{}');await assert.rejects(journey.pendingBattle(g,s.id,'passo',1,s.reservationId));
+});
+
+test('N5B concurrent advance only one parent event; never expose or accept archive pointer from client',async()=>{
+ const J=await import('../src/campaign-story-journey-repository.mjs'),s=await setup({resolutionEnabled:true}),r=s.R.createNarrativeResolutionRepository(s.opts),journey=J.createNarrativeJourneyRepository(s.opts);
+ let v=await r.exclude(owner,s.id,s.v.revision,1,s.reservationId,'excluded','Non disputata');for(const n of [2,3])v=await r.exclude(owner,s.id,v.revision,n,null,'excluded','Non disputata');v=await r.decide(owner,s.id,v.revision,'evil','Decisione motivata');
+ await assert.rejects(journey.advance(actor('estraneo'),s.id,v.revision));await assert.rejects(journey.advance(owner,s.id,v.revision-1));
+ const all=await Promise.allSettled([journey.advance(g,s.id,v.revision),journey.advance(e,s.id,v.revision)]);
+ assert.ok(all.some(x=>x.status==='fulfilled'));const state=J.parseNarrativeJourney(s.raw());assert.equal(state.history.length,1);assert.equal(state.chapter.plan.nodeId,'torre');assert.equal(state.pending.length,0);
+ assert.equal(state.revision,v.revision+1);assert.equal((await journey.read(g,s.id)).chronicle[0].archiveId,undefined);assert.equal((await journey.read(g,s.id)).view.nodes.length,2);
+ await assert.rejects(journey.advance(g,s.id,state.revision),/non concluso/);
+});
+
+test('N5B second resolved chapter reaches neutral finale with no active plan; parent keeps archived path',async()=>{
+ const J=await import('../src/campaign-story-journey-repository.mjs'),D=await import('../src/campaign-story-resolution.mjs'),s=await setup({resolutionEnabled:true}),r=s.R.createNarrativeResolutionRepository(s.opts),journey=J.createNarrativeJourneyRepository(s.opts);
+ let v=await r.exclude(owner,s.id,s.v.revision,1,s.reservationId,'excluded','Non disputata');for(const n of [2,3])v=await r.exclude(owner,s.id,v.revision,n,null,'excluded','Non disputata');v=await r.decide(owner,s.id,v.revision,'evil','Decisione motivata');await journey.advance(owner,s.id,v.revision);
+ const parent=J.parseNarrativeJourney(s.raw()),c=J.currentNarrativeChapter(parent),context={...owner,member:c.membership.members.find(m=>m.uid==='owner')},at=parent.history[0].closedAt;
+ for(let i=1;i<=c.plan.slots.length;i++){c.revision++;c.resolution.exceptions.push(D.makeNarrativeException({...s.R.narrativeResolutionMaterial(c),context,number:i,kind:'excluded',why:'Non disputata',at:at+i,revision:c.revision}));}
+ c.revision++;c.resolution.decision=D.makeNarrativeDecision({...s.R.narrativeResolutionMaterial(c),context,outcome:'draw',why:'Tregua condivisa',at:at+10,revision:c.revision});
+ parent.revision=c.revision;parent.chapter.resolution=c.resolution;
+ const row=await s.db.get(s.id);await s.db.put(s.id,J.serializeNarrativeJourney(parent),row.etag);
+ const next=await journey.advance(owner,s.id,parent.revision);assert.equal(next.view.current,'tregua');assert.deepEqual(next.finale,{id:'tregua',winner:'neutral'});assert.equal(next.canOpenChapter,false);assert.equal(next.chronicle.length,2);assert.equal(J.currentNarrativeChapter(J.parseNarrativeJourney(s.raw())),null);
+ await assert.rejects(journey.advance(g,s.id,next.revision),/Nessun capitolo/);
+});
