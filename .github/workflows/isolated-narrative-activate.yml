@@ -1,4 +1,4 @@
-name: Cloudflare - attivazione prenotazioni narrative isolate N4B2B
+name: Cloudflare - correzione quota isolata N4B2B-R1
 on:
   push:
     branches: [deploy/campaign-step24-narrative-test]
@@ -16,7 +16,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
         with:
-          ref: fa93b62e645fb11e57c6141d6a1f2b87dbeeabdd
+          ref: 32a833b97dac06bcfeef482c57fafddd5d6d240d
           persist-credentials: false
       - uses: actions/setup-node@v5
         with:
@@ -89,4 +89,4 @@ jobs:
           probe 401 /v1/story POST -H "Origin: $origin" -H 'Content-Type: application/json' --data '{}'
           probe 403 /v1/story POST -H 'Origin: https://example.invalid' -H 'Content-Type: application/json' --data '{}'
           echo '[OK] v2 attivo soltanto per origine test; anonimato, metodi, query e v1 verificati; secret conservati'
-          echo 'Worker narrativo isolato N4B2B aggiornato. Quattro secret conservati, v1 invariata, gate v2 e active attivi, richieste non autorizzate respinte.' >> "$GITHUB_STEP_SUMMARY"
+          echo 'Worker narrativo isolato N4B2B-R1 aggiornato. Quattro secret conservati, v1 invariata, gate v2 e active attivi, richieste non autorizzate respinte.' >> "$GITHUB_STEP_SUMMARY"
