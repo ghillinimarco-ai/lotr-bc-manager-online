@@ -6,7 +6,7 @@ import {getAuth,connectAuthEmulator,createUserWithEmailAndPassword,sendEmailVeri
 import F from '../tests/campaign/narrative-fixtures.js';
 import {createStoryHandler,StoryError} from '../workers/campaign-story/handler.mjs';
 import {createNarrativeRepository} from '../src/campaign-story-repository.mjs';
-import {createNarrativeReservationRepository} from '../src/campaign-story-reservations.mjs';
+import {createNarrativeReservationRepository,narrativeActiveMembershipSupport} from '../src/campaign-story-reservations.mjs';
 import C from '../www/js/campaign-company.js';
 const h=process.env.FIREBASE_DATABASE_EMULATOR_HOST,a=process.env.FIREBASE_AUTH_EMULATOR_HOST;
 if(!/^127\.0\.0\.1:\d+$/.test(h)||!/^127\.0\.0\.1:\d+$/.test(a))throw Error('Loopback only');
@@ -99,6 +99,24 @@ try{
  ok((await db.get(ga.snapshotId)).raw===rawA.raw&&(await db.get(ev.snapshotId)).raw===rawB.raw,'N4B immutable approved copies unchanged');
  await assert.rejects(res.consent(ca,cid,v.revision,1,mid));ok(true,'N4B cancelled match cannot replay');
 
+ // N4B2A: same authenticated service adapter, no route changes.
+ const integrated=createNarrativeRepository({...opts,activeSupport:narrativeActiveMembershipSupport});
+ let joined=await integrated.read(ca,cid);
+ ok(joined.status==='active'&&joined.slots[1].status==='proposed'&&(await integrated.list(ca)).items.some(x=>x.id===cid&&x.status==='active'),'N4B2 active discovery and unified read');
+ const proposalId=joined.slots[1].id;
+ await assert.rejects(integrated.stage(cb,cid,joined.revision,C.starter('Replacement','Mordor'),'existing'));ok(true,'N4B2 replacement blocked while proposed');
+ let release2;const ready2=new Promise(r=>{release2=r});consentBarrier={count:0,ready:ready2,release:release2};const timeout2=setTimeout(release2,5000);
+ const race2=await Promise.allSettled([integrated.setAdmin(ca,cid,joined.revision,cb.uid,false),res.consent(cb,cid,joined.revision,2,proposalId)]);clearTimeout(timeout2);consentBarrier=null;
+ ok(race2.filter(x=>x.status==='fulfilled').length===1&&race2.some(x=>x.status==='rejected'&&x.reason?.status===409),'N4B2 actual ETag role vs consent one winner');
+ joined=await integrated.read(ca,cid);
+ if(joined.members.find(x=>x.uid===cb.uid).admin)joined=await integrated.setAdmin(ca,cid,joined.revision,cb.uid,false);
+ if(joined.slots[1].accept.evil===null)await res.consent(cb,cid,joined.revision,2,proposalId);
+ joined=await integrated.read(ca,cid);
+ const former=await integrated.read(cb,cid);
+ ok(joined.slots[1].id===proposalId&&joined.slots[1].accept.evil!==null&&joined.cancelled[0].id===mid&&former.role==='player'&&!former.members&&!former.cancelled,'N4B2 role and consent persist with historical cancellation and revoked visibility');
+ await res.cancel(ca,cid,joined.revision,2,proposalId);
+ joined=await integrated.read(ca,cid);
+ ok(joined.slots[1].status==='open'&&joined.cancelled.length===2&&(await db.get(ga.snapshotId)).raw===rawA.raw&&(await db.get(ev.snapshotId)).raw===rawB.raw,'N4B2 cancellation and roster integrity after membership changes');
  ok((await rest('testAccess','owner',{method:'PUT',body:{a:A.email,b:B.email,g:G.uid}})).ok,'Revoke narrative service grant');
  await send(A,{action:'read',id:a.id},503);
  console.log('NARRATIVE WORKER EMULATOR API: '+checks.length+' passed');

@@ -31,11 +31,23 @@ export async function candidateRecord(raw,id){
  sideForFaction(snap.data.bc);ok(await key('narrative-roster-v1',raw)===id,'Integrità copia non verificata');
  return v;
 }
-export function createNarrativeRepository({db,assertOpen,clock=()=>Date.now(),validateInitial=null,readClosed=null}){
+export function createNarrativeRepository({db,assertOpen,clock=()=>Date.now(),validateInitial=null,readClosed=null,activeSupport=null}){
  ok(typeof db?.get==='function'&&typeof db?.put==='function'&&typeof assertOpen==='function','Adapter non valido');
  async function verified(actor){const uid=uidOf(actor);await assertOpen(actor);return uid}
  async function get(id){ok(valid(id,ID),'ID non valido');const r=await db.get(id);ok(record(r)&&typeof r.etag==='string'&&(r.raw===null||typeof r.raw==='string'),'Archivio non disponibile');return r}
- async function state(id){const r=await get(id);ok(r.raw!==null,'Campagna non disponibile');const s=M.parseNarrativeMembership(r.raw);ok(s.id===id,'Campagna non disponibile');return {s,etag:r.etag}}
+ function unpack(raw,id){
+  ok(raw!==null,'Campagna non disponibile');
+  let active=null,s;
+  if(activeSupport&&decode(raw).schema===2){active=activeSupport.parse(raw);s=activeSupport.membership(active)}else s=M.parseNarrativeMembership(raw);
+  ok(s.id===id,'Campagna non disponibile');return {s,active};
+ }
+ async function state(id){const r=await get(id);return {...unpack(r.raw,id),etag:r.etag}}
+ function view(s,actor,active=null){return active?activeSupport.view(active,actor):M.narrativeMembershipView(s,actor)}
+ function guardUninvolved(active,uid){ok(!active||!activeSupport.involved(active,uid),'Compagnia coinvolta in un incontro: risolvi prima la proposta o prenotazione')}
+ async function saveMembership(id,next,etag,actor,active){
+  const updated=active?activeSupport.replaceMembership(active,next):null;
+  await write(id,updated?activeSupport.serialize(updated):M.serializeNarrativeMembership(next),etag,actor);return updated;
+ }
  async function write(id,raw,etag,actor){await verified(actor);await db.put(id,raw,etag)}
  // Index is discovery, NEVER authorization. Write before membership CAS so
  // a successful membership cannot become undiscoverable after a timeout.
@@ -52,38 +64,39 @@ export function createNarrativeRepository({db,assertOpen,clock=()=>Date.now(),va
  async function create(actor,requestId,config,project){
   const uid=await verified(actor);ok(valid(requestId,ID),'Richiesta non valida');
   const id=await key('narrative-campaign-v1',uid,requestId),r=await get(id);
-  if(r.raw!==null){const s=M.parseNarrativeMembership(r.raw);ok(s.id===id&&s.members[0]?.uid===uid,'Campagna non disponibile');member(s,uid);await addIndex(uid,id,actor);return M.narrativeMembershipView(s,actor)}
+  if(r.raw!==null){const {s,active}=unpack(r.raw,id);ok(s.members[0]?.uid===uid,'Campagna non disponibile');member(s,uid);await addIndex(uid,id,actor);return view(s,actor,active)}
   const s=M.createNarrativeMembership(id,actor,config,project);
   await addIndex(uid,id,actor);await write(id,M.serializeNarrativeMembership(s),r.etag,actor);
   return M.narrativeMembershipView(s,actor);
  }
- async function read(actor,id){const uid=await verified(actor),{s}=await state(id);member(s,uid);await verified(actor);return M.narrativeMembershipView(s,actor)}
+ async function read(actor,id){const uid=await verified(actor),{s,active}=await state(id);member(s,uid);await verified(actor);return view(s,actor,active)}
  async function list(actor,offset=0){
   const uid=await verified(actor);ok(int(offset,0,MAX),'Pagina non valida');
   const r=await get(await key('narrative-index-v1',uid)),v=indexRecord(r.raw,uid),items=[];
   // Bound requests per page. Missing entries from failed CAS are skipped.
   for(const id of v.ids.slice(offset,offset+PAGE_SIZE)){
    const r=await get(id);if(r.raw===null)continue;
-   const s=M.parseNarrativeMembership(r.raw);ok(s.id===id,'Indice non valido');
+   const {s,active}=unpack(r.raw,id);
    if(!s.members.some(m=>m.uid===uid&&m.state==='active'))continue;
-   const view=M.narrativeMembershipView(s,actor);
-   items.push({id,title:s.project.title,mode:'narrative',status:s.status,role:view.role,revision:s.revision});
+   const dto=view(s,actor,active);
+   items.push({id,title:s.project.title,mode:'narrative',status:dto.status,role:dto.role,revision:s.revision});
   }
   await verified(actor);return {items,next:offset+PAGE_SIZE<v.ids.length?offset+PAGE_SIZE:null};
  }
- async function issue(actor,id,revision,cap){await verified(actor);const {s,etag}=await state(id);const next=M.issueNarrativeInvite(s,revision,actor,cap,clock());await write(id,M.serializeNarrativeMembership(next),etag,actor);return M.narrativeMembershipView(next,actor)}
+ async function issue(actor,id,revision,cap){await verified(actor);const {s,etag,active}=await state(id);ok(!active||s.settings.lateJoin,'Ingressi tardivi non consentiti');const next=M.issueNarrativeInvite(s,revision,actor,cap,clock());const updated=await saveMembership(id,next,etag,actor,active);return view(next,actor,updated)}
  async function join(actor,id,revision,hash){
-  const uid=await verified(actor),{s,etag}=await state(id);
+  const uid=await verified(actor),{s,etag,active}=await state(id);
   const old=s.members.find(m=>m.uid===uid);
-  if(old?.state==='active'){await addIndex(uid,id,actor);return M.narrativeMembershipView(s,actor)}
+  if(old?.state==='active'){await addIndex(uid,id,actor);return view(s,actor,active)}
+  ok(!active||s.settings.lateJoin,'Ingressi tardivi non consentiti');
   const next=M.joinNarrativeMembership(s,revision===null?s.revision:revision,actor,hash,clock());
-  await addIndex(uid,id,actor);await write(id,M.serializeNarrativeMembership(next),etag,actor);
-  return M.narrativeMembershipView(next,actor);
+  await addIndex(uid,id,actor);const updated=await saveMembership(id,next,etag,actor,active);
+  return view(next,actor,updated);
  }
  async function stage(actor,id,revision,army,origin){
-  const uid=await verified(actor),{s,etag}=await state(id),m=player(s,uid);
+  const uid=await verified(actor),{s,etag,active}=await state(id),m=player(s,uid);
   ok(s.revision===revision&&['new','existing'].includes(origin)&&(s.settings.companies==='both'||s.settings.companies===origin),'Revisione o origine non consentita');
-  ok(!m.company||s.settings.replacementAllowed,'Sostituzione non consentita');
+  ok(!m.company||s.settings.replacementAllowed,'Sostituzione non consentita');guardUninvolved(active,uid);
   ok(!s.proposals.some(p=>p.uid===uid),'Esiste già una proposta in attesa');
   const snap=company.snapshot(army),side=sideForFaction(snap.data.bc);
   ok(!m.company||m.company.side===side,'Schieramento fisso');
@@ -94,31 +107,32 @@ export function createNarrativeRepository({db,assertOpen,clock=()=>Date.now(),va
   if(automatic)ok(typeof validateInitial==='function'&&await validateInitial({actor,campaignId:id,origin,roster:JSON.parse(JSON.stringify(candidate.roster))})===true,'Validazione automatica non disponibile');
   const next=M.submitNarrativeProposal(s,revision,actor,evidence(candidate,snapshotId),automatic,clock());
   if(r.raw===null)await write(snapshotId,raw,r.etag,actor);else ok(r.raw===raw,'Conflitto identificativo copia');
-  await write(id,M.serializeNarrativeMembership(next),etag,actor);
+  await saveMembership(id,next,etag,actor,active);
   return {snapshotId,revision:candidate.revision,faction:snap.data.bc,side,campaignRevision:next.revision,status:automatic?'approved':'pending'};
  }
  function evidence(v,snapshotId){return {campaignId:v.campaignId,uid:v.uid,revision:v.revision,origin:v.origin,previous:v.previous,roster:v.roster,snapshotId}}
  async function review(actor,id,revision,snapshotId,decision,reason=''){
-  const uid=await verified(actor),{s,etag}=await state(id);
+  const uid=await verified(actor),{s,etag,active}=await state(id);
   ok(M.canReviewNarrativeProposal(s,actor,snapshotId),'Approvazione amministrativa richiesta');
   const p=s.proposals.find(x=>x.snapshotId===snapshotId);
   ok(p&&p.uid!==uid,'Proposta non disponibile o auto-approvazione');
   const r=await get(snapshotId),v=await candidateRecord(r.raw,snapshotId);
   ok(v.campaignId===id&&v.uid===p.uid,'Copia non disponibile');
+  if(decision==='approved')guardUninvolved(active,p.uid);
   if(decision==='approved'&&readClosed)ok(await readClosed(p.uid)===false,'Account chiuso o non verificato');
   const next=M.decideNarrativeProposal(s,revision,actor,evidence(v,snapshotId),decision,reason,clock());
-  await write(id,M.serializeNarrativeMembership(next),etag,actor);
-  return M.narrativeMembershipView(next,actor);
+  const updated=await saveMembership(id,next,etag,actor,active);
+  return view(next,actor,updated);
  }
  async function approve(actor,id,revision,snapshotId){return review(actor,id,revision,snapshotId,'approved')}
  async function withdraw(actor,id,revision,snapshotId){
-  await verified(actor);const {s,etag}=await state(id);
-  const next=M.withdrawNarrativeProposal(s,revision,actor,snapshotId,clock());await write(id,M.serializeNarrativeMembership(next),etag,actor);return M.narrativeMembershipView(next,actor);
+  await verified(actor);const {s,etag,active}=await state(id);
+  const next=M.withdrawNarrativeProposal(s,revision,actor,snapshotId,clock());const updated=await saveMembership(id,next,etag,actor,active);return view(next,actor,updated);
  }
  async function setAdmin(actor,id,revision,target,enabled){
-  await verified(actor);const {s,etag}=await state(id);
+  await verified(actor);const {s,etag,active}=await state(id);
   if(enabled&&readClosed){ok(member(s,actor.uid).admin&&s.owner===actor.uid&&s.members.some(x=>x.uid===target&&x.state==='active'),'Ruolo non modificabile');ok(await readClosed(target)===false,'Account chiuso o non verificato')}
-  const next=M.setNarrativeAdmin(s,revision,actor,target,enabled,clock());await write(id,M.serializeNarrativeMembership(next),etag,actor);return M.narrativeMembershipView(next,actor);
+  const next=M.setNarrativeAdmin(s,revision,actor,target,enabled,clock());const updated=await saveMembership(id,next,etag,actor,active);return view(next,actor,updated);
  }
  async function pendingRoster(actor,id,snapshotId){
   const uid=await verified(actor),{s}=await state(id),m=member(s,uid);
@@ -130,57 +144,57 @@ export function createNarrativeRepository({db,assertOpen,clock=()=>Date.now(),va
   ok(latest.s.proposals.some(x=>x.snapshotId===snapshotId&&x.uid===p.uid)&&(current.admin||p.uid===uid||M.canReviewNarrativeProposal(latest.s,actor,snapshotId)),'Proposta aggiornata');
   await verified(actor);return {snapshotId,origin:v.origin,roster:v.roster};
  }
- async function revokeInvite(actor,id,revision,hash){await verified(actor);const {s,etag}=await state(id);const next=M.revokeNarrativeInvite(s,revision,actor,hash);await write(id,M.serializeNarrativeMembership(next),etag,actor);return M.narrativeMembershipView(next,actor)}
- async function reviseProject(actor,id,revision,project){await verified(actor);const {s,etag}=await state(id);const next=M.reviseNarrativeMembershipProject(s,revision,actor,project);await write(id,M.serializeNarrativeMembership(next),etag,actor);return M.narrativeMembershipView(next,actor)}
+ async function revokeInvite(actor,id,revision,hash){await verified(actor);const {s,etag,active}=await state(id);const next=M.revokeNarrativeInvite(s,revision,actor,hash);const updated=await saveMembership(id,next,etag,actor,active);return view(next,actor,updated)}
+ async function reviseProject(actor,id,revision,project){await verified(actor);const {s,etag,active}=await state(id);ok(!active,'Revisione del progetto attivo non ancora disponibile');const next=M.reviseNarrativeMembershipProject(s,revision,actor,project);const updated=await saveMembership(id,next,etag,actor,active);return view(next,actor,updated)}
 
  async function delegateReview(actor,id,revision,snapshotId,target){
-  await verified(actor);const {s,etag}=await state(id);
+  await verified(actor);const {s,etag,active}=await state(id);
   const next=M.delegateNarrativeReview(s,revision,actor,snapshotId,target,clock());
   if(readClosed)ok(await readClosed(target)===false,'Account chiuso o non verificato');
-  await write(id,M.serializeNarrativeMembership(next),etag,actor);return M.narrativeMembershipView(next,actor);
+  const updated=await saveMembership(id,next,etag,actor,active);return view(next,actor,updated);
  }
  async function revokeReview(actor,id,revision,snapshotId){
-  await verified(actor);const {s,etag}=await state(id);
+  await verified(actor);const {s,etag,active}=await state(id);
   const next=M.revokeNarrativeReview(s,revision,actor,snapshotId,clock());
-  await write(id,M.serializeNarrativeMembership(next),etag,actor);return M.narrativeMembershipView(next,actor);
+  const updated=await saveMembership(id,next,etag,actor,active);return view(next,actor,updated);
  }
  async function leave(actor,id,revision,target,reason=''){
-  const uid=await verified(actor),{s,etag}=await state(id);
-  const next=M.leaveNarrativeMembership(s,revision,actor,target,reason,clock());
-  await write(id,M.serializeNarrativeMembership(next),etag,actor);
-  return uid===target?{left:true,id,revision:next.revision}:M.narrativeMembershipView(next,actor);
+  const uid=await verified(actor),{s,etag,active}=await state(id);
+  const next=M.leaveNarrativeMembership(s,revision,actor,target,reason,clock());guardUninvolved(active,target);
+  const updated=await saveMembership(id,next,etag,actor,active);
+  return uid===target?{left:true,id,revision:next.revision}:view(next,actor,updated);
  }
  async function closedMember(actor,id,revision,target){
-  const uid=await verified(actor),{s,etag}=await state(id);
+  const uid=await verified(actor),{s,etag,active}=await state(id);
   ok(member(s,uid).admin&&s.revision===revision&&target!==s.owner&&target!==uid&&member(s,target),'Operazione non consentita');
   ok(typeof readClosed==='function'&&await readClosed(target)===true,'Chiusura account non verificata');
-  const next=M.closeNarrativeMember(s,revision,actor,target,true,clock());
-  await write(id,M.serializeNarrativeMembership(next),etag,actor);return M.narrativeMembershipView(next,actor);
+  guardUninvolved(active,target);const next=M.closeNarrativeMember(s,revision,actor,target,true,clock());
+  const updated=await saveMembership(id,next,etag,actor,active);return view(next,actor,updated);
  }
  async function offerOwnership(actor,id,revision,target,reason){
-  const uid=await verified(actor),{s,etag}=await state(id);
+  const uid=await verified(actor),{s,etag,active}=await state(id);
   const next=M.offerNarrativeOwnership(s,revision,actor,target,reason,clock());
   if(readClosed)ok(await readClosed(target)===false,'Account chiuso o non verificato');
-  await write(id,M.serializeNarrativeMembership(next),etag,actor);return M.narrativeMembershipView(next,actor);
+  const updated=await saveMembership(id,next,etag,actor,active);return view(next,actor,updated);
  }
  async function revokeOwnership(actor,id,revision){
-  await verified(actor);const {s,etag}=await state(id);
+  await verified(actor);const {s,etag,active}=await state(id);
   const next=M.revokeNarrativeOwnership(s,revision,actor,clock());
-  await write(id,M.serializeNarrativeMembership(next),etag,actor);return M.narrativeMembershipView(next,actor);
+  const updated=await saveMembership(id,next,etag,actor,active);return view(next,actor,updated);
  }
  async function acceptOwnership(actor,id,revision){
-  await verified(actor);const {s,etag}=await state(id);
+  await verified(actor);const {s,etag,active}=await state(id);
   const next=M.acceptNarrativeOwnership(s,revision,actor,clock());
   // The target has a newly verified token; a closed founder must use recovery.
   if(readClosed)ok(await readClosed(s.owner)===false,'Fondatore chiuso: usa recupero');
-  await write(id,M.serializeNarrativeMembership(next),etag,actor);return M.narrativeMembershipView(next,actor);
+  const updated=await saveMembership(id,next,etag,actor,active);return view(next,actor,updated);
  }
  async function recoverOwnership(actor,id,revision,reason){
-  const uid=await verified(actor),{s,etag}=await state(id);
+  const uid=await verified(actor),{s,etag,active}=await state(id);
   ok(member(s,uid).admin&&uid!==s.owner&&s.revision===revision,'Operazione non consentita');
   ok(typeof readClosed==='function'&&await readClosed(s.owner)===true,'Chiusura fondatore non verificata');
-  const next=M.recoverNarrativeOwnership(s,revision,actor,true,reason,clock());
-  await write(id,M.serializeNarrativeMembership(next),etag,actor);return M.narrativeMembershipView(next,actor);
+  guardUninvolved(active,s.owner);const next=M.recoverNarrativeOwnership(s,revision,actor,true,reason,clock());
+  const updated=await saveMembership(id,next,etag,actor,active);return view(next,actor,updated);
  }
  async function ownRoster(actor,id){
   const uid=await verified(actor),{s}=await state(id),m=player(s,uid);
