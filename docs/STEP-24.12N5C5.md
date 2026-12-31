@@ -6,3 +6,5 @@ Stato: candidata di sviluppo, non pubblicata.
 - Test narrativi locali 163/163; incluse battaglie reali online/offline, revisione durante prenotazione, protezioni di ruolo, cronaca, conclusione e dopobattaglia pendenti.
 - Ampliato il test su emulatore Firebase per la transizione, il recupero della stanza, le regole esistenti sugli archivi e il versionamento: da verificare in CI. Nessuna modifica alle regole.
 - Restano da verificare CI, test grafico end-to-end con gate, budget Cloudflare e distribuzione isolata. La revisione pubblicata rimane la 78 fino al completamento.
+- Consultazione storica: dalla cronaca il giocatore può aprire l'elenco delle sole proprie battaglie ufficiali del nodo raggiunto, con ricevute e storico recuperabili anche dopo la conclusione. Nuove azioni pesate nel budget interno, senza aumentare i massimali.
+- Esteso il collaudo grafico automatico smartphone (percorso fino al finale, conclusione, riapertura archivio). L'esecuzione locale è impedita dal binario Chromium mancante; il test resta obbligatorio nella CI GitHub già prevista.

@@ -116,7 +116,7 @@ function renderFixtures(v,uid){
 }
 function renderChronicle(v,p){
  if(!v.progressionEnabled||!v.chronicle?.length)return '';
- return '<section class="cp-admin-panel"><h3>Cronaca narrativa</h3>'+v.chronicle.map(c=>'<article class="cp-member"><strong>'+esc(p.nodes.find(n=>n.id===c.from)?.title)+' → '+esc(p.nodes.find(n=>n.id===c.to)?.title)+'</strong><p>'+esc(({good:'Bene',evil:'Male',draw:'Pareggio'})[c.outcome])+' · '+esc(c.summary.totals.good)+' – '+esc(c.summary.totals.evil)+'</p><p style="white-space:pre-wrap;overflow-wrap:anywhere">'+esc(c.text)+'</p></article>').join('')+'</section>';
+ return '<section class="cp-admin-panel"><h3>Cronaca narrativa</h3>'+v.chronicle.map(c=>'<article class="cp-member"><strong>'+esc(p.nodes.find(n=>n.id===c.from)?.title)+' → '+esc(p.nodes.find(n=>n.id===c.to)?.title)+'</strong><p>'+esc(({good:'Bene',evil:'Male',draw:'Pareggio'})[c.outcome])+' · '+esc(c.summary.totals.good)+' – '+esc(c.summary.totals.evil)+'</p><p style="white-space:pre-wrap;overflow-wrap:anywhere">'+esc(c.text)+'</p>'+(v.isPlayer?btn('archivedBattles','Le mie battaglie',c.from):'')+'</article>').join('')+'</section>';
 }
 function renderDetail(v,uid){
  const p=detail(v),own=v.ownCompany,proposal=v.ownProposal,admin=v.role==='admin',origins=allowedOrigins(v);
@@ -159,7 +159,7 @@ function narrativeRoomSession({request,scope,initial,alive,visibility=()=>docume
  return Object.freeze(session);
 }
 function create({host,request,uid,alive,onBack,dataVersion=1,start='list',onOffline=null}){
- let disposed=false,busy=false,current=null,offset=null,rows=[],createId=null,createPayload=null,importDraft=null,foundation=null,reviewed=null,ownCopy=null,creationProject=null,mountedRoom=null;
+ let disposed=false,busy=false,current=null,offset=null,rows=[],createId=null,createPayload=null,importDraft=null,foundation=null,reviewed=null,ownCopy=null,creationProject=null,mountedRoom=null,archivedSelection=[];
  const check=()=>{if(disposed||!alive()||!host.isConnected)throw Error('Vista non più disponibile.');};
  const call=async data=>{check();const result=await request(data);check();return result};
  const paint=html=>{check();host.innerHTML='<div class="cp-toolbar">'+btn('back','Torna alle campagne')+'</div>'+html;host.querySelector('h2')?.setAttribute('tabindex','-1');};
@@ -168,10 +168,10 @@ function create({host,request,uid,alive,onBack,dataVersion=1,start='list',onOffl
  function home(){current=null;importDraft=null;foundation=null;reviewed=null;ownCopy=null;
  const card=r=>`<article class="cp-card cp-home-card"><div class="cp-card-body"><span class="cp-state">${r.status==='active'?'Attiva':r.status==='completed'?'Conclusa':'Preparazione'}</span><h3>${esc(r.title)}</h3><p>Narrativa · ${esc(role(r))}</p>${btn('read','Apri campagna',r.id,'cp-primary')}</div></article>`;
  const active=rows.filter(r=>r.status==='active'),prep=rows.filter(r=>r.status==='preparation'),completed=rows.filter(r=>r.status==='completed');
- paint('<h2>Campagne narrative</h2><p>Campagne online e prenotazioni narrative.</p><div class="cp-toolbar">'+btn('join','Entra con invito')+btn('list','Ricarica')+'</div>'+(active.length?'<div class="cp-home-list">'+active.map(card).join('')+'</div><details class="cp-admin-panel"><summary>In preparazione ('+prep.length+')</summary><div class="cp-home-list">'+prep.map(card).join('')+'</div></details>':'<div class="cp-home-list">'+(prep.map(card).join('')||'<p>Nessuna campagna in questa pagina.</p>')+'</div>')+(completed.length?'<details class="cp-admin-panel"><summary>Concluse ('+completed.length+')</summary><div class="cp-home-list">'+completed.map(card).join('')+'</div></details>':'')+(offset!==null?btn('more','Carica altre campagne'):''));
+ paint('<h2>Campagne narrative</h2><p>Campagne online e prenotazioni narrative.</p><div class="cp-toolbar">'+btn('join','Entra con invito')+btn('list','Ricarica')+'</div>'+(active.length?'<div class="cp-home-list">'+active.map(card).join('')+'</div><details class="cp-admin-panel"><summary>In preparazione ('+prep.length+')</summary><div class="cp-home-list">'+prep.map(card).join('')+'</div></details>':'<div class="cp-home-list">'+(prep.map(card).join('')||(completed.length?'':'<p>Nessuna campagna in questa pagina.</p>'))+'</div>')+(completed.length?'<details class="cp-admin-panel"><summary>Concluse ('+completed.length+')</summary><div class="cp-home-list">'+completed.map(card).join('')+'</div></details>':'')+(offset!==null?btn('more','Carica altre campagne'):''));
  }
  async function list(more=false){if(!more){current=null;rows=[];offset=null;paint('<h2>Campagne narrative</h2><p>Verifica campagne…</p>'+btn('list','Riprova'))}const page=await call({action:'list',offset:more?offset:0});if(!Array.isArray(page.items)||page.items.some(r=>!validId(r.id)||r.mode!=='narrative'||!['preparation','active','completed'].includes(r.status))||!(page.next===null||Number.isSafeInteger(page.next)&&page.next>(more?offset:0)))throw Error('Elenco non verificato.');rows=more?[...rows,...page.items.filter(r=>!rows.some(x=>x.id===r.id))]:page.items;offset=page.next;home()}
- function show(v){detail(v);importDraft=null;foundation=null;reviewed=null;ownCopy=null;current=v;paint(renderDetail(v,uid));}
+ function show(v){detail(v);archivedSelection=[];importDraft=null;foundation=null;reviewed=null;ownCopy=null;current=v;paint(renderDetail(v,uid));}
  async function read(id){if(!validId(id))throw Error('Campagna non valida.');current=null;importDraft=null;foundation=null;reviewed=null;ownCopy=null;paint('<h2>Verifica campagna…</h2>'+btn('list','Torna alle narrative'));show(await call({action:'read',id}))}
  function newForm(){current=null;importDraft=null;foundation=null;reviewed=null;ownCopy=null;creationProject=null;
   let resume=false;try{resume=!!JSON.parse(localStorage.getItem('bc.narrative.drafts.v1.account.'+encodeURIComponent(uid)))?.drafts?.length}catch{}
@@ -319,7 +319,7 @@ function create({host,request,uid,alive,onBack,dataVersion=1,start='list',onOffl
    if(!CODE.test(result.code)||result.code.split('.')[0]!==current.id)throw Error('Invito non verificato.');show(result.view);const section=document.createElement('section'),label=document.createElement('label'),input=document.createElement('input');label.textContent='Codice invito (condividilo solo con il destinatario)';input.readOnly=true;input.value=result.code;label.append(input);section.append(label);host.prepend(section);input.focus();input.select();
   }
  }
- function battleSlot(id){const v=requireCurrent(),p=v.progressionEnabled===true?v.ownPending?.find(s=>s.reservationId===id):null,slot=v.slots?.find(s=>s.id===id)|| (p?{number:p.number,id:p.reservationId,[p.side]:uid,status:'postbattle'}:null);if(!v.offlineBattleEnabled||!slot||!slotSide(slot,uid))throw Error('Battaglia non disponibile.');return {v,slot,args:{id:v.id,number:slot.number,matchId:slot.id,...(v.progressionEnabled===true?{nodeId:p?.nodeId||v.nodeId}:{})}}}
+ function battleSlot(id){const v=requireCurrent(),p=v.progressionEnabled===true?(v.ownPending?.find(s=>s.reservationId===id)||archivedSelection.find(s=>s.reservationId===id)):null,slot=v.slots?.find(s=>s.id===id)|| (p?{number:p.number,id:p.reservationId,[p.side]:uid,status:'postbattle'}:null);if(!v.offlineBattleEnabled||!slot||!slotSide(slot,uid))throw Error('Battaglia non disponibile.');return {v,slot,args:{id:v.id,number:slot.number,matchId:slot.id,...(v.progressionEnabled===true?{nodeId:p?.nodeId||v.nodeId}:{})}}}
  function battlePackage(b,v,slot,own,opponent){
   const k=slotSide(slot,uid),h=b.hostSide,z=h==='good'?'evil':'good',ref=b[k];
   if(b.source!=='offline'||b.matchId!==slot.id||b.reservationId!==slot.id||b.campaignId!==v.id||b.number!==slot.number||ref.uid!==uid)throw Error('Collegamento non valido.');
@@ -401,6 +401,13 @@ function create({host,request,uid,alive,onBack,dataVersion=1,start='list',onOffl
   await call({action:a,...args,revision:d.revision,post});return read(v.id);
  }
  async function action(a,id){
+  if(a==='archivedBattles'){
+   const v=requireCurrent();if(!v.progressionEnabled||!v.isPlayer||!v.chronicle?.some(c=>c.from===id))throw Error('Nodo storico non disponibile.');
+   const result=await call({action:a,id:v.id,nodeId:id});
+   if(result?.nodeId!==id||!Array.isArray(result.items)||result.items.length>45||result.items.some(p=>!record(p)||p.nodeId!==id||!validId(p.reservationId)||!validId(p.matchId)||!['good','evil'].includes(p.side)||!Number.isSafeInteger(p.number)||p.number<1||p.number>45))throw Error('Battaglie storiche non verificate.');
+   archivedSelection=result.items;
+   paint('<h2>Le mie battaglie · '+esc(detail(v).nodes.find(n=>n.id===id)?.title)+'</h2>'+backDetail()+(result.items.map(p=>'<article class="cp-member"><strong>Battaglia '+p.number+'</strong>'+btn('battleDetail','Battaglia e dopobattaglia',p.reservationId,'cp-primary')+'</article>').join('')||'<p>Nessuna battaglia ufficiale disputata in questo nodo.</p>'));return;
+  }
   if(a==='closeJourney'){const v=requireCurrent();if(!v.progressionEnabled||!v.finale||v.conclusion||v.role!=='admin'||v.pendingCount!==0)throw Error('Conclusione non disponibile.');paint('<h2>Concludi campagna narrativa</h2>'+backDetail()+'<p>Il finale è stato raggiunto e tutti i dopobattaglia sono registrati.</p><form data-narrative-form="closeJourney"><label>Motivazione<textarea name="reason" maxlength="240" required></textarea></label><label><input name="confirm" type="checkbox" required> Confermo la conclusione.</label><button class="cp-primary">Concludi</button></form>');return;}
   if(a==='advanceJourney'){const v=requireCurrent();if(!v.progressionEnabled||v.resolution?.status!=='closed')throw Error('Percorso non disponibile.');await call({action:a,id:v.id,revision:v.revision});return read(v.id);}
   if(a==='battleDetail')return battleDetail(id);

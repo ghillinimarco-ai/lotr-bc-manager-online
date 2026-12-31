@@ -441,6 +441,7 @@ test('N5 progression HTTP final official offline result, historical postbattle a
  const one=await call('player',{action:'commitBattleOffline',...args,revision:final.revision,post:gp});assert.equal(one.status,200,JSON.stringify(one));assert.equal(one.result.ownReceipt.revision,2);
  const two=await call('other',{action:'commitBattleOffline',...args,revision:one.result.revision,post:ep});assert.equal(two.status,200,JSON.stringify(two));
  const latest=(await call('player',{action:'read',id})).result;assert.equal(latest.view.current,'ponte');assert.equal(latest.pendingCount,0);assert.equal(latest.ownLock,null);
+ const archivedList=(await call('player',{action:'archivedBattles',id,nodeId:'passo'})).result;assert.equal(archivedList.items[0].reservationId,args.matchId);assert.equal((await call('owner',{action:'archivedBattles',id,nodeId:'passo'})).result.items.length,0);assert.equal((await call('player',{action:'archivedBattles',id,nodeId:'torre'})).status,409);
  assert.equal((await call('player',{action:'battleHistory',...args})).result.battle.id,'offline-'+args.matchId);
  assert.equal((await call('owner',{action:'battleHistory',...args})).status,409);
 });

@@ -228,6 +228,13 @@ export function createNarrativeJourneyRepository({db,assertOpen,readClosed,valid
   return {...row,event,path,chapter,b,side,meta,receipt,page,pending};
  }
  function archivedDetail(x){return {binding:copy(x.b),revision:x.s.revision,status:x.receipt?'recorded':'postbattle',confirmations:copy(x.meta.confirmations),result:copy(x.meta.result),ownReceipt:copy(x.receipt),opponentRecorded:!!x.meta.receipts[otherSide(x.side)]}}
+ async function listArchived(actor,id_,nodeId){
+  const {s}=await state(actor,id_),i=s.history.findIndex(e=>e.from===nodeId),event=s.history[i];ok(event,'Nodo non raggiunto');
+  const raw=(await db.get(event.archiveId)).raw,t=await verifyNarrativeArchive({raw,events:s.history.slice(0,i),event,campaignId:id_});
+  const chapter=parseNarrativeChapter(t.archiveRaw,chapterHistory(s.history.slice(0,i))),items=[];
+  for(let n=0;n<chapter.battles.length;n++){if(!chapter.battles[n]?.result||settledException(chapter,n))continue;const b=battleBinding(chapter,n),side=battleSides.find(k=>b[k].uid===actor.uid);if(side)items.push({nodeId,number:n+1,reservationId:b.reservationId,matchId:b.matchId,side});}
+  await verified(actor);return {nodeId,items};
+ }
  async function readArchived(actor,id_,nodeId,number,reservationId){
   const x=await archived(actor,id_,nodeId,number,reservationId);await verified(actor);return archivedDetail(x);
  }
@@ -285,5 +292,5 @@ export function createNarrativeJourneyRepository({db,assertOpen,readClosed,valid
   await verified(actor);return {battle:copy(h.battle),events:copy(h.events),receipt:copy(r)};
  }
 
- return Object.freeze({read,close,revise,advance,scopeCurrent,routeBattle,pendingBattle,readArchived,readArchivedSetup,commitArchivedPost,readArchivedHistory});
+ return Object.freeze({read,close,revise,advance,scopeCurrent,routeBattle,pendingBattle,listArchived,readArchived,readArchivedSetup,commitArchivedPost,readArchivedHistory});
 }

@@ -4,7 +4,8 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 site=Path(sys.argv[1] if len(sys.argv)>1 else 'site').resolve()
 chrome=shutil.which('google-chrome') or shutil.which('chromium');assert chrome
-server=subprocess.Popen(['node','scripts/test-campaign-story-room-browser-server.mjs','--resolution'],stdin=subprocess.PIPE,stdout=subprocess.PIPE,text=True,bufsize=1)
+progression='--progression-child' in sys.argv
+server=subprocess.Popen(['node','scripts/test-campaign-story-room-browser-server.mjs','--progression' if progression else '--resolution'],stdin=subprocess.PIPE,stdout=subprocess.PIPE,text=True,bufsize=1)
 try:
  fixture=json.loads(server.stdout.readline())
  def send(uid,body):
@@ -40,7 +41,33 @@ try:
   page.get_by_label('Motivazione').fill('Decisione condivisa')
   page.get_by_label('Confermo l’operazione.').check()
   page.get_by_role('button',name='Conferma',exact=True).click()
-  page.get_by_text('Nodo concluso · Male').wait_for()
+  if progression:
+   page.get_by_role('heading',name='Incontri · La torre silenziosa').wait_for()
+   page.get_by_role('heading',name='Cronaca narrativa').wait_for()
+   assert send('player',{'action':'read','id':fixture['id']})['view']['current']=='torre'
+   for i in range(1,4):
+    page.locator('article.cp-member').filter(has_text=f'Battaglia {i} ·').get_by_role('button',name='Escludi incontro').click()
+    page.get_by_label('Motivazione').fill('Non disputabile')
+    page.get_by_label('Confermo l’operazione.').check()
+    page.get_by_role('button',name='Conferma',exact=True).click()
+    page.get_by_text(f'Battaglia {i} · Esclusa').wait_for()
+   page.get_by_role('button',name='Decisione motivata sul nodo').click()
+   page.get_by_label('Esito').select_option('draw')
+   page.get_by_label('Motivazione').fill('Decisione condivisa')
+   page.get_by_label('Confermo l’operazione.').check()
+   page.get_by_role('button',name='Conferma',exact=True).click()
+   page.get_by_role('heading',name='Finale raggiunto · La tregua').wait_for()
+   page.get_by_role('button',name='Concludi campagna').click()
+   page.get_by_label('Motivazione').fill('Campagna completata')
+   page.get_by_label('Confermo la conclusione.').check()
+   page.get_by_role('button',name='Concludi',exact=True).click()
+   page.get_by_text('Campagna conclusa · Campagna completata').wait_for()
+   assert send('player',{'action':'read','id':fixture['id']})['status']=='completed'
+   page.get_by_role('button',name='Torna alle narrative').click()
+   page.get_by_text('Concluse (1)').click()
+   page.get_by_role('button',name='Apri campagna').click()
+   page.get_by_role('heading',name='Finale raggiunto · La tregua').wait_for()
+  else: page.get_by_text('Nodo concluso · Male').wait_for()
   assert page.evaluate('document.documentElement.scrollWidth <= innerWidth+1')
   assert send('player',{'action':'ownRoster','id':fixture['id']})['revision']==1
   assert not errors,errors
@@ -48,3 +75,5 @@ try:
  print('NARRATIVE RESOLUTION MOBILE: real handler, reschedule, release, exclude, motivated node decision, unchanged roster — passed')
 finally:
  server.terminate();server.wait(timeout=10)
+
+if not progression: subprocess.run([sys.executable,__file__,str(site),'--progression-child'],check=True)

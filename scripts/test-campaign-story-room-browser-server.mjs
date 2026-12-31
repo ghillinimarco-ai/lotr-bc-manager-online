@@ -11,7 +11,7 @@ const store=new Map();let serial=0;
 const db={get:async k=>store.get(k)||{raw:null,etag:'0'},put:async(k,raw,etag)=>{if((store.get(k)?.etag||'0')!==etag)throw new StoryError(409,'RELOAD','conflict');store.set(k,{raw,etag:String(++serial)})}};
 const origin='https://narrative.test';
 const identity={verify:async token=>{if(!['owner','player','other'].includes(token))throw new StoryError(401,'AUTH','Invalid');return {uid:token}},assertOpen:async()=>{},readClosed:async()=>false};
-const handler=createMembershipHandler({identity,db,origin,activeEnabled:true,offlineBattleEnabled:true,onlineBattleEnabled:true,resolutionEnabled:process.argv.includes('--resolution')});
+const handler=createMembershipHandler({identity,db,origin,activeEnabled:true,offlineBattleEnabled:true,onlineBattleEnabled:true,resolutionEnabled:process.argv.includes('--resolution')||process.argv.includes('--progression'),progressionEnabled:process.argv.includes('--progression')});
 const frozen=new Map();
 const send=async(uid,body)=>{const r=await handler(new Request('https://worker.test/v2/narrative',{method:'POST',headers:{Origin:origin,Authorization:'Bearer '+uid,'Content-Type':'application/json'},body:JSON.stringify(body)}));const value={status:r.status,...await r.json()};
  if(['openBattleRoom','prepareBattleOffline'].includes(body.action)&&r.ok)frozen.set(uid,value.result);

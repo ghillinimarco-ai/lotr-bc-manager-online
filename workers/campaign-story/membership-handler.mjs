@@ -22,7 +22,7 @@ const activeActions={activate:['id','revision'],proposeFixture:['id','revision',
 const offlineActions={startOfflineBattle:['id','revision','number','matchId'],readBattle:['id','number','matchId'],prepareBattleOffline:['id','number','matchId'],declareBattleOffline:['id','revision','number','matchId','post'],withdrawBattleOffline:['id','revision','number','matchId'],commitBattleOffline:['id','revision','number','matchId','post'],battleHistory:['id','number','matchId']};
 const onlineActions={startOnlineBattle:['id','revision','number','matchId'],openBattleRoom:['id','number','matchId'],roomSync:['id','number','matchId','roomId'],roomCommand:['id','number','matchId','roomId','roomRevision','command','args'],confirmBattleOnline:['id','revision','number','matchId'],commitBattleOnline:['id','revision','number','matchId','post']};
 const resolutionActions={resolveFixture:['id','revision','number','matchId','kind','reason','goodPoints','evilPoints'],replanFixture:['id','revision','number','matchId','kind','reason'],openExtraFixture:['id','revision'],decideNarrativeNode:['id','revision','outcome','reason']};
-const journeyActions={advanceJourney:['id','revision'],closeJourney:['id','revision','reason']};
+const journeyActions={advanceJourney:['id','revision'],closeJourney:['id','revision','reason'],archivedBattles:['id','nodeId']};
 const invalid=()=>{throw new StoryError(400,'INVALID','Richiesta non valida.')};
 async function input(req,activeEnabled,offlineBattleEnabled,onlineBattleEnabled,resolutionEnabled,progressionEnabled){
  if(!/^application\/json(?:\s*;|$)/i.test(req.headers.get('content-type')||'')||!req.body)invalid();
@@ -33,7 +33,7 @@ async function input(req,activeEnabled,offlineBattleEnabled,onlineBattleEnabled,
  let v;try{v=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(buf))}catch{invalid()}
  const allowed=activeEnabled?{...schema,...activeActions,...(offlineBattleEnabled?offlineActions:{}),...(onlineBattleEnabled?onlineActions:{}),...(resolutionEnabled?resolutionActions:{}),...(progressionEnabled?journeyActions:{})}:schema;
  const routed=progressionEnabled&&record(v)&&(Object.hasOwn(offlineActions,v.action)||Object.hasOwn(onlineActions,v.action))&&Object.hasOwn(v,'nodeId');
- if(routed&&!match(v.nodeId,/^[A-Za-z0-9_-]{1,64}$/))invalid();
+ if((routed||v?.action==='archivedBattles')&&!match(v.nodeId,/^[A-Za-z0-9_-]{1,64}$/))invalid();
  if(!record(v)||typeof v.action!=='string'||!Object.hasOwn(allowed,v.action)||Object.keys(v).length!==allowed[v.action].length+1+Number(routed)||!allowed[v.action].every(k=>Object.hasOwn(v,k)))invalid();
  for(const k of ['id','requestId','snapshotId','matchId','roomId'])if(Object.hasOwn(v,k)&&!(k==='matchId'&&v.action==='resolveFixture'&&v[k]===null)&&!match(v[k],ID))invalid();
  if(Object.hasOwn(v,'revision')&&!int(v.revision,1,2147483646))invalid();
@@ -68,7 +68,7 @@ async function input(req,activeEnabled,offlineBattleEnabled,onlineBattleEnabled,
 // N4B2B-R1: two allowlisted test accounts, retain already consumed units.
 const QUOTA={daily:240,stage:80,create:16};
 const quotaError=code=>new StoryError(429,code,'Limite temporaneo di collaudo raggiunto.');
-async function reserve(db,uid,action,now,assertOpen){
+async function reserve(db,uid,action,now,assertOpen,progressionEnabled=false){
  const id=(await hash('quota:'+uid)).slice(0,32),day=Math.floor(now/86400000);
  const r=await db.get(id);
  let q={kind:'narrative-test-quota-v1',uid,day,units:0,stage:0,create:0};
@@ -79,7 +79,7 @@ async function reserve(db,uid,action,now,assertOpen){
  }
  // Weight by maximum number of large RTDB reads; reserve before all writes,
  // including failed/stale requests. Never refund uncertain writes.
- const cost=Object.hasOwn(resolutionActions,action)?15:Object.hasOwn(offlineActions,action)?({startOfflineBattle:10,readBattle:5,prepareBattleOffline:12,declareBattleOffline:8,withdrawBattleOffline:6,commitBattleOffline:15,battleHistory:8})[action]:action==='list'?8:Object.hasOwn(activeActions,action)?7:['create','join','stageNew','stageExisting'].includes(action)?5:3;
+ const cost=Object.hasOwn(journeyActions,action)?({advanceJourney:16,closeJourney:8,archivedBattles:8})[action]:progressionEnabled&&action==='revise'?10:Object.hasOwn(resolutionActions,action)?15:Object.hasOwn(offlineActions,action)?({startOfflineBattle:10,readBattle:5,prepareBattleOffline:12,declareBattleOffline:8,withdrawBattleOffline:6,commitBattleOffline:15,battleHistory:8})[action]:action==='list'?8:Object.hasOwn(activeActions,action)?7:['create','join','stageNew','stageExisting'].includes(action)?5:3;
  if(q.units+cost>QUOTA.daily)throw quotaError('DAILY_LIMIT');
  const stage=['stageNew','stageExisting'].includes(action);
  if(stage&&q.stage>=QUOTA.stage||action==='create'&&q.create>=QUOTA.create)throw quotaError('STORAGE_LIMIT');
@@ -114,7 +114,7 @@ export function createMembershipHandler({identity,db,origin,clock=()=>Date.now()
    if(!match(verified?.uid,UID))return respond(401,{code:'AUTH'});
    const actor={uid:verified.uid,verified:true,allowlisted:true,accountClosed:false};
    await identity.assertOpen(actor.uid,token);
-   await (Object.hasOwn(onlineActions,v.action)?reserveRoom:reserve)(db,actor.uid,v.action,clock(),()=>identity.assertOpen(actor.uid,token));
+   await (Object.hasOwn(onlineActions,v.action)?reserveRoom:reserve)(db,actor.uid,v.action,clock(),()=>identity.assertOpen(actor.uid,token),progressionEnabled);
    const opts={db,clock,resolutionEnabled,assertOpen:async a=>{if(a.uid!==actor.uid)throw Error('Actor mismatch');await identity.assertOpen(a.uid,token)},validateInitial:x=>validateFounded(x,v.command),readClosed:uid=>identity.readClosed(uid)};
    const repo=createNarrativeRepository({...opts,activeSupport:progressionEnabled?narrativeJourneyMembershipSupport:resolutionEnabled?narrativeResolutionMembershipSupport:offlineBattleEnabled?narrativeBattleMembershipSupport:activeEnabled?narrativeActiveMembershipSupport:null});
    const journey=progressionEnabled?createNarrativeJourneyRepository({...opts,validatePost:x=>x.binding.source==='online'?validateNarrativeOnlinePost(x):validateNarrativeOfflinePost(x)}):null;
@@ -124,7 +124,8 @@ export function createMembershipHandler({identity,db,origin,clock=()=>Date.now()
    // verify it, including the actual binding, UID and reservation.
    let route=null;
    if(journey&&(Object.hasOwn(offlineActions,v.action)||Object.hasOwn(onlineActions,v.action))&&v.action!=='roomSync')route=await journey.routeBattle(actor,v.id,v.nodeId,v.number,v.matchId);
-   if(journey&&v.action==='closeJourney'){await journey.close(actor,v.id,v.revision,v.reason);result=await repo.read(actor,v.id);}
+   if(journey&&v.action==='archivedBattles')result=await journey.listArchived(actor,v.id,v.nodeId);
+   else if(journey&&v.action==='closeJourney'){await journey.close(actor,v.id,v.revision,v.reason);result=await repo.read(actor,v.id);}
    else if(journey&&v.action==='advanceJourney'){await journey.advance(actor,v.id,v.revision);result=await repo.read(actor,v.id);}
    else if(route&&!route.current){
     const {id,number,matchId,revision,post}=v,n=route.nodeId;
