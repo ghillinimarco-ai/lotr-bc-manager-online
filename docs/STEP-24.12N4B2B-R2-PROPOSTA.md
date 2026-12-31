@@ -1,0 +1,8 @@
+# Step 24.12N4B2B-R2 — proposta di integrazione creazione narrativa
+
+31 dicembre 2026. Segnalazione Marco: in futuro la narrativa deve essere selezionabile da Crea campagna; non deve richiedere sempre un progetto JSON importato. L'editor locale esistente supporta già una bozza vuota (BCNarrativeDraft.blank); il flusso di creazione online richiede oggi il file JSON. Proposta da approvare prima dell'implementazione:
+
+1. Accesso unico Crea campagna → modalità Libera, A turni, Narrativa. Esposizione solo nel gate isolato mentre la modalità narrativa è in sviluppo; produzione invariata.
+2. Narrativa → Crea da zero (opzione principale), Riprendi bozza locale, Importa progetto JSON (opzionali). Riutilizzo editor narrativo illustrato esistente senza esportazione/importazione manuale; bozza incompleta solo locale, grafo validato prima della pubblicazione, passaggio esplicito a impostazioni e creazione online in preparazione. Nessuna pubblicazione automatica; annulla e torna senza dati reali creati. Preservare tutti i limiti delle immagini, progressività, ruoli e quote esistenti.
+3. Verifiche mirate: avvio da Crea campagna, bozza da zero, validazione archi e finali, creazione diretta senza file, recupero bozza e import opzionale, isolamento account e compatibilità Libera/A turni. La confluenza completa delle campagne narrative nella home comune e la rifinitura per ruolo resteranno nella roadmap prima dei tutorial, non duplicare namespace o migrare dati senza verifica.
+4. N4C (motore di battaglia) in attesa di approvazione del collaudo di questa correzione. Nessuna modifica applicativa in questo commit documentale; PWA 75, Firebase e Worker invariati.
