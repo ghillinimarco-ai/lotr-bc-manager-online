@@ -5,7 +5,7 @@
  * No room, results, game progression, or privileged arbitrary DB access. */
 import * as M from './campaign-story-membership.mjs';
 import {remoteProject,projectView} from './campaign-story-domain.mjs';
-import {openFixturePlan,checkFixturePlan,planFixturePair} from './campaign-story-fixtures.mjs';
+import {openFixturePlan,checkFixturePlan,planFixturePair,eligibleFixturePairs} from './campaign-story-fixtures.mjs';
 import {candidateRecord} from './campaign-story-repository.mjs';
 const MAX=320*1024,MAX_CANCELLATIONS=80,CANCEL_HEADROOM=4096,ID=/^[a-f0-9]{32}$/,UID=/^[A-Za-z0-9_-]{1,128}$/;
 const ok=(v,m='Operazione non consentita')=>{if(!v)throw Error(m)};
@@ -102,8 +102,13 @@ function view(s,actor){
 function rebasedMembership(s){return {...s.membership,revision:s.revision}}
 function involved(s,uid){return s.plan.slots.some(x=>x.pair&&sideOf(x.pair,uid)!==null)}
 function activeMembershipView(s,actor){
- const m=M.narrativeMembershipView(rebasedMembership(s),actor),r=view(s,actor),uid=uidOf(actor);
- return {...m,status:'active',nodeId:r.nodeId,projectRevision:r.projectRevision,slots:r.slots,ownLock:r.ownLock,
+ const m=M.narrativeMembershipView(rebasedMembership(s),actor),r=view(s,actor),uid=uidOf(actor),n=nodeOf(s);
+ const selectable=(n.pairing==='free'&&m.isPlayer)||(n.pairing!=='free'&&m.role==='admin');
+ const pairs=selectable?eligibleFixturePairs(s.membership.project,s.plan,s.membership.members,s.membership.proposals.filter(p=>p.previous!==null).map(p=>p.uid)).filter(p=>n.pairing!=='free'||p.good.uid===uid||p.evil.uid===uid):[];
+ // Random assignment exposes no selectable identities. Only approved eligible
+ // opponents are revealed in free mode; only admins see manual pair choices.
+ const pairOptions=n.pairing==='random'?[]:pairs.map(p=>({good:{uid:p.good.uid,faction:p.good.faction},evil:{uid:p.evil.uid,faction:p.evil.faction}}));
+ return {...m,status:'active',nodeId:r.nodeId,projectRevision:r.projectRevision,slots:r.slots,ownLock:r.ownLock,pairing:n.pairing,scenarioPolicy:{mode:n.scenario.mode,allowFixtureOverride:n.scenario.allowFixtureOverride},canPropose:pairs.length>0,pairOptions,
   enrollment:{...m.enrollment,origins:involved(s,uid)?[]:m.enrollment.origins},
   ...(Object.hasOwn(r,'cancelled')?{cancelled:r.cancelled}:{})};
 }
@@ -122,12 +127,12 @@ export const narrativeActiveMembershipSupport=Object.freeze({
  },
  serialize:serializeActiveNarrative
 });
-export function createNarrativeReservationRepository({db,assertOpen,readClosed,clock=()=>Date.now(),random=()=>crypto.getRandomValues(new Uint32Array(1))[0]/4294967296,randomId=()=>crypto.randomUUID().replace(/-/g,''),activeMembershipEnabled=false}){
+export function createNarrativeReservationRepository({db,assertOpen,readClosed,clock=()=>Date.now(),random=()=>crypto.getRandomValues(new Uint32Array(1))[0]/4294967296,randomId=()=>crypto.randomUUID().replace(/-/g,''),activeMembershipEnabled=false,returnMembershipView=false}){
  ok(typeof db?.get==='function'&&typeof db?.put==='function'&&typeof assertOpen==='function'&&typeof readClosed==='function'&&typeof random==='function'&&typeof randomId==='function','Adapter non valido');
  async function verified(actor){const uid=uidOf(actor);await assertOpen(actor);return uid}
  async function get(id){ok(valid(id,ID),'ID non valido');const r=await db.get(id);ok(rec(r)&&typeof r.etag==='string'&&typeof r.raw==='string','Campagna non disponibile');return r}
  async function readState(id){const r=await get(id),s=parseActiveNarrative(r.raw);ok(s.membership.id===id,'Campagna non disponibile');return {s,etag:r.etag}}
- async function commit(id,s,etag,actor,participants=[]){const raw=serializeActiveNarrative(s);await verified(actor);for(const uid of participants)ok(await readClosed(uid)===false,'Account chiuso o non verificato');await db.put(id,raw,etag);return view(s,actor)}
+ async function commit(id,s,etag,actor,participants=[]){const raw=serializeActiveNarrative(s);await verified(actor);for(const uid of participants)ok(await readClosed(uid)===false,'Account chiuso o non verificato');await db.put(id,raw,etag);return returnMembershipView?activeMembershipView(s,actor):view(s,actor)}
  function now(){const t=clock();ok(time(t),'Data non valida');return t}
  async function verifyPair(s,pair){for(const k of sideKeys){const p=pair[k],m=member(s,p.uid);ok(m.kind==='player'&&m.company&&sameRef(p,refOf(m)),'Copia non disponibile');ok(await readClosed(p.uid)===false,'Account chiuso o non verificato');const candidate=await get(p.snapshotId),c=await candidateRecord(candidate.raw,p.snapshotId);ok(c.campaignId===s.membership.id&&c.uid===p.uid&&c.revision===p.revision&&c.roster.data.bc===p.faction,'Copia non verificata')}}
  function expected(s,rev){ok(int(rev,1,2147483646)&&s.revision===rev,'Campagna aggiornata: ricarica')}

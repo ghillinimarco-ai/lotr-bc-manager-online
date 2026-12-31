@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import {initializeApp,deleteApp} from 'firebase/app';
 import {getAuth,connectAuthEmulator,createUserWithEmailAndPassword,sendEmailVerification,applyActionCode,reload} from 'firebase/auth';
 import F from '../tests/campaign/narrative-fixtures.js';
+import {createMembershipHandler} from '../workers/campaign-story/membership-handler.mjs';
 import {createStoryHandler,StoryError} from '../workers/campaign-story/handler.mjs';
 import {createNarrativeRepository} from '../src/campaign-story-repository.mjs';
 import {createNarrativeReservationRepository,narrativeActiveMembershipSupport} from '../src/campaign-story-reservations.mjs';
@@ -117,6 +118,24 @@ try{
  await res.cancel(ca,cid,joined.revision,2,proposalId);
  joined=await integrated.read(ca,cid);
  ok(joined.slots[1].status==='open'&&joined.cancelled.length===2&&(await db.get(ga.snapshotId)).raw===rawA.raw&&(await db.get(ev.snapshotId)).raw===rawB.raw,'N4B2 cancellation and roster integrity after membership changes');
+ // N4B2B: HTTP transport against the same real emulator-backed storage.
+ const httpActive=createMembershipHandler({origin,db,activeEnabled:true,identity:{
+  verify:async token=>{const u=actors.get(token);if(!u||u===S)throw new StoryError(401,'AUTH','Invalid');return {uid:u.uid}},
+  assertOpen:async(uid,token)=>{const u=actors.get(token);if(u?.uid!==uid)throw new StoryError(403,'ACCESS','Denied');const r=await rest('accountBackups/'+uid+'/closed',token);if(!r.ok||await r.json()!==null)throw new StoryError(403,'ACCESS','Denied')},
+  readClosed:opts.readClosed
+ }});
+ const sendActive=async(u,payload,expected)=>{const r=await httpActive(new Request('https://isolated.invalid/v2/narrative',{method:'POST',headers:{Origin:origin,Authorization:'Bearer '+u.token,'Content-Type':'application/json'},body:JSON.stringify(payload)}));ok(r.status===expected,'N4B2B HTTP expected '+expected+' got '+r.status);return (await r.json()).result};
+ let av=await sendActive(A,{action:'read',id:cid},200);
+ ok(av.activeEnabled&&av.status==='active'&&av.pairOptions.length===1,'N4B2B authorized pairing options');
+ await sendActive(X,{action:'read',id:cid},403);
+ av=await sendActive(A,{action:'proposeFixture',id:cid,revision:av.revision,number:1,choice:{goodUid:ca.uid,evilUid:cb.uid},scenario:{mode:'default'}},200);
+ const newMatch=av.slots[0].id;
+ av=await sendActive(A,{action:'consentFixture',id:cid,revision:av.revision,number:1,matchId:newMatch},200);
+ av=await sendActive(B,{action:'consentFixture',id:cid,revision:av.revision,number:1,matchId:newMatch},200);
+ ok(av.ownLock===newMatch&&av.slots[0].status==='reserved'&&!av.members,'N4B2B authenticated player lock and privacy');
+ av=await sendActive(B,{action:'cancelFixture',id:cid,revision:av.revision,number:1,matchId:newMatch,reason:''},200);
+ av=await sendActive(A,{action:'cancelFixture',id:cid,revision:av.revision,number:1,matchId:newMatch,reason:''},200);
+ ok(av.ownLock===null&&av.slots[0].status==='open'&&av.cancelled.length===3,'N4B2B HTTP mutual cancellation');
  ok((await rest('testAccess','owner',{method:'PUT',body:{a:A.email,b:B.email,g:G.uid}})).ok,'Revoke narrative service grant');
  await send(A,{action:'read',id:a.id},503);
  console.log('NARRATIVE WORKER EMULATOR API: '+checks.length+' passed');

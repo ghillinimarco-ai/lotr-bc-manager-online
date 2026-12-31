@@ -1,5 +1,6 @@
 /* Preparation API: internal candidate, disabled unless explicitly enabled.
  * No official battle, no arbitrary Firebase access, no raw approval evidence. */
+import {createNarrativeReservationRepository,narrativeActiveMembershipSupport} from '../../src/campaign-story-reservations.mjs';
 import {createNarrativeRepository} from '../../src/campaign-story-repository.mjs';
 import {foundationOptions,foundedStarter,validateFounded} from '../../src/campaign-story-starters.mjs';
 import {portableCandidate} from '../../src/campaign-story-import.mjs';
@@ -13,16 +14,18 @@ const match=(v,r)=>typeof v==='string'&&r.test(v);
 const hex=b=>Array.from(b,v=>v.toString(16).padStart(2,'0')).join('');
 const hash=async(code)=>hex(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode('narrative-invite-v2:'+code))));
 const schema={create:['requestId','settings','project'],read:['id'],list:['offset'],invite:['id','revision','kind','maxUses','hours'],join:['code'],revokeInvite:['id','revision','code'],revise:['id','revision','project'],foundationCatalog:[],foundationOptions:['faction'],stageNew:['id','revision','name','faction','command'],stageExisting:['id','revision','file'],pendingRoster:['id','snapshotId'],review:['id','revision','snapshotId','decision','reason'],withdraw:['id','revision','snapshotId'],setAdmin:['id','revision','target','enabled'],ownRoster:['id'],leave:['id','revision','target','reason'],closedMember:['id','revision','target'],offerOwnership:['id','revision','target','reason'],revokeOwnership:['id','revision'],acceptOwnership:['id','revision'],recoverOwnership:['id','revision','reason'],delegateReview:['id','revision','snapshotId','target'],revokeReview:['id','revision','snapshotId']};
+const activeActions={activate:['id','revision'],proposeFixture:['id','revision','number','choice','scenario'],consentFixture:['id','revision','number','matchId'],cancelFixture:['id','revision','number','matchId','reason']};
 const invalid=()=>{throw new StoryError(400,'INVALID','Richiesta non valida.')};
-async function input(req){
+async function input(req,activeEnabled){
  if(!/^application\/json(?:\s*;|$)/i.test(req.headers.get('content-type')||'')||!req.body)invalid();
  const l=Number(req.headers.get('content-length')||0);if(!int(l,0,MAX))invalid();
  const reader=req.body.getReader(),chunks=[];let total=0;
  try{for(;;){const {done,value}=await reader.read();if(done)break;total+=value.length;if(total>MAX){await reader.cancel();invalid()}chunks.push(value)}}finally{reader.releaseLock()}
  const buf=new Uint8Array(total);let at=0;for(const c of chunks){buf.set(c,at);at+=c.length}
  let v;try{v=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(buf))}catch{invalid()}
- if(!record(v)||typeof v.action!=='string'||!Object.hasOwn(schema,v.action)||Object.keys(v).length!==schema[v.action].length+1||!schema[v.action].every(k=>Object.hasOwn(v,k)))invalid();
- for(const k of ['id','requestId','snapshotId'])if(Object.hasOwn(v,k)&&!match(v[k],ID))invalid();
+ const allowed=activeEnabled?{...schema,...activeActions}:schema;
+ if(!record(v)||typeof v.action!=='string'||!Object.hasOwn(allowed,v.action)||Object.keys(v).length!==allowed[v.action].length+1||!allowed[v.action].every(k=>Object.hasOwn(v,k)))invalid();
+ for(const k of ['id','requestId','snapshotId','matchId'])if(Object.hasOwn(v,k)&&!match(v[k],ID))invalid();
  if(Object.hasOwn(v,'revision')&&!int(v.revision,1,2147483646))invalid();
  if(Object.hasOwn(v,'code')&&!match(v.code,CODE))invalid();
  if(v.action==='list'&&!int(v.offset,0,MAX))invalid();
@@ -35,6 +38,14 @@ async function input(req){
  if(Object.hasOwn(v,'target')&&!match(v.target,UID))invalid();
  if(Object.hasOwn(v,'reason')&&(typeof v.reason!=='string'||v.reason.length>240))invalid();
  if(v.action==='setAdmin'&&(!match(v.target,UID)||typeof v.enabled!=='boolean'))invalid();
+ if(Object.hasOwn(v,'number')&&!int(v.number,1,40))invalid();
+ if(v.action==='proposeFixture'){
+  const c=v.choice,s=v.scenario;
+  if(!record(c)||!(Object.keys(c).length===0||Object.keys(c).length===2&&match(c.goodUid,UID)&&match(c.evilUid,UID)))invalid();
+  // Custom definitions may only come from the already published node. No
+  // arbitrary browser-supplied custom scenario or result evidence.
+  if(!record(s)||!(s.mode==='default'&&Object.keys(s).length===1||s.mode==='standard'&&Object.keys(s).length===2&&int(s.index,1,18)))invalid();
+ }
  return v;
 }
 // Isolated test ceilings, not business limits for the future release.
@@ -51,14 +62,14 @@ async function reserve(db,uid,action,now,assertOpen){
  }
  // Weight by maximum number of large RTDB reads; reserve before all writes,
  // including failed/stale requests. Never refund uncertain writes.
- const cost=action==='list'?8:['create','join','stageNew','stageExisting'].includes(action)?5:3;
+ const cost=action==='list'?8:Object.hasOwn(activeActions,action)?7:['create','join','stageNew','stageExisting'].includes(action)?5:3;
  if(q.units+cost>QUOTA.daily)throw quotaError('DAILY_LIMIT');
  const stage=['stageNew','stageExisting'].includes(action);
  if(stage&&q.stage>=QUOTA.stage||action==='create'&&q.create>=QUOTA.create)throw quotaError('STORAGE_LIMIT');
  q.units+=cost;if(stage)q.stage++;if(action==='create')q.create++;
  await assertOpen();await db.put(id,JSON.stringify(q),r.etag);
 }
-export function createMembershipHandler({identity,db,origin,clock=()=>Date.now()}){
+export function createMembershipHandler({identity,db,origin,clock=()=>Date.now(),activeEnabled=false}){
  return async req=>{
   const headers={'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','Vary':'Origin'};
   const respond=(status,value)=>new Response(JSON.stringify(value),{status,headers});
@@ -70,14 +81,23 @@ export function createMembershipHandler({identity,db,origin,clock=()=>Date.now()
   const auth=req.headers.get('Authorization')||'';
   if(!/^Bearer [A-Za-z0-9_.-]{1,8192}$/.test(auth))return respond(401,{code:'AUTH'});
   try{
-   const v=await input(req),token=auth.slice(7),verified=await identity.verify(token);
+   const v=await input(req,activeEnabled),token=auth.slice(7),verified=await identity.verify(token);
    if(!match(verified?.uid,UID))return respond(401,{code:'AUTH'});
    const actor={uid:verified.uid,verified:true,allowlisted:true,accountClosed:false};
    await identity.assertOpen(actor.uid,token);
    await reserve(db,actor.uid,v.action,clock(),()=>identity.assertOpen(actor.uid,token));
-   const repo=createNarrativeRepository({db,clock,assertOpen:async a=>{if(a.uid!==actor.uid)throw Error('Actor mismatch');await identity.assertOpen(a.uid,token)},validateInitial:x=>validateFounded(x,v.command),readClosed:uid=>identity.readClosed(uid)});
+   const opts={db,clock,assertOpen:async a=>{if(a.uid!==actor.uid)throw Error('Actor mismatch');await identity.assertOpen(a.uid,token)},validateInitial:x=>validateFounded(x,v.command),readClosed:uid=>identity.readClosed(uid)};
+   const repo=createNarrativeRepository({...opts,activeSupport:activeEnabled?narrativeActiveMembershipSupport:null});
    let result;
-   switch(v.action){
+   if(activeEnabled&&Object.hasOwn(activeActions,v.action)){
+    const fixture=createNarrativeReservationRepository({...opts,activeMembershipEnabled:true,returnMembershipView:true});
+    switch(v.action){
+     case 'activate':result=await fixture.activate(actor,v.id,v.revision);break;
+     case 'proposeFixture':result=await fixture.propose(actor,v.id,v.revision,v.number,v.choice,v.scenario);break;
+     case 'consentFixture':result=await fixture.consent(actor,v.id,v.revision,v.number,v.matchId);break;
+     case 'cancelFixture':result=await fixture.cancel(actor,v.id,v.revision,v.number,v.matchId,v.reason);break;
+    }
+   }else switch(v.action){
     case 'create':result=await repo.create(actor,v.requestId,v.settings,v.project);break;
     case 'read':result=await repo.read(actor,v.id);break;
     case 'list':result=await repo.list(actor,v.offset);break;
@@ -106,6 +126,10 @@ export function createMembershipHandler({identity,db,origin,clock=()=>Date.now()
     case 'recoverOwnership':result=await repo.recoverOwnership(actor,v.id,v.revision,v.reason);break;
     case 'delegateReview':result=await repo.delegateReview(actor,v.id,v.revision,v.snapshotId,v.target);break;
     case 'revokeReview':result=await repo.revokeReview(actor,v.id,v.revision,v.snapshotId);break;
+   }
+   if(activeEnabled){
+    if(result?.mode==='narrative')result={...result,activeEnabled:true};
+    else if(result?.view?.mode==='narrative')result={...result,view:{...result.view,activeEnabled:true}};
    }
    return respond(200,{result});
   }catch(e){

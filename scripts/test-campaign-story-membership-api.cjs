@@ -5,14 +5,14 @@ const origin='https://test.invalid';
 const settings={limit:20,founderPlayer:false,spectators:false,lateJoin:false,companyApproval:false,companies:'both',replacementAllowed:true};
 const now=1800000000000;
 const command=[0,1,2].map((index,i)=>({index,path:['Combat','Channeling','March'][i],name:'Eroe '+i}));
-async function setup(extra={}){
+async function setup(extra={},activeEnabled=false){
  const {createMembershipHandler}=await import('../workers/campaign-story/membership-handler.mjs');
  const {StoryError}=await import('../workers/campaign-story/handler.mjs');
  const store=new Map(),closed=new Set();let serial=0;
  const db={get:async k=>store.get(k)||{raw:null,etag:'0'},put:async(k,raw,etag)=>{if((store.get(k)?.etag||'0')!==etag)throw new StoryError(409,'RELOAD','conflict');store.set(k,{raw,etag:String(++serial)})}};
  const identity={verify:async token=>{if(!['owner','player','other','admin'].includes(token))throw new StoryError(401,'AUTH','private');return {uid:token}},assertOpen:async uid=>{if(closed.has(uid))throw new StoryError(403,'ACCESS','private')}};
  identity.readClosed=async uid=>closed.has(uid);
- const handle=createMembershipHandler({identity,db,origin,clock:()=>now});
+ const handle=createMembershipHandler({identity,db,origin,clock:()=>now,activeEnabled});
  const call=async(token,body,over={})=>{const r=await handle(new Request('https://worker.invalid/v2/narrative',{method:'POST',headers:{Origin:origin,Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify(body),...over}));return {status:r.status,...await r.json()}};
  const create=await call('owner',{action:'create',requestId:'a'.repeat(32),settings:{...settings,...extra},project:F.sample()});assert.equal(create.status,200,JSON.stringify(create));
  const id=create.result.id;
@@ -237,4 +237,28 @@ test('persistent weighted quota, concurrent reservation and lifetime staging cap
  const cap=await call('player',{action:'stageNew',id,revision:3,name:'Test',faction:'Minas_Tirith',command});assert.equal(cap.status,429);assert.equal(cap.code,'STORAGE_LIMIT');
  assert.equal((await call('player',{action:'read',id})).status,200);assert.equal(JSON.parse(quota('player')[1].raw).units,3);
  set('owner',{create:16});assert.equal((await call('owner',{action:'create',requestId:'b'.repeat(32),settings,project:F.sample()})).code,'STORAGE_LIMIT');
+});
+
+test('N4B2B isolated active gate off rejects activation; on supports authenticated lifecycle',async()=>{
+ const old=await setup();assert.equal((await old.call('owner',{action:'activate',id:old.id,revision:3})).status,400);
+ const {call,id,invite,store}=await setup({},true);
+ const a=await call('player',{action:'stageNew',id,revision:3,name:'Bene',faction:'Minas_Tirith',command});assert.equal(a.status,200);
+ let v=(await call('other',{action:'join',code:invite.result.code})).result;
+ const b=await call('other',{action:'stageNew',id,revision:v.revision,name:'Male',faction:'Mordor',command});assert.equal(b.status,200);
+ assert.equal((await call('player',{action:'activate',id,revision:b.result.campaignRevision})).status,409);
+ v=(await call('owner',{action:'activate',id,revision:b.result.campaignRevision})).result;assert.equal(v.status,'active');assert.equal(v.activeEnabled,true);assert.equal(v.slots.length,3);assert.equal(v.canPropose,false);
+ v=(await call('player',{action:'read',id})).result;assert.equal(v.canPropose,true);assert.deepEqual(v.pairOptions,[{good:{uid:'player',faction:'Minas_Tirith'},evil:{uid:'other',faction:'Mordor'}}]);
+ const data={action:'proposeFixture',id,revision:v.revision,number:1,choice:{goodUid:'player',evilUid:'other'},scenario:{mode:'default'}};
+ assert.equal((await call('player',{...data,scenario:{mode:'custom',definition:{}}})).status,400);
+ assert.equal((await call('owner',data)).status,409);
+ v=(await call('player',data)).result;assert.equal(v.slots[0].status,'proposed');assert.equal(v.ownLock,null);
+ const mid=v.slots[0].id;const consent={action:'consentFixture',id,revision:v.revision,number:1,matchId:mid};
+ assert.equal((await call('owner',consent)).status,409);
+ v=(await call('player',consent)).result;assert.equal(v.slots[0].status,'proposed');
+ assert.equal((await call('other',consent)).status,409);
+ v=(await call('other',{...consent,revision:v.revision})).result;assert.equal(v.slots[0].status,'reserved');assert.equal(v.ownLock,mid);
+ assert.equal((await call('player',{action:'stageNew',id,revision:v.revision,name:'Nuova',faction:'Minas_Tirith',command})).status,409);
+ const first=await call('other',{action:'cancelFixture',id,revision:v.revision,number:1,matchId:mid,reason:''});assert.equal(first.result.ownLock,mid);
+ const end=await call('player',{action:'cancelFixture',id,revision:first.result.revision,number:1,matchId:mid,reason:''});assert.equal(end.result.ownLock,null);assert.equal(end.result.slots[0].status,'open');
+ const state=JSON.parse(store.get(id).raw);assert.equal(state.cancelled.length,1);assert.equal(state.schema,2);assert.equal((await call('owner',{action:'list',offset:0})).result.items[0].status,'active');
 });

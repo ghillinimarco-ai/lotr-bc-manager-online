@@ -30,3 +30,12 @@ test('only admin can get editor handoff and revision interface; stale template r
  assert.doesNotMatch(N.renderDetail({...v,isOwner:false,role:'player'},'player'),/Esporta progetto corrente|Pubblica nuova revisione|narrative-editor.html/);
  assert.equal(N.parseProject(JSON.stringify(p),2,1).revision,2);assert.throws(()=>N.parseProject(JSON.stringify(p),3,2),/versione diversa/);
 });
+test('active UI displays only authorized fixture actions, no battle start or active project revision',()=>{
+ const v=base(),id='b'.repeat(32),slots=[{number:1,status:'proposed',id,good:'player',evil:'other',scenario:{mode:'standard',index:1},accept:{good:null,evil:null},cancel:{good:null,evil:null}},{number:2,status:'open'}],active={...v,status:'active',nodeId:v.view.project.root,slots,pairing:'free',scenarioPolicy:{mode:'standard',allowFixtureOverride:false},canPropose:true,pairOptions:[],ownLock:null};
+ assert.match(N.renderDetail({...v,activeEnabled:true},'owner'),/Avvia campagna/);
+ const admin=N.renderDetail({...active,canPropose:false},'owner');assert.match(admin,/Annulla proposta/);assert.doesNotMatch(admin,/Conferma incontro|Pubblica nuova revisione|Avvia campagna/);
+ const player=N.renderDetail({...active,role:'player',isOwner:false,isPlayer:true},'player');assert.match(player,/Conferma incontro/);assert.match(player,/Proponi abbinamento/);assert.doesNotMatch(player,/Ritirati dalla campagna|Amministrazione/);
+ const observer=N.renderDetail({...active,role:'observer',isOwner:false,isPlayer:false,slots:[{number:1,status:'proposed'},{number:2,status:'open'}],canPropose:false},'watcher');assert.doesNotMatch(observer,/Proponi abbinamento|Conferma incontro|Annulla proposta|Bene: player/);
+ assert.throws(()=>N.detail({...active,slots:[{number:4,status:'open'}]}));
+ const reserved=N.renderDetail({...active,role:'player',isOwner:false,slots:[{...slots[0],status:'reserved',accept:{good:1,evil:2}}],ownLock:id,canPropose:false},'player');assert.match(reserved,/Richiedi annullamento/);assert.doesNotMatch(reserved,/Conferma incontro|Avvia battaglia/);
+});
