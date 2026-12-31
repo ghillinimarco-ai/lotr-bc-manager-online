@@ -156,6 +156,8 @@ function activeMembershipView(s,actor,history=[],priorLocks=[]){
   enrollment:{...m.enrollment,origins:involved(s,uid)||priorLocks.some(p=>p.uid===uid)?[]:m.enrollment.origins},
   ...(Object.hasOwn(r,'cancelled')?{cancelled:r.cancelled,...(r.replans?{replans:r.replans,abandonments:r.abandonments,decision:r.decision}:{})}:{}),...(r.resolution?{resolution:r.resolution}:{})};
 }
+export const chapterMembershipView=activeMembershipView;
+export const chapterInvolved=involved;
 function makeActiveSupport(battleEnabled,resolutionEnabled=false){return Object.freeze({
  parse:raw=>parseActiveNarrative(raw,battleEnabled,resolutionEnabled),
  membership:rebasedMembership,

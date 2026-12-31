@@ -5,7 +5,7 @@
  */
 import * as M from './campaign-story-membership.mjs';
 import {authorize} from './campaign-story-domain.mjs';
-import {parseNarrativeChapter,serializeNarrativeChapter,settledException,narrativeNodeResolution} from './campaign-story-reservations.mjs';
+import {parseNarrativeChapter,serializeNarrativeChapter,settledException,narrativeNodeResolution,chapterMembershipView,chapterInvolved,narrativeResolutionMembershipSupport} from './campaign-story-reservations.mjs';
 import {battleBinding,battleSides,validateBattleMeta,otherSide} from './campaign-story-battle-state.mjs';
 import {chapterHistory,checkNarrativeHistory,prepareNarrativeTransition,narrativeJourneyView,stageNarrativeArchive,verifyNarrativeArchive} from './campaign-story-progression.mjs';
 import {frozenNarrativeProof,prepareNarrativePostMaterial,invalidateOtherProposals} from './campaign-story-battle-repository.mjs';
@@ -79,6 +79,30 @@ function view(s,actor){
  const m=member(s,actor),dto=narrativeJourneyView({...actor,member:m},s.membership.project,s.history);
  return {...dto,id:s.membership.id,revision:s.revision,ownLock:journeyLocks(s).get(actor.uid)??null,pendingCount:s.pending.length,ownPending:s.pending.filter(p=>p.uid===actor.uid).map(({nodeId,number,reservationId,matchId})=>({nodeId,number,reservationId,matchId})),canOpenChapter:s.chapter!==null};
 }
+// Private membership compatibility layer, only supplied by the future
+// progression gate. N4D's activeSupport cannot parse schema 5.
+export const narrativeJourneyMembershipSupport=Object.freeze({
+ supportsSchema:schema=>schema===5,
+ parse:raw=>decode(raw).schema===5?parseNarrativeJourney(raw):narrativeResolutionMembershipSupport.parse(raw),
+ membership:s=>s.schema===5?{...s.membership,revision:s.revision}:narrativeResolutionMembershipSupport.membership(s),
+ view(s,actor){
+  if(s.schema!==5)return narrativeResolutionMembershipSupport.view(s,actor);
+  const j=view(s,actor),membership={...s.membership,revision:s.revision},m=M.narrativeMembershipView(membership,actor);
+  const base=s.chapter?chapterMembershipView(unpackChapter(s),actor,chapterHistory(s.history),s.pending):{...m,status:'active',slots:[],canPropose:false,ownLock:j.ownLock,enrollment:{...m.enrollment,origins:[]}};
+  return {...base,view:j.view,chronicle:j.chronicle,finale:j.finale,ownPending:j.ownPending,pendingCount:j.pendingCount};
+ },
+ involved(s,uid){return s.schema===5?s.pending.some(p=>p.uid===uid)||!!s.chapter&&chapterInvolved(unpackChapter(s),uid):narrativeResolutionMembershipSupport.involved(s,uid)},
+ allowEnrollment:s=>s.schema!==5||s.chapter!==null,
+ replaceMembership(source,next){
+  if(source.schema!==5)return narrativeResolutionMembershipSupport.replaceMembership(source,next);
+  const s=validate(source);ok(next.id===s.membership.id&&next.revision===s.revision+1&&same(next.project,s.membership.project),'Campagna aggiornata o progetto congelato');
+  const updated=validate({...s,membership:next,revision:next.revision}),raw=encode(updated);
+  const occupied=updated.chapter?updated.chapter.fixtures.filter((f,i)=>f&&!settledException(unpackChapter(updated),i)).length:0;
+  ok(bytes(raw)+occupied*4096+128<=MAX,'Spazio insufficiente per gli annullamenti');
+  return updated;
+ },
+ serialize:s=>s.schema===5?serializeNarrativeJourney(s):narrativeResolutionMembershipSupport.serialize(s)
+});
 function rootJourney(raw){
  const s=parseNarrativeChapter(raw,[]);ok(s.schema===4,'Schema risoluzione richiesto');
  return validate({schema:5,kind:'narrative-journey',revision:s.revision,membership:s.membership,history:[],chapter:compactChapter(s),pending:[],receiptPages:[]});

@@ -37,8 +37,8 @@ export function createNarrativeRepository({db,assertOpen,clock=()=>Date.now(),va
  async function get(id){ok(valid(id,ID),'ID non valido');const r=await db.get(id);ok(record(r)&&typeof r.etag==='string'&&(r.raw===null||typeof r.raw==='string'),'Archivio non disponibile');return r}
  function unpack(raw,id){
   ok(raw!==null,'Campagna non disponibile');
-  let active=null,s;
-  if(activeSupport&&[2,3,4].includes(decode(raw).schema)){active=activeSupport.parse(raw);s=activeSupport.membership(active)}else s=M.parseNarrativeMembership(raw);
+  let active=null,s;const schema=activeSupport?decode(raw).schema:null;
+  if(activeSupport&&([2,3,4].includes(schema)||activeSupport.supportsSchema?.(schema))){active=activeSupport.parse(raw);s=activeSupport.membership(active)}else s=M.parseNarrativeMembership(raw);
   ok(s.id===id,'Campagna non disponibile');return {s,active};
  }
  async function state(id){const r=await get(id);return {...unpack(r.raw,id),etag:r.etag}}
@@ -83,12 +83,12 @@ export function createNarrativeRepository({db,assertOpen,clock=()=>Date.now(),va
   }
   await verified(actor);return {items,next:offset+PAGE_SIZE<v.ids.length?offset+PAGE_SIZE:null};
  }
- async function issue(actor,id,revision,cap){await verified(actor);const {s,etag,active}=await state(id);ok(!active||s.settings.lateJoin,'Ingressi tardivi non consentiti');const next=M.issueNarrativeInvite(s,revision,actor,cap,clock());const updated=await saveMembership(id,next,etag,actor,active);return view(next,actor,updated)}
+ async function issue(actor,id,revision,cap){await verified(actor);const {s,etag,active}=await state(id);ok(!active||s.settings.lateJoin&&activeSupport.allowEnrollment?.(active)!==false,'Ingressi tardivi non consentiti');const next=M.issueNarrativeInvite(s,revision,actor,cap,clock());const updated=await saveMembership(id,next,etag,actor,active);return view(next,actor,updated)}
  async function join(actor,id,revision,hash){
   const uid=await verified(actor),{s,etag,active}=await state(id);
   const old=s.members.find(m=>m.uid===uid);
   if(old?.state==='active'){await addIndex(uid,id,actor);return view(s,actor,active)}
-  ok(!active||s.settings.lateJoin,'Ingressi tardivi non consentiti');
+  ok(!active||s.settings.lateJoin&&activeSupport.allowEnrollment?.(active)!==false,'Ingressi tardivi non consentiti');
   const next=M.joinNarrativeMembership(s,revision===null?s.revision:revision,actor,hash,clock());
   await addIndex(uid,id,actor);const updated=await saveMembership(id,next,etag,actor,active);
   return view(next,actor,updated);
@@ -96,7 +96,7 @@ export function createNarrativeRepository({db,assertOpen,clock=()=>Date.now(),va
  async function stage(actor,id,revision,army,origin){
   const uid=await verified(actor),{s,etag,active}=await state(id),m=player(s,uid);
   ok(s.revision===revision&&['new','existing'].includes(origin)&&(s.settings.companies==='both'||s.settings.companies===origin),'Revisione o origine non consentita');
-  ok(!m.company||s.settings.replacementAllowed,'Sostituzione non consentita');guardUninvolved(active,uid);
+  ok((!active||activeSupport.allowEnrollment?.(active)!==false)&&(!m.company||s.settings.replacementAllowed),'Sostituzione non consentita');guardUninvolved(active,uid);
   ok(!s.proposals.some(p=>p.uid===uid),'Esiste già una proposta in attesa');
   const snap=company.snapshot(army),side=sideForFaction(snap.data.bc);
   ok(!m.company||m.company.side===side,'Schieramento fisso');
@@ -118,7 +118,7 @@ export function createNarrativeRepository({db,assertOpen,clock=()=>Date.now(),va
   ok(p&&p.uid!==uid,'Proposta non disponibile o auto-approvazione');
   const r=await get(snapshotId),v=await candidateRecord(r.raw,snapshotId);
   ok(v.campaignId===id&&v.uid===p.uid,'Copia non disponibile');
-  if(decision==='approved')guardUninvolved(active,p.uid);
+  if(decision==='approved'){ok(!active||activeSupport.allowEnrollment?.(active)!==false,'Iscrizione non disponibile');guardUninvolved(active,p.uid)}
   if(decision==='approved'&&readClosed)ok(await readClosed(p.uid)===false,'Account chiuso o non verificato');
   const next=M.decideNarrativeProposal(s,revision,actor,evidence(v,snapshotId),decision,reason,clock());
   const updated=await saveMembership(id,next,etag,actor,active);

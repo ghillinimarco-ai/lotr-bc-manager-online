@@ -216,3 +216,14 @@ test('N5C2 actual final result and branch commit atomically via private scoped c
  const end=await journey.read(g,s.id);assert.deepEqual(end.finale,{id:'luce',winner:'good'});assert.equal(end.chronicle.length,2);assert.equal(end.pendingCount,3);assert.equal(end.canOpenChapter,false);assert.equal((await journey.read(e,s.id)).ownLock,s.reservationId);
  await assert.rejects(journey.scopeCurrent(g,s.id),/Finale/);
 });
+
+test('N5C3 private membership adapter lists progressed campaigns, preserves independent approval and blocks old pending copies',async()=>{
+ const J=await import('../src/campaign-story-journey-repository.mjs'),s=await setup({resolutionEnabled:true}),r=s.R.createNarrativeResolutionRepository(s.opts),journey=J.createNarrativeJourneyRepository({...s.opts,validatePost:async()=>true}),prep=s.P.createNarrativeRepository({...s.opts,activeSupport:J.narrativeJourneyMembershipSupport});
+ const first=await onlineFinal(s);let v=await r.exclude(owner,s.id,first.revision,2,null,'excluded','Non disputata');v=await r.exclude(owner,s.id,v.revision,3,null,'excluded','Non disputata');await journey.advance(owner,s.id,v.revision);
+ let a=await prep.read(g,s.id);assert.equal(a.view.current,'ponte');assert.equal(a.ownPending.length,1);assert.equal(a.ownLock,s.reservationId);assert.deepEqual(a.enrollment.origins,[]);
+ assert.equal((await prep.list(g)).items[0].status,'active');assert.equal((await prep.list(g)).items[0].revision,a.revision);
+ await assert.rejects(prep.stage(g,s.id,a.revision,C.starter('Sostituzione','Minas_Tirith'),'existing'));
+ await assert.rejects(prep.leave(g,s.id,a.revision,'g','Ritiro'));
+ const gp=await journey.commitArchivedPost(g,s.id,a.revision,'passo',1,s.reservationId,post(s,first.binding,'good'));a=await prep.read(g,s.id);assert.equal(a.ownCompany.revision,2);assert.equal(a.ownPending.length,0);assert.equal(a.ownLock,null);
+ const p=await prep.stage(g,s.id,gp.revision,C.starter('Sostituzione','Minas_Tirith'),'existing');assert.equal(p.status,'pending');await assert.rejects(prep.approve(g,s.id,p.campaignRevision,p.snapshotId));v=await prep.approve(owner,s.id,p.campaignRevision,p.snapshotId);assert.equal(v.view.current,'ponte');assert.equal(v.pendingCount,1);assert.equal((await prep.read(g,s.id)).ownCompany.revision,3);assert.equal((await prep.read(e,s.id)).ownLock,s.reservationId);assert.equal((await prep.read(observer,s.id)).view.nodes.length,2);
+});
