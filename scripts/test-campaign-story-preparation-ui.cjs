@@ -50,3 +50,14 @@ test('offline battle controls require gate and involved participant; completed s
  const html=N.renderDetail({...own,slots:[completed],ownLock:null},'player');assert.match(html,/Battaglia e dopobattaglia/);assert.doesNotMatch(html,/Avvia battaglia offline|Richiedi annullamento/);
  assert.throws(()=>N.detail({...own,offlineBattleEnabled:false,slots:[completed]}));
 });
+test('N4D resolution summary and controls are role and gate limited; administrative points and audit escaped',()=>{
+ const v=base(),mid='b'.repeat(32),r={status:'playing',mode:'wins',official:0,administrative:1,excluded:0,settled:1,required:3,totals:{good:1,evil:0},outcome:null,extraAttempts:0};
+ const slot={number:1,status:'reserved',id:mid,good:'player',evil:'other',scenario:{mode:'standard',index:1},accept:{good:1,evil:2},cancel:{good:null,evil:null}};
+ const a={...v,status:'active',nodeId:v.view.project.root,resolutionEnabled:true,offlineBattleEnabled:true,onlineBattleEnabled:true,resolution:r,slots:[slot,{number:2,status:'administrative',administrativePoints:{good:4,evil:2},exception:{reason:'<img src=x>'}},{number:3,status:'open'}],pairing:'free',scenarioPolicy:{mode:'standard'},pairOptions:[],replans:[{number:1,kind:'replace',reason:'<script>'}]};
+ const html=N.renderDetail(a,'owner');assert.match(html,/Riprogramma|Sostituisci abbinamento/);assert.match(html,/Assegna esito amministrativo/);assert.match(html,/Escludi incontro/);assert.match(html,/Punti vittoria amministrativi: 4 – 2/);assert.match(html,/&lt;img/);assert.doesNotMatch(html,/<img src=x>|<script>/);
+ const player=N.renderDetail({...a,role:'player',isOwner:false,isPlayer:true},'player');assert.doesNotMatch(player,/Riprogramma|Sostituisci abbinamento|Assegna esito amministrativo|Escludi incontro|Motivazione:/);assert.match(player,/Avvia battaglia online/);
+ assert.throws(()=>N.detail({...a,resolutionEnabled:false}));assert.throws(()=>N.detail({...a,resolution:{...r,totals:{good:'bad',evil:0}}}));
+ const extra=N.renderDetail({...a,resolution:{...r,status:'extra'}},'owner');assert.match(extra,/Apri spareggio/);
+ const admin=N.renderDetail({...a,resolution:{...r,status:'admin'}},'owner');assert.match(admin,/Decisione motivata sul nodo/);
+ const closed=N.renderDetail({...a,resolution:{...r,status:'closed',outcome:'good'},slots:[{number:1,status:'excluded'}]},'owner');assert.match(closed,/Nodo concluso · Bene/);assert.doesNotMatch(closed,/Escludi incontro|Apri spareggio/);
+});

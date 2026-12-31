@@ -1,6 +1,6 @@
 /* Preparation API: internal candidate, disabled unless explicitly enabled.
  * No official battle, no arbitrary Firebase access, no raw approval evidence. */
-import {createNarrativeReservationRepository,narrativeActiveMembershipSupport,narrativeBattleMembershipSupport} from '../../src/campaign-story-reservations.mjs';
+import {createNarrativeReservationRepository,narrativeActiveMembershipSupport,narrativeBattleMembershipSupport,narrativeResolutionMembershipSupport,createNarrativeResolutionRepository} from '../../src/campaign-story-reservations.mjs';
 import {createNarrativeBattleRepository} from '../../src/campaign-story-battle-repository.mjs';
 import {createNarrativeRoomRepository} from '../../src/campaign-story-online-room.mjs';
 import {validateNarrativeOfflinePost,validateNarrativeOnlinePost} from '../../src/campaign-story-post-validation.mjs';
@@ -20,17 +20,18 @@ const schema={create:['requestId','settings','project'],read:['id'],list:['offse
 const activeActions={activate:['id','revision'],proposeFixture:['id','revision','number','choice','scenario'],consentFixture:['id','revision','number','matchId'],cancelFixture:['id','revision','number','matchId','reason']};
 const offlineActions={startOfflineBattle:['id','revision','number','matchId'],readBattle:['id','number','matchId'],prepareBattleOffline:['id','number','matchId'],declareBattleOffline:['id','revision','number','matchId','post'],withdrawBattleOffline:['id','revision','number','matchId'],commitBattleOffline:['id','revision','number','matchId','post'],battleHistory:['id','number','matchId']};
 const onlineActions={startOnlineBattle:['id','revision','number','matchId'],openBattleRoom:['id','number','matchId'],roomSync:['id','number','matchId','roomId'],roomCommand:['id','number','matchId','roomId','roomRevision','command','args'],confirmBattleOnline:['id','revision','number','matchId'],commitBattleOnline:['id','revision','number','matchId','post']};
+const resolutionActions={resolveFixture:['id','revision','number','matchId','kind','reason','goodPoints','evilPoints'],replanFixture:['id','revision','number','matchId','kind','reason'],openExtraFixture:['id','revision'],decideNarrativeNode:['id','revision','outcome','reason']};
 const invalid=()=>{throw new StoryError(400,'INVALID','Richiesta non valida.')};
-async function input(req,activeEnabled,offlineBattleEnabled,onlineBattleEnabled){
+async function input(req,activeEnabled,offlineBattleEnabled,onlineBattleEnabled,resolutionEnabled){
  if(!/^application\/json(?:\s*;|$)/i.test(req.headers.get('content-type')||'')||!req.body)invalid();
  const l=Number(req.headers.get('content-length')||0);if(!int(l,0,MAX))invalid();
  const reader=req.body.getReader(),chunks=[];let total=0;
  try{for(;;){const {done,value}=await reader.read();if(done)break;total+=value.length;if(total>MAX){await reader.cancel();invalid()}chunks.push(value)}}finally{reader.releaseLock()}
  const buf=new Uint8Array(total);let at=0;for(const c of chunks){buf.set(c,at);at+=c.length}
  let v;try{v=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(buf))}catch{invalid()}
- const allowed=activeEnabled?{...schema,...activeActions,...(offlineBattleEnabled?offlineActions:{}),...(onlineBattleEnabled?onlineActions:{})}:schema;
+ const allowed=activeEnabled?{...schema,...activeActions,...(offlineBattleEnabled?offlineActions:{}),...(onlineBattleEnabled?onlineActions:{}),...(resolutionEnabled?resolutionActions:{})}:schema;
  if(!record(v)||typeof v.action!=='string'||!Object.hasOwn(allowed,v.action)||Object.keys(v).length!==allowed[v.action].length+1||!allowed[v.action].every(k=>Object.hasOwn(v,k)))invalid();
- for(const k of ['id','requestId','snapshotId','matchId','roomId'])if(Object.hasOwn(v,k)&&!match(v[k],ID))invalid();
+ for(const k of ['id','requestId','snapshotId','matchId','roomId'])if(Object.hasOwn(v,k)&&!(k==='matchId'&&v.action==='resolveFixture'&&v[k]===null)&&!match(v[k],ID))invalid();
  if(Object.hasOwn(v,'revision')&&!int(v.revision,1,2147483646))invalid();
  if(Object.hasOwn(v,'code')&&!match(v.code,CODE))invalid();
  if(v.action==='list'&&!int(v.offset,0,MAX))invalid();
@@ -43,7 +44,11 @@ async function input(req,activeEnabled,offlineBattleEnabled,onlineBattleEnabled)
  if(Object.hasOwn(v,'target')&&!match(v.target,UID))invalid();
  if(Object.hasOwn(v,'reason')&&(typeof v.reason!=='string'||v.reason.length>240))invalid();
  if(v.action==='setAdmin'&&(!match(v.target,UID)||typeof v.enabled!=='boolean'))invalid();
- if(Object.hasOwn(v,'number')&&!int(v.number,1,40))invalid();
+ if(Object.hasOwn(v,'number')&&!int(v.number,1,resolutionEnabled?45:40))invalid();
+ if(v.action==='resolveFixture'&&(!['excluded','administrative'].includes(v.kind)||(v.kind==='excluded'?(v.goodPoints!==null||v.evilPoints!==null):(!int(v.goodPoints,0,999)||!int(v.evilPoints,0,999)))))invalid();
+ if(v.action==='replanFixture'&&!['reschedule','replace'].includes(v.kind))invalid();
+ if(v.action==='decideNarrativeNode'&&!['good','evil','draw'].includes(v.outcome))invalid();
+ if(Object.hasOwn(resolutionActions,v.action)&&v.action!=='openExtraFixture'&&!v.reason.trim())invalid();
  if(Object.hasOwn(v,'post')&&(!record(v.post)||Object.keys(v.post).length!==3||!match(v.post.id,ID)||!int(v.post.revision,1,2147483647)||typeof v.post.text!=='string'))invalid();
  if(v.action==='roomCommand'&&(!int(v.roomRevision,1,1000000)||typeof v.command!=='string'||v.command.length>40||!Array.isArray(v.args)||v.args.length>5))invalid();
  if(v.action==='proposeFixture'){
@@ -70,7 +75,7 @@ async function reserve(db,uid,action,now,assertOpen){
  }
  // Weight by maximum number of large RTDB reads; reserve before all writes,
  // including failed/stale requests. Never refund uncertain writes.
- const cost=Object.hasOwn(offlineActions,action)?({startOfflineBattle:10,readBattle:5,prepareBattleOffline:12,declareBattleOffline:8,withdrawBattleOffline:6,commitBattleOffline:15,battleHistory:8})[action]:action==='list'?8:Object.hasOwn(activeActions,action)?7:['create','join','stageNew','stageExisting'].includes(action)?5:3;
+ const cost=Object.hasOwn(resolutionActions,action)?15:Object.hasOwn(offlineActions,action)?({startOfflineBattle:10,readBattle:5,prepareBattleOffline:12,declareBattleOffline:8,withdrawBattleOffline:6,commitBattleOffline:15,battleHistory:8})[action]:action==='list'?8:Object.hasOwn(activeActions,action)?7:['create','join','stageNew','stageExisting'].includes(action)?5:3;
  if(q.units+cost>QUOTA.daily)throw quotaError('DAILY_LIMIT');
  const stage=['stageNew','stageExisting'].includes(action);
  if(stage&&q.stage>=QUOTA.stage||action==='create'&&q.create>=QUOTA.create)throw quotaError('STORAGE_LIMIT');
@@ -88,8 +93,8 @@ async function reserveRoom(db,uid,action,now,assertOpen){
  if(q.units+cost>1800)throw quotaError('ROOM_LIMIT');
  q.units+=cost;await assertOpen();await db.put(id,JSON.stringify(q),r.etag);
 }
-export function createMembershipHandler({identity,db,origin,clock=()=>Date.now(),activeEnabled=false,offlineBattleEnabled=false,onlineBattleEnabled=false}){
- offlineBattleEnabled=activeEnabled===true&&offlineBattleEnabled===true;onlineBattleEnabled=offlineBattleEnabled&&onlineBattleEnabled===true;
+export function createMembershipHandler({identity,db,origin,clock=()=>Date.now(),activeEnabled=false,offlineBattleEnabled=false,onlineBattleEnabled=false,resolutionEnabled=false}){
+ offlineBattleEnabled=activeEnabled===true&&offlineBattleEnabled===true;onlineBattleEnabled=offlineBattleEnabled&&onlineBattleEnabled===true;resolutionEnabled=onlineBattleEnabled&&resolutionEnabled===true;
  return async req=>{
   const headers={'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','Vary':'Origin'};
   const respond=(status,value)=>new Response(JSON.stringify(value),{status,headers});
@@ -101,15 +106,23 @@ export function createMembershipHandler({identity,db,origin,clock=()=>Date.now()
   const auth=req.headers.get('Authorization')||'';
   if(!/^Bearer [A-Za-z0-9_.-]{1,8192}$/.test(auth))return respond(401,{code:'AUTH'});
   try{
-   const v=await input(req,activeEnabled,offlineBattleEnabled,onlineBattleEnabled),token=auth.slice(7),verified=await identity.verify(token);
+   const v=await input(req,activeEnabled,offlineBattleEnabled,onlineBattleEnabled,resolutionEnabled),token=auth.slice(7),verified=await identity.verify(token);
    if(!match(verified?.uid,UID))return respond(401,{code:'AUTH'});
    const actor={uid:verified.uid,verified:true,allowlisted:true,accountClosed:false};
    await identity.assertOpen(actor.uid,token);
    await (Object.hasOwn(onlineActions,v.action)?reserveRoom:reserve)(db,actor.uid,v.action,clock(),()=>identity.assertOpen(actor.uid,token));
-   const opts={db,clock,assertOpen:async a=>{if(a.uid!==actor.uid)throw Error('Actor mismatch');await identity.assertOpen(a.uid,token)},validateInitial:x=>validateFounded(x,v.command),readClosed:uid=>identity.readClosed(uid)};
-   const repo=createNarrativeRepository({...opts,activeSupport:offlineBattleEnabled?narrativeBattleMembershipSupport:activeEnabled?narrativeActiveMembershipSupport:null});
+   const opts={db,clock,resolutionEnabled,assertOpen:async a=>{if(a.uid!==actor.uid)throw Error('Actor mismatch');await identity.assertOpen(a.uid,token)},validateInitial:x=>validateFounded(x,v.command),readClosed:uid=>identity.readClosed(uid)};
+   const repo=createNarrativeRepository({...opts,activeSupport:resolutionEnabled?narrativeResolutionMembershipSupport:offlineBattleEnabled?narrativeBattleMembershipSupport:activeEnabled?narrativeActiveMembershipSupport:null});
    let result;
-   if(onlineBattleEnabled&&Object.hasOwn(onlineActions,v.action)){
+   if(resolutionEnabled&&Object.hasOwn(resolutionActions,v.action)){
+    const room=createNarrativeRoomRepository(opts),resolution=createNarrativeResolutionRepository({...opts,allowStarted:true,sealOnline:room.seal});
+    const {id,revision,number,matchId,kind,reason,goodPoints,evilPoints,outcome}=v;
+    if(v.action==='resolveFixture')await resolution.exclude(actor,id,revision,number,matchId,kind,reason,goodPoints,evilPoints);
+    else if(v.action==='replanFixture')await resolution.replan(actor,id,revision,number,matchId,kind,reason);
+    else if(v.action==='openExtraFixture')await resolution.openExtra(actor,id,revision);
+    else await resolution.decide(actor,id,revision,outcome,reason);
+    result=await repo.read(actor,id);
+   }else if(onlineBattleEnabled&&Object.hasOwn(onlineActions,v.action)){
     let room;const battle=createNarrativeBattleRepository({...opts,readOnlineProof:b=>room.proof(b),validatePost:validateNarrativeOnlinePost});
     room=createNarrativeRoomRepository({...opts,battle});
     const {id,revision,number,matchId,roomId,roomRevision,command,args,post}=v,scope={id,number,matchId,roomId};
@@ -182,8 +195,8 @@ export function createMembershipHandler({identity,db,origin,clock=()=>Date.now()
     case 'revokeReview':result=await repo.revokeReview(actor,v.id,v.revision,v.snapshotId);break;
    }
    if(activeEnabled){
-    if(result?.mode==='narrative')result={...result,activeEnabled:true,...(offlineBattleEnabled?{offlineBattleEnabled:true}:{}),...(onlineBattleEnabled?{onlineBattleEnabled:true}:{})};
-    else if(result?.view?.mode==='narrative')result={...result,view:{...result.view,activeEnabled:true,...(offlineBattleEnabled?{offlineBattleEnabled:true}:{}),...(onlineBattleEnabled?{onlineBattleEnabled:true}:{})}};
+    if(result?.mode==='narrative')result={...result,activeEnabled:true,...(offlineBattleEnabled?{offlineBattleEnabled:true}:{}),...(onlineBattleEnabled?{onlineBattleEnabled:true}:{}),...(resolutionEnabled?{resolutionEnabled:true}:{})};
+    else if(result?.view?.mode==='narrative')result={...result,view:{...result.view,activeEnabled:true,...(offlineBattleEnabled?{offlineBattleEnabled:true}:{}),...(onlineBattleEnabled?{onlineBattleEnabled:true}:{}),...(resolutionEnabled?{resolutionEnabled:true}:{})}};
    }
    return respond(200,{result});
   }catch(e){

@@ -5,14 +5,14 @@ const origin='https://test.invalid';
 const settings={limit:20,founderPlayer:false,spectators:false,lateJoin:false,companyApproval:false,companies:'both',replacementAllowed:true};
 const now=1800000000000;
 const command=[0,1,2].map((index,i)=>({index,path:['Combat','Channeling','March'][i],name:'Eroe '+i}));
-async function setup(extra={},activeEnabled=false,offlineBattleEnabled=false,onlineBattleEnabled=false){
+async function setup(extra={},activeEnabled=false,offlineBattleEnabled=false,onlineBattleEnabled=false,resolutionEnabled=false){
  const {createMembershipHandler}=await import('../workers/campaign-story/membership-handler.mjs');
  const {StoryError}=await import('../workers/campaign-story/handler.mjs');
  const store=new Map(),closed=new Set();let serial=0;
  const db={get:async k=>store.get(k)||{raw:null,etag:'0'},put:async(k,raw,etag)=>{if((store.get(k)?.etag||'0')!==etag)throw new StoryError(409,'RELOAD','conflict');store.set(k,{raw,etag:String(++serial)})}};
  const identity={verify:async token=>{if(!['owner','player','other','admin'].includes(token))throw new StoryError(401,'AUTH','private');return {uid:token}},assertOpen:async uid=>{if(closed.has(uid))throw new StoryError(403,'ACCESS','private')}};
  identity.readClosed=async uid=>closed.has(uid);
- const handle=createMembershipHandler({identity,db,origin,clock:()=>now,activeEnabled,offlineBattleEnabled,onlineBattleEnabled});
+ const handle=createMembershipHandler({identity,db,origin,clock:()=>now,activeEnabled,offlineBattleEnabled,onlineBattleEnabled,resolutionEnabled});
  const call=async(token,body,over={})=>{const r=await handle(new Request('https://worker.invalid/v2/narrative',{method:'POST',headers:{Origin:origin,Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify(body),...over}));return {status:r.status,...await r.json()}};
  const create=await call('owner',{action:'create',requestId:'a'.repeat(32),settings:{...settings,...extra},project:F.sample()});assert.equal(create.status,200,JSON.stringify(create));
  const id=create.result.id;
@@ -396,3 +396,5 @@ test('N4C3B authoritative rating generated from actual app',async()=>{
   const r=narrativeSummary(foundedStarter('Test',faction,choice));assert.ok(r.rating>0&&r.faction&&r.name==='Test');
  }
 });
+
+test('N4D guarded HTTP administrative actions with explicit gate, role, binding and no reward',async()=>{const off=await setup({},true,true,true);assert.equal((await off.call('owner',{action:'openExtraFixture',id:off.id,revision:3})).status,400);const {call,id,invite,store}=await setup({},true,true,true,true);const get=async(uid,body,status=200)=>{const a=await call(uid,body);assert.equal(a.status,status,JSON.stringify({body,a}));return a.result};await get('player',{action:'stageNew',id,revision:3,name:'Bene',faction:'Minas_Tirith',command});let v=await get('other',{action:'join',code:invite.result.code});const b=await get('other',{action:'stageNew',id,revision:v.revision,name:'Male',faction:'Mordor',command});v=await get('owner',{action:'activate',id,revision:b.campaignRevision});assert.equal(v.resolutionEnabled,true);assert.equal(v.resolution.status,'playing');v=await get('player',{action:'proposeFixture',id,revision:v.revision,number:1,choice:{goodUid:'player',evilUid:'other'},scenario:{mode:'default'}});const mid=v.slots[0].id;v=await get('player',{action:'consentFixture',id,revision:v.revision,number:1,matchId:mid});v=await get('other',{action:'consentFixture',id,revision:v.revision,number:1,matchId:mid});const action={action:'resolveFixture',id,revision:v.revision,number:1,matchId:mid,kind:'excluded',reason:'Impossibile',goodPoints:null,evilPoints:null};await get('player',action,409);await get('owner',{...action,goodPoints:1},400);await get('owner',{...action,reason:' '},400);await get('owner',{...action,matchId:'f'.repeat(32)},409);v=await get('owner',action);assert.equal(v.resolution.excluded,1);assert.equal(v.slots[0].status,'excluded');assert.equal((await get('player',{action:'read',id})).ownLock,null);assert.equal((await get('player',{action:'ownRoster',id})).revision,1);for(const n of [2,3])v=await get('owner',{...action,revision:v.revision,number:n,matchId:null});assert.equal(v.resolution.status,'admin');v=await get('owner',{action:'decideNarrativeNode',id,revision:v.revision,outcome:'evil',reason:'Decisione motivata'});assert.equal(v.resolution.outcome,'evil');assert.equal(v.resolution.status,'closed');assert.equal(JSON.parse(store.get(id).raw).battles.filter(Boolean).length,0);});

@@ -161,6 +161,7 @@ jobs:
           python -m pip install playwright==1.62.0
           python scripts/test-campaign-story-probe.py
           python scripts/test-campaign-story-preparation-browser.py
+          python scripts/test-campaign-story-resolution-browser.py
 
       - name: Carica regole Firebase combinate di collaudo
         if: github.ref == 'refs/heads/feature/campaign-step24'

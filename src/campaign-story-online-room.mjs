@@ -73,6 +73,7 @@ export function createNarrativeRoomRepository({db,battle,assertOpen,readClosed,c
   ok(typeof id==='string'&&ID.test(id));const key=await roomKey(id),v=await db.get(key);
   if(v.raw===null)return {key,...v,r:null};
   const r=JSON.parse(v.raw);
+  if(r.kind==='narrative-room-sealed-v1'){ok(r.binding?.source==='online'&&r.binding.matchId===id&&r.revision===1&&r.seal&&typeof r.seal.by==='string'&&typeof r.seal.reason==='string'&&Number.isSafeInteger(r.seal.at));return {key,...v,r};}
   ok(r.kind==='narrative-room-v1'&&r.binding?.source==='online'&&r.binding.matchId===id&&Number.isSafeInteger(r.revision)&&r.revision>=1&&r.companies&&r.presence&&(!r.battle||parsed(r)));
   return {key,...v,r};
  }
@@ -83,7 +84,7 @@ export function createNarrativeRoomRepository({db,battle,assertOpen,readClosed,c
  async function access(a,scope,requireCampaign=false){
   const uid=await actor(a),v=await get(scope.roomId),b=v.r?.binding;
   ok(b&&b.campaignId===scope.id&&b.number===scope.number&&b.reservationId===scope.matchId);
-  const role=roleOf(b,uid);ok(role);
+  const role=roleOf(b,uid);ok(role&&!v.r.seal,'Stanza annullata dall’amministrazione');
   if(requireCampaign){const d=await battle.read(a,scope.id,scope.number,scope.matchId);ok(same(d.binding,b)&&!d.ownReceipt)}
   return {...v,role};
  }
@@ -91,10 +92,10 @@ export function createNarrativeRoomRepository({db,battle,assertOpen,readClosed,c
   const uid=await actor(a),d=await battle.readSetup(a,id,number,reservationId),b=d.binding;
   ok(b.source==='online');const role=roleOf(b,uid);ok(role);
   let v=await get(b.matchId);
-  if(v.r){ok(same(v.r.binding,b));return {...projection(v.r,role,clock()),own:d.own,binding:b}}
+  if(v.r){ok(same(v.r.binding,b)&&!v.r.seal,'Stanza annullata dall’amministrazione');return {...projection(v.r,role,clock()),own:d.own,binding:b}}
   const own=narrativeSummary(d.own),opponent=narrativeSummary(d.opponent);
   const r={kind:'narrative-room-v1',binding:b,revision:1,companies:{[role]:own,[role==='host'?'guest':'host']:opponent},presence:{[role]:clock()},setup:null,battle:null};
-  try{await put(v,r,a);v={...v,r}}catch(e){v=await get(b.matchId);if(!v.r||!same(v.r.binding,b))throw e}
+  try{await put(v,r,a);v={...v,r}}catch(e){v=await get(b.matchId);if(!v.r||!same(v.r.binding,b)||v.r.seal)throw e}
   return {...projection(v.r,role,clock()),own:d.own,binding:b};
  }
  async function sync(a,scope){
@@ -118,10 +119,19 @@ export function createNarrativeRoomRepository({db,battle,assertOpen,readClosed,c
   return {...projection(r,v.role,now),...(roll?{roll}:{})};
  }
  async function proof(b){
-  const v=await get(b.matchId),r=v.r;ok(r&&same(r.binding,b));
+  const v=await get(b.matchId),r=v.r;ok(r&&same(r.binding,b)&&!r.seal);
   const m=parsed(r),s=setupState(r);
   ok(s?.locked&&match.final(m)&&(definition(b)?s.scenario.mode==='none':s.scenario.mode==='manual'&&s.scenario.index===index(b)));
   return {binding:b,from:b[b.hostSide].uid,to:b[b.hostSide==='good'?'evil':'good'].uid,battle:{id:b.matchId,scenario:b.scenario,finish:{host:true,guest:true},hostScore:m.hostScore.points,guestScore:m.guestScore.points}};
  }
- return Object.freeze({open,sync,command,proof});
+ // Trusted N4D adapter only, never a room command. The room CAS wins
+ // against a concurrent final confirmation or loses without discarding it.
+ async function seal(context,b,why){
+  const uid=await actor(context);ok(context.member?.uid===uid&&context.member.state==='active'&&context.member.admin===true&&b?.source==='online'&&typeof why==='string'&&why===why.trim()&&why.length>0&&why.length<=240,'Amministratore richiesto');
+  const v=await get(b.matchId);if(v.r){ok(same(v.r.binding,b));if(v.r.seal)return copy(v.r.seal);ok(!match.final(parsed(v.r)),'Risultato online già confermato: recuperarlo prima di intervenire');}
+  const seal={by:uid,reason:why,at:clock()};ok(Number.isSafeInteger(seal.at)&&seal.at>=0);
+  const r=v.r?{...copy(v.r),seal,revision:v.r.revision+1}:{kind:'narrative-room-sealed-v1',binding:copy(b),revision:1,seal};
+  try{await put(v,r,context)}catch(e){const fresh=await get(b.matchId);if(!fresh.r||!same(fresh.r.binding,b)||!fresh.r.seal)throw e;return copy(fresh.r.seal)}return copy(seal);
+ }
+ return Object.freeze({open,sync,command,proof,seal});
 }
