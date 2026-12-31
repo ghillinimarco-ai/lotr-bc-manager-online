@@ -22,7 +22,7 @@ const activeActions={activate:['id','revision'],proposeFixture:['id','revision',
 const offlineActions={startOfflineBattle:['id','revision','number','matchId'],readBattle:['id','number','matchId'],prepareBattleOffline:['id','number','matchId'],declareBattleOffline:['id','revision','number','matchId','post'],withdrawBattleOffline:['id','revision','number','matchId'],commitBattleOffline:['id','revision','number','matchId','post'],battleHistory:['id','number','matchId']};
 const onlineActions={startOnlineBattle:['id','revision','number','matchId'],openBattleRoom:['id','number','matchId'],roomSync:['id','number','matchId','roomId'],roomCommand:['id','number','matchId','roomId','roomRevision','command','args'],confirmBattleOnline:['id','revision','number','matchId'],commitBattleOnline:['id','revision','number','matchId','post']};
 const resolutionActions={resolveFixture:['id','revision','number','matchId','kind','reason','goodPoints','evilPoints'],replanFixture:['id','revision','number','matchId','kind','reason'],openExtraFixture:['id','revision'],decideNarrativeNode:['id','revision','outcome','reason']};
-const journeyActions={advanceJourney:['id','revision']};
+const journeyActions={advanceJourney:['id','revision'],closeJourney:['id','revision','reason']};
 const invalid=()=>{throw new StoryError(400,'INVALID','Richiesta non valida.')};
 async function input(req,activeEnabled,offlineBattleEnabled,onlineBattleEnabled,resolutionEnabled,progressionEnabled){
  if(!/^application\/json(?:\s*;|$)/i.test(req.headers.get('content-type')||'')||!req.body)invalid();
@@ -124,7 +124,8 @@ export function createMembershipHandler({identity,db,origin,clock=()=>Date.now()
    // verify it, including the actual binding, UID and reservation.
    let route=null;
    if(journey&&(Object.hasOwn(offlineActions,v.action)||Object.hasOwn(onlineActions,v.action))&&v.action!=='roomSync')route=await journey.routeBattle(actor,v.id,v.nodeId,v.number,v.matchId);
-   if(journey&&v.action==='advanceJourney'){await journey.advance(actor,v.id,v.revision);result=await repo.read(actor,v.id);}
+   if(journey&&v.action==='closeJourney'){await journey.close(actor,v.id,v.revision,v.reason);result=await repo.read(actor,v.id);}
+   else if(journey&&v.action==='advanceJourney'){await journey.advance(actor,v.id,v.revision);result=await repo.read(actor,v.id);}
    else if(route&&!route.current){
     const {id,number,matchId,revision,post}=v,n=route.nodeId;
     switch(v.action){
@@ -197,7 +198,7 @@ export function createMembershipHandler({identity,db,origin,clock=()=>Date.now()
     }
     case 'join':result=await repo.join(actor,v.code.split('.')[0],null,await hash(v.code));break;
     case 'revokeInvite':result=await repo.revokeInvite(actor,v.id,v.revision,await hash(v.code));break;
-    case 'revise':result=await repo.reviseProject(actor,v.id,v.revision,v.project);break;
+    case 'revise':{const d=await repo.read(actor,v.id);if(journey&&d.status==='active'){await journey.revise(actor,v.id,v.revision,v.project);result=await repo.read(actor,v.id)}else result=await repo.reviseProject(actor,v.id,v.revision,v.project);break;}
     case 'foundationCatalog':result={factions:Object.entries(sides).map(([id,side])=>({id,side}))};break;
     case 'foundationOptions':result=foundationOptions(v.faction);break;
     case 'stageNew':result=await repo.stage(actor,v.id,v.revision,foundedStarter(v.name,v.faction,v.command),'new');break;

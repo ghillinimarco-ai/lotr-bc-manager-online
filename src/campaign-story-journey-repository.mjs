@@ -7,7 +7,7 @@ import * as M from './campaign-story-membership.mjs';
 import {authorize} from './campaign-story-domain.mjs';
 import {parseNarrativeChapter,serializeNarrativeChapter,settledException,narrativeNodeResolution,chapterMembershipView,chapterInvolved,narrativeResolutionMembershipSupport,upgradeNarrativeResolution} from './campaign-story-reservations.mjs';
 import {battleBinding,battleSides,validateBattleMeta,otherSide} from './campaign-story-battle-state.mjs';
-import {chapterHistory,checkNarrativeHistory,prepareNarrativeTransition,narrativeJourneyView,stageNarrativeArchive,verifyNarrativeArchive} from './campaign-story-progression.mjs';
+import {chapterHistory,checkNarrativeHistory,prepareNarrativeTransition,narrativeJourneyView,stageNarrativeArchive,verifyNarrativeArchive,reviseNarrativeJourney} from './campaign-story-progression.mjs';
 import {frozenNarrativeProof,prepareNarrativePostMaterial,invalidateOtherProposals} from './campaign-story-battle-repository.mjs';
 import {verifyNarrativePostReceipt,verifyNarrativeBattleRoster} from './campaign-story-battle.mjs';
 import {labelNarrativeRoster} from './campaign-story-roster-transition.mjs';
@@ -33,10 +33,10 @@ const contentKey=async(...parts)=>Array.from(new Uint8Array(await crypto.subtle.
 function compactChapter(s){return Object.fromEntries(chapterFields.map(k=>[k,copy(s[k])]))}
 function unpackChapter(s){return {schema:4,kind:'narrative-active',status:'active',revision:s.revision,membership:s.membership,...s.chapter}}
 function validate(v){
- ok(exact(v,['schema','kind','revision','membership','history','chapter','pending','receiptPages'])&&v.schema===5&&v.kind==='narrative-journey'&&int(v.revision,1,MAX_REV),'Percorso non valido');
+ ok(exact(v,['schema','kind','revision','membership','history','chapter','pending','receiptPages',...(Object.hasOwn(v??{},'versions')?['versions']:[]),...(Object.hasOwn(v??{},'conclusion')?['conclusion']:[])])&&v.schema===5&&v.kind==='narrative-journey'&&int(v.revision,1,MAX_REV),'Percorso non valido');
  const membership=M.parseNarrativeMembership(encode(v.membership)),h=checkNarrativeHistory(membership.project,v.history);
  ok(v.revision>=membership.revision&&v.revision>(h.events.at(-1)?.closedRevision??0),'Revisione percorso incoerente');
- const s={schema:5,kind:'narrative-journey',revision:v.revision,membership,history:h.events,chapter:null,pending:[],receiptPages:[]};
+ const s={schema:5,kind:'narrative-journey',revision:v.revision,membership,history:h.events,chapter:null,pending:[],receiptPages:[],versions:[],conclusion:null};
  if(h.current.type==='finale'){ok(v.chapter===null,'Non si può aprire una battaglia dopo il finale')}
  else{
   ok(exact(v.chapter,chapterFields),'Capitolo corrente non valido');
@@ -53,6 +53,10 @@ function validate(v){
  }
  ok(Array.isArray(v.receiptPages)&&v.receiptPages.length<=s.history.length,'Indice ricevute non valido');
  const pages=new Set();for(const p of v.receiptPages){ok(exact(p,['archiveId','receiptId'])&&id(p.archiveId)&&id(p.receiptId)&&!pages.has(p.archiveId)&&s.history.some(e=>e.archiveId===p.archiveId),'Pagina ricevute non valida');pages.add(p.archiveId);s.receiptPages.push(copy(p));}
+ const versions=v.versions??[];ok(Array.isArray(versions)&&versions.length<=256,'Revisioni progetto non valide');
+ let lastVersion=0;for(const e of versions){ok(exact(e,['revision','snapshotId'])&&int(e.revision,lastVersion+1,membership.project.revision-1)&&id(e.snapshotId),'Versione progetto non valida');lastVersion=e.revision;s.versions.push(copy(e));}
+ if(v.conclusion!=null){const c=v.conclusion;ok(!s.chapter&&!s.pending.length&&exact(c,['by','at','reason','revision'])&&membership.members.some(m=>m.uid===c.by)&&int(c.at,s.history.at(-1)?.closedAt??0,Number.MAX_SAFE_INTEGER)&&int(c.revision,(s.history.at(-1)?.closedRevision??0)+1,s.revision)&&typeof c.reason==='string'&&c.reason===c.reason.trim()&&c.reason.length>0&&c.reason.length<=240&&!/[\x00-\x1f\x7f]/.test(c.reason),'Conclusione non valida');s.conclusion=copy(c);}
+ if(s.chapter){const r=s.chapter.plan.projectRevision;ok(r>=(s.history.at(-1)?.projectRevision??1)&&(r===membership.project.revision||s.versions.some(e=>e.revision===r)),'Versione del capitolo non verificata');}
  // Never allow a second official reservation while a previous postbattle
  // is pending. Proposal options will also exclude these players in N5C.
  if(s.chapter){const c=unpackChapter(s);for(let i=0;i<c.fixtures.length;i++){
@@ -77,7 +81,7 @@ export function journeyLocks(s){
 function member(s,actor){const m=s.membership.members.find(x=>x.uid===actor.uid);authorize({...actor,member:m});return m}
 function view(s,actor){
  const m=member(s,actor),dto=narrativeJourneyView({...actor,member:m},s.membership.project,s.history);
- return {...dto,id:s.membership.id,revision:s.revision,ownLock:journeyLocks(s).get(actor.uid)??null,pendingCount:s.pending.length,ownPending:s.pending.filter(p=>p.uid===actor.uid).map(({nodeId,number,reservationId,matchId})=>({nodeId,number,reservationId,matchId})),canOpenChapter:s.chapter!==null};
+ return {...dto,id:s.membership.id,revision:s.revision,ownLock:journeyLocks(s).get(actor.uid)??null,pendingCount:s.pending.length,ownPending:s.pending.filter(p=>p.uid===actor.uid).map(({nodeId,number,reservationId,matchId,side})=>({nodeId,number,reservationId,matchId,side})),canOpenChapter:s.chapter!==null};
 }
 // Private membership compatibility layer, only supplied by the future
 // progression gate. N4D's activeSupport cannot parse schema 5.
@@ -89,7 +93,7 @@ export const narrativeJourneyMembershipSupport=Object.freeze({
   if(s.schema!==5)return narrativeResolutionMembershipSupport.view(s,actor);
   const j=view(s,actor),membership={...s.membership,revision:s.revision},m=M.narrativeMembershipView(membership,actor);
   const base=s.chapter?chapterMembershipView(unpackChapter(s),actor,chapterHistory(s.history),s.pending):{...m,status:'active',slots:[],canPropose:false,ownLock:j.ownLock,enrollment:{...m.enrollment,origins:[]}};
-  return {...base,view:j.view,chronicle:j.chronicle,finale:j.finale,ownPending:j.ownPending,pendingCount:j.pendingCount};
+  return {...base,status:s.conclusion?'completed':base.status,view:j.view,chronicle:j.chronicle,finale:j.finale,ownPending:j.ownPending,pendingCount:j.pendingCount,conclusion:s.conclusion?{at:s.conclusion.at,reason:s.conclusion.reason}:null};
  },
  involved(s,uid){return s.schema===5?s.pending.some(p=>p.uid===uid)||!!s.chapter&&chapterInvolved(unpackChapter(s),uid):narrativeResolutionMembershipSupport.involved(s,uid)},
  allowEnrollment:s=>s.schema!==5||s.chapter!==null,
@@ -171,6 +175,24 @@ export function createNarrativeJourneyRepository({db,assertOpen,readClosed,valid
   ok(s.history.some(e=>e.from===target),'Nodo non raggiunto');
   return {current:null,nodeId:target};
  }
+ async function close(actor,id_,expected,reason){
+  const {s,etag}=await state(actor,id_),m=member(s,actor);authorize({...actor,member:m},true);
+  ok(typeof reason==='string'&&reason.trim().length>0&&reason.trim().length<=240&&!/[\x00-\x1f\x7f]/.test(reason),'Motivazione non valida');
+  if(s.conclusion){ok(s.conclusion.revision===expected+1&&s.conclusion.by===actor.uid&&s.conclusion.reason===reason.trim(),'Campagna già conclusa');return view(s,actor)}
+  ok(!s.chapter&&!s.pending.length&&s.revision===expected&&s.revision<MAX_REV,'Finale non raggiunto, dopobattaglia pendenti o revisione superata');
+  const updated=validate({...s,revision:s.revision+1,conclusion:{by:actor.uid,at:clock(),reason:reason.trim(),revision:s.revision+1}}),raw=encode(updated);
+  await verified(actor);try{await db.put(id_,raw,etag)}catch(e){if((await db.get(id_)).raw!==raw)throw e}return view(updated,actor);
+ }
+ async function revise(actor,id_,expected,project){
+  const {s,etag}=await state(actor,id_);const m=member(s,actor);authorize({...actor,member:m},true);
+  ok(s.chapter&&s.revision===expected&&s.revision<MAX_REV,'Campagna aggiornata o finale raggiunto');
+  const next=reviseNarrativeJourney({...actor,member:m},s.membership.project,project,s.history);
+  const membership=M.reviseNarrativeMembershipProject({...s.membership,revision:s.revision},expected,actor,next);
+  const previousRaw=encode({schema:1,kind:'narrative-project-version',campaignId:id_,project:s.membership.project}),snapshotId=await contentKey('narrative-project-version-v1',previousRaw);
+  const updated=validate({...s,revision:membership.revision,membership,versions:[...s.versions,{revision:s.membership.project.revision,snapshotId}]});
+  const raw=encode(updated);const occupied=updated.chapter.fixtures.filter((f,i)=>f&&!settledException(unpackChapter(updated),i)).length;ok(bytes(raw)+occupied*4096+128<=MAX,'Spazio insufficiente per gli annullamenti');
+  await immutable(actor,snapshotId,previousRaw);await verified(actor);try{await db.put(id_,raw,etag)}catch(e){if((await db.get(id_)).raw!==raw)throw e}return view(updated,actor);
+ }
  async function advance(actor,id_,expected){
   const {s,etag}=await state(actor,id_);ok(int(expected,1,MAX_REV-1),'Revisione non valida');
   // A retry can only acknowledge a transition of this exact revision, not
@@ -219,7 +241,7 @@ export function createNarrativeJourneyRepository({db,assertOpen,readClosed,valid
   const own=await verifyNarrativeBattleRoster(x.b,x.side,(await db.get(x.b[x.side].snapshotId)).raw),opponent=await verifyNarrativeBattleRoster(x.b,otherSide(x.side),(await db.get(x.b[otherSide(x.side)].snapshotId)).raw);
   const latest=await state(actor,id_);ok(latest.s.pending.some(p=>p.uid===actor.uid&&p.archiveId===x.event.archiveId&&p.number===number),'Dopobattaglia aggiornato: ricarica');await verified(actor);
   // Same detached labeled roster projection as the current battle engine.
-  return {...archivedDetail(x),revision:latest.s.revision,own:labelNarrativeRoster(own),opponent};
+  return {...archivedDetail(x),revision:latest.s.revision,own:labelNarrativeRoster(own),opponent,reservedAt:x.chapter.fixtures[number-1].reservedAt};
  }
  async function immutable(actor,key,raw){
   const row=await db.get(key);if(row.raw===raw)return;
@@ -263,5 +285,5 @@ export function createNarrativeJourneyRepository({db,assertOpen,readClosed,valid
   await verified(actor);return {battle:copy(h.battle),events:copy(h.events),receipt:copy(r)};
  }
 
- return Object.freeze({read,advance,scopeCurrent,routeBattle,pendingBattle,readArchived,readArchivedSetup,commitArchivedPost,readArchivedHistory});
+ return Object.freeze({read,close,revise,advance,scopeCurrent,routeBattle,pendingBattle,readArchived,readArchivedSetup,commitArchivedPost,readArchivedHistory});
 }

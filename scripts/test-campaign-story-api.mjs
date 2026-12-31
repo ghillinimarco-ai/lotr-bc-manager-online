@@ -214,6 +214,23 @@ try{
  ok(rr.result.goodPoints===3&&rr.result.evilPoints===2,'N4C3B actual room final score persisted');
  const keyRoom=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode('narrative-room-v1:'+os.roomId))),x=>x.toString(16).padStart(2,'0')).join('').slice(0,32);
  for(const u of [A,B,X]){const rd=await rest('campaignStoryV1/'+keyRoom,u.token),wr=await rest('campaignStoryV1/'+keyRoom,u.token,{method:'PUT',body:(await db.get(keyRoom)).raw});ok([401,403].includes(rd.status)&&[401,403].includes(wr.status),'N4C3B private room direct access denied')}
+ // N5: use the actual Firebase ETag and already concluded online room.
+ const journeyHttp=createMembershipHandler({origin,db,activeEnabled:true,offlineBattleEnabled:true,onlineBattleEnabled:true,resolutionEnabled:true,progressionEnabled:true,identity:{
+  verify:async token=>{const u=actors.get(token);if(!u||u===S)throw new StoryError(401,'AUTH','Invalid');return {uid:u.uid}},
+  assertOpen:async(uid,token)=>{const u=actors.get(token);if(u?.uid!==uid)throw new StoryError(403,'ACCESS','Denied');const r=await rest('accountBackups/'+uid+'/closed',token);if(!r.ok||await r.json()!==null)throw new StoryError(403,'ACCESS','Denied')},
+  readClosed:opts.readClosed
+ }});
+ const travel=async(u,payload,status=200)=>{const r=await journeyHttp(new Request('https://isolated.invalid/v2/narrative',{method:'POST',headers:{Origin:origin,Authorization:'Bearer '+u.token,'Content-Type':'application/json'},body:JSON.stringify(payload)}));ok(r.status===status,'N5 '+payload.action+' HTTP '+r.status);return (await r.json()).result};
+ let journey=await travel(A,{action:'read',id:cid});
+ journey=await travel(A,{action:'resolveFixture',id:cid,revision:journey.revision,number:3,matchId:null,kind:'excluded',reason:'Impossibile',goodPoints:null,evilPoints:null});
+ ok(journey.view.current==='ponte'&&journey.pendingCount===2&&journey.chronicle[0].outcome==='good','N5 automatic transition via actual parent ETag');
+ const historic=await travel(B,{action:'readBattle',...oa,nodeId:'passo'});ok(historic.result.goodPoints===3&&historic.revision===journey.revision,'N5 historical result');
+ const reopened=await travel(B,{action:'openBattleRoom',...oa,nodeId:'passo'});ok(reopened.roomId===oh.roomId&&reopened.state.match.finish.host&&reopened.state.match.finish.guest,'N5 historical room recovery');
+ const parent=JSON.parse((await db.get(cid)).raw),archive=parent.history[0].archiveId;
+ ok(typeof (await db.get(archive)).raw==='string','N5 immutable archive staged before transition');
+ for(const u of [A,B,X]){const rd=await rest('campaignStoryV1/'+archive,u.token),wr=await rest('campaignStoryV1/'+archive,u.token,{method:'PUT',body:(await db.get(archive)).raw});ok([401,403].includes(rd.status)&&[401,403].includes(wr.status),'N5 archive direct access denied')}
+ const edit=F.copy(journey.view.project);edit.revision++;F.node(edit,'luce').title='Un nuovo giorno di pace';
+ journey=await travel(A,{action:'revise',id:cid,revision:journey.revision,project:edit});ok(journey.projectRevision===1&&journey.view.project.revision===2,'N5 reached chapter stays frozen after future revision');
  ok((await rest('testAccess','owner',{method:'PUT',body:{a:A.email,b:B.email,g:G.uid}})).ok,'Revoke narrative service grant');
  await send(A,{action:'read',id:a.id},503);
  console.log('NARRATIVE WORKER EMULATOR API: '+checks.length+' passed');
