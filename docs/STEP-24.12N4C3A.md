@@ -22,3 +22,6 @@
 7. [ ] Controllare compatibilità offline e regressione delle campagne Libere e a turni.
 
 Prima di chiedere il collaudo manuale della candidata: completare transizione legale, trasporto/prova online, collaudi grafici, emulatori e misura Worker Free. Il presente commit è uno stato tecnico intermedio.
+
+## Esito workflow generale #190
+Commit applicativo `0804ad8c072a787924dec1e74ed6944c14cd8222`. [Workflow #190](https://github.com/ghillinimarco-ai/lotr-bc-manager-online/actions/runs/52972951402) concluso con successo: 626/626 test dominio campagne, validazione codice superata, 81/81 verifiche API narrative su emulatore, collaudo grafico multiplayer e narrativa mobile esistente superati, audit npm zero vulnerabilità. Ulteriori 20/20 regressioni dei pacchetti offline in locale. Deployment GitHub Pages saltato. Il percorso nuovo completo con motore reale non è ancora collaudato. Nessun deploy Worker o PWA isolata; non attivare il gate prima delle verifiche rimanenti.
