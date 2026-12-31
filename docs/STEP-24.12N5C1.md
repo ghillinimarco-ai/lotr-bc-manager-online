@@ -1,0 +1,11 @@
+# Step 24.12N5C1 — dopobattaglia storici, ricevute immutabili (interno)
+
+Estende lo schema privato 5 con `receiptPages`: una pagina immutabile per capitolo, puntata dal record principale. Contiene solo le ricevute concluse dopo la chiusura del capitolo; non modifica archivio, esito ufficiale né cronaca. Pagine successive sostituiscono il puntatore in CAS; non si accumulano tutte le ricevute nel record principale.
+
+- Nuova lettura preparazione storica: solo i due partecipanti alla battaglia, copie congelate, prova ufficiale, nessun accesso da admin non giocante o osservatore. La proprietà del lock è verificata nel padre dopo la lettura; un account non più autorizzato viene respinto.
+- Scrittura postbattle: riusa normalizzazione, validatore, binding, prova, snapshot/hash e storico del motore N4C. Nessun nuovo sistema di ricompense. La revisione e lo snapshot attivo devono ancora corrispondere al lock storico.
+- Dopo la verifica, stage di copia, storico e pagina immutabili; CAS del padre aggiorna pointer compagnia, pagina ricevute, indice lock e invalida eventuali proposte con copia superata nel capitolo corrente. La scrittura fallita non modifica la copia né libera il lock. Il replay identico recupera la ricevuta, quello differente è respinto. Concorrenza tra due giocatori: un CAS, successivo retry dopo lettura.
+- La pagina viene verificata con hash e con i metadati reali congelati nell'archivio. I lock ancora presenti nell'indice devono corrispondere esattamente alle ricevute mancanti. Le ricevute completate restano consultabili anche dopo la rimozione dall'indice. Nessun hash o puntatore fornito liberamente dal client.
+- Nessun gate attivato. Restano da integrare le operazioni del capitolo corrente, l'avanzamento automatico al commit dell'ultimo risultato, la revisione futura (solo server), finale/archivio e interfaccia. La revisione 78 di N4D rimane l'ultima candidata pubblicata.
+
+157/157 verifiche narrative mirate, inclusi due test di integrazione N5C1 sui veri helper di dopobattaglia (validatore iniettato nel test sintetico, come N4C), CAS interrotta e risposta persa, retry, concorrenza, storico privato, rigetto punteggio divergente, corruzione pagina. Nessuna modifica alle regole Firebase, alla PWA, all'APK o al Worker distribuito.

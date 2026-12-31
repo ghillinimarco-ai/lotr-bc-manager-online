@@ -161,3 +161,30 @@ test('N5B second resolved chapter reaches neutral finale with no active plan; pa
  const next=await journey.advance(owner,s.id,parent.revision);assert.equal(next.view.current,'tregua');assert.deepEqual(next.finale,{id:'tregua',winner:'neutral'});assert.equal(next.canOpenChapter,false);assert.equal(next.chronicle.length,2);assert.equal(J.currentNarrativeChapter(J.parseNarrativeJourney(s.raw())),null);
  await assert.rejects(journey.advance(g,s.id,next.revision),/Nessun capitolo/);
 });
+
+test('N5C1 late postbattle commits receipt page, copy and historical lock together; idempotent and archived proof immutable',async()=>{
+ const J=await import('../src/campaign-story-journey-repository.mjs'),s=await setup({resolutionEnabled:true}),r=s.R.createNarrativeResolutionRepository(s.opts),journey=J.createNarrativeJourneyRepository({...s.opts,validatePost:async()=>true});
+ const first=await onlineFinal(s),b=first.binding;let v=await r.exclude(owner,s.id,first.revision,2,null,'excluded','Non disputata');v=await r.exclude(owner,s.id,v.revision,3,null,'excluded','Non disputata');
+ const next=await journey.advance(owner,s.id,v.revision),parent=J.parseNarrativeJourney(s.raw()),archiveId=parent.history[0].archiveId,archive=s.data.get(archiveId);
+ const pkg=await journey.readArchivedSetup(g,s.id,'passo',1,s.reservationId);assert.deepEqual(pkg.binding,b);assert.equal(pkg.own.data.bc,'Minas_Tirith');assert.equal(pkg.opponent.data.bc,'Mordor');
+ const p=post(s,b,'good'),q=post(s,b,'evil'),raw=s.raw();
+ await assert.rejects(journey.commitArchivedPost(owner,s.id,next.revision,'passo',1,s.reservationId,p));
+ await assert.rejects(journey.commitArchivedPost(g,s.id,next.revision,'passo',1,s.reservationId,post(s,b,'good',[6,2])));
+ s.fail(s.id,'before');await assert.rejects(journey.commitArchivedPost(g,s.id,next.revision,'passo',1,s.reservationId,p));assert.equal(s.raw(),raw);
+ s.fail(s.id,'after');const gp=await journey.commitArchivedPost(g,s.id,next.revision,'passo',1,s.reservationId,p);assert.equal(gp.ownReceipt.revision,2);assert.equal(gp.opponentRecorded,false);assert.equal((await journey.read(g,s.id)).ownLock,null);assert.equal((await journey.read(e,s.id)).ownLock,s.reservationId);assert.equal(s.data.get(archiveId),archive);
+ const graw=s.raw();assert.deepEqual((await journey.commitArchivedPost(g,s.id,next.revision,'passo',1,s.reservationId,p)).ownReceipt,gp.ownReceipt);assert.equal(s.raw(),graw);
+ await assert.rejects(journey.commitArchivedPost(g,s.id,gp.revision,'passo',1,s.reservationId,post(s,b,'good',[7,2],d=>d.infl++)));await assert.rejects(journey.readArchivedSetup(g,s.id,'passo',1,s.reservationId));
+ const gh=await journey.readArchivedHistory(g,s.id,'passo',1,s.reservationId);assert.equal(gh.receipt.revision,2);assert.equal(gh.battle.id,'online-'+b.matchId);
+ const ep=await journey.commitArchivedPost(e,s.id,gp.revision,'passo',1,s.reservationId,q);assert.equal(ep.opponentRecorded,true);const latest=J.parseNarrativeJourney(s.raw());assert.equal(latest.pending.length,0);assert.equal(latest.receiptPages.length,1);assert.equal(latest.membership.members.find(m=>m.uid==='g').company.revision,2);assert.equal(latest.membership.members.find(m=>m.uid==='e').company.revision,2);assert.equal(s.data.get(archiveId),archive);assert.equal((await journey.read(e,s.id)).ownLock,null);
+ assert.equal((await journey.readArchived(g,s.id,'passo',1,s.reservationId)).opponentRecorded,true);await assert.rejects(journey.readArchivedHistory(observer,s.id,'passo',1,s.reservationId));
+ const pageId=latest.receiptPages[0].receiptId;s.data.set(pageId,'{}');await assert.rejects(journey.readArchived(g,s.id,'passo',1,s.reservationId));
+});
+
+test('N5C1 independent concurrent late posts one CAS; stale revision rejects and retry after reread works',async()=>{
+ const J=await import('../src/campaign-story-journey-repository.mjs'),s=await setup({resolutionEnabled:true}),r=s.R.createNarrativeResolutionRepository(s.opts),journey=J.createNarrativeJourneyRepository({...s.opts,validatePost:async()=>true});
+ const first=await onlineFinal(s),b=first.binding;let v=await r.exclude(owner,s.id,first.revision,2,null,'excluded','Non disputata');v=await r.exclude(owner,s.id,v.revision,3,null,'excluded','Non disputata');const next=await journey.advance(owner,s.id,v.revision);
+ const a=await Promise.allSettled([journey.commitArchivedPost(g,s.id,next.revision,'passo',1,s.reservationId,post(s,b,'good')),journey.commitArchivedPost(e,s.id,next.revision,'passo',1,s.reservationId,post(s,b,'evil'))]);assert.equal(a.filter(x=>x.status==='fulfilled').length,1);
+ const pending=J.parseNarrativeJourney(s.raw()).pending;assert.equal(pending.length,1);const k=pending[0].side,actor_=k==='good'?g:e;
+ await assert.rejects(journey.commitArchivedPost(actor_,s.id,next.revision,'passo',1,s.reservationId,post(s,b,k)));
+ const rev=(await journey.read(actor_,s.id)).revision;const done=await journey.commitArchivedPost(actor_,s.id,rev,'passo',1,s.reservationId,post(s,b,k));assert.equal(done.opponentRecorded,true);assert.equal(J.parseNarrativeJourney(s.raw()).pending.length,0);
+});

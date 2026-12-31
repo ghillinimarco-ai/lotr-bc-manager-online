@@ -2,7 +2,7 @@
  * All proofs and actor/account state MUST come from a trusted server adapter.
  * This module does not authenticate evidence, finish a room, or release a lock.
  */
-import {parseActiveNarrative,settledException} from './campaign-story-reservations.mjs';
+import {parseActiveNarrative,parseNarrativeChapter,settledException} from './campaign-story-reservations.mjs';
 import {aggregateFixtureResults} from './campaign-story-fixtures.mjs';
 import {candidateRecord} from './campaign-story-repository.mjs';
 import custom from '../www/js/custom-scenarios.js';
@@ -20,8 +20,8 @@ const uidOf=a=>{ok(record(a)&&valid(a.uid,MATCH)&&a.verified===true&&a.allowlist
 const actorSide=(b,a)=>{const uid=uidOf(a);const side=sides.find(k=>b[k].uid===uid);ok(side,'Giocatore estraneo alla prenotazione');return side};
 const point=(p,max=999)=>int(p,0,Math.min(999,max));
 
-function fromReservation(raw,number,id,source,matchId,hostUid){
- const s=parseActiveNarrative(raw,true,true);
+function fromReservation(raw,number,id,source,matchId,hostUid,history=null){
+ const s=history===null?parseActiveNarrative(raw,true,true):parseNarrativeChapter(raw,history);
  ok(int(number,1,s.fixtures.length)&&valid(id,ID)&&['online','offline'].includes(source)&&valid(matchId,MATCH));
  const f=s.fixtures[number-1],pair=s.plan.slots[number-1].pair;
  ok(!settledException(s,number-1)&&f?.id===id&&f.reservedAt!==null&&f.cancel.good===null&&f.cancel.evil===null,'Prenotazione non disponibile');
@@ -39,9 +39,9 @@ function fromReservation(raw,number,id,source,matchId,hostUid){
 export function bindNarrativeBattle(raw,{number,reservationId,source,matchId},actor){
  return fromReservation(raw,number,reservationId,source,matchId,uidOf(actor));
 }
-export function verifyNarrativeBinding(raw,b){
+export function verifyNarrativeBinding(raw,b,history=null){
  ok(record(b)&&sides.includes(b.hostSide)&&record(b[b.hostSide]));
- const expected=fromReservation(raw,b.number,b.reservationId,b.source,b.matchId,b[b.hostSide].uid);
+ const expected=fromReservation(raw,b.number,b.reservationId,b.source,b.matchId,b[b.hostSide].uid,history);
  ok(same(expected,b),'Collegamento battaglia superato o alterato');
  return expected;
 }
@@ -58,16 +58,16 @@ function scorePair(b,host,guest){
  return {campaignId:b.campaignId,nodeId:b.nodeId,projectRevision:b.projectRevision,number:b.number,matchId:b.matchId,
   source:b.source,goodUid:b.good.uid,evilUid:b.evil.uid,goodSnapshotId:b.good.snapshotId,evilSnapshotId:b.evil.snapshotId,goodPoints:p.good,evilPoints:p.evil};
 }
-function verifiedProof(raw,b,source,proof){
- const binding=verifyNarrativeBinding(raw,b);
+function verifiedProof(raw,b,source,proof,history=null){
+ const binding=verifyNarrativeBinding(raw,b,history);
  ok(binding.source===source&&same(proof?.binding,binding),'Prova estranea alla battaglia');
  return binding;
 }
 // Input is a server-projected final ONLINE room, not a browser assertion.
 // The adapter must independently verify authenticated room membership and
 // that both finish flags are durable; map its scenario to the frozen snapshot.
-export function projectNarrativeOnlineResult(raw,b,proof){
- const binding=verifiedProof(raw,b,'online',proof);
+export function projectNarrativeOnlineResult(raw,b,proof,history=null){
+ const binding=verifiedProof(raw,b,'online',proof,history);
  ok(exact(proof,['binding','from','to','battle'])&&exact(proof.battle,['id','scenario','finish','hostScore','guestScore']));
  const [h,g]=roleSides(binding),m=proof.battle;
  ok(proof.from===binding[h].uid&&proof.to===binding[g].uid&&m.id===binding.matchId&&same(m.scenario,binding.scenario));
@@ -76,8 +76,8 @@ export function projectNarrativeOnlineResult(raw,b,proof){
 }
 // Input is two declarations stored independently by the verified UID.
 // Disagreement is NOT a result. N4D handles exceptional resolutions.
-export function projectNarrativeOfflineResult(raw,b,proof){
- const binding=verifiedProof(raw,b,'offline',proof);
+export function projectNarrativeOfflineResult(raw,b,proof,history=null){
+ const binding=verifiedProof(raw,b,'offline',proof,history);
  ok(exact(proof,['binding','declarations'])&&exact(proof.declarations,sides));
  for(const side of sides){
   const d=proof.declarations[side],ref=binding[side];
@@ -97,9 +97,9 @@ export function mergeNarrativeResult(raw,b,existing,proof){
 }
 // A receipt is only a projection of a verified, already durable roster
 // transition. This helper never writes a new roster or unlocks a reservation.
-export async function verifyNarrativePostReceipt(raw,b,proof,actor,receipt,nextRaw){
- const binding=verifyNarrativeBinding(raw,b),side=actorSide(binding,actor);
- const result=b.source==='online'?projectNarrativeOnlineResult(raw,b,proof):projectNarrativeOfflineResult(raw,b,proof);
+export async function verifyNarrativePostReceipt(raw,b,proof,actor,receipt,nextRaw,history=null){
+ const binding=verifyNarrativeBinding(raw,b,history),side=actorSide(binding,actor);
+ const result=b.source==='online'?projectNarrativeOnlineResult(raw,b,proof,history):projectNarrativeOfflineResult(raw,b,proof,history);
  const other=side==='good'?'evil':'good',ref=binding[side];
  ok(exact(receipt,['matchId','uid','previousSnapshotId','snapshotId','revision','scoreFor','scoreAgainst','at'])&&receipt.matchId===binding.matchId&&receipt.uid===ref.uid&&receipt.previousSnapshotId===ref.snapshotId&&valid(receipt.snapshotId,ID)&&receipt.revision===ref.revision+1&&receipt.scoreFor===result[side+'Points']&&receipt.scoreAgainst===result[other+'Points']&&int(receipt.at,0,Number.MAX_SAFE_INTEGER));
  const v=await candidateRecord(nextRaw,receipt.snapshotId);

@@ -42,7 +42,7 @@ function ready(d){
  const units=[...(d.h||[]),...(d.t||[]),...(d.wand&&d.ex?.w?[d.ex.w]:[])];
  ok(!d.adv&&!d.tm?.run&&!d.tm?.acc&&!d.recruitment&&!d.commandSuccession?.pending&&!units.some(u=>u.inj||u.injTreatment||u.advPending>0||u.lvUp),'Dopobattaglia non concluso');
 }
-function invalidateOtherProposals(s,uid,at){
+export function invalidateOtherProposals(s,uid,at){
  for(let i=0;i<s.fixtures.length;i++){
   const f=s.fixtures[i],p=s.plan.slots[i].pair;
   if(!f||settledException(s,i)||f.reservedAt!==null||!sides.some(k=>p[k].uid===uid))continue;
@@ -54,6 +54,23 @@ function invalidateOtherProposals(s,uid,at){
   s.plan.slots[i].pair=null;s.fixtures[i]=null;s.battles[i]=null;
  }
 }
+export function frozenNarrativeProof(b,m){
+  if(b.source==='online'){const h=b.hostSide,z=otherSide(h);return {binding:b,from:b[h].uid,to:b[z].uid,battle:{id:b.matchId,scenario:b.scenario,finish:{host:true,guest:true},hostScore:m.result[h+'Points'],guestScore:m.result[z+'Points']}}}
+  return {binding:b,declarations:Object.fromEntries(sides.map(k=>[k,{uid:b[k].uid,revision:b[k].revision,snapshotId:b[k].snapshotId,scenario:b.scenario,scoreFor:m.confirmations[k].scoreFor,scoreAgainst:m.confirmations[k].scoreAgainst}]))};
+ }
+export async function prepareNarrativePostMaterial(b,k,post,get){
+  const {d,row}=postData(b,k,post);ready(d);
+  const oldRaw=(await get(b[k].snapshotId)).raw,old=await candidateRecord(oldRaw,b[k].snapshotId);ok(old.campaignId===b.campaignId&&old.uid===b[k].uid&&old.revision===b[k].revision&&old.roster.data.bc===b[k].faction,'Copia non corrispondente');
+  const snap=company.snapshot({name:old.roster.name,data:stripNarrativeLabels(d)});
+  const candidate={...old,revision:old.revision+1,previous:b[k].snapshotId,roster:{name:snap.name,data:snap.data}};
+  const nextRaw=encode(candidate),snapshotId=await key('narrative-roster-v1',nextRaw);
+  await candidateRecord(nextRaw,snapshotId);
+  const history={schema:1,kind:'narrative-battle-history',campaignId:b.campaignId,matchId:b.matchId,uid:b[k].uid,previousSnapshotId:b[k].snapshotId,snapshotId,battle:snap.prior.battles[0],events:snap.prior.events};
+  validateCampaignData({campaignHistory:[history.battle],campaignEvents:history.events});
+  const historyRaw=encode(history),historyId=await key('narrative-battle-history-v1',historyRaw);
+  return {d,row,old,candidate,nextRaw,snapshotId,historyRaw,historyId};
+ }
+
 export function createNarrativeBattleRepository({db,assertOpen,readClosed,readOnlineProof,validatePost,clock=()=>Date.now(),randomId=()=>crypto.randomUUID().replace(/-/g,''),resolutionEnabled=false}){
  ok(typeof db?.get==='function'&&typeof db?.put==='function'&&typeof assertOpen==='function'&&typeof readClosed==='function');
  async function verified(a){const uid=uidOf(a);await assertOpen(a);ok(await readClosed(uid)===false,'Account chiuso o non verificato');return uid}
@@ -138,32 +155,16 @@ export function createNarrativeBattleRepository({db,assertOpen,readClosed,readOn
   if(m.confirmations[k]===null){await verified(a);return detail(s,uid,i)}
   expected(s,rev);m.confirmations[k]=null;s.revision++;await commit(a,id,s,etag);return detail(s,uid,i);
  }
- function frozenProof(b,m){
-  if(b.source==='online'){const h=b.hostSide,z=otherSide(h);return {binding:b,from:b[h].uid,to:b[z].uid,battle:{id:b.matchId,scenario:b.scenario,finish:{host:true,guest:true},hostScore:m.result[h+'Points'],guestScore:m.result[z+'Points']}}}
-  return {binding:b,declarations:Object.fromEntries(sides.map(k=>[k,{uid:b[k].uid,revision:b[k].revision,snapshotId:b[k].snapshotId,scenario:b.scenario,scoreFor:m.confirmations[k].scoreFor,scoreAgainst:m.confirmations[k].scoreAgainst}]))};
- }
- async function postMaterial(b,k,post){
-  const {d,row}=postData(b,k,post);ready(d);
-  const oldRaw=(await get(b[k].snapshotId)).raw,old=await candidateRecord(oldRaw,b[k].snapshotId);ok(old.campaignId===b.campaignId&&old.uid===b[k].uid&&old.revision===b[k].revision&&old.roster.data.bc===b[k].faction,'Copia non corrispondente');
-  const snap=company.snapshot({name:old.roster.name,data:stripNarrativeLabels(d)});
-  const candidate={...old,revision:old.revision+1,previous:b[k].snapshotId,roster:{name:snap.name,data:snap.data}};
-  const nextRaw=encode(candidate),snapshotId=await key('narrative-roster-v1',nextRaw);
-  await candidateRecord(nextRaw,snapshotId);
-  const history={schema:1,kind:'narrative-battle-history',campaignId:b.campaignId,matchId:b.matchId,uid:b[k].uid,previousSnapshotId:b[k].snapshotId,snapshotId,battle:snap.prior.battles[0],events:snap.prior.events};
-  validateCampaignData({campaignHistory:[history.battle],campaignEvents:history.events});
-  const historyRaw=encode(history),historyId=await key('narrative-battle-history-v1',historyRaw);
-  return {d,row,old,candidate,nextRaw,snapshotId,historyRaw,historyId};
- }
  async function commitPost(a,id,rev,number,reservationId,post){
   const {s,uid,etag,raw}=await state(a,id),i=slot(s,number,reservationId),{b,k,m}=access(s,uid,i);
   ok(m.result,'Risultato ufficiale non disponibile');
-  const p=await postMaterial(b,k,post);
+  const p=await prepareNarrativePostMaterial(b,k,post,get);
   ok(p.row.score[0]===m.result[k+'Points']&&p.row.score[1]===m.result[otherSide(k)+'Points'],'Punteggio non corrispondente');
   if(m.receipts[k]){const r=m.receipts[k];ok(r.snapshotId===p.snapshotId&&r.historyId===p.historyId,'Dopobattaglia già registrato con dati differenti');ok((await get(r.snapshotId)).raw===p.nextRaw&&(await get(r.historyId)).raw===p.historyRaw,'Ricevuta non verificata');await verified(a);return detail(s,uid,i)}
   expected(s,rev);ok(typeof validatePost==='function','Validazione dopobattaglia non disponibile');
   ok(await validatePost({actor:a,binding:copy(b),side:k,base:copy(p.old.roster),post:copy(p.d),result:copy(m.result)})===true,'Dopobattaglia non verificato');
   const t=now(m.result.at),receipt={matchId:b.matchId,uid,previousSnapshotId:b[k].snapshotId,snapshotId:p.snapshotId,revision:b[k].revision+1,scoreFor:p.row.score[0],scoreAgainst:p.row.score[1],at:t};
-  await verifyNarrativePostReceipt(raw,b,frozenProof(b,m),a,receipt,p.nextRaw);
+  await verifyNarrativePostReceipt(raw,b,frozenNarrativeProof(b,m),a,receipt,p.nextRaw);
   const own=member(s,uid);ok(own.company?.snapshotId===b[k].snapshotId&&own.company.revision===b[k].revision&&!s.membership.proposals.some(p=>p.uid===uid),'Copia aggiornata');
   // Immutable objects are written first. An interrupted write leaves only
   // unreachable objects; no roster pointer, receipt or lock can change alone.
