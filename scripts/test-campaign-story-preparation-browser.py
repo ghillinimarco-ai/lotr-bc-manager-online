@@ -189,7 +189,7 @@ try:
   for frame in [fa,fb]:
    mvp=frame.locator('input[data-bx="h.0.3"]')
    mvp.evaluate("e=>{let p=e.parentElement;while(p){if(p.tagName==='DETAILS')p.open=true;p=p.parentElement}}")
-   mvp.check();frame.locator('[data-bc-mvp-status]').filter(has_text='✓ MVP').wait_for()
+   frame.locator('label:has(input[data-bx="h.0.3"])').click();frame.locator('[data-bc-mvp-status]').filter(has_text='✓ MVP').wait_for()
   fa.locator('[data-bc-lobby="match:finish"]').click()
   fb.locator('[data-bc-lobby="match:cancel"]').wait_for(timeout=30000)
   fb.locator('[data-bc-lobby="match:finish"]').click()

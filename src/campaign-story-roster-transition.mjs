@@ -5,6 +5,7 @@
 import custom from '../www/js/custom-scenarios.js';
 import tables from './campaign-story-transition-data.mjs';
 import catalogue from './campaign-story-import-data.mjs';
+import {narrativeCompositionWorsened} from './campaign-story-rating.mjs';
 const FIELD='narrativeBattleUnit';
 const int=(n,a,b)=>Number.isSafeInteger(n)&&n>=a&&n<=b;
 const ok=v=>{if(!v)throw Error('Transizione compagnia non verificata')};
@@ -56,6 +57,16 @@ function abilityCost(from,to,promoted){
  }
  return cost;
 }
+const added=(from,to,field)=>{const prev=slots(from,field).slice();return slots(to,field).filter(item=>{const i=prev.indexOf(item);if(i<0)return true;prev.splice(i,1);return false})};
+const armour=new Set(['Armour','Light Armour','Heavy Armour','Heavy Dwarf Armour','Dwarf Armour']);
+function gearCosts(from,to,promoted){
+ // A conservative minimum across the two currencies; armour upgrades and
+ // profile promotions can grant free kit. An exact transaction log is not
+ // yet available, so this must not be used as proof of individual purchases.
+ const eq=added(from,to,'eq').map(item=>{ok(Object.hasOwn(tables.IC_E,item));return Math.min(tables.IC_E[item],tables.GOLD_EQ[item]??Infinity)});
+ const aw=promoted?[]:added(from,to,'aw').filter(item=>!slots(from,'bw').includes(item)).map(item=>{ok(Object.hasOwn(tables.IC_W,item));return armour.has(item)?0:tables.IC_W[item]});
+ return {eq,aw:aw.reduce((a,b)=>a+b,0)};
+}
 export function labelNarrativeRoster(army){
  const value=JSON.parse(JSON.stringify(army));
  for(const {u,key} of units(value.data))u[FIELD]=key;
@@ -70,7 +81,7 @@ export function verifyNarrativeTransition({binding,side,base,post,result}){
  try{
   const row=post.campaignHistory[0],source=units(base.data),after=units(post),played=source.filter(x=>!x.u.miss),records=new Map();
   ok(Array.isArray(row.units)&&row.units.length===played.length&&row.xp===row.units.reduce((n,u)=>n+u.xp,0));
-  let mvps=0,outHeroes=0;
+  let mvps=0,outHeroes=0,spent=0,equipment=[];
   for(let i=0;i<played.length;i++){
    const x=played[i],r=row.units[i];
    ok(r.kind===x.kind&&r.model===x.u.model&&r.name===names(x.u)&&int(r.xp,0,500)&&int(r.advances,0,Math.floor((xp(x.u)+r.xp)/5)-Math.floor(xp(x.u)/5)));
@@ -81,7 +92,11 @@ export function verifyNarrativeTransition({binding,side,base,post,result}){
   const bonus=(a>b?2:1)+(row.scenario==='Baggage Train'?1:0);
   ok(int(row.influence,gain,gain+bonus));
   ok(int(post.oro??0,0,base.data.oro??0));
-  ok(int(post.infl,0,base.data.infl+row.influence+6*(outHeroes+(base.data.wand?1:0))));
+  const inflMax=base.data.infl+row.influence+6*(outHeroes+(base.data.wand?1:0));
+  ok(int(post.infl,0,inflMax));
+  const available=inflMax-post.infl+(base.data.oro??0)-(post.oro??0);
+  const rewards=base.data.scenarioRewards?.equipment??0,newRewards=post.scenarioRewards?.equipment??0;
+  const maxRewards=rewards+(row.scenario==='Scavenge the Battlefield'?1:0);ok(int(newRewards,0,maxRewards));
   const found=new Set(),recruits=[];
   const old=new Map(source.map(x=>[x.key,x]));
   for(const x of after){
@@ -89,7 +104,9 @@ export function verifyNarrativeTransition({binding,side,base,post,result}){
    if(key==null){
     // Recruitment creates a new troop, never a trained hero. Promotion into
     // a hero retains the source slot label through Object.assign(newH(),u).
-    ok(x.kind==='t'&&xp(x.u)===0&&x.u.mod.every(n=>n===0));recruits.push(x);continue;
+    ok(xp(x.u)===0&&x.u.mod.every(n=>n===0));
+    if(x.kind==='h'){ok(post.bc==='Wanderers_in_the_Wild'&&!x.u.rank&&x.u.mfw.every(n=>n===1)&&abilityCost({g:{}},x.u,true)===0)}
+    const gear=gearCosts({g:{}},x.u,false);spent+=gear.aw;equipment.push(...gear.eq);recruits.push(x);continue;
    }
    ok(typeof key==='string'&&!found.has(key)&&old.has(key));found.add(key);
    const from=old.get(key),r=records.get(key),extra=from.kind==='t'&&r?.out?3:0;
@@ -106,17 +123,25 @@ export function verifyNarrativeTransition({binding,side,base,post,result}){
    const modelCost=promotionDistance(from.u,x.u.model,post.bc,steps);ok(modelCost<=steps);
    const skillCost=abilityCost(from.u,x.u,promoted);
    ok(skillCost<=steps*2);
+   const gear=gearCosts(from.u,x.u,modelCost>0);spent+=gear.aw;equipment.push(...gear.eq);
    const recovery=(from.u.hi?.leg||0)>0?1:0;
    ok(statCost+mfwCost+skillCost+modelCost<=steps*2+(promoted?5:0)+(r?.out?2:0)+recovery);
   }
   const events=post.campaignEvents??[],recruited=events.filter(e=>e.type==='recruit').flatMap(e=>e.units);
   ok(recruits.length<=recruited.length);
+  if(recruits.length)spent+=tables.recruitment[post.bc]??0;
+  if(post.wand&&post.wand!==base.data.wand){ok(recruited.some(u=>u.model===post.wand));spent+=9}
+  const gifts=maxRewards-newRewards;
+  equipment.sort((a,b)=>b-a);let free=gifts;for(const cost of equipment){if(free>0&&cost<=2)free--;else spent+=cost}
+  ok(spent<=available);
   for(const x of recruits){const i=recruited.findIndex(u=>u.model===x.u.model);ok(i>=0);recruited.splice(i,1)}
   // Missing originals must be accounted for by a retirement/death record.
   const removed=events.filter(e=>['death','retire'].includes(e.type)).flatMap(e=>e.units);
   for(const x of source.filter(x=>!found.has(x.key))){
    const i=removed.findIndex(u=>u.name===names(x.u)||u.model===x.u.model);ok(i>=0);removed.splice(i,1);
   }
+  const surviving={...base.data,h:source.filter(x=>x.kind==='h'&&found.has(x.key)).map(x=>x.u),t:source.filter(x=>x.kind==='t'&&found.has(x.key)).map(x=>x.u),wand:post.wand===base.data.wand?base.data.wand:''};
+  ok(!narrativeCompositionWorsened(surviving,post));
   return true;
  }catch{return false}
 }

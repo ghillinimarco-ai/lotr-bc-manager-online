@@ -301,6 +301,9 @@ test('N4C3A offline gate explicit, authenticated two-player API lifecycle and st
  for(const forge of [d=>d.infl+=1000,d=>d.oro+=100,d=>d.h[0].xp+=100,d=>d.h[0].mod[3]+=20,d=>d.h[0].mod[3]-=20,d=>d.h[0].g.sp.push('Arbitrary special rule'),d=>d.h[0].path='March',d=>d.h[0].model='Knight of Minas Tirith']){
   assert.equal((await call('player',{action:'commitBattleOffline',...args,revision:final.revision,post:post(g,[7,2],forge)})).status,409);
  }
+ const {verifyNarrativeTransition}=await import('../src/campaign-story-roster-transition.mjs');
+ const gearPost=JSON.parse(post(g,[7,2],d=>{d.h[0].g.eq.push('Company Standard');d.h[1].g.eq.push('Company Standard');d.h[2].g.eq.push('Company Standard')}).text);
+ assert.equal(verifyNarrativeTransition({binding:g.binding,side:'good',base:g.own,post:gearPost,result:final.result}),false);
  const one=await call('player',{action:'commitBattleOffline',...args,revision:final.revision,post:gp});assert.equal(one.status,200,JSON.stringify(one));assert.equal(one.result.ownReceipt.revision,2);
  const two=await call('other',{action:'commitBattleOffline',...args,revision:one.result.revision,post:ep});assert.equal(two.status,200,JSON.stringify(two));
  const latest=(await call('player',{action:'read',id})).result;assert.equal(latest.slots[0].status,'completed');assert.equal(latest.ownLock,null);
