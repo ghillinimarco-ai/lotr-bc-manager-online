@@ -36,9 +36,9 @@ function counts(slots){
  for(const s of slots){if(!s.pair)continue;const {good,evil}=s.pair;for(const x of [good,evil])players.set(x.uid,(players.get(x.uid)||0)+1);const key=good.uid+'|'+evil.uid;pairs.set(key,(pairs.get(key)||0)+1);}
  return {players,pairs};
 }
-export function checkFixturePlan(project,source){
+export function checkFixturePlan(project,source,extended=false){
  ok(exact(source,['campaignId','nodeId','projectRevision','revision','slots'])&&valid(source.campaignId,ID)&&int(source.revision,1,2147483647),'Piano non valido');
- const n=encounter(project,source);ok(Array.isArray(source.slots)&&source.slots.length===n.battles,'Numero slot non valido');
+ const n=encounter(project,source);ok(Array.isArray(source.slots)&&source.slots.length>=n.battles&&source.slots.length<=n.battles+(extended&&n.tie.mode==='extraBattle'?n.tie.maxExtra:0),'Numero slot non valido');
  const slots=source.slots.map((s,i)=>{
   ok(exact(s,['number','pair'])&&s.number===i+1,'Slot non valido');if(s.pair===null)return {number:s.number,pair:null};
   ok(exact(s.pair,pairKeys),'Abbinamento non valido');const good=companyRef(s.pair.good,'good'),evil=companyRef(s.pair.evil,'evil');ok(good.uid!==evil.uid&&good.snapshotId!==evil.snapshotId,'Compagnie distinte richieste');return {number:s.number,pair:{good,evil}};
@@ -63,8 +63,8 @@ function candidates(n,plan,players,unavailable){
  }
  return pairs.sort((a,b)=>a.rank[0]-b.rank[0]||a.rank[1]-b.rank[1]||a.rank[2]-b.rank[2]);
 }
-export function eligibleFixturePairs(project,source,members,unavailable=[]){
- const plan=checkFixturePlan(project,source),n=encounter(project,plan);if(plan.slots.every(s=>s.pair!==null))return [];
+export function eligibleFixturePairs(project,source,members,unavailable=[],extended=false){
+ const plan=checkFixturePlan(project,source,extended),n=encounter(project,plan);if(plan.slots.every(s=>s.pair!==null))return [];
  return candidates(n,plan,eligible(members),unavailable).map(({good,evil})=>({good,evil}));
 }
 // Feasibility diagnostic for a *snapshot* of available players. Max flow with
@@ -89,9 +89,9 @@ export function fixtureCapacity(project,source,members,unavailable=[]){
  return {assigned,remaining,additional,shortfall:remaining-additional};
 }
 // Optimistic domain guard only: persistence must use CAS and recheck actual locks.
-export function planFixturePair({project,source,expected,members,actor,number,goodUid,evilUid,unavailable=[],random}){
- const plan=checkFixturePlan(project,source),n=encounter(project,plan),players=eligible(members),m=actorMember(members,actor);
- ok(int(expected,1,2147483646)&&expected===plan.revision,'Piano aggiornato: ricarica');ok(int(number,1,n.battles)&&plan.slots[number-1].pair===null,'Slot occupato o non valido');
+export function planFixturePair({project,source,expected,members,actor,number,goodUid,evilUid,unavailable=[],random,extended=false}){
+ const plan=checkFixturePlan(project,source,extended),n=encounter(project,plan),players=eligible(members),m=actorMember(members,actor);
+ ok(int(expected,1,2147483646)&&expected===plan.revision,'Piano aggiornato: ricarica');ok(int(number,1,plan.slots.length)&&plan.slots[number-1].pair===null,'Slot occupato o non valido');
  const list=candidates(n,plan,players,unavailable);let chosen;
  if(n.pairing==='random'){
   ok(m.admin===true&&goodUid===undefined&&evilUid===undefined&&typeof random==='function','Sorteggio riservato all’amministrazione');ok(list.length>0,'Nessuna coppia disponibile');
@@ -101,7 +101,7 @@ export function planFixturePair({project,source,expected,members,actor,number,go
   else ok(m.kind==='player'&&(m.uid===goodUid||m.uid===evilUid),'Solo un giocatore coinvolto può proporre la coppia');
   chosen=list.find(x=>x.good.uid===goodUid&&x.evil.uid===evilUid);ok(chosen,'Coppia Bene/Male non disponibile');
  }
- plan.slots[number-1].pair={good:clone(chosen.good),evil:clone(chosen.evil)};plan.revision++;return checkFixturePlan(project,plan);
+ plan.slots[number-1].pair={good:clone(chosen.good),evil:clone(chosen.evil)};plan.revision++;return checkFixturePlan(project,plan,extended);
 }
 // Only removes a planning proposal; it cannot cancel an official reservation.
 export function removePlannedPair({project,source,expected,members,actor,number}){

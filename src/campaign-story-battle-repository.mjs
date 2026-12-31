@@ -3,7 +3,7 @@
  * are injected TRUSTED server functions; never forward client-supplied proofs.
  * All authoritative pointers, receipts, scores and locks use one campaign CAS.
  */
-import {parseActiveNarrative,serializeActiveNarrative,narrativeBattleMembershipSupport} from './campaign-story-reservations.mjs';
+import {parseActiveNarrative,serializeActiveNarrative,narrativeBattleMembershipSupport,narrativeResolutionMembershipSupport,settledException,narrativeNodeResolution,upgradeNarrativeResolution} from './campaign-story-reservations.mjs';
 import {bindNarrativeBattle,projectNarrativeOnlineResult,projectNarrativeOfflineResult,verifyNarrativeBattleRoster,verifyNarrativePostReceipt} from './campaign-story-battle.mjs';
 import {battleSides as sides,otherSide,battleBinding,battlePoints,battleEvidence} from './campaign-story-battle-state.mjs';
 import {candidateRecord} from './campaign-story-repository.mjs';
@@ -45,7 +45,7 @@ function ready(d){
 function invalidateOtherProposals(s,uid,at){
  for(let i=0;i<s.fixtures.length;i++){
   const f=s.fixtures[i],p=s.plan.slots[i].pair;
-  if(!f||f.reservedAt!==null||!sides.some(k=>p[k].uid===uid))continue;
+  if(!f||settledException(s,i)||f.reservedAt!==null||!sides.some(k=>p[k].uid===uid))continue;
   // A proposal frozen against a previous copy must not silently carry over
   // its consent to the new revision. Record the invalidation in the same CAS.
   ok(s.plan.revision<2147483647&&at>=f.createdAt);
@@ -54,11 +54,11 @@ function invalidateOtherProposals(s,uid,at){
   s.plan.slots[i].pair=null;s.fixtures[i]=null;s.battles[i]=null;
  }
 }
-export function createNarrativeBattleRepository({db,assertOpen,readClosed,readOnlineProof,validatePost,clock=()=>Date.now(),randomId=()=>crypto.randomUUID().replace(/-/g,'')}){
+export function createNarrativeBattleRepository({db,assertOpen,readClosed,readOnlineProof,validatePost,clock=()=>Date.now(),randomId=()=>crypto.randomUUID().replace(/-/g,''),resolutionEnabled=false}){
  ok(typeof db?.get==='function'&&typeof db?.put==='function'&&typeof assertOpen==='function'&&typeof readClosed==='function');
  async function verified(a){const uid=uidOf(a);await assertOpen(a);ok(await readClosed(uid)===false,'Account chiuso o non verificato');return uid}
  async function get(k){ok(id(k));const r=await db.get(k);ok(rec(r)&&typeof r.etag==='string'&&(r.raw===null||typeof r.raw==='string'),'Archivio non disponibile');return r}
- async function state(a,id){const uid=await verified(a),r=await get(id),s=parseActiveNarrative(r.raw,true);ok(s.membership.id===id);member(s,uid);return {...r,s,uid}}
+ async function state(a,id){const uid=await verified(a),r=await get(id),s=parseActiveNarrative(r.raw,true,resolutionEnabled);ok(s.membership.id===id);member(s,uid);return {...r,s,uid}}
  function now(min=0){const t=clock();ok(int(t,min,Number.MAX_SAFE_INTEGER),'Data non valida');return t}
  async function checkOpen(b){for(const k of sides)ok(await readClosed(b[k].uid)===false,'Account chiuso o non verificato')}
  async function immutable(k,raw,a){
@@ -66,10 +66,10 @@ export function createNarrativeBattleRepository({db,assertOpen,readClosed,readOn
   try{await db.put(k,raw,r.etag)}catch(e){if((await get(k)).raw!==raw)throw e}
  }
  async function commit(a,id,s,etag,both=null){
-  const raw=serializeActiveNarrative(s,true);await verified(a);if(both)await checkOpen(both);
+  const raw=serializeActiveNarrative(s,true,resolutionEnabled);await verified(a);if(both)await checkOpen(both);
   try{await db.put(id,raw,etag)}catch(e){if((await get(id)).raw!==raw)throw e}
  }
- function access(s,uid,i){ok(s.schema===3&&s.battles[i],'Battaglia non avviata');const b=battleBinding(s,i),k=sideOf(b,uid);return {b,k,m:s.battles[i]}}
+ function access(s,uid,i){ok(s.schema>=3&&!settledException(s,i)&&s.battles[i],'Battaglia non avviata');const b=battleBinding(s,i),k=sideOf(b,uid);return {b,k,m:s.battles[i]}}
  function detail(s,uid,i){
   const {b,k,m}=access(s,uid,i);
   return {binding:b,revision:s.revision,status:m.result?(m.receipts[k]?'recorded':'postbattle'):'playing',confirmations:copy(m.confirmations),result:copy(m.result),ownReceipt:copy(m.receipts[k]),opponentRecorded:!!m.receipts[otherSide(k)]};
@@ -77,7 +77,7 @@ export function createNarrativeBattleRepository({db,assertOpen,readClosed,readOn
  async function start(a,id,rev,number,reservationId,source){
   const {s,uid,etag,raw}=await state(a,id),i=slot(s,number,reservationId);ok(['online','offline'].includes(source));
   if(s.battles?.[i]){const v=detail(s,uid,i);ok(v.binding.source===source,'Modalità già fissata');await verified(a);return v}
-  expected(s,rev);
+  expected(s,rev);if(resolutionEnabled)upgradeNarrativeResolution(s);ok(!settledException(s,i)&&(!s.resolution||['playing','extraPlaying'].includes(narrativeNodeResolution(s).status)),'Slot definito o nodo chiuso');
   const matchId=source==='offline'?reservationId:randomId();
   ok(typeof matchId==='string'&&/^[a-f0-9]{32}$/.test(matchId));
   const b=bindNarrativeBattle(raw,{number,reservationId,source,matchId},a);
@@ -103,8 +103,8 @@ export function createNarrativeBattleRepository({db,assertOpen,readClosed,readOn
   return {...detail(latest.s,uid,i),own:labelNarrativeRoster(own),opponent};
  }
  async function readCampaign(a,id){
-  const {s}=await state(a,id),v=narrativeBattleMembershipSupport.view(s,a),e=s.battles?.map((_,i)=>battleEvidence(s,i)).filter(Boolean)??[];
-  await verified(a);return {...v,results:aggregateFixtureResults(s.membership.project,s.plan,e)};
+  const {s}=await state(a,id),v=(resolutionEnabled?narrativeResolutionMembershipSupport:narrativeBattleMembershipSupport).view(s,a),e=s.battles?.map((_,i)=>battleEvidence(s,i)).filter(Boolean)??[];
+  await verified(a);return {...v,results:v.resolution?{...v.resolution,confirmed:v.resolution.official,complete:v.resolution.status==='closed'}:aggregateFixtureResults(s.membership.project,s.plan,e)};
  }
  function finalize(m,result,at){m.result={goodPoints:result.goodPoints,evilPoints:result.evilPoints,at}}
  async function confirmOnline(a,id,rev,number,reservationId){
@@ -171,7 +171,7 @@ export function createNarrativeBattleRepository({db,assertOpen,readClosed,readOn
   m.receipts[k]={...receipt,historyId:p.historyId};
   invalidateOtherProposals(s,uid,t);
   s.revision++;s.membership.revision=s.revision;
-  serializeActiveNarrative(s,true); // validate complete next state before staging data
+  serializeActiveNarrative(s,true,resolutionEnabled); // validate complete next state before staging data
   await immutable(p.snapshotId,p.nextRaw,a);await immutable(p.historyId,p.historyRaw,a);
   await commit(a,id,s,etag);return detail(s,uid,i);
  }

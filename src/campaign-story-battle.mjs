@@ -2,7 +2,7 @@
  * All proofs and actor/account state MUST come from a trusted server adapter.
  * This module does not authenticate evidence, finish a room, or release a lock.
  */
-import {parseActiveNarrative} from './campaign-story-reservations.mjs';
+import {parseActiveNarrative,settledException} from './campaign-story-reservations.mjs';
 import {aggregateFixtureResults} from './campaign-story-fixtures.mjs';
 import {candidateRecord} from './campaign-story-repository.mjs';
 import custom from '../www/js/custom-scenarios.js';
@@ -21,10 +21,10 @@ const actorSide=(b,a)=>{const uid=uidOf(a);const side=sides.find(k=>b[k].uid===u
 const point=(p,max=999)=>int(p,0,Math.min(999,max));
 
 function fromReservation(raw,number,id,source,matchId,hostUid){
- const s=parseActiveNarrative(raw,true);
+ const s=parseActiveNarrative(raw,true,true);
  ok(int(number,1,s.fixtures.length)&&valid(id,ID)&&['online','offline'].includes(source)&&valid(matchId,MATCH));
  const f=s.fixtures[number-1],pair=s.plan.slots[number-1].pair;
- ok(f?.id===id&&f.reservedAt!==null&&f.cancel.good===null&&f.cancel.evil===null,'Prenotazione non disponibile');
+ ok(!settledException(s,number-1)&&f?.id===id&&f.reservedAt!==null&&f.cancel.good===null&&f.cancel.evil===null,'Prenotazione non disponibile');
  const hostSide=sides.find(k=>pair[k].uid===hostUid);ok(hostSide,'Segnaposto host estraneo alla prenotazione');
  const node=s.membership.project.nodes.find(n=>n.id===s.plan.nodeId);
  const {allowFixtureOverride,...fixed}=node.scenario;
@@ -91,7 +91,7 @@ export function projectNarrativeOfflineResult(raw,b,proof){
 // rejected, whether for the same slot or another slot with the same match ID.
 export function mergeNarrativeResult(raw,b,existing,proof){
  const next=b.source==='online'?projectNarrativeOnlineResult(raw,b,proof):projectNarrativeOfflineResult(raw,b,proof);
- const state=parseActiveNarrative(raw,true);aggregateFixtureResults(state.membership.project,state.plan,existing);const collisions=existing.filter(r=>r.number===next.number||r.matchId===next.matchId);
+ const state=parseActiveNarrative(raw,true,true);aggregateFixtureResults(state.membership.project,state.plan,existing);const collisions=existing.filter(r=>r.number===next.number||r.matchId===next.matchId);
  if(collisions.length){ok(collisions.length===1&&same(collisions[0],next),'Risultato già registrato con dati differenti');return copy(existing)}
  return [...copy(existing),next];
 }
