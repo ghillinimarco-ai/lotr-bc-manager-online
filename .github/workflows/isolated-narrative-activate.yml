@@ -1,4 +1,4 @@
-name: Cloudflare - risoluzione narrativa isolata N4D
+name: Cloudflare - progressione narrativa isolata N5
 on:
   push:
     branches: [deploy/campaign-step24-narrative-test]
@@ -16,7 +16,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
         with:
-          ref: df4553e41fd570128e9b165c35d2758fd5d659b6
+          ref: f0886be728e6263118341b5711573ffd60a580cd
           persist-credentials: false
       - uses: actions/setup-node@v5
         with:
@@ -65,12 +65,12 @@ jobs:
           secrets_check
           echo '[OK] Account, Worker esistenti e quattro secret verificati'
           request PUT "scripts/$worker" \
-            -F 'metadata={"main_module":"index.mjs","compatibility_date":"2026-12-30","keep_bindings":["secret_text"],"bindings":[{"type":"plain_text","name":"STORY_MEMBERSHIP_ENABLED","text":"true"},{"type":"plain_text","name":"STORY_ACTIVE_ENABLED","text":"true"},{"type":"plain_text","name":"STORY_OFFLINE_BATTLE_ENABLED","text":"true"},{"type":"plain_text","name":"STORY_ONLINE_BATTLE_ENABLED","text":"true"},{"type":"plain_text","name":"STORY_RESOLUTION_ENABLED","text":"true"}],"observability":{"enabled":false}};type=application/json' \
+            -F 'metadata={"main_module":"index.mjs","compatibility_date":"2026-12-30","keep_bindings":["secret_text"],"bindings":[{"type":"plain_text","name":"STORY_MEMBERSHIP_ENABLED","text":"true"},{"type":"plain_text","name":"STORY_ACTIVE_ENABLED","text":"true"},{"type":"plain_text","name":"STORY_OFFLINE_BATTLE_ENABLED","text":"true"},{"type":"plain_text","name":"STORY_ONLINE_BATTLE_ENABLED","text":"true"},{"type":"plain_text","name":"STORY_RESOLUTION_ENABLED","text":"true"},{"type":"plain_text","name":"STORY_PROGRESSION_ENABLED","text":"true"}],"observability":{"enabled":false}};type=application/json' \
             -F 'index.mjs=@/tmp/story-worker/index.mjs;filename=index.mjs;type=application/javascript+module'
           secrets_check
           request GET "scripts/$worker/settings"
-          jq -e '[.result.bindings[] | select(.type=="plain_text" and (.name=="STORY_MEMBERSHIP_ENABLED" or .name=="STORY_ACTIVE_ENABLED" or .name=="STORY_OFFLINE_BATTLE_ENABLED" or .name=="STORY_ONLINE_BATTLE_ENABLED" or .name=="STORY_RESOLUTION_ENABLED")) | select(.text=="true")] | length==5' "$response" >/dev/null
-          echo '[OK] Cinque gate isolati attivi e quattro secret conservati'
+          jq -e '[.result.bindings[] | select(.type=="plain_text" and (.name=="STORY_MEMBERSHIP_ENABLED" or .name=="STORY_ACTIVE_ENABLED" or .name=="STORY_OFFLINE_BATTLE_ENABLED" or .name=="STORY_ONLINE_BATTLE_ENABLED" or .name=="STORY_RESOLUTION_ENABLED" or .name=="STORY_PROGRESSION_ENABLED")) | select(.text=="true")] | length==6' "$response" >/dev/null
+          echo '[OK] Sei gate isolati attivi e quattro secret conservati'
           ready=false
           for i in {1..12}; do
             if probe 405 /v2/narrative GET -H "Origin: $origin" && jq -e '.code=="METHOD"' "$response" >/dev/null && probe 204 /v2/narrative OPTIONS -H "Origin: $origin" -H 'Access-Control-Request-Method: POST' && probe 401 /v2/narrative POST -H "Origin: $origin" -H 'Content-Type: application/json' --data '{}' && jq -e '.code=="AUTH"' "$response" >/dev/null; then ready=true; break; fi
@@ -89,4 +89,4 @@ jobs:
           probe 401 /v1/story POST -H "Origin: $origin" -H 'Content-Type: application/json' --data '{}'
           probe 403 /v1/story POST -H 'Origin: https://example.invalid' -H 'Content-Type: application/json' --data '{}'
           echo '[OK] v2 attivo soltanto per origine test; anonimato, metodi, query e v1 verificati; secret conservati'
-          echo 'Worker narrativo isolato N4D aggiornato. Quattro secret conservati, v1 invariata, gate membership, active, offline, online e resolution attivi, richieste non autorizzate respinte.' >> "$GITHUB_STEP_SUMMARY"
+          echo 'Worker narrativo isolato N5 aggiornato. Quattro secret conservati, v1 invariata, gate membership, active, offline, online, resolution e progression attivi, richieste non autorizzate respinte.' >> "$GITHUB_STEP_SUMMARY"
