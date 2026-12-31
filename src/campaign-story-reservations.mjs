@@ -4,7 +4,7 @@
  * by the old preparation API; N4B2A provides an opt-in membership adapter.
  * No room, results, game progression, or privileged arbitrary DB access. */
 import * as M from './campaign-story-membership.mjs';
-import {remoteProject,projectView} from './campaign-story-domain.mjs';
+import {remoteProject,projectView,checkedPath} from './campaign-story-domain.mjs';
 import {openFixturePlan,checkFixturePlan,planFixturePair,eligibleFixturePairs} from './campaign-story-fixtures.mjs';
 import {validateBattleMeta,battleEvidence,battleBinding} from './campaign-story-battle-state.mjs';
 import {aggregateFixtureResults} from './campaign-story-fixtures.mjs';
@@ -66,12 +66,12 @@ export function upgradeNarrativeResolution(s){if(s.schema!==4){s.schema=4;s.batt
 export function narrativeResolutionMaterial(s){const project=s.membership.project,n=nodeOf(s),base=n.battles,source={...s.plan,slots:s.plan.slots.slice(0,base)},evidence=s.battles?.slice(0,base).map((_,i)=>battleEvidence(s,i)).filter(Boolean)??[],exceptions=(s.resolution?.exceptions??[]).filter(e=>e.number<=base),extras=s.plan.slots.slice(base).map((slot,i)=>({number:slot.number,pair:slot.pair,result:battleEvidence(s,base+i),exception:settledException(s,base+i)}));return {project,source,evidence,exceptions,extras};}
 export function narrativeNodeResolution(s){return resolveNarrativeNode({...narrativeResolutionMaterial(s),decision:s.resolution?.decision??null});}
 function locks(s){const result=new Map();for(let i=0;i<s.fixtures.length;i++){const f=s.fixtures[i];if(f?.reservedAt===null||!f||settledException(s,i))continue;const pair=s.plan.slots[i].pair;for(const k of sideKeys){if(s.battles?.[i]?.receipts[k])continue;const uid=pair[k].uid;ok(!result.has(uid),'Lock concorrenti non validi');result.set(uid,f.id)}}return result}
-function validateEnvelope(v,battleEnabled=false,resolutionEnabled=false){
+function validateEnvelope(v,battleEnabled=false,resolutionEnabled=false,history=[]){
  const resolved=battleEnabled===true&&resolutionEnabled===true&&v?.schema===4;
  const extended=battleEnabled===true&&(v?.schema===3||resolved);
  ok(exact(v,['schema','kind','status','revision','membership','plan','fixtures','cancelled',...(extended?['battles']:[]),...(resolved?['resolution']:[])])&&(v.schema===2||extended)&&v.kind==='narrative-active'&&v.status==='active'&&int(v.revision,1,2147483647),'Campagna attiva non valida');
  const membership=M.parseNarrativeMembership(encode(v.membership));ok(v.revision>=membership.revision,'Revisione campagna non valida');
- const plan=checkFixturePlan(membership.project,v.plan,resolved);ok(plan.campaignId===membership.id&&plan.nodeId===membership.project.root&&Array.isArray(v.fixtures)&&v.fixtures.length===plan.slots.length,'Piano non valido');
+ const plan=checkFixturePlan(membership.project,v.plan,resolved);ok(plan.campaignId===membership.id&&plan.nodeId===checkedPath(membership.project,history).at(-1)&&Array.isArray(v.fixtures)&&v.fixtures.length===plan.slots.length,'Piano non valido');
  if(extended)ok(Array.isArray(v.battles)&&v.battles.length===v.fixtures.length,'Archivio battaglie non valido');
  const ids=new Set(),s={...v,membership,plan,fixtures:[],cancelled:[]};
  if(resolved){ok(exact(v.resolution,['exceptions','decision','replans','abandonments'])&&Array.isArray(v.resolution.exceptions)&&v.resolution.exceptions.length<=plan.slots.length&&Array.isArray(v.resolution.replans)&&v.resolution.replans.length<=MAX_CANCELLATIONS&&Array.isArray(v.resolution.abandonments)&&v.resolution.abandonments.length<=plan.slots.length,'Archivio eccezioni non valido');s.resolution=clone(v.resolution);}
@@ -123,6 +123,11 @@ function validateEnvelope(v,battleEnabled=false,resolutionEnabled=false){
 }
 export function parseActiveNarrative(raw,battleEnabled=false,resolutionEnabled=false){return validateEnvelope(decode(raw),battleEnabled,resolutionEnabled)}
 export function serializeActiveNarrative(s,battleEnabled=false,resolutionEnabled=false){return encode(validateEnvelope(s,battleEnabled,resolutionEnabled))}
+// N5A internal archive parser only. The existing active API still accepts
+// the root alone. Archived later chapters require the verified prior path.
+export function parseNarrativeChapter(raw,history){return validateEnvelope(decode(raw),true,true,history)}
+export function serializeNarrativeChapter(s,history){return encode(validateEnvelope(s,true,true,history))}
+
 // Reserve storage and cancellation count at admission of each proposal. A
 // later marker update or conversion to a cancellation record cannot strand
 // the admitted lock merely because another proposal consumed the headroom.

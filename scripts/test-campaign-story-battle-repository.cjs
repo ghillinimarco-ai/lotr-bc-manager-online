@@ -69,3 +69,51 @@ test('N4D2C offline discordance may be explicitly abandoned; original declaratio
 test('N4D2C online seal creates durable tombstone and prevents stale open; retry after lost campaign write',async()=>{const s=await setup({resolutionEnabled:true}),Room=await import('../src/campaign-story-online-room.mjs'),room=Room.createNarrativeRoomRepository({...s.opts,battle:s.battle}),r=s.R.createNarrativeResolutionRepository({...s.opts,allowStarted:true,sealOnline:room.seal});const v=await s.start();s.fail(s.id,'before');await assert.rejects(r.exclude(owner,s.id,v.revision,1,s.reservationId,'excluded','Non disputata'));assert.equal((await s.repo.read(g,s.id)).ownLock,s.reservationId);await assert.rejects(room.open(g,s.id,1,s.reservationId));const a=await r.exclude(owner,s.id,v.revision,1,s.reservationId,'excluded','Non disputata');assert.equal(a.abandonments[0].seal.by,'owner');assert.equal((await s.repo.read(g,s.id)).ownLock,null);await assert.rejects(room.open(g,s.id,1,s.reservationId));await assert.rejects(s.online(g,a.revision));});
 
 test('N4D2C sealed-room CAS never discards double finish before campaign result is reconciled',async()=>{const s=await setup({resolutionEnabled:true}),Room=await import('../src/campaign-story-online-room.mjs'),room=Room.createNarrativeRoomRepository({...s.opts,battle:s.battle}),r=s.R.createNarrativeResolutionRepository({...s.opts,allowStarted:true,sealOnline:room.seal});const started=await s.start(),b=started.binding;let v=await room.open(g,s.id,1,s.reservationId);await room.open(e,s.id,1,s.reservationId);const scope={id:s.id,number:1,matchId:s.reservationId,roomId:b.matchId},cmd=async(a,c,args=[])=>v=await room.command(a,scope,v.revision,c,args);v=await room.sync(e,scope);v=await room.sync(g,scope);await cmd(g,'startSetup');const key=v.state.setup.id,delta=v.state.hostCompany.rating-v.state.guestCompany.rating;await cmd(Math.abs(delta)<15||delta<0?g:e,'selectAdvantage',[key,Math.abs(delta)<15?'none':'infl','']);await cmd(g,'selectScenario',[key,'manual',1]);await cmd(g,'confirmSetup',[key]);await cmd(e,'confirmSetup',[key]);await cmd(g,'startMatch',[key,'up',0]);await cmd(g,'scoreCriterion',[0,3]);await cmd(e,'scoreCriterion',[2,2]);await cmd(g,'confirmFinish');await cmd(e,'confirmFinish');assert.equal((await s.read()).result,null);await assert.rejects(r.exclude(owner,s.id,started.revision,1,s.reservationId,'excluded','Non disputata'),/già confermato/);const proof=await room.proof(b);s.proof(proof);assert.equal((await s.online(g,started.revision)).result.goodPoints,3);});
+
+test('N5A authoritative closure derives immutable archive and next plan before pending postbattle; no mutation',async()=>{
+ const J=await import('../src/campaign-story-progression.mjs'),s=await setup({resolutionEnabled:true}),r=s.R.createNarrativeResolutionRepository(s.opts);
+ await assert.rejects(J.prepareNarrativeTransition(s.raw()),/non concluso/);
+ const first=await onlineFinal(s);let v=await r.exclude(owner,s.id,first.revision,2,null,'excluded','Non disputata');v=await r.exclude(owner,s.id,v.revision,3,null,'excluded','Non disputata');
+ const raw=s.raw(),count=s.data.size,x=await J.prepareNarrativeTransition(raw);
+ assert.equal(x.event.from,'passo');assert.equal(x.event.outcome,'good');assert.equal(x.event.to,'ponte');assert.equal(x.event.summary.official,1);assert.equal(x.event.summary.excluded,2);assert.equal(x.event.closedRevision,v.revision);
+ assert.equal(x.nextPlan.nodeId,'ponte');assert.ok(x.nextPlan.slots.every(x=>x.pair===null));assert.equal(x.finale,null);assert.equal(x.pending.length,2);
+ assert.equal(x.pending.find(p=>p.uid==='g').reservationId,s.reservationId);
+ assert.equal(s.raw(),raw);assert.equal(s.data.size,count);
+ assert.deepEqual(await J.verifyNarrativeArchive({raw:x.archiveRaw,events:[],event:x.event,campaignId:s.id}),x);
+ for(const patch of [{outcome:'evil',to:'torre'},{archiveId:'f'.repeat(32)},{closedRevision:v.revision+1},{summary:{...x.event.summary,official:2}}])await assert.rejects(J.verifyNarrativeArchive({raw:x.archiveRaw,events:[],event:{...x.event,...patch},campaignId:s.id}));
+ await assert.rejects(J.verifyNarrativeArchive({raw:x.archiveRaw,events:[],event:x.event,campaignId:'f'.repeat(32)}));
+ await assert.rejects(J.prepareNarrativeTransition(raw,[x.event]));
+ const gDone=await s.commit(g,v.revision,post(s,first.binding,'good'));const y=await J.prepareNarrativeTransition(s.raw());assert.equal(y.pending.length,1);assert.equal(y.pending[0].uid,'e');assert.notEqual(y.archiveId,x.archiveId);assert.equal(y.event.outcome,x.event.outcome);assert.equal(gDone.ownReceipt.revision,2);
+});
+
+test('N5A archive stage CAS idempotent and unreachable until parent commit, conflict and revocation fail closed',async()=>{
+ const J=await import('../src/campaign-story-progression.mjs'),s=await setup({resolutionEnabled:true}),r=s.R.createNarrativeResolutionRepository(s.opts);let v=await r.exclude(owner,s.id,s.v.revision,1,s.reservationId,'excluded','Non disputata');for(const n of [2,3])v=await r.exclude(owner,s.id,v.revision,n,null,'excluded','Non disputata');await assert.rejects(J.prepareNarrativeTransition(s.raw()));v=await r.decide(owner,s.id,v.revision,'evil','Decisione motivata');
+ const raw=s.raw(),x=await J.prepareNarrativeTransition(raw),opts={db:s.db,transition:x,assertOpen:()=>s.opts.assertOpen(owner)};
+ assert.equal(x.event.to,'torre');assert.equal(x.event.summary.official,0);
+ s.fail(x.archiveId,'before');await assert.rejects(J.stageNarrativeArchive(opts));assert.equal(s.data.has(x.archiveId),false);
+ s.fail(x.archiveId,'after');assert.equal(await J.stageNarrativeArchive(opts),x.archiveId);assert.equal(s.raw(),raw);
+ assert.equal(await J.stageNarrativeArchive(opts),x.archiveId);
+ assert.equal((await s.prep.read(owner,s.id)).nodeId,'passo'); // staging alone cannot advance
+ s.blocked.add('owner');await assert.rejects(J.stageNarrativeArchive(opts));s.blocked.clear();
+ s.data.set(x.archiveId,'{}');await assert.rejects(J.stageNarrativeArchive(opts),/Collisione/);
+});
+
+test('N5A consecutive chapters, progressive privacy, versioning and author-configured finale',async()=>{
+ const J=await import('../src/campaign-story-progression.mjs'),D=await import('../src/campaign-story-resolution.mjs'),s=await setup({resolutionEnabled:true}),r=s.R.createNarrativeResolutionRepository(s.opts);
+ let v=await r.exclude(owner,s.id,s.v.revision,1,s.reservationId,'excluded','Non disputata');for(const n of [2,3])v=await r.exclude(owner,s.id,v.revision,n,null,'excluded','Non disputata');v=await r.decide(owner,s.id,v.revision,'evil','Decisione motivata');
+ const x=await J.prepareNarrativeTransition(s.raw()),closed=JSON.parse(x.archiveRaw),history=[x.event],path=J.chapterHistory(history),project=closed.membership.project,admin={...owner,member:closed.membership.members.find(m=>m.uid==='owner')},player={...g,member:closed.membership.members.find(m=>m.uid==='g')};
+ const dto=J.narrativeJourneyView(player,project,history);assert.equal(dto.view.current,'torre');assert.deepEqual(dto.view.nodes.map(n=>n.id),['passo','torre']);assert.deepEqual(dto.view.nodes[0].next,{evil:'torre'});assert.equal(dto.view.nodes[1].next,undefined);assert.equal(dto.chronicle.length,1);assert.equal(dto.chronicle[0].archiveId,undefined);assert.ok(!JSON.stringify(dto).includes(x.archiveId));
+ assert.equal(J.narrativeJourneyView(admin,project,history).view.project.nodes.length,6);
+ const future=clone(project);future.revision++;F.node(future,'tregua').title='Una nuova tregua';const revised=J.reviseNarrativeJourney(admin,project,future,history);assert.equal(revised.revision,2);
+ for(const node of ['passo','torre','ponte']){const bad=clone(future);F.node(bad,node).title='Modifica vietata';assert.throws(()=>J.reviseNarrativeJourney(admin,project,bad,history));}
+ assert.throws(()=>J.reviseNarrativeJourney(player,project,future,history));
+ // Construct a second trusted chapter, with frozen revised project and no
+ // results: the authorized N4D decision is needed, never automatic.
+ const n=clone(closed);n.plan={...x.nextPlan,projectRevision:2};n.membership.project=revised;n.fixtures=n.plan.slots.map(()=>null);n.battles=n.plan.slots.map(()=>null);n.cancelled=[];n.resolution={exceptions:[],decision:null,replans:[],abandonments:[]};n.revision++;
+ for(let i=1;i<=n.plan.slots.length;i++){n.revision++;n.resolution.exceptions.push(D.makeNarrativeException({...s.R.narrativeResolutionMaterial(n),context:admin,number:i,kind:'excluded',why:'Non disputata',at:x.event.closedAt+i,revision:n.revision}));}
+ n.revision++;n.resolution.decision=D.makeNarrativeDecision({...s.R.narrativeResolutionMaterial(n),context:admin,outcome:'draw',why:'Tregua',at:x.event.closedAt+10,revision:n.revision});
+ const raw=s.R.serializeNarrativeChapter(n,path);assert.throws(()=>s.R.parseActiveNarrative(raw,true,true));const y=await J.prepareNarrativeTransition(raw,history);
+ assert.equal(y.event.from,'torre');assert.equal(y.event.to,'tregua');assert.deepEqual(y.finale,{id:'tregua',winner:'neutral'});assert.equal(y.nextPlan,null);
+ const final=J.narrativeJourneyView(player,revised,[...history,y.event]);assert.equal(final.view.current,'tregua');assert.equal(final.finale.winner,'neutral');assert.deepEqual(final.view.nodes.map(x=>x.id),['passo','torre','tregua']);
+ const third=clone(revised);third.revision++;assert.throws(()=>J.reviseNarrativeJourney(admin,revised,third,[...history,y.event]),/Finale/);
+});

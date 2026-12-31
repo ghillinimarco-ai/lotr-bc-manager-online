@@ -41,7 +41,7 @@ export function remoteProject(source){
  assert(!p.nodes.some(n=>n.image.kind==='local'),'Sostituire le immagini personali con immagini integrate prima della pubblicazione');
  return p;
 }
-function checkedPath(p,history){
+export function checkedPath(p,history){
  assert(Array.isArray(history)&&history.length<p.nodes.length,'Storico narrativo non valido');
  const map=new Map(p.nodes.map(n=>[n.id,n])),reached=[p.root];
  for(const h of history){

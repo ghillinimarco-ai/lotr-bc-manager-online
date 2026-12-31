@@ -39,3 +39,6 @@ Preparare una campagna narrativa di prova con due giocatori Bene/Male, fondatore
 11. [ ] Regressione Libera/A turni e isolamento delle copie personali; navigazione leggibile su smartphone.
 
 La scelta del ramo è determinata, ma l'avanzamento e rivelazione del nodo successivo non sono ancora implementati (step seguente).
+
+## Approvazione definitiva N4D
+31 dicembre 2026: il collaudatore conferma «Tutti e 11 i test dello Step 24.12N4D superati. Step approvato. Procedi con il prossimo step.» N4D chiuso, revisione PWA isolata 78. Si avvia N5. Produzione invariata.
