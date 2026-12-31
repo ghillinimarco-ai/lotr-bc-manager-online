@@ -46,7 +46,7 @@ export function resolveNarrativeNode({project,source,evidence=[],exceptions=[],e
  }
  ok(extras.length<=(n.tie.mode==='extraBattle'?n.tie.maxExtra:0),'Limite spareggi superato');
  for(let i=0;i<extras.length;i++){
-  const x=extras[i],number=n.battles+i+1;ok(status==='extra'&&exact(x,['number','pair','result','exception'])&&x.number===number&&!(x.result&&x.exception),'Spareggio non richiesto');required++;
+  const x=extras[i],number=n.battles+i+1;ok(status==='extra'&&exact(x,['number','pair','result','exception'])&&x.number===number&&(x.result===null||rec(x.result))&&(x.exception===null||rec(x.exception))&&!(x.result&&x.exception),'Spareggio non richiesto');required++;
   if(x.exception?.kind!=='excluded')usePair(x.pair);
   else if(x.pair!==null)pair(x.pair);
   if(x.result){checkResult(x.result,plan,number,x.pair);ok(!matches.has(x.result.matchId),'Risultato duplicato');matches.add(x.result.matchId);official++;settled++;const [a,b]=score(x.result.goodPoints,x.result.evilPoints,n.aggregation);totals.good+=a;totals.evil+=b;}
