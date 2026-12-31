@@ -60,8 +60,12 @@ with sync_playwright() as pw:
  assert page.evaluate("requests.length===1 && requests[0].action==='create' && requests[0].project.title==='Bozza R2'")
  page.evaluate('requests.length=0;restartCreation()')
  page.get_by_role('button',name='Importa progetto JSON').click()
+ editor.locator('#message').filter(has_text='Seleziona Importa JSON').wait_for()
  editor.locator('#importDraftFile').set_input_files({'name':'model.json','mimeType':'application/json','buffer':json.dumps(project).encode()})
- editor.locator('#message').filter(has_text='Modello importato').wait_for()
+ try:
+  editor.locator('#message').filter(has_text='Modello importato').wait_for()
+ except Exception as exc:
+  raise AssertionError('Esito import: '+editor.locator('#message').inner_text()) from exc
  editor.locator('#continueOnline').click()
  page.get_by_role('heading',name='Impostazioni campagna narrativa').wait_for()
  assert page.evaluate('requests.length===0')
