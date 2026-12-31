@@ -7,12 +7,65 @@ project=json.loads(subprocess.check_output(['node','-e',"console.log(JSON.string
 chrome=shutil.which('google-chrome') or shutil.which('chromium');assert chrome
 with sync_playwright() as pw:
  browser=pw.chromium.launch(executable_path=chrome,headless=True,args=['--no-sandbox','--no-proxy-server'])
- ctx=browser.new_context(viewport={'width':390,'height':844},is_mobile=True,has_touch=True,service_workers='block');ctx.route('**/*',lambda route:route.abort());page=ctx.new_page();errors=[];page.on('pageerror',lambda e: errors.append(str(e)))
+ ctx=browser.new_context(viewport={'width':390,'height':844},is_mobile=True,has_touch=True,service_workers='block');page=ctx.new_page();errors=[];page.on('pageerror',lambda e: errors.append(str(e)))
+ # Serve the actual editor from a synthetic same-origin site without any external traffic.
+ from urllib.parse import urlparse
+ def local_route(route):
+  url=urlparse(route.request.url)
+  if url.netloc!='narrative.test':return route.abort()
+  if url.path=='/':return route.fulfill(content_type='text/html',body='<meta name="viewport" content="width=device-width, initial-scale=1"><section id="bcCampaignPreview" class="cp-workspace"><main><section id="host"></section></main></section>')
+  file=site/url.path.lstrip('/')
+  if not file.is_file():return route.abort()
+  return route.fulfill(path=str(file))
+ ctx.route('**/*',local_route)
+ page.goto('https://narrative.test/')
  page.set_content('<meta name="viewport" content="width=device-width, initial-scale=1"><section id="bcCampaignPreview" class="cp-workspace"><main><section id="host"></section></main></section>')
  page.add_style_tag(path=str(site/'css/campaign.css'))
  for name in ['custom-scenarios.js','campaign-narrative.js','campaign-narrative-online.js']:page.add_script_tag(path=str(site/'js'/name))
- page.evaluate('''p=>{const id='a'.repeat(32),code=id+'.'+'b'.repeat(32);window.requests=[];let created=false,player=false,fail=true;const dto=()=>({id,mode:'narrative',revision:created?2:1,status:'preparation',role:player?'player':'admin',isOwner:!player,isPlayer:player,counts:{players:player?1:0,good:0,evil:0},view:player?{visibility:'progressive',title:p.title,revision:1,current:p.root,nodes:p.nodes.filter(n=>n.id===p.root).map(({next,outcomes,...n})=>n)}:{visibility:'full',project:p,current:p.root},settings:player?undefined:{spectators:true},members:[],proposals:[]});window.pane=BCNarrativeOnline.create({host:document.querySelector('#host'),uid:'synthetic',alive:()=>true,onBack:()=>{window.back=true},request:async d=>{requests.push(d);if(d.action==='list')return {items:created?[{id,title:p.title,mode:'narrative',status:'preparation',role:'admin',revision:2}]:[],next:null};if(d.action==='create'){created=true;if(fail){fail=false;throw Error('Operazione non verificata')}return dto()}if(d.action==='revise'){if(player||d.project.revision!==p.revision+1)throw Error('Revisione non valida');p=d.project;return dto()}if(d.action==='invite')return {code,view:dto()};if(d.action==='join'){player=true;return dto()}if(d.action==='read')return dto();throw Error('unexpected')}})}''',project)
- page.get_by_role('button',name='Crea da progetto').click();page.locator('input[type=file]').set_input_files({'name':'model.json','mimeType':'application/json','buffer':json.dumps(project).encode()});page.get_by_role('button',name='Crea campagna',exact=True).click();page.get_by_role('alert').wait_for();assert 'Operazione non verificata' in page.get_by_role('alert').inner_text();page.get_by_role('button',name='Crea campagna',exact=True).click();page.get_by_role('heading',name=project['title'],exact=True).wait_for();assert page.evaluate("requests.filter(r=>r.action==='create').map(r=>r.requestId)")[0]==page.evaluate("requests.filter(r=>r.action==='create').map(r=>r.requestId)")[1]
+ page.evaluate('''p=>{const id='a'.repeat(32),code=id+'.'+'b'.repeat(32);window.requests=[];let created=false,player=false,fail=true;const dto=()=>({id,mode:'narrative',revision:created?2:1,status:'preparation',role:player?'player':'admin',isOwner:!player,isPlayer:player,counts:{players:player?1:0,good:0,evil:0},view:player?{visibility:'progressive',title:p.title,revision:1,current:p.root,nodes:p.nodes.filter(n=>n.id===p.root).map(({next,outcomes,...n})=>n)}:{visibility:'full',project:p,current:p.root},settings:player?undefined:{spectators:true},members:[],proposals:[]});window.restartCreation=()=>{window.pane?.dispose();window.pane=BCNarrativeOnline.create({host:document.querySelector('#host'),uid:'synthetic',start:'create',alive:()=>true,onBack:()=>{window.back=true},request:async d=>{requests.push(d);if(d.action==='list')return {items:created?[{id,title:p.title,mode:'narrative',status:'preparation',role:'admin',revision:2}]:[],next:null};if(d.action==='create'){if(d.project.title==='Bozza R2')return {...dto(),view:{visibility:'full',project:d.project,current:d.project.root}};created=true;if(fail){fail=false;throw Error('Operazione non verificata')}return dto()}if(d.action==='revise'){if(player||d.project.revision!==p.revision+1)throw Error('Revisione non valida');p=d.project;return dto()}if(d.action==='invite')return {code,view:dto()};if(d.action==='join'){player=true;return dto()}if(d.action==='read')return dto();throw Error('unexpected')}})};restartCreation()}''',project)
+ # From scratch, unfinished graph blocked, local exit/resume, then optional JSON.
+ page.get_by_role('button',name='Crea da zero').click()
+ editor=page.frame_locator('iframe[data-story-editor]')
+ editor.locator('#mapNodes button').first.wait_for()
+ assert editor.locator('#mapNodes button').count()==1
+ editor.locator('#continueOnline').click()
+ assert 'Impossibile continuare' in editor.locator('#message').inner_text()
+ assert page.evaluate('requests.length===0')
+ editor.locator('#draftTitle').fill('Bozza R2')
+ editor.locator('#draftTitle').press('Tab')
+ page.get_by_role('button',name='Torna alla scelta').click()
+ page.get_by_role('button',name='Riprendi bozza locale').click()
+ editor.locator('#mapNodes button').first.wait_for()
+ assert editor.locator('#draftTitle').input_value()=='Bozza R2'
+ # Build a valid graph without using JSON, then enter settings (no online request).
+ editor.locator('#addFinal').click()
+ editor.locator('#draftSelect').wait_for()
+ editor.locator('#list [data-node=n1]').click()
+ editor.locator('#tabLinks').click()
+ for label in ['Vittoria Bene','Vittoria Male','In caso di pareggio']:
+  editor.get_by_label(label,exact=True).select_option('n2')
+ editor.locator('#continueOnline').click()
+ page.get_by_role('heading',name='Impostazioni campagna narrativa').wait_for()
+ assert page.evaluate('requests.length===0')
+ page.get_by_role('button',name='Torna all’editor').click()
+ editor.locator('#mapNodes button').first.wait_for()
+ assert editor.locator('#draftTitle').input_value()=='Bozza R2'
+ editor.locator('#continueOnline').click()
+ page.get_by_role('heading',name='Impostazioni campagna narrativa').wait_for()
+ page.get_by_role('button',name='Crea campagna',exact=True).click()
+ assert page.evaluate('requests.length===0')
+ page.get_by_label('Confermo la creazione online in stato di preparazione.').check()
+ page.get_by_role('button',name='Crea campagna',exact=True).click()
+ page.get_by_role('heading',name='Bozza R2',exact=True).wait_for()
+ assert page.evaluate("requests.length===1 && requests[0].action==='create' && requests[0].project.title==='Bozza R2'")
+ page.evaluate('requests.length=0;restartCreation()')
+ page.get_by_role('button',name='Importa progetto JSON').click()
+ editor.locator('#importDraftFile').set_input_files({'name':'model.json','mimeType':'application/json','buffer':json.dumps(project).encode()})
+ editor.locator('#message').filter(has_text='Modello importato').wait_for()
+ editor.locator('#continueOnline').click()
+ page.get_by_role('heading',name='Impostazioni campagna narrativa').wait_for()
+ assert page.evaluate('requests.length===0')
+ page.get_by_label('Confermo la creazione online in stato di preparazione.').check();page.get_by_role('button',name='Crea campagna',exact=True).click();page.get_by_role('alert').wait_for();assert 'Operazione non verificata' in page.get_by_role('alert').inner_text();page.get_by_role('button',name='Crea campagna',exact=True).click();page.get_by_role('heading',name=project['title'],exact=True).wait_for();assert page.evaluate("requests.filter(r=>r.action==='create').map(r=>r.requestId)")[0]==page.evaluate("requests.filter(r=>r.action==='create').map(r=>r.requestId)")[1]
  # The graph is contained, clickable and uses integrated imagery, with accessible details.
  assert page.locator('.cp-story-node').count()==6;assert page.locator('.cp-story-node img').count()==6
  assert (site/'assets/images/campaign/battles.jpg').is_file()

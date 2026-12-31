@@ -2,13 +2,17 @@
 'use strict';
 (()=>{
 const N=BCCampaignNarrative,D=BCNarrativeDraft,A=BCNarrativeAssets,P=BCNarrativePreview,$=id=>document.getElementById(id);
+// When mounted by the isolated campaign workspace, use only its local
+// account archive. The editor itself still has no SDK or network permissions.
+const frame=window.frameElement,integrated=!!frame?.dataset.narrativeEditor&&typeof frame.narrativeContinue==='function';
+const store=integrated?D.scopedStore(localStorage,frame.dataset.account):localStorage;
 const labels={good:'Bene',evil:'Male',draw:'Pareggio',neutral:'Neutrale',wins:'Numero vittorie',narrativePoints:'Punti narrativi',victoryPoints:'Somma PV'},colors={good:'#86c392',evil:'#d88a79',draw:'#d6b66a'};
 const el=(tag,cls,txt)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(txt!==undefined)e.textContent=txt;return e};
 function svg(tag,attrs){const e=document.createElementNS('http://www.w3.org/2000/svg',tag);for(const [k,v] of Object.entries(attrs))e.setAttribute(k,v);return e}
 let archive,baseline,blocked=false,selected,tab='data',mode=innerWidth<740?'list':'map',scale=1,width=930,height=565,ox=0,oy=0,fieldId=0,pending=null,preview=null,previewView=null,previewSelected=null,editorState=null;
 const project=()=>archive.drafts.find(d=>d.id===archive.active).project,find=k=>project().nodes.find(n=>n.id===k),current=()=>find(selected)||find(project().root);
 function message(t,cls=''){ $('message').textContent=t;$('message').className='message '+cls }
-function save(){try{if(blocked||localStorage.getItem(D.KEY)!==baseline)throw Error('Archivio modificato in un’altra scheda o non disponibile. Ricarica prima di continuare.');D.save(localStorage,archive);baseline=localStorage.getItem(D.KEY);$('saveState').textContent='Bozza salvata su questo dispositivo';return true}catch(e){$('saveState').textContent='Non salvato: '+e.message;message('Salvataggio non riuscito: '+e.message,'bad');return false}}
+function save(){try{if(blocked||store.getItem(D.KEY)!==baseline)throw Error('Archivio modificato in un’altra scheda o non disponibile. Ricarica prima di continuare.');D.save(store,archive);baseline=store.getItem(D.KEY);$('saveState').textContent='Bozza salvata su questo dispositivo';return true}catch(e){$('saveState').textContent='Non salvato: '+e.message;message('Salvataggio non riuscito: '+e.message,'bad');return false}}
 function mutate(fn,{pane=true}={}){if(blocked||preview)return;const old=D.copy(archive),sel=selected;try{fn();for(const d of archive.drafts)D.checked(d.project);if(!save())throw Error('Modifica non salvata');render(pane);return true}catch(e){archive=old;selected=sel;render();message(e.message,'bad');return false}}
 function sample(){const p=D.blank();p.title='La via del passo';const a=p.nodes[0];a.title='Il passo conteso';a.battles=3;a.perPlayer=2;a.image={kind:'builtIn',asset:'cover'};a.position={x:24,y:212};const b=D.encounter('n2',338,36),c=D.encounter('n3',338,342),f=D.finale('n4',718,20),g=D.finale('n5',718,222),h=D.finale('n6',718,424);b.title='Il ponte delle nebbie';c.title='La torre silenziosa';f.title='Un nuovo giorno';g.title='La notte sul passo';h.title='La tregua';f.winner='good';g.winner='evil';for(const [n,asset] of [[b,'overview'],[c,'battles'],[f,'ranking'],[g,'manage'],[h,'chronicle']])n.image={kind:'builtIn',asset};a.next={good:'n2',evil:'n3',draw:'n2'};D.setTie(b,{mode:'extraBattle',maxExtra:2,fallback:'admin'});b.next={good:'n4',evil:'n5'};b.pairing='manual';b.aggregation={mode:'narrativePoints',scale:3,threshold:null,points:{loss:0,draw:1,win:3}};c.next={good:'n4',evil:'n5',draw:'n6'};c.pairing='random';c.aggregation={mode:'victoryPoints'};p.nodes.push(b,c,f,g,h);return p}
 const imageURLs=new Map();
@@ -104,5 +108,23 @@ $('exitPreview').onclick=()=>{
  $('openPreview').focus({preventScroll:true});window.scrollTo(0,old.scroll);
 };
 
-try{baseline=localStorage.getItem(D.KEY);archive=D.load(localStorage);if(!archive.drafts.length){D.create(archive);save()}else $('saveState').textContent='Bozza recuperata da questo dispositivo';selected=project().root;render();setMode(mode)}catch(e){blocked=true;archive={active:null,drafts:[]};D.create(archive);selected=project().root;render();setMode(mode);message('Archivio locale non leggibile. Nessun dato sovrascritto: '+e.message,'bad');$('saveState').textContent='Archivio bloccato; dati originali preservati';document.querySelectorAll('button,input,textarea,select').forEach(e=>e.disabled=true)}
+$('continueOnline').onclick=()=>{try{
+ if(!integrated||blocked||preview||store.getItem(D.KEY)!==baseline)throw Error('Bozza non disponibile o modificata: ricarica.');
+ const p=N.normalize(project());
+ if(p.nodes.some(n=>n.image.kind==='local'))throw Error('Sostituisci le immagini personali con immagini integrate prima di continuare.');
+ if(!save())throw Error('Bozza non salvata.');
+ frame.narrativeContinue(D.copy(p));
+}catch(e){message('Impossibile continuare: '+e.message,'bad')}};
+try{baseline=store.getItem(D.KEY);archive=D.load(store);
+ if(integrated){
+  document.querySelector('.return-app').hidden=true;
+  $('continueOnline').hidden=false;
+  document.querySelector('.prototype-footer').textContent='Bozza locale. La campagna sarà creata solo dopo la conferma nelle impostazioni.';
+ }
+ if(!archive.drafts.length){D.create(archive,D.blank());if(!save())throw Error('Bozza non salvata.')}
+ else if(integrated&&frame.dataset.narrativeEditor==='new'){D.create(archive,D.blank());if(!save())throw Error('Bozza non salvata.')}
+ else $('saveState').textContent='Bozza recuperata da questo dispositivo';
+ selected=project().root;render();setMode(mode);
+ if(integrated&&frame.dataset.narrativeEditor==='import')message('Seleziona Importa JSON per aprire un progetto, poi verifica il grafo.');
+}catch(e){blocked=true;archive={active:null,drafts:[]};D.create(archive);selected=project().root;render();setMode(mode);message('Archivio locale non leggibile. Nessun dato sovrascritto: '+e.message,'bad');$('saveState').textContent='Archivio bloccato; dati originali preservati';document.querySelectorAll('button,input,textarea,select').forEach(e=>e.disabled=true)}
 })();

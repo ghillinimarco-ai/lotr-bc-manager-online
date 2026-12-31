@@ -25,8 +25,15 @@ function checked(p){
  }
  return copy(p);
 }
+// Scoped local archive for the integrated, authenticated creation flow. The
+// standalone editor retains its original device-local archive.
+function scopedStore(store,uid){
+ if(typeof uid!=='string'||!uid||uid.length>128)throw Error('Account non valido');
+ const key=KEY+'.account.'+encodeURIComponent(uid);
+ return {getItem:k=>{if(k!==KEY)throw Error('Chiave non valida');return store.getItem(key)},setItem:(k,v)=>{if(k!==KEY)throw Error('Chiave non valida');store.setItem(key,v)}};
+}
 function load(store){const s=store.getItem(KEY);if(s===null)return {active:null,drafts:[]};if(s.length>MAX_BYTES*MAX_DRAFTS+4096)throw Error('Archivio bozze troppo grande');const v=JSON.parse(s);if(!v||!Array.isArray(v.drafts)||v.drafts.length>MAX_DRAFTS||new Set(v.drafts.map(d=>d.id)).size!==v.drafts.length||v.drafts.some(d=>!id(d.id))||v.active!==null&&!v.drafts.some(d=>d.id===v.active))throw Error('Archivio bozze non valido');return {active:v.active,drafts:v.drafts.map(d=>({id:d.id,project:checked(d.project)}))}}
 function save(store,archive){const raw=JSON.stringify(archive);if(raw.length>MAX_BYTES*MAX_DRAFTS+4096)throw Error('Archivio bozze troppo grande');store.setItem(KEY,raw)}
 function create(archive,p=blank()){if(archive.drafts.length>=MAX_DRAFTS)throw Error('Massimo 8 bozze su questo dispositivo');let i=1;while(archive.drafts.some(d=>d.id==='d'+i))i++;archive.active='d'+i;archive.drafts.push({id:archive.active,project:checked(p)});return archive.active}
-return Object.freeze({KEY,MAX_DRAFTS,blank,encounter,finale,add,remove,impact,setTie,setPosition,checked,load,save,create,copy});
+return Object.freeze({KEY,MAX_DRAFTS,blank,encounter,finale,add,remove,impact,setTie,setPosition,checked,scopedStore,load,save,create,copy});
 });

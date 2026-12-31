@@ -1,5 +1,5 @@
 /* N3C3B. Online preparation only: independent from ordinary campaign state.
- * No credential, roster, invite, or project persisted by this controller. */
+ * No credentials, roster or invite persisted by this controller; editor drafts are local. */
 (function(root,factory){if(typeof module==='object'&&module.exports)module.exports=factory(require('./campaign-narrative.js'),require('./campaign-company.js'));else root.BCNarrativeOnline=factory(root.BCCampaignNarrative,root.BCCampaignCompany);})(typeof globalThis!=='undefined'?globalThis:this,function(N,C){
 'use strict';
 const ID=/^[a-f0-9]{32}$/,CODE=/^[a-f0-9]{32}\.[a-f0-9]{32}$/,MAX=320*1024;
@@ -9,7 +9,7 @@ const validId=v=>typeof v==='string'&&ID.test(v);
 const btn=(a,t,id='',cls='')=>`<button type="button" class="${cls}" data-narrative-action="${a}" data-id="${esc(id)}">${esc(t)}</button>`;
 const role=v=>v.isOwner?'Fondatore':({admin:'Amministratore',player:'Giocatore',observer:'Osservatore',organizer:'Organizzatore'})[v.role]||'Partecipante';
 function parseProject(text,revision=1,expected=null){
- if(typeof text!=='string'||new TextEncoder().encode(text).length>MAX)throw Error('Modello oltre 320 KiB; rimuovi le immagini personali nell’editor ed esporta nuovamente.');
+ if(typeof text!=='string'||new TextEncoder().encode(text).length>MAX)throw Error('Modello oltre 320 KiB; riduci il progetto nell’editor.');
  let v=JSON.parse(text);
  if(v?.format==='bc-campaign-narrative-template'){
   if(v.version!==1||!Array.isArray(v.images)||v.images.length||Object.keys(v).length!==4)throw Error('Per ora sono ammesse solo immagini integrate.');
@@ -105,8 +105,8 @@ function renderDetail(v,uid){
  const nodes=p.nodes.map(n=>`<article class="cp-member" tabindex="-1" data-story-detail="${esc(n.id)}"><strong>${esc(n.title)}</strong><p>${n.type==='finale'?'Finale':'Incontro · '+esc(n.battles)+' battaglie'}</p><p style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(n.intro)}</p>${p.full&&n.next?'<p>'+Object.entries(n.next).map(([out,to])=>esc(({good:'Bene',evil:'Male',draw:'Pareggio'})[out])+': '+esc(p.nodes.find(x=>x.id===to)?.title||'')).join(' · ')+'</p>':''}</article>`).join('');
  return `<h2>${esc(p.title)}</h2><p>${v.status==='active'?'Attiva':'In preparazione'} · ${esc(role(v))} · Revisione ${v.revision}</p><p>Giocatori: ${esc(v.counts.players)} · Bene: ${esc(v.counts.good)} · Male: ${esc(v.counts.evil)}</p><div class="cp-toolbar">${btn('list','Torna alle narrative')}${btn('read','Ricarica',v.id)}</div>${renderFixtures(v,uid)}<section class="cp-admin-panel"><h3>La mia compagnia</h3>${v.isPlayer?(own?'<p>'+esc(own.faction)+' · '+esc(own.side==='good'?'Bene':'Male')+' · Approvata</p>'+btn('own','Consulta copia',v.id):'<p>Nessuna compagnia approvata.</p>')+(proposal?'<p>Proposta in attesa di approvazione indipendente.</p>'+btn('inspect','Consulta la proposta',proposal.snapshotId)+btn('withdraw','Ritira proposta',proposal.snapshotId):'')+(v.ownDecision?.action==='rejected'?'<p>Ultima proposta rifiutata: '+esc(v.ownDecision.reason)+'</p>':'')+(origins.includes('new')?btn('newCompany',own?'Sostituisci con nuova compagnia':'Fonda compagnia'): '')+(origins.includes('existing')?btn('importCompany',own?'Sostituisci da JSON':'Importa compagnia da JSON'): ''):'<p>Ruolo non giocante.</p>'}</section><section class="cp-admin-panel"><h3>Progetto narrativo</h3><p>${p.full?'Albero completo':'Rivelazione progressiva'} · Versione ${esc(p.revision)}</p>${mapHTML(p)}${admin&&p.full?'<div class="cp-toolbar">'+btn('exportProject','Esporta progetto corrente')+ (v.status==='preparation'?editorLink+btn('reviseProject','Pubblica nuova revisione','','cp-primary'):'')+'</div>':''}${nodes}</section>${admin?`<section class="cp-admin-panel"><h3>Amministrazione</h3><p>${esc(v.members?.filter(m=>m.state==='active').length??0)} partecipanti attivi · ${esc(v.proposals?.length??0)} proposte in attesa</p>${v.status==='active'&&!v.settings?.lateJoin?'<p>Ingressi tardivi non consentiti.</p>':`<form data-narrative-form="invite"><label>Ruolo invito<select name="kind"><option value="player">Giocatore</option>${v.settings?.spectators?'<option value="observer">Osservatore</option>':''}</select></label><label>Utilizzi<input type="number" name="uses" min="1" max="20" value="1" required></label><label>Validità (ore)<input type="number" name="hours" min="1" max="720" value="24" required></label><button class="cp-primary">Genera invito</button></form>`}</section>`:''}${renderProposals(v,uid)}${renderAdmin(v,uid)}${!v.isOwner&&!engaged(v,uid)?'<section class="cp-admin-panel">'+btn('leave','Ritirati dalla campagna')+'</section>':''}`;
 }
-function create({host,request,uid,alive,onBack,dataVersion=1}){
- let disposed=false,busy=false,current=null,offset=null,rows=[],createId=null,createPayload=null,importDraft=null,foundation=null,reviewed=null,ownCopy=null;
+function create({host,request,uid,alive,onBack,dataVersion=1,start='list'}){
+ let disposed=false,busy=false,current=null,offset=null,rows=[],createId=null,createPayload=null,importDraft=null,foundation=null,reviewed=null,ownCopy=null,creationProject=null;
  const check=()=>{if(disposed||!alive()||!host.isConnected)throw Error('Vista non più disponibile.');};
  const call=async data=>{check();const result=await request(data);check();return result};
  const paint=html=>{check();host.innerHTML='<div class="cp-toolbar">'+btn('back','Torna alle campagne')+'</div>'+html;host.querySelector('h2')?.setAttribute('tabindex','-1');};
@@ -115,12 +115,33 @@ function create({host,request,uid,alive,onBack,dataVersion=1}){
  function home(){current=null;importDraft=null;foundation=null;reviewed=null;ownCopy=null;
  const card=r=>`<article class="cp-card cp-home-card"><div class="cp-card-body"><span class="cp-state">${r.status==='active'?'Attiva':'Preparazione'}</span><h3>${esc(r.title)}</h3><p>Narrativa · ${esc(role(r))}</p>${btn('read','Apri campagna',r.id,'cp-primary')}</div></article>`;
  const active=rows.filter(r=>r.status==='active'),prep=rows.filter(r=>r.status==='preparation');
- paint('<h2>Campagne narrative</h2><p>Campagne online e prenotazioni narrative.</p><div class="cp-toolbar">'+btn('new','Crea da progetto','','cp-primary')+btn('join','Entra con invito')+btn('list','Ricarica')+'</div>'+(active.length?'<div class="cp-home-list">'+active.map(card).join('')+'</div><details class="cp-admin-panel"><summary>In preparazione ('+prep.length+')</summary><div class="cp-home-list">'+prep.map(card).join('')+'</div></details>':'<div class="cp-home-list">'+(prep.map(card).join('')||'<p>Nessuna campagna in questa pagina.</p>')+'</div>')+(offset!==null?btn('more','Carica altre campagne'):''));
+ paint('<h2>Campagne narrative</h2><p>Campagne online e prenotazioni narrative.</p><div class="cp-toolbar">'+btn('join','Entra con invito')+btn('list','Ricarica')+'</div>'+(active.length?'<div class="cp-home-list">'+active.map(card).join('')+'</div><details class="cp-admin-panel"><summary>In preparazione ('+prep.length+')</summary><div class="cp-home-list">'+prep.map(card).join('')+'</div></details>':'<div class="cp-home-list">'+(prep.map(card).join('')||'<p>Nessuna campagna in questa pagina.</p>')+'</div>')+(offset!==null?btn('more','Carica altre campagne'):''));
  }
  async function list(more=false){if(!more){current=null;rows=[];offset=null;paint('<h2>Campagne narrative</h2><p>Verifica campagne…</p>'+btn('list','Riprova'))}const page=await call({action:'list',offset:more?offset:0});if(!Array.isArray(page.items)||page.items.some(r=>!validId(r.id)||r.mode!=='narrative'||!['preparation','active'].includes(r.status))||!(page.next===null||Number.isSafeInteger(page.next)&&page.next>(more?offset:0)))throw Error('Elenco non verificato.');rows=more?[...rows,...page.items.filter(r=>!rows.some(x=>x.id===r.id))]:page.items;offset=page.next;home()}
  function show(v){detail(v);importDraft=null;foundation=null;reviewed=null;ownCopy=null;current=v;paint(renderDetail(v,uid));}
  async function read(id){if(!validId(id))throw Error('Campagna non valida.');current=null;importDraft=null;foundation=null;reviewed=null;ownCopy=null;paint('<h2>Verifica campagna…</h2>'+btn('list','Torna alle narrative'));show(await call({action:'read',id}))}
- function newForm(){current=null;importDraft=null;foundation=null;reviewed=null;ownCopy=null;createId=null;createPayload=null;paint('<h2>Crea campagna narrativa</h2><p>Esporta un progetto dall’editor narrativo, poi seleziona il file. Non vengono caricati dati delle compagnie personali.</p>'+editorLink+'<form data-narrative-form="create"><label>Progetto JSON<input type="file" name="file" accept=".json,application/json" required></label><label>Giocatori (massimo 20)<input type="number" name="limit" min="1" max="20" value="20" required></label><label>Origine compagnie<select name="companies"><option value="both">Nuove o importate</option><option value="new">Solo nuove</option><option value="existing">Solo importate</option></select></label><label><input type="checkbox" name="founderPlayer" checked> Partecipo come giocatore</label><label><input type="checkbox" name="spectators"> Ammetti osservatori</label><label><input type="checkbox" name="lateJoin"> Consenti ingressi successivi</label><label><input type="checkbox" name="companyApproval" checked> Richiedi approvazione anche alle compagnie nuove</label><p>Le compagnie importate tramite JSON richiedono sempre approvazione amministrativa distinta.</p><label><input type="checkbox" name="replacementAllowed"> Consenti sostituzione</label><button class="cp-primary">Crea campagna</button></form>');}
+ function newForm(){current=null;importDraft=null;foundation=null;reviewed=null;ownCopy=null;creationProject=null;
+  let resume=false;try{resume=!!JSON.parse(localStorage.getItem('bc.narrative.drafts.v1.account.'+encodeURIComponent(uid)))?.drafts?.length}catch{}
+  paint('<h2>Crea campagna narrativa</h2><p>Progetta il percorso prima di creare la campagna online.</p><div class="cp-toolbar">'+btn('editorNew','Crea da zero','','cp-primary')+(resume?btn('editorResume','Riprendi bozza locale'):'<button type="button" disabled>Riprendi bozza locale</button>')+btn('editorImport','Importa progetto JSON')+'</div><p>Le bozze rimangono sul dispositivo, separate per account. Le bozze del precedente editor autonomo restano disponibili da '+editorLink+' e possono essere importate come modelli.</p>');
+ }
+ function openEditor(mode){
+  if(createId)throw Error('Creazione precedente non verificata. Controlla l’elenco prima di riprovare.');
+  creationProject=null;
+  paint('<h2>Progetta campagna narrativa</h2>'+btn('new','Torna alla scelta')+'<iframe data-story-editor title="Editor grafico narrativo" style="display:block;width:100%;height:78vh;min-height:480px;border:1px solid #8e7448;border-radius:8px"></iframe>');
+  const frame=host.querySelector('[data-story-editor]');
+  frame.dataset.account=uid;frame.dataset.narrativeEditor=mode;
+  frame.narrativeContinue=project=>{
+   check();if(busy||!host.contains(frame)||createId)throw Error('Editor non più disponibile.');
+   // Revalidate the exact serialized payload and preserve the existing online limits.
+   creationProject=parseProject(JSON.stringify(project));
+   settingsForm();
+  };
+  frame.src='narrative-editor.html';
+ }
+ function settingsForm(){
+  if(!creationProject)throw Error('Progetto non verificato.');
+  paint('<h2>Impostazioni campagna narrativa</h2><p><strong>'+esc(creationProject.title)+'</strong> · '+creationProject.nodes.length+' nodi validati</p>'+btn('editorResume','Torna all’editor')+'<form data-narrative-form="create"><label>Giocatori (massimo 20)<input type="number" name="limit" min="1" max="20" value="20" required></label><label>Origine compagnie<select name="companies"><option value="both">Nuove o importate</option><option value="new">Solo nuove</option><option value="existing">Solo importate</option></select></label><label><input type="checkbox" name="founderPlayer" checked> Partecipo come giocatore</label><label><input type="checkbox" name="spectators"> Ammetti osservatori</label><label><input type="checkbox" name="lateJoin"> Consenti ingressi successivi</label><label><input type="checkbox" name="companyApproval" checked> Richiedi approvazione anche alle compagnie nuove</label><p>Le compagnie importate tramite JSON richiedono sempre approvazione amministrativa distinta.</p><label><input type="checkbox" name="replacementAllowed"> Consenti sostituzione</label><label><input type="checkbox" name="confirm" required> Confermo la creazione online in stato di preparazione.</label><button class="cp-primary">Crea campagna</button></form>');
+ }
  function joinForm(){current=null;importDraft=null;foundation=null;reviewed=null;ownCopy=null;paint('<h2>Entra con invito narrativo</h2><form data-narrative-form="join"><label>Codice invito<input name="code" required autocomplete="off" spellcheck="false" maxlength="65"></label><button class="cp-primary">Entra</button></form>');}
  const backDetail=()=>btn('read','Torna alla campagna',current.id);
  const requireCurrent=()=>{if(!current)throw Error('Campagna non disponibile.');return current};
@@ -184,8 +205,8 @@ function create({host,request,uid,alive,onBack,dataVersion=1}){
    if(!slot||!e.confirm.checked||action==='consentFixture'&&(!side||slot.status!=='proposed'||slot.accept[side]!==null)||action==='cancelFixture'&&(slot.status==='reserved'?(!side||slot.cancel[side]!==null):(!side&&v.role!=='admin')))throw Error('Operazione non disponibile.');
    const extra={number:slot.number,matchId:slot.id};if(action==='cancelFixture')extra.reason=e.reason.value.trim();await mutate(action,extra);
   }else if(action==='create'){
-   const file=e.file.files[0];if(!file||file.size>MAX)throw Error('Seleziona un progetto JSON senza immagini personali, entro 320 KiB.');
-   const project=parseProject(await file.text()),settings={limit:Number(e.limit.value),companies:e.companies.value};
+   if(!creationProject||!e.confirm.checked)throw Error('Conferma la creazione del progetto validato.');
+   const project=parseProject(JSON.stringify(creationProject)),settings={limit:Number(e.limit.value),companies:e.companies.value};
    for(const k of ['founderPlayer','spectators','lateJoin','companyApproval','replacementAllowed'])settings[k]=e[k].checked;
    const payload=JSON.stringify({project,settings});if(createPayload&&payload!==createPayload)throw Error('Creazione precedente non verificata. Torna all’elenco per controllare prima di creare un nuovo progetto.');
    if(!createId){createId=Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');createPayload=payload;}
@@ -235,7 +256,7 @@ function create({host,request,uid,alive,onBack,dataVersion=1}){
   }
  }
  async function action(a,id){
-  if(a==='back'){dispose();return onBack()}if(a==='list')return list();if(a==='more'&&offset!==null)return list(true);if(a==='new')return newForm();if(a==='join')return joinForm();if(a==='read')return read(id);
+  if(a==='back'){dispose();return onBack()}if(a==='list')return list();if(a==='more'&&offset!==null)return list(true);if(a==='new'){if(createId)throw Error('Creazione precedente non verificata. Controlla l’elenco.');return newForm();}if(a==='editorNew')return openEditor('new');if(a==='editorResume')return openEditor('resume');if(a==='editorImport')return openEditor('import');if(a==='join')return joinForm();if(a==='read')return read(id);
   if(a==='activate'){
    const v=requireCurrent();if(v.status!=='preparation'||v.role!=='admin'||!v.activeEnabled)throw Error('Avvio non consentito.');
    paint('<h2>Avvia campagna narrativa</h2>'+backDetail()+'<p>Il progetto verrà congelato e saranno aperti gli incontri del primo nodo.</p><form data-narrative-form="activate"><label><input name="confirm" type="checkbox" required> Confermo l’avvio.</label><button class="cp-primary">Avvia</button></form>');return;
@@ -266,7 +287,7 @@ function create({host,request,uid,alive,onBack,dataVersion=1}){
  function dispose(){disposed=true;host.removeEventListener('click',click);host.removeEventListener('submit',submit);host.replaceChildren();current=null;rows=[];offset=null;createId=null;createPayload=null;importDraft=null;foundation=null;reviewed=null;ownCopy=null;}
  host.addEventListener('click',click);host.addEventListener('submit',submit);
  paint('<h2>Campagne narrative</h2><p role="status">Verifica campagne…</p>'+btn('list','Riprova'));
- run(()=>list());return Object.freeze({dispose});
+ if(start==='create')newForm();else run(()=>list());return Object.freeze({dispose});
 }
 return Object.freeze({create,parseProject,parseCompany,detail,renderDetail,rosterHTML,canReview,allowedOrigins,graphLayout,mapHTML});
 });
