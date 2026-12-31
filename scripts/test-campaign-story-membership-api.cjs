@@ -5,16 +5,16 @@ const origin='https://test.invalid';
 const settings={limit:20,founderPlayer:false,spectators:false,lateJoin:false,companyApproval:false,companies:'both',replacementAllowed:true};
 const now=1800000000000;
 const command=[0,1,2].map((index,i)=>({index,path:['Combat','Channeling','March'][i],name:'Eroe '+i}));
-async function setup(extra={},activeEnabled=false,offlineBattleEnabled=false,onlineBattleEnabled=false,resolutionEnabled=false){
+async function setup(extra={},activeEnabled=false,offlineBattleEnabled=false,onlineBattleEnabled=false,resolutionEnabled=false,progressionEnabled=false,project=F.sample()){
  const {createMembershipHandler}=await import('../workers/campaign-story/membership-handler.mjs');
  const {StoryError}=await import('../workers/campaign-story/handler.mjs');
  const store=new Map(),closed=new Set();let serial=0;
  const db={get:async k=>store.get(k)||{raw:null,etag:'0'},put:async(k,raw,etag)=>{if((store.get(k)?.etag||'0')!==etag)throw new StoryError(409,'RELOAD','conflict');store.set(k,{raw,etag:String(++serial)})}};
  const identity={verify:async token=>{if(!['owner','player','other','admin'].includes(token))throw new StoryError(401,'AUTH','private');return {uid:token}},assertOpen:async uid=>{if(closed.has(uid))throw new StoryError(403,'ACCESS','private')}};
  identity.readClosed=async uid=>closed.has(uid);
- const handle=createMembershipHandler({identity,db,origin,clock:()=>now,activeEnabled,offlineBattleEnabled,onlineBattleEnabled,resolutionEnabled});
+ const handle=createMembershipHandler({identity,db,origin,clock:()=>now,activeEnabled,offlineBattleEnabled,onlineBattleEnabled,resolutionEnabled,progressionEnabled});
  const call=async(token,body,over={})=>{const r=await handle(new Request('https://worker.invalid/v2/narrative',{method:'POST',headers:{Origin:origin,Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify(body),...over}));return {status:r.status,...await r.json()}};
- const create=await call('owner',{action:'create',requestId:'a'.repeat(32),settings:{...settings,...extra},project:F.sample()});assert.equal(create.status,200,JSON.stringify(create));
+ const create=await call('owner',{action:'create',requestId:'a'.repeat(32),settings:{...settings,...extra},project});assert.equal(create.status,200,JSON.stringify(create));
  const id=create.result.id;
  const invite=await call('owner',{action:'invite',id,revision:1,kind:'player',maxUses:2,hours:1});assert.equal(invite.status,200);
  const join=await call('player',{action:'join',code:invite.result.code});assert.equal(join.status,200);assert.equal(join.result.revision,3);
@@ -398,3 +398,142 @@ test('N4C3B authoritative rating generated from actual app',async()=>{
 });
 
 test('N4D guarded HTTP administrative actions with explicit gate, role, binding and no reward',async()=>{const off=await setup({},true,true,true);assert.equal((await off.call('owner',{action:'openExtraFixture',id:off.id,revision:3})).status,400);const {call,id,invite,store}=await setup({},true,true,true,true);const get=async(uid,body,status=200)=>{const a=await call(uid,body);assert.equal(a.status,status,JSON.stringify({body,a}));return a.result};await get('player',{action:'stageNew',id,revision:3,name:'Bene',faction:'Minas_Tirith',command});let v=await get('other',{action:'join',code:invite.result.code});const b=await get('other',{action:'stageNew',id,revision:v.revision,name:'Male',faction:'Mordor',command});v=await get('owner',{action:'activate',id,revision:b.campaignRevision});assert.equal(v.resolutionEnabled,true);assert.equal(v.resolution.status,'playing');v=await get('player',{action:'proposeFixture',id,revision:v.revision,number:1,choice:{goodUid:'player',evilUid:'other'},scenario:{mode:'default'}});const mid=v.slots[0].id;v=await get('player',{action:'consentFixture',id,revision:v.revision,number:1,matchId:mid});v=await get('other',{action:'consentFixture',id,revision:v.revision,number:1,matchId:mid});const action={action:'resolveFixture',id,revision:v.revision,number:1,matchId:mid,kind:'excluded',reason:'Impossibile',goodPoints:null,evilPoints:null};await get('player',action,409);await get('owner',{...action,goodPoints:1},400);await get('owner',{...action,reason:' '},400);await get('owner',{...action,matchId:'f'.repeat(32)},409);v=await get('owner',action);assert.equal(v.resolution.excluded,1);assert.equal(v.slots[0].status,'excluded');assert.equal((await get('player',{action:'read',id})).ownLock,null);assert.equal((await get('player',{action:'ownRoster',id})).revision,1);for(const n of [2,3])v=await get('owner',{...action,revision:v.revision,number:n,matchId:null});assert.equal(v.resolution.status,'admin');v=await get('owner',{action:'decideNarrativeNode',id,revision:v.revision,outcome:'evil',reason:'Decisione motivata'});assert.equal(v.resolution.outcome,'evil');assert.equal(v.resolution.status,'closed');assert.equal(JSON.parse(store.get(id).raw).battles.filter(Boolean).length,0);});
+
+test('N5 progression HTTP final official offline result, historical postbattle and access',async()=>{
+ const project=F.sample();F.node(project,'passo').battles=1;F.node(project,'passo').perPlayer=1;
+ const {call,id,invite,store}=await setup({},true,true,true,true,true,project);
+ const a=await call('player',{action:'stageNew',id,revision:3,name:'Bene',faction:'Minas_Tirith',command});assert.equal(a.status,200);
+ let v=(await call('other',{action:'join',code:invite.result.code})).result;
+ const b=await call('other',{action:'stageNew',id,revision:v.revision,name:'Male',faction:'Mordor',command});assert.equal(b.status,200);
+ v=(await call('owner',{action:'activate',id,revision:b.result.campaignRevision})).result;assert.equal(v.offlineBattleEnabled,true);
+ v=(await call('player',{action:'proposeFixture',id,revision:v.revision,number:1,choice:{goodUid:'player',evilUid:'other'},scenario:{mode:'default'}})).result;
+ const args={id,number:1,matchId:v.slots[0].id};
+ v=(await call('player',{action:'consentFixture',revision:v.revision,...args})).result;
+ v=(await call('other',{action:'consentFixture',revision:v.revision,...args})).result;
+ assert.equal((await call('owner',{action:'startOfflineBattle',revision:v.revision,...args})).status,409);
+ const start=(await call('player',{action:'startOfflineBattle',revision:v.revision,...args})).result;
+ assert.equal(start.binding.source,'offline');assert.equal(JSON.parse(store.get(id).raw).schema,4);
+ assert.equal((await call('owner',{action:'prepareBattleOffline',...args})).status,409);
+ const g=(await call('player',{action:'prepareBattleOffline',...args})).result,e=(await call('other',{action:'prepareBattleOffline',...args})).result;
+ assert.equal(g.own.data.bc,'Minas_Tirith');assert.equal(e.own.data.bc,'Mordor');
+ const post=(p,score,mutate=()=>{})=>{const d=JSON.parse(JSON.stringify(p.own.data));const units=['h','t'].flatMap(kind=>d[kind].filter(u=>u.model&&!u.miss).map(u=>{u.xp=1;return {kind,name:u.name||u.model,model:u.model,xp:1,advances:0,mvp:false,out:false}}));const influence=score[0]>score[1]?4:2;d.infl+=influence;d.campaignHistory=[{id:'offline-'+args.matchId,date:'2026-12-31T12:00:00Z',scenario:'Chance Encounter',duration:15,rating:100,score,result:score[0]>score[1]?'w':'l',influence,xp:units.length,units}];d.campaignEvents=[];mutate(d);return {id:args.matchId,revision:1,text:JSON.stringify(d)}};
+ const gp=post(g,[7,2]),ep=post(e,[2,7]);
+ assert.equal((await call('player',{action:'confirmOnline',...args,revision:start.revision})).status,400);
+ const first=(await call('player',{action:'declareBattleOffline',...args,revision:start.revision,post:gp})).result;assert.equal(first.result,null);
+ const final=(await call('other',{action:'declareBattleOffline',...args,revision:first.revision,post:ep})).result;assert.equal(final.result.goodPoints,7);
+ const advanced=(await call('player',{action:'read',id})).result;
+ assert.equal(advanced.view.current,'ponte');assert.equal(advanced.pendingCount,2);assert.equal(advanced.ownPending[0].reservationId,args.matchId);
+ assert.equal(JSON.parse(store.get(id).raw).schema,5);
+ args.nodeId='passo';
+ const old=await call('player',{action:'readBattle',...args});assert.equal(old.status,200,JSON.stringify(old));assert.equal(old.result.result.goodPoints,7);
+ assert.equal((await call('owner',{action:'readBattle',...args})).status,409);
+ assert.equal((await call('player',{action:'readBattle',...args,nodeId:'torre'})).status,409);
+ assert.equal((await call('player',{action:'withdrawBattleOffline',...args,revision:advanced.revision})).status,400);
+ assert.equal(final.revision,advanced.revision);
+
+ const one=await call('player',{action:'commitBattleOffline',...args,revision:final.revision,post:gp});assert.equal(one.status,200,JSON.stringify(one));assert.equal(one.result.ownReceipt.revision,2);
+ const two=await call('other',{action:'commitBattleOffline',...args,revision:one.result.revision,post:ep});assert.equal(two.status,200,JSON.stringify(two));
+ const latest=(await call('player',{action:'read',id})).result;assert.equal(latest.view.current,'ponte');assert.equal(latest.pendingCount,0);assert.equal(latest.ownLock,null);
+ assert.equal((await call('player',{action:'battleHistory',...args})).result.battle.id,'offline-'+args.matchId);
+ assert.equal((await call('owner',{action:'battleHistory',...args})).status,409);
+});
+
+
+test('N5 progression online room and both historical postbattles',async()=>{
+ const project=F.sample();F.node(project,'passo').battles=1;F.node(project,'passo').perPlayer=1;
+ const {call,id,invite,store,closed}=await setup({},true,true,true,true,true,project);
+ const get=async(uid,body,status=200)=>{const r=await call(uid,body);assert.equal(r.status,status,JSON.stringify({body,r}));return r.result};
+ await get('player',{action:'stageNew',id,revision:3,name:'Bene',faction:'Minas_Tirith',command});
+ let v=await get('other',{action:'join',code:invite.result.code});
+ const b=await get('other',{action:'stageNew',id,revision:v.revision,name:'Male',faction:'Mordor',command});
+ v=await get('owner',{action:'activate',id,revision:b.campaignRevision});assert.equal(v.onlineBattleEnabled,true);
+ v=await get('player',{action:'proposeFixture',id,revision:v.revision,number:1,choice:{goodUid:'player',evilUid:'other'},scenario:{mode:'default'}});
+ const args={id,number:1,matchId:v.slots[0].id};
+ v=await get('player',{action:'consentFixture',revision:v.revision,...args});
+ v=await get('other',{action:'consentFixture',revision:v.revision,...args});
+ args.nodeId='passo';
+ const started=await get('player',{action:'startOnlineBattle',revision:v.revision,...args});
+ assert.notEqual(started.binding.matchId,args.matchId);
+ await get('other',{action:'startOfflineBattle',revision:v.revision,...args},409);
+ await get('owner',{action:'openBattleRoom',...args},409);
+ const h=await get('player',{action:'openBattleRoom',...args});
+ const g=await get('other',{action:'openBattleRoom',...args});
+ assert.equal(h.roomId,g.roomId);assert.equal(h.state.role,'host');assert.equal(g.state.role,'guest');assert.equal(h.own.data.bc,'Minas_Tirith');assert.equal(g.own.data.bc,'Mordor');assert.equal(h.state.hostCompany.faction,'Minas Tirith');
+ const scope={...args,roomId:h.roomId};
+ const sync=uid=>get(uid,{action:'roomSync',...scope});
+ await sync('other');let r=await sync('player');assert.equal(r.state.guestOnline,true);
+ const cmd=(uid,command,args=[],status=200,rev=r.revision)=>get(uid,{action:'roomCommand',...scope,roomRevision:rev,command,args},status);
+ await get('owner',{action:'roomSync',...scope},409);
+ await get('player',{action:'roomSync',...scope,roomId:'a'.repeat(32)},409);
+ await cmd('other','startSetup',[],409);r=await cmd('player','startSetup');
+ const key=r.state.setup.id;assert.equal(key,h.roomId);
+ const ratings=r.state.hostCompany.rating-r.state.guestCompany.rating,chooser=Math.abs(ratings)<15?'player':ratings<0?'player':'other',adv=Math.abs(ratings)<15?'none':'infl';
+ await cmd(chooser==='player'?'other':'player','selectAdvantage',[key,adv,''],409);
+ r=await cmd(chooser,'selectAdvantage',[key,adv,'']);
+ await cmd('player','selectScenario',[key,'manual',2],409);
+ r=await cmd('player','selectScenario',[key,'manual',1]);
+ await cmd('player','startMatch',[key,'up',0],409);
+ r=await cmd('player','confirmSetup',[key]);r=await cmd('other','confirmSetup',[key]);
+ r=await cmd('player','startMatch',[key,'up',0]);
+ const rev=r.revision;r=await cmd('player','clockAction',['play']);await cmd('other','scoreCriterion',[0,3],409,rev);
+ await cmd('other','clockAction',['pause'],409);await cmd('player','confirmFinish',[],409);
+ r=await cmd('player','rollDice',[2]);assert.match(r.roll.faces,/^[1-6]{2}$/);
+ r=await cmd('player','scoreCriterion',[0,3]);r=await cmd('other','scoreCriterion',[2,2]);r=await cmd('player','clockAction',['pause']);
+ r=await cmd('player','confirmFinish');await get('player',{action:'confirmBattleOnline',revision:started.revision,...args},409);
+ await cmd('other','scoreCriterion',[1,3],409);
+ r=await cmd('other','confirmFinish');assert.ok(r.state.match.finish.host&&r.state.match.finish.guest);
+ await cmd('player','cancelFinish',[],400);await cmd('other','rollDice',[1],400);
+ const advanced=await get('player',{action:'read',id});assert.equal(advanced.view.current,'ponte');assert.equal(advanced.pendingCount,2);
+ const restored=await get('player',{action:'openBattleRoom',...args});assert.equal(restored.roomId,h.roomId);assert.ok(restored.state.match.finish.host&&restored.state.match.finish.guest);
+ const result=await get('other',{action:'confirmBattleOnline',revision:started.revision,...args});
+ assert.equal(result.result.goodPoints,3);assert.equal(result.result.evilPoints,2);
+ const same=await get('player',{action:'confirmBattleOnline',revision:started.revision,...args});assert.deepEqual(same.result,result.result);
+ // Caller cannot forge room evidence or issue a raw database write.
+ await get('player',{action:'confirmBattleOnline',revision:started.revision,...args,proof:{}},400);
+ const rooms=[...store.values()].map(v=>JSON.parse(v.raw)).filter(x=>x.kind==='narrative-room-v1');assert.equal(rooms.length,1);assert.equal(rooms[0].binding.matchId,h.roomId);
+ // The real game engine, not a preconstructed history row, produces each
+ // postbattle. This catches API routing errors in the online commit itself.
+ const fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
+ function actualPost(original,score,uid){
+  const d=JSON.parse(JSON.stringify(original.own.data)),noop=()=>{};
+  const context=vm.createContext({console,document:{addEventListener:noop,createElement:()=>({}),head:{appendChild:noop},querySelector:()=>null,getElementById:()=>null},addEventListener:noop,render:noop,extras:()=>({h:[],t:[]}),scoreSec:()=>'',heroCard:()=>'',troopCard:()=>'',save:()=>true,toast:noop,infoBox:noop,tab:'bat',OP:{},S:d,DB:{list:[{data:d}]},uid:()=>String(Math.random()),setTimeout:noop,setInterval:noop,requestAnimationFrame:noop,MutationObserver:class{observe(){}},BCRingInscription:{circle:()=>'',strip:()=>''}});
+  context.window=context;context.army=()=>context.DB.list[0];
+  for(const name of ['database','advancement-data','advancement-promotions','company-init','advancement','rating','battle','battle-extensions','post-battle','online-units'])vm.runInContext(fs.readFileSync(path.join(__dirname,'../www/js',name+'.js'),'utf8'),context,{filename:name+'.js'});
+  const side=original.binding.good.uid===uid?'good':'evil';
+  Object.assign(context,{score,matchId:original.roomId,advantage:adv,mineLow:adv!=='none'&&chooser===uid});
+  assert.equal(vm.runInContext(`(()=>{const draft=BCOnlineUnits.initial('friendly-session',S);draft.h[0].bx=[false,false,false,true];const candidate=BCOnlineUnits.forCommit(S,draft,{kind:advantage,mine:rH()+rT()+rW(),opp:100,diff:0,mineLow,scenario:'Chance Encounter',scenarioChosen:true},{id:'online-'+matchId,score,duration:0});return BCCommitOnlineBattle(candidate)})()`,context),true);
+  return {id:original.roomId,revision:original.binding[side].revision,text:JSON.stringify(context.S)};
+ }
+ const hostPost=actualPost(h,[3,2],'player'),guestPost=actualPost(g,[2,3],'other');
+ const fresh=await get('player',{action:'readBattle',...args});
+ const forged=JSON.parse(hostPost.text);forged.h[0].xp+=100;
+ await get('player',{action:'commitBattleOnline',...args,revision:fresh.revision,post:{...hostPost,text:JSON.stringify(forged)}},409);
+ const one=await get('player',{action:'commitBattleOnline',...args,revision:fresh.revision,post:hostPost});assert.equal(one.ownReceipt.revision,2);assert.equal(one.opponentRecorded,false);
+ const retry=await get('player',{action:'commitBattleOnline',...args,revision:fresh.revision,post:hostPost});assert.deepEqual(retry.ownReceipt,one.ownReceipt);
+ const two=await get('other',{action:'commitBattleOnline',...args,revision:one.revision,post:guestPost});assert.equal(two.ownReceipt.revision,2);assert.equal(two.opponentRecorded,true);
+ const finished=await get('player',{action:'read',id});assert.equal(finished.view.current,'ponte');assert.equal(finished.pendingCount,0);assert.equal(finished.ownLock,null);
+ assert.equal((await get('player',{action:'battleHistory',...args})).battle.id,'online-'+h.roomId);
+ closed.add('other');await get('other',{action:'roomSync',...scope},403);
+});
+test('N5 HTTP gated administrative resolution, progressive visibility and finale',async()=>{
+ const off=await setup({},true,true,true,true);
+ assert.equal((await off.call('player',{action:'advanceJourney',id:off.id,revision:3})).status,400);
+ const project=F.sample();for(const n of project.nodes.filter(n=>n.type==='encounter')){n.battles=1;n.perPlayer=1}
+ const {call,id,invite}=await setup({},true,true,true,true,true,project);
+ const get=async(uid,body,status=200)=>{const a=await call(uid,body);assert.equal(a.status,status,JSON.stringify({body,a}));return a.result};
+ await get('player',{action:'stageNew',id,revision:3,name:'Bene',faction:'Minas_Tirith',command});
+ let v=await get('other',{action:'join',code:invite.result.code});
+ const b=await get('other',{action:'stageNew',id,revision:v.revision,name:'Male',faction:'Mordor',command});
+ v=await get('owner',{action:'activate',id,revision:b.campaignRevision});
+ const exclude={action:'resolveFixture',id,number:1,matchId:null,kind:'excluded',reason:'Impossibile',goodPoints:null,evilPoints:null};
+ v=await get('owner',{...exclude,revision:v.revision});
+ v=await get('owner',{action:'decideNarrativeNode',id,revision:v.revision,outcome:'evil',reason:'Decisione motivata'});
+ assert.equal(v.view.current,'torre');assert.equal(v.chronicle.length,1);
+ let player=await get('player',{action:'read',id});assert.deepEqual(player.view.nodes.map(n=>n.id),['passo','torre']);
+ await get('player',{action:'advanceJourney',id,revision:player.revision},409);
+ v=await get('owner',{...exclude,revision:v.revision});
+ v=await get('owner',{action:'decideNarrativeNode',id,revision:v.revision,outcome:'draw',reason:'Decisione motivata'});
+ assert.equal(v.view.current,'tregua');assert.equal(v.finale.winner,'neutral');assert.equal(v.slots.length,0);assert.equal(v.pendingCount,0);
+ player=await get('player',{action:'read',id});assert.equal(player.chronicle.length,2);assert.deepEqual(player.view.nodes.map(n=>n.id),['passo','torre','tregua']);
+ await get('owner',{...exclude,revision:v.revision},409);
+});

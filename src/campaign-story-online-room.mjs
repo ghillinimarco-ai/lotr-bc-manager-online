@@ -83,7 +83,7 @@ export function createNarrativeRoomRepository({db,battle,assertOpen,readClosed,c
  }
  async function access(a,scope,requireCampaign=false){
   const uid=await actor(a),v=await get(scope.roomId),b=v.r?.binding;
-  ok(b&&b.campaignId===scope.id&&b.number===scope.number&&b.reservationId===scope.matchId);
+  ok(b&&b.campaignId===scope.id&&b.number===scope.number&&b.reservationId===scope.matchId&&(!scope.nodeId||scope.nodeId===b.nodeId));
   const role=roleOf(b,uid);ok(role&&!v.r.seal,'Stanza annullata dall’amministrazione');
   if(requireCampaign){const d=await battle.read(a,scope.id,scope.number,scope.matchId);ok(same(d.binding,b)&&!d.ownReceipt)}
   return {...v,role};

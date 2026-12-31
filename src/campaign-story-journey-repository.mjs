@@ -5,7 +5,7 @@
  */
 import * as M from './campaign-story-membership.mjs';
 import {authorize} from './campaign-story-domain.mjs';
-import {parseNarrativeChapter,serializeNarrativeChapter,settledException,narrativeNodeResolution,chapterMembershipView,chapterInvolved,narrativeResolutionMembershipSupport} from './campaign-story-reservations.mjs';
+import {parseNarrativeChapter,serializeNarrativeChapter,settledException,narrativeNodeResolution,chapterMembershipView,chapterInvolved,narrativeResolutionMembershipSupport,upgradeNarrativeResolution} from './campaign-story-reservations.mjs';
 import {battleBinding,battleSides,validateBattleMeta,otherSide} from './campaign-story-battle-state.mjs';
 import {chapterHistory,checkNarrativeHistory,prepareNarrativeTransition,narrativeJourneyView,stageNarrativeArchive,verifyNarrativeArchive} from './campaign-story-progression.mjs';
 import {frozenNarrativeProof,prepareNarrativePostMaterial,invalidateOtherProposals} from './campaign-story-battle-repository.mjs';
@@ -104,7 +104,7 @@ export const narrativeJourneyMembershipSupport=Object.freeze({
  serialize:s=>s.schema===5?serializeNarrativeJourney(s):narrativeResolutionMembershipSupport.serialize(s)
 });
 function rootJourney(raw){
- const s=parseNarrativeChapter(raw,[]);ok(s.schema===4,'Schema risoluzione richiesto');
+ const s=upgradeNarrativeResolution(parseNarrativeChapter(raw,[]));ok(s.schema===4,'Schema risoluzione richiesto');
  return validate({schema:5,kind:'narrative-journey',revision:s.revision,membership:s.membership,history:[],chapter:compactChapter(s),pending:[],receiptPages:[]});
 }
 function fromRaw(raw){
@@ -130,8 +130,8 @@ export function createNarrativeJourneyRepository({db,assertOpen,readClosed,valid
  // their validated chapter payload and CAS semantics. The facade translates
  // only the authoritative campaign key. Immutable objects/rooms keep their
  // existing keys. The final official result and branch share one parent CAS.
- async function scopeCurrent(actor,id_){
-  const first=await state(actor,id_);ok(first.s.chapter,'Finale raggiunto');
+ async function currentScope(actor,id_,first){
+  first??=await state(actor,id_);ok(first.s.chapter,'Finale raggiunto');
   const nodeId=first.s.chapter.plan.nodeId,history=chapterHistory(first.s.history),priorLocks=copy(first.s.pending);
   let firstRead=true,observed=first;
   async function current(){const r=await state(actor,id_);ok(r.s.chapter?.plan.nodeId===nodeId&&same(chapterHistory(r.s.history),history),'Capitolo superato: ricarica');return r}
@@ -158,6 +158,19 @@ export function createNarrativeJourneyRepository({db,assertOpen,readClosed,valid
   return {db:scoped,history,priorLocks,nodeId};
  }
 
+ async function scopeCurrent(actor,id_){return currentScope(actor,id_)}
+ // Node identity is a routing hint only. The authorized parent determines
+ // which node is reached; archived access verifies the exact reservation and
+ // participant before returning any result or frozen roster.
+ async function routeBattle(actor,id_,nodeId,number,reservationId){
+  const first=await state(actor,id_),s=first.s;
+  const pending=s.pending.find(p=>p.uid===actor.uid&&p.number===number&&p.reservationId===reservationId);
+  const target=nodeId??pending?.nodeId??s.chapter?.plan.nodeId;
+  ok(typeof target==='string','Incontro non disponibile');
+  if(s.chapter?.plan.nodeId===target)return {current:await currentScope(actor,id_,first),nodeId:target};
+  ok(s.history.some(e=>e.from===target),'Nodo non raggiunto');
+  return {current:null,nodeId:target};
+ }
  async function advance(actor,id_,expected){
   const {s,etag}=await state(actor,id_);ok(int(expected,1,MAX_REV-1),'Revisione non valida');
   // A retry can only acknowledge a transition of this exact revision, not
@@ -213,8 +226,9 @@ export function createNarrativeJourneyRepository({db,assertOpen,readClosed,valid
   ok(row.raw===null,'Collisione archivio immutabile');await verified(actor);
   try{await db.put(key,raw,row.etag)}catch(e){if((await db.get(key)).raw!==raw)throw e}
  }
- async function commitArchivedPost(actor,id_,expected,nodeId,number,reservationId,post){
+ async function commitArchivedPost(actor,id_,expected,nodeId,number,reservationId,post,source=null){
   const x=await archived(actor,id_,nodeId,number,reservationId),{s,b,side,meta,event}=x,p=await prepareNarrativePostMaterial(b,side,post,k=>db.get(k));
+  ok(source===null||source===b.source,'Modalità battaglia non corrispondente');
   ok(p.row.score[0]===meta.result[side+'Points']&&p.row.score[1]===meta.result[otherSide(side)+'Points'],'Punteggio non corrispondente');
   if(x.receipt){
    const q=x.receipt;ok(q.snapshotId===p.snapshotId&&q.historyId===p.historyId&&(await db.get(q.snapshotId)).raw===p.nextRaw&&(await db.get(q.historyId)).raw===p.historyRaw,'Dopobattaglia già registrato con dati differenti');
@@ -249,5 +263,5 @@ export function createNarrativeJourneyRepository({db,assertOpen,readClosed,valid
   await verified(actor);return {battle:copy(h.battle),events:copy(h.events),receipt:copy(r)};
  }
 
- return Object.freeze({read,advance,scopeCurrent,pendingBattle,readArchived,readArchivedSetup,commitArchivedPost,readArchivedHistory});
+ return Object.freeze({read,advance,scopeCurrent,routeBattle,pendingBattle,readArchived,readArchivedSetup,commitArchivedPost,readArchivedHistory});
 }
