@@ -14,6 +14,6 @@ Data: 31 dicembre 2026. N4B1 approvato. N4B2 è suddiviso in un primo blocco di 
 
 ## Collaudi
 
-Locali: 171/171 test narrativi mirati (8 nuovi test di integrazione). Ampliate le verifiche emulatore con cinque controlli che includono conflitto reale ETag ruolo/consenso, visibilità revocata e copie immutate. CI completa richiesta per la natura trasversale. Risultato CI da registrare dopo esecuzione.
+Locali: 171/171 test narrativi mirati (8 nuovi test di integrazione). Ampliate le verifiche emulatore con cinque controlli che includono conflitto reale ETag ruolo/consenso, visibilità revocata e copie immutate. CI completa richiesta per la natura trasversale. Workflow completo [#182](https://github.com/ghillinimarco-ai/lotr-bc-manager-online/actions/runs/52923917841) concluso con successo sul commit `01d70bc7b98f31544142502148372f70e864be45`: 2256/2256 controlli numerici (13 in più rispetto a N4B1), 80/80 validazioni codice, 53/53 API narrative su emulatore, test grafico multiplayer a due client e diagnostiche narrative mobile superati; audit npm zero vulnerabilità. La PWA generata come artifact CI non è stata pubblicata.
 
 Nessun collaudo grafico dedicato in A: il Worker e la PWA isolata revisione 74 continuano a usare il contratto precedente. N4B2B dovrà integrare il trasporto, interfaccia e controllo effettivo del budget CPU Workers Free, prima del collaudo manuale numerato in PWA isolata. Non avviare B senza approvazione di A.
