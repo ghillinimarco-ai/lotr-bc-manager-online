@@ -22,9 +22,6 @@
 9. Verificare che un'immagine personale possa essere salvata in bozza ma blocchi la pubblicazione online con messaggio leggibile.
 10. Su smartphone/tablet controllare scorrimento dell'editor e ritorno alla home; verificare gli inviti e la gestione delle narrative esistenti. Non procedere a N4C prima dell'approvazione.
 
-## Esito CI e pubblicazione 31 dicembre 2026
-- Commit applicativo `766bf6d34492b59c8a2b540b53c79eb10da4ea95`; due correzioni esclusivamente al test grafico: attesa dei nodi nascosti nella modalità elenco e inizializzazione dell'editor prima di impostare il file. Il workflow 52939049310 ha superato creazione diretta e regressioni fino al timeout dell'attesa di import; nessun deploy da quel workflow.
-- [Workflow definitivo 52939713916](https://github.com/ghillinimarco-ai/lotr-bc-manager-online/actions/runs/52939713916), commit `ef5ced604af671ae6a51212312d3cfb8019d7441`: success; dominio campagne 596/596, test connessione online 95/95, verifica selettore CI 11/11, API narrative emulatore 63/63; validazione codice e PWA, browser multiplayer e tre percorsi mobile narrativi (preparazione/creazione, iscrizioni, prenotazioni) superati; audit npm zero vulnerabilità.
-- Artefatto CI ID 18317779797, SHA256 `6afe36401be491a82a683c28352595626876b42e1742a3c83e42ad96c85e1552` verificato. 133 file; 5/5 file applicativi modificati corrispondono byte per byte; configurazione Firebase isolata identica a rev75, Service Worker versionato sul commit CI.
-- Candidata 76 pubblicata su [PWA isolata](https://lotr-bc-campagne-test.artfulcardinal128.chatgpt.site/?narrative-preparation=1), sorgente Site `a428e28d789121f6d5d74f530258ef7c2c5b8f96`, deployment `appgdep_6b362159cdb08191be636380f3a955fa` succeeded. Audience custom conservata. Nessun collaudo manuale reale ancora attestato.
-- Main, tag v25, PWA ufficiale, APK, Firebase e Worker invariati. In attesa della checklist manuale di Marco; non iniziare N4C prima dell'approvazione.
+## Approvazione definitiva
+
+31 dicembre 2026: il collaudatore ha confermato 10/10 test manuali della candidata 76 e approvato lo Step R2. Candidata applicativa `766bf6d34492b59c8a2b540b53c79eb10da4ea95`, CI `ef5ced604af671ae6a51212312d3cfb8019d7441`, workflow [52939713916](https://github.com/ghillinimarco-ai/lotr-bc-manager-online/actions/runs/52939713916). Autorizzato l'avvio di N4C.
