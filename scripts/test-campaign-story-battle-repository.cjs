@@ -188,3 +188,31 @@ test('N5C1 independent concurrent late posts one CAS; stale revision rejects and
  await assert.rejects(journey.commitArchivedPost(actor_,s.id,next.revision,'passo',1,s.reservationId,post(s,b,k)));
  const rev=(await journey.read(actor_,s.id)).revision;const done=await journey.commitArchivedPost(actor_,s.id,rev,'passo',1,s.reservationId,post(s,b,k));assert.equal(done.opponentRecorded,true);assert.equal(J.parseNarrativeJourney(s.raw()).pending.length,0);
 });
+
+test('N5C2 actual final result and branch commit atomically via private scoped chapter adapter',async()=>{
+ const J=await import('../src/campaign-story-journey-repository.mjs'),s=await setup({resolutionEnabled:true}),r=s.R.createNarrativeResolutionRepository(s.opts),journey=J.createNarrativeJourneyRepository({...s.opts,validatePost:async()=>true});
+ let v=await r.exclude(owner,s.id,s.v.revision,2,null,'excluded','Non disputata');v=await r.exclude(owner,s.id,v.revision,3,null,'excluded','Non disputata');
+ const rootScope=await journey.scopeCurrent(g,s.id),battle=s.B.createNarrativeBattleRepository({...s.opts,...rootScope,resolutionEnabled:true,randomId:()=> 'f'.repeat(32),readOnlineProof:async b=>onlineProof(b),validatePost:async()=>true});
+ v=await battle.start(g,s.id,v.revision,1,s.reservationId,'online');const b=v.binding,raw=s.raw();
+ s.fail(s.id,'before');await assert.rejects(battle.confirmOnline(g,s.id,v.revision,1,s.reservationId));assert.equal(s.raw(),raw);assert.equal(JSON.parse(s.raw()).battles[0].result,null);
+ // Retry of final proof after a lost acknowledgement returns the actual
+ // official result; the parent already advanced in the very same write.
+ s.fail(s.id,'after');const final=await battle.confirmOnline(g,s.id,v.revision,1,s.reservationId);assert.equal(final.result.goodPoints,7);
+ const next=await journey.read(g,s.id),parent=J.parseNarrativeJourney(s.raw());assert.equal(next.view.current,'ponte');assert.equal(next.chronicle.length,1);assert.equal(next.ownLock,s.reservationId);assert.equal(parent.pending.length,2);
+ await assert.rejects(rootScope.db.get(s.id),/Capitolo superato/);
+ const postGood=await journey.commitArchivedPost(g,s.id,next.revision,'passo',1,s.reservationId,post(s,b,'good'));assert.equal(postGood.ownReceipt.revision,2);assert.equal((await journey.read(e,s.id)).ownLock,s.reservationId);
+ // Real planning, both consents and engine in chapter two. The prior locked
+ // evil player is excluded from pair selection until their old postbattle.
+ const scope=await journey.scopeCurrent(owner,s.id),repo=s.R.createNarrativeReservationRepository({...s.opts,...scope,battleEnabled:true,resolutionEnabled:true,returnMembershipView:true,randomId:()=> 'c'.repeat(32)});
+ let w=await repo.read(owner,s.id);assert.equal(w.view.current,'ponte');await assert.rejects(repo.propose(owner,s.id,w.revision,1,{goodUid:'g',evilUid:'e'},{mode:'default'}));
+ w=await repo.propose(owner,s.id,w.revision,1,{goodUid:'g',evilUid:'e2'},{mode:'default'});const mid=w.slots[0].id;
+ const gRepo=s.R.createNarrativeReservationRepository({...s.opts,...await journey.scopeCurrent(g,s.id),battleEnabled:true,resolutionEnabled:true});
+ w=await gRepo.consent(g,s.id,w.revision,1,mid);
+ const eRepo=s.R.createNarrativeReservationRepository({...s.opts,...await journey.scopeCurrent(e2,s.id),battleEnabled:true,resolutionEnabled:true});
+ w=await eRepo.consent(e2,s.id,w.revision,1,mid);
+ const newBattle=s.B.createNarrativeBattleRepository({...s.opts,...await journey.scopeCurrent(g,s.id),resolutionEnabled:true,randomId:()=> 'd'.repeat(32),readOnlineProof:async b=>onlineProof(b),validatePost:async()=>true});
+ w=await newBattle.start(g,s.id,w.revision,1,mid,'online');assert.equal(w.binding.nodeId,'ponte');assert.equal(w.binding.good.revision,2);w=await newBattle.confirmOnline(g,s.id,w.revision,1,mid);
+ const res2=s.R.createNarrativeResolutionRepository({...s.opts,...await journey.scopeCurrent(owner,s.id)});w=await res2.exclude(owner,s.id,w.revision,2,null,'excluded','Non disputata');w=await res2.exclude(owner,s.id,w.revision,3,null,'excluded','Non disputata');
+ const end=await journey.read(g,s.id);assert.deepEqual(end.finale,{id:'luce',winner:'good'});assert.equal(end.chronicle.length,2);assert.equal(end.pendingCount,3);assert.equal(end.canOpenChapter,false);assert.equal((await journey.read(e,s.id)).ownLock,s.reservationId);
+ await assert.rejects(journey.scopeCurrent(g,s.id),/Finale/);
+});

@@ -36,8 +36,8 @@ function fromReservation(raw,number,id,source,matchId,hostUid,history=null){
  return {campaignId:s.membership.id,nodeId:s.plan.nodeId,projectRevision:s.plan.projectRevision,
   number,reservationId:id,source,matchId,hostSide,good:copy(pair.good),evil:copy(pair.evil),scenario:copy(scenario)};
 }
-export function bindNarrativeBattle(raw,{number,reservationId,source,matchId},actor){
- return fromReservation(raw,number,reservationId,source,matchId,uidOf(actor));
+export function bindNarrativeBattle(raw,{number,reservationId,source,matchId},actor,history=null){
+ return fromReservation(raw,number,reservationId,source,matchId,uidOf(actor),history);
 }
 export function verifyNarrativeBinding(raw,b,history=null){
  ok(record(b)&&sides.includes(b.hostSide)&&record(b[b.hostSide]));

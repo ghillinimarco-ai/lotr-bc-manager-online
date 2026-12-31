@@ -5,7 +5,7 @@
  */
 import * as M from './campaign-story-membership.mjs';
 import {authorize} from './campaign-story-domain.mjs';
-import {parseNarrativeChapter,serializeNarrativeChapter,settledException} from './campaign-story-reservations.mjs';
+import {parseNarrativeChapter,serializeNarrativeChapter,settledException,narrativeNodeResolution} from './campaign-story-reservations.mjs';
 import {battleBinding,battleSides,validateBattleMeta,otherSide} from './campaign-story-battle-state.mjs';
 import {chapterHistory,checkNarrativeHistory,prepareNarrativeTransition,narrativeJourneyView,stageNarrativeArchive,verifyNarrativeArchive} from './campaign-story-progression.mjs';
 import {frozenNarrativeProof,prepareNarrativePostMaterial,invalidateOtherProposals} from './campaign-story-battle-repository.mjs';
@@ -102,6 +102,38 @@ export function createNarrativeJourneyRepository({db,assertOpen,readClosed,valid
  async function verified(actor){ok(uid(actor?.uid)&&actor.verified===true&&actor.allowlisted===true&&actor.accountClosed===false,'Account non autorizzato');await assertOpen(actor);ok(await readClosed(actor.uid)===false,'Account chiuso o non verificato')}
  async function state(actor,id_){await verified(actor);ok(id(id_),'ID campagna non valido');const row=await db.get(id_);ok(rec(row)&&typeof row.etag==='string','Campagna non disponibile');const s=fromRaw(row.raw);ok(s.membership.id===id_,'Campagna non corrispondente');member(s,actor);return {...row,s}}
  async function read(actor,id_){const {s}=await state(actor,id_);await verified(actor);return view(s,actor)}
+ // Request-scoped private database facade. Legacy N4D repositories retain
+ // their validated chapter payload and CAS semantics. The facade translates
+ // only the authoritative campaign key. Immutable objects/rooms keep their
+ // existing keys. The final official result and branch share one parent CAS.
+ async function scopeCurrent(actor,id_){
+  const first=await state(actor,id_);ok(first.s.chapter,'Finale raggiunto');
+  const nodeId=first.s.chapter.plan.nodeId,history=chapterHistory(first.s.history),priorLocks=copy(first.s.pending);
+  let firstRead=true,observed=first;
+  async function current(){const r=await state(actor,id_);ok(r.s.chapter?.plan.nodeId===nodeId&&same(chapterHistory(r.s.history),history),'Capitolo superato: ricarica');return r}
+  const scoped={
+   async get(k){
+    if(k!==id_)return db.get(k);
+    const r=firstRead?first:await current();firstRead=false;observed=r;return {etag:r.etag,raw:serializeNarrativeChapter(unpackChapter(r.s),history)};
+   },
+   async put(k,raw,etag){
+    await verified(actor);if(k!==id_)return db.put(k,raw,etag);
+    const r=observed;ok(r.etag===etag,'Campagna aggiornata: ricarica');
+    const chapter=parseNarrativeChapter(raw,history);
+    ok(chapter.schema===4&&chapter.membership.id===id_&&chapter.plan.nodeId===nodeId&&chapter.revision>r.s.revision&&same(chapter.membership.project,r.s.membership.project),'Capitolo non corrispondente');
+    const merged=validate({...r.s,revision:chapter.revision,membership:chapter.membership,chapter:compactChapter(chapter)});
+    let nextRaw;
+    if(narrativeNodeResolution(chapter).status==='closed'){
+     const advancement=await planJourneyAdvance(merged);
+     await stageNarrativeArchive({db,transition:advancement.transition,assertOpen:()=>verified(actor)});nextRaw=advancement.parentRaw;
+    }else nextRaw=decode(r.raw).schema===5?serializeNarrativeJourney(merged):raw;
+    await verified(actor);try{await db.put(id_,nextRaw,r.etag)}catch(e){if((await db.get(id_)).raw!==nextRaw)throw e}
+    firstRead=false;
+   }
+  };
+  return {db:scoped,history,priorLocks,nodeId};
+ }
+
  async function advance(actor,id_,expected){
   const {s,etag}=await state(actor,id_);ok(int(expected,1,MAX_REV-1),'Revisione non valida');
   // A retry can only acknowledge a transition of this exact revision, not
@@ -193,5 +225,5 @@ export function createNarrativeJourneyRepository({db,assertOpen,readClosed,valid
   await verified(actor);return {battle:copy(h.battle),events:copy(h.events),receipt:copy(r)};
  }
 
- return Object.freeze({read,advance,pendingBattle,readArchived,readArchivedSetup,commitArchivedPost,readArchivedHistory});
+ return Object.freeze({read,advance,scopeCurrent,pendingBattle,readArchived,readArchivedSetup,commitArchivedPost,readArchivedHistory});
 }
