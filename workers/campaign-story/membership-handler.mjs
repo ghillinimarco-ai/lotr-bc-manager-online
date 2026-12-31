@@ -112,7 +112,7 @@ export function createMembershipHandler({identity,db,origin,clock=()=>Date.now()
    if(onlineBattleEnabled&&Object.hasOwn(onlineActions,v.action)){
     let room;const battle=createNarrativeBattleRepository({...opts,readOnlineProof:b=>room.proof(b),validatePost:validateNarrativeOnlinePost});
     room=createNarrativeRoomRepository({...opts,battle});
-    const {id,revision,number,matchId,roomId,roomRevision,command,args}=v,scope={id,number,matchId,roomId};
+    const {id,revision,number,matchId,roomId,roomRevision,command,args,post}=v,scope={id,number,matchId,roomId};
     switch(v.action){
      case 'startOnlineBattle':result=await battle.start(actor,id,revision,number,matchId,'online');break;
      case 'openBattleRoom':result=await room.open(actor,id,number,matchId);break;

@@ -361,6 +361,28 @@ test('N4C3B private narrative multiplayer room: fixed setup, CAS, dice, scores a
  // Caller cannot forge room evidence or issue a raw database write.
  await get('player',{action:'confirmBattleOnline',revision:started.revision,...args,proof:{}},400);
  const rooms=[...store.values()].map(v=>JSON.parse(v.raw)).filter(x=>x.kind==='narrative-room-v1');assert.equal(rooms.length,1);assert.equal(rooms[0].binding.matchId,h.roomId);
+ // The real game engine, not a preconstructed history row, produces each
+ // postbattle. This catches API routing errors in the online commit itself.
+ const fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
+ function actualPost(original,score,uid){
+  const d=JSON.parse(JSON.stringify(original.own.data)),noop=()=>{};
+  const context=vm.createContext({console,document:{addEventListener:noop,createElement:()=>({}),head:{appendChild:noop},querySelector:()=>null,getElementById:()=>null},addEventListener:noop,render:noop,extras:()=>({h:[],t:[]}),scoreSec:()=>'',heroCard:()=>'',troopCard:()=>'',save:()=>true,toast:noop,infoBox:noop,tab:'bat',OP:{},S:d,DB:{list:[{data:d}]},uid:()=>String(Math.random()),setTimeout:noop,setInterval:noop,requestAnimationFrame:noop,MutationObserver:class{observe(){}},BCRingInscription:{circle:()=>'',strip:()=>''}});
+  context.window=context;context.army=()=>context.DB.list[0];
+  for(const name of ['database','advancement-data','advancement-promotions','company-init','advancement','rating','battle','battle-extensions','post-battle','online-units'])vm.runInContext(fs.readFileSync(path.join(__dirname,'../www/js',name+'.js'),'utf8'),context,{filename:name+'.js'});
+  const side=original.binding.good.uid===uid?'good':'evil';
+  Object.assign(context,{score,matchId:original.roomId,advantage:adv,mineLow:adv!=='none'&&chooser===uid});
+  assert.equal(vm.runInContext(`(()=>{const draft=BCOnlineUnits.initial('friendly-session',S);draft.h[0].bx=[false,false,false,true];const candidate=BCOnlineUnits.forCommit(S,draft,{kind:advantage,mine:rH()+rT()+rW(),opp:100,diff:0,mineLow,scenario:'Chance Encounter',scenarioChosen:true},{id:'online-'+matchId,score,duration:0});return BCCommitOnlineBattle(candidate)})()`,context),true);
+  return {id:original.roomId,revision:original.binding[side].revision,text:JSON.stringify(context.S)};
+ }
+ const hostPost=actualPost(h,[3,2],'player'),guestPost=actualPost(g,[2,3],'other');
+ const fresh=await get('player',{action:'readBattle',...args});
+ const forged=JSON.parse(hostPost.text);forged.h[0].xp+=100;
+ await get('player',{action:'commitBattleOnline',...args,revision:fresh.revision,post:{...hostPost,text:JSON.stringify(forged)}},409);
+ const one=await get('player',{action:'commitBattleOnline',...args,revision:fresh.revision,post:hostPost});assert.equal(one.ownReceipt.revision,2);assert.equal(one.opponentRecorded,false);
+ const retry=await get('player',{action:'commitBattleOnline',...args,revision:fresh.revision,post:hostPost});assert.deepEqual(retry.ownReceipt,one.ownReceipt);
+ const two=await get('other',{action:'commitBattleOnline',...args,revision:one.revision,post:guestPost});assert.equal(two.ownReceipt.revision,2);assert.equal(two.opponentRecorded,true);
+ const finished=await get('player',{action:'read',id});assert.equal(finished.slots[0].status,'completed');assert.equal(finished.ownLock,null);
+ assert.equal((await get('player',{action:'battleHistory',...args})).battle.id,'online-'+h.roomId);
  closed.add('other');await get('other',{action:'roomSync',...scope},403);
 });
 test('N4C3B authoritative rating generated from actual app',async()=>{
