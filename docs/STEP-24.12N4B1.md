@@ -16,3 +16,6 @@ Nessuna modifica Firebase o Worker live, main, PWA 74, APK, dipendenze o servizi
 
 ## Esito GitHub — 31 dicembre 2026
 [Workflow completo](https://github.com/ghillinimarco-ai/lotr-bc-manager-online/actions/runs/52866574232) success, commit applicativo `da6b7fd870a8052f450e248a1f94a8c33df61611`. **2243/2243 verifiche numeriche** (11 selettore, 339 regole gioco, 95 connessione, 34 backup, 585 dominio campagne, 134 sicurezza fondamenta, 32 SDK amichevoli, 685 SDK cloud, 128 allowlist, 41 regole gear, 111 namespace narrativo, 48 API emulatore). Incremento rispetto a N4A: 23 nuovi Node e 15 nuove verifiche REST emulatore. 80/80 validazioni codice. Browser multiplayer a due client e diagnostiche narrative mobile superati; audit completo e produzione: zero vulnerabilità. Regole isolate rigenerate e verificate su emulatore, immutate 262138 byte. Artefatto CI PWA creato, non pubblicato. Main verificato a `916b8880dfcd4d6c040ca89614429f9ba4b3aee5`. N4B1 pronto per approvazione tecnica; N4B2 non iniziato. Nessuna attivazione schema 2 sul progetto remoto, Worker e revisione 74 invariati.
+
+## Approvazione Marco — 31 dicembre 2026
+«Step 24.12N4B1 approvato. Procedi con lo Step 24.12N4B2.» N4B1 definitivamente approvato; N4B2 autorizzato.
