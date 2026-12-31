@@ -229,8 +229,15 @@ test('persistent weighted quota, concurrent reservation and lifetime staging cap
  const {call,id,store}=await setup();
  const quota=uid=>[...store.entries()].find(([k,r])=>{const x=JSON.parse(r.raw);return x.kind==='narrative-test-quota-v1'&&x.uid===uid});
  const set=(uid,delta)=>{const [key,r]=quota(uid);store.set(key,{...r,raw:JSON.stringify({...JSON.parse(r.raw),...delta})})};
- set('player',{units:117});
- const pair=await Promise.all([call('player',{action:'read',id}),call('player',{action:'read',id})]);assert.equal(pair.filter(x=>x.status===200).length,1);assert.equal(JSON.parse(quota('player')[1].raw).units,120);
+ // Existing records at the previous ceiling must resume today, without reset.
+ set('player',{units:120});
+ assert.equal((await call('player',{action:'read',id})).status,200);
+ assert.equal(JSON.parse(quota('player')[1].raw).units,123);
+ set('player',{units:232});
+ assert.equal((await call('player',{action:'list',offset:0})).status,200);
+ assert.equal(JSON.parse(quota('player')[1].raw).units,240);
+ set('player',{units:237});
+ const pair=await Promise.all([call('player',{action:'read',id}),call('player',{action:'read',id})]);assert.equal(pair.filter(x=>x.status===200).length,1);assert.equal(JSON.parse(quota('player')[1].raw).units,240);
  const deny=await call('player',{action:'list',offset:0});assert.equal(deny.status,429);assert.equal(deny.code,'DAILY_LIMIT');
  assert.equal((await call('owner',{action:'read',id})).status,200);
  set('player',{day:Math.floor(now/86400000)-1,stage:80});

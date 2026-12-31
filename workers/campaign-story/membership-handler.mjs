@@ -49,7 +49,8 @@ async function input(req,activeEnabled){
  return v;
 }
 // Isolated test ceilings, not business limits for the future release.
-const QUOTA={daily:120,stage:80,create:16};
+// N4B2B-R1: two allowlisted test accounts, retain already consumed units.
+const QUOTA={daily:240,stage:80,create:16};
 const quotaError=code=>new StoryError(429,code,'Limite temporaneo di collaudo raggiunto.');
 async function reserve(db,uid,action,now,assertOpen){
  const id=(await hash('quota:'+uid)).slice(0,32),day=Math.floor(now/86400000);
