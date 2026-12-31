@@ -27,5 +27,9 @@ I due adapter richiesti (`readOnlineProof` e `validatePost`) non sono sostituiti
 ## Collaudi
 
 - 17/17 nuovi test locali del repository, 103/103 mirati estesi con regressione N4C1, N4B1, planning, membership attivo e API membership.
-- Test aggiunti all'emulatore reale esistente: stessa chiave, opt-in, CAS concorrenti per dichiarazioni e ricevute, storico, ripetizione, copie immutabili e accesso diretto negato. Esito da verificare in CI. I controlli di main non sono modificati.
+- Test aggiunti all'emulatore reale esistente: stessa chiave, opt-in, CAS concorrenti per dichiarazioni e ricevute, storico, ripetizione, copie immutabili e accesso diretto negato. Esito CI positivo: 77/77 verifiche API narrative su emulatore, incluse 14 nuove verifiche N4C2. I controlli di main non sono modificati.
 - Nessun nuovo endpoint/Worker/PWA, nessun APK e nessuna modifica a Firebase di test o produzione. Candidata 76 invariata. Nessun collaudo grafico N4C2 richiesto; prossimo N4C3 dopo approvazione tecnica.
+
+## Esito workflow generale
+
+Commit applicativo `ced33ece20bc4b61a139035662577e4642521e39`. Workflow [#189](https://github.com/ghillinimarco-ai/lotr-bc-manager-online/actions/runs/52967650922) concluso con successo: 624/624 test del dominio campagne, 80/80 validazioni codice, 77/77 verifiche API narrative emulatore; collaudi grafici a due client e narrativa mobile superati; audit npm zero vulnerabilità. Deploy saltato. Main verificato invariato a `916b8880dfcd4d6c040ca89614429f9ba4b3aee5`. In attesa dell’approvazione tecnica prima di N4C3.
