@@ -39,3 +39,14 @@ test('active UI displays only authorized fixture actions, no battle start or act
  assert.throws(()=>N.detail({...active,slots:[{number:4,status:'open'}]}));
  const reserved=N.renderDetail({...active,role:'player',isOwner:false,slots:[{...slots[0],status:'reserved',accept:{good:1,evil:2}}],ownLock:id,canPropose:false},'player');assert.match(reserved,/Richiedi annullamento/);assert.doesNotMatch(reserved,/Conferma incontro|Avvia battaglia/);
 });
+test('offline battle controls require gate and involved participant; completed slot is readable, not cancellable',()=>{
+ const v=base(),mid='b'.repeat(32),slot={number:1,status:'reserved',id:mid,good:'player',evil:'other',scenario:{mode:'standard',index:1},accept:{good:1,evil:2},cancel:{good:null,evil:null},reservedAt:2},active={...v,offlineBattleEnabled:true,status:'active',nodeId:v.view.project.root,slots:[slot],pairing:'free',scenarioPolicy:{mode:'standard',allowFixtureOverride:false},canPropose:false,pairOptions:[],ownLock:mid};
+ const own={...active,role:'player',isOwner:false,isPlayer:true};
+ assert.match(N.renderDetail(own,'player'),/Avvia battaglia offline/);
+ assert.doesNotMatch(N.renderDetail(active,'owner'),/Avvia battaglia offline/);
+ assert.doesNotMatch(N.renderDetail({...own,offlineBattleEnabled:false},'player'),/Avvia battaglia offline/);
+ assert.doesNotMatch(N.renderDetail({...own,slots:[{...slot,cancel:{good:3,evil:null}}]},'player'),/Avvia battaglia offline/);
+ const completed={...slot,status:'completed',source:'offline',matchId:mid,result:{goodPoints:7,evilPoints:2},ownReceipt:{revision:2}};
+ const html=N.renderDetail({...own,slots:[completed],ownLock:null},'player');assert.match(html,/Battaglia e dopobattaglia/);assert.doesNotMatch(html,/Avvia battaglia offline|Richiedi annullamento/);
+ assert.throws(()=>N.detail({...own,offlineBattleEnabled:false,slots:[completed]}));
+});

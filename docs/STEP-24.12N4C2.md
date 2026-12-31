@@ -33,3 +33,7 @@ I due adapter richiesti (`readOnlineProof` e `validatePost`) non sono sostituiti
 ## Esito workflow generale
 
 Commit applicativo `ced33ece20bc4b61a139035662577e4642521e39`. Workflow [#189](https://github.com/ghillinimarco-ai/lotr-bc-manager-online/actions/runs/52967650922) concluso con successo: 624/624 test del dominio campagne, 80/80 validazioni codice, 77/77 verifiche API narrative emulatore; collaudi grafici a due client e narrativa mobile superati; audit npm zero vulnerabilità. Deploy saltato. Main verificato invariato a `916b8880dfcd4d6c040ca89614429f9ba4b3aee5`. In attesa dell’approvazione tecnica prima di N4C3.
+
+## Approvazione
+
+Approvazione tecnica ricevuta dall’utente; avvio N4C3, suddiviso in collegamento offline e collegamento online. La candidata 76 rimane invariata fino ai collaudi integrati.

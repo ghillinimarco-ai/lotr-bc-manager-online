@@ -172,6 +172,19 @@ try{
   const rr=await rest('campaignStoryV1/'+k,A.token),wr=await rest('campaignStoryV1/'+k,A.token,{method:'PUT',body:(await db.get(k)).raw});
   ok([401,403].includes(rr.status)&&[401,403].includes(wr.status),'N4C2 private campaign/copy/history protected by existing rules');
  }
+ // N4C3A gated HTTP reader on the same real schema3 record.
+ const offlineHttp=createMembershipHandler({origin,db,activeEnabled:true,offlineBattleEnabled:true,identity:{
+  verify:async token=>{const u=actors.get(token);if(!u||u===S)throw new StoryError(401,'AUTH','Invalid');return {uid:u.uid}},
+  assertOpen:async(uid,token)=>{const u=actors.get(token);if(u?.uid!==uid)throw new StoryError(403,'ACCESS','Denied');const r=await rest('accountBackups/'+uid+'/closed',token);if(!r.ok||await r.json()!==null)throw new StoryError(403,'ACCESS','Denied')},
+  readClosed:opts.readClosed
+ }});
+ const sendOffline=async(u,payload)=>offlineHttp(new Request('https://isolated.invalid/v2/narrative',{method:'POST',headers:{Origin:origin,Authorization:'Bearer '+u.token,'Content-Type':'application/json'},body:JSON.stringify(payload)}));
+ const httpHistory=await sendOffline(A,{action:'battleHistory',id:cid,number:1,matchId:bid});
+ ok(httpHistory.status===200&&(await httpHistory.json()).result.receipt.historyId===ah.receipt.historyId,'N4C3A gated HTTP authenticated history');
+ const httpRead=await sendOffline(B,{action:'read',id:cid});
+ ok(httpRead.status===200&&(await httpRead.json()).result.offlineBattleEnabled===true,'N4C3A gated schema3 campaign read');
+ ok((await sendOffline(B,{action:'prepareBattleOffline',id:cid,number:1,matchId:bid})).status===409,'N4C3A cannot reprepare completed post');
+ ok((await sendOffline(X,{action:'readBattle',id:cid,number:1,matchId:bid})).status===403,'N4C3A outsider refused');
  ok((await rest('testAccess','owner',{method:'PUT',body:{a:A.email,b:B.email,g:G.uid}})).ok,'Revoke narrative service grant');
  await send(A,{action:'read',id:a.id},503);
  console.log('NARRATIVE WORKER EMULATOR API: '+checks.length+' passed');

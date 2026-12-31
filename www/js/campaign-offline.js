@@ -33,6 +33,10 @@
   const value={schema:1,uid,campaignId:p.campaignId,from:p.from,to:p.to,id:p.id,campaignName:company.text(p.campaignName,80),scheduledAt:p.scheduledAt,
    hostRevision:p.hostRevision,guestRevision:p.guestRevision,rulesVersion:p.rulesVersion,reservedAt:p.reservedAt,own,opponent,
    copy:{temporary:true,sourceRevision:rev,roster:{name:snap.name,data:snap.data}}};
+  if(Object.hasOwn(p,'mode')){
+   if(p.mode!=='narrative'||!Number.isInteger(p.number)||p.number<1||p.number>40)throw Error('Pacchetto narrativo non valido.');
+   value.mode='narrative';value.number=p.number;
+  }
   if(Object.hasOwn(p,'scenarioIndex')||Object.hasOwn(p,'scenarioName')){
    if(!Number.isInteger(p.scenarioIndex)||p.scenarioIndex<1||p.scenarioIndex>18||typeof p.scenarioName!=='string'||!p.scenarioName.trim()||p.scenarioName.length>120)throw Error('Scenario concordato non valido.');
    value.scenarioIndex=p.scenarioIndex;value.scenarioName=p.scenarioName;
@@ -126,14 +130,14 @@
   const header='<header><div class="cp-heading"><h1>Incontri offline preparati</h1><small>Account: '+esc(user.displayName||'Giocatore')+'</small></div><button data-offline-close>Torna alle armate</button></header>';
   const list=()=>{const {rows,invalid}=store.list();box.innerHTML=header+'<main><h2>Pacchetti locali</h2><p>Copie scaricate prima della disconnessione. Lo stato attuale del server non è verificato; i risultati e gli avanzamenti restano bozze locali non convalidate.</p>'+
     (invalid?'<p role="alert">'+invalid+' pacchetti non leggibili. Nessun dato eliminato.</p>':'')+
-    (rows.length?rows.map((p,i)=>'<article class="cp-member"><strong>'+esc(p.campaignName)+'</strong><p>'+esc(p.own.name)+' – '+esc(p.opponent.name)+'</p><p>'+esc(new Date(p.scheduledAt).toLocaleString('it-IT'))+' · Revisione '+p.copy.sourceRevision+'</p><button class="cp-primary" data-offline-row="'+i+'">Consulta copia</button></article>').join(''):'<p>Nessun incontro scaricato. Quando sei online, concorda un incontro con data e ora, prenotalo e seleziona Prepara per offline.</p>')+'</main>';
+    (rows.length?rows.map((p,i)=>'<article class="cp-member"><strong>'+esc(p.campaignName)+(p.mode==='narrative'?' · Narrativa':'')+'</strong><p>'+esc(p.own.name)+' – '+esc(p.opponent.name)+'</p><p>'+esc(new Date(p.scheduledAt).toLocaleString('it-IT'))+' · Revisione '+p.copy.sourceRevision+'</p><button class="cp-primary" data-offline-row="'+i+'">Consulta copia</button></article>').join(''):'<p>Nessun incontro scaricato. Quando sei online, concorda un incontro con data e ora, prenotalo e seleziona Prepara per offline.</p>')+'</main>';
     for(const b of box.querySelectorAll('[data-offline-row]'))b.onclick=()=>detail(rows[Number(b.dataset.offlineRow)]);box.querySelector('[data-offline-close]').onclick=close;};
   const detail=p=>{const current=store.get(p);if(!current)return list();const data=current.copy.roster.data,units=[...data.h,...data.t].filter(u=>u.model);
     box.innerHTML=header+'<main><button data-offline-back>Torna ai pacchetti</button><h2>'+esc(current.campaignName)+'</h2><p class="cp-state">Copia prenotata · Non convalidata online</p><p>'+esc(new Date(current.scheduledAt).toLocaleString('it-IT'))+'</p>'+
     (current.rulesVersion===2?'<p data-offline-scenario>Scenario concordato: <strong>'+esc(JSON.parse(current.customScenarioPayload).name)+'</strong> · '+(current.uid===current.from?'Attaccante':'Difensore')+'</p>':current.scenarioIndex?'<p data-offline-scenario>Scenario concordato: <strong>'+esc(current.scenarioName)+'</strong></p>':'')+
     (current.regulation?'<article class="cp-member"><h3>Regolamento campagna · Versione '+current.regulation.seq+'</h3><p>Regole narrative della prenotazione (copia locale).</p><p style="white-space:pre-wrap;overflow-wrap:anywhere" data-offline-regulation>'+esc(current.regulation.narrativeRules||'Nessuna regola narrativa.')+'</p></article>':'<p>Versione del regolamento non inclusa in questa copia offline.</p>')+
     '<article class="cp-member"><h3>La tua compagnia</h3><strong>'+esc(current.own.name)+'</strong><p>'+esc(current.own.faction)+' · '+current.own.rating+' pt · Revisione '+current.copy.sourceRevision+'</p><ul>'+units.map(u=>'<li>'+esc(u.name)+' — '+esc(u.model)+'</li>').join('')+'</ul></article>'+
-    '<article class="cp-member"><h3>Avversario</h3><strong>'+esc(current.opponent.name)+'</strong><p>'+esc(current.opponent.faction)+' · '+current.opponent.rating+' pt</p></article><p>La battaglia e il dopobattaglia rimangono su questo dispositivo fino alla registrazione. Quando sei online, apri Battaglie nella campagna e seleziona Convalida bozza offline.</p><button class="cp-primary" data-offline-play>Apri battaglia offline / Riprendi bozza</button><p role="alert" data-offline-error></p></main>';
+    '<article class="cp-member"><h3>Avversario</h3><strong>'+esc(current.opponent.name)+'</strong><p>'+esc(current.opponent.faction)+' · '+current.opponent.rating+' pt</p></article><p>La battaglia e il dopobattaglia rimangono su questo dispositivo fino alla registrazione. Quando sei online, torna all’incontro della campagna e convalida la bozza offline.</p><button class="cp-primary" data-offline-play>Apri battaglia offline / Riprendi bozza</button><p role="alert" data-offline-error></p></main>';
     box.querySelector('[data-offline-back]').onclick=list;box.querySelector('[data-offline-close]').onclick=close;
     box.querySelector('[data-offline-play]').onclick=async()=>{
      try{

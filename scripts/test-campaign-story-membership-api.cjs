@@ -5,14 +5,14 @@ const origin='https://test.invalid';
 const settings={limit:20,founderPlayer:false,spectators:false,lateJoin:false,companyApproval:false,companies:'both',replacementAllowed:true};
 const now=1800000000000;
 const command=[0,1,2].map((index,i)=>({index,path:['Combat','Channeling','March'][i],name:'Eroe '+i}));
-async function setup(extra={},activeEnabled=false){
+async function setup(extra={},activeEnabled=false,offlineBattleEnabled=false){
  const {createMembershipHandler}=await import('../workers/campaign-story/membership-handler.mjs');
  const {StoryError}=await import('../workers/campaign-story/handler.mjs');
  const store=new Map(),closed=new Set();let serial=0;
  const db={get:async k=>store.get(k)||{raw:null,etag:'0'},put:async(k,raw,etag)=>{if((store.get(k)?.etag||'0')!==etag)throw new StoryError(409,'RELOAD','conflict');store.set(k,{raw,etag:String(++serial)})}};
  const identity={verify:async token=>{if(!['owner','player','other','admin'].includes(token))throw new StoryError(401,'AUTH','private');return {uid:token}},assertOpen:async uid=>{if(closed.has(uid))throw new StoryError(403,'ACCESS','private')}};
  identity.readClosed=async uid=>closed.has(uid);
- const handle=createMembershipHandler({identity,db,origin,clock:()=>now,activeEnabled});
+ const handle=createMembershipHandler({identity,db,origin,clock:()=>now,activeEnabled,offlineBattleEnabled});
  const call=async(token,body,over={})=>{const r=await handle(new Request('https://worker.invalid/v2/narrative',{method:'POST',headers:{Origin:origin,Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify(body),...over}));return {status:r.status,...await r.json()}};
  const create=await call('owner',{action:'create',requestId:'a'.repeat(32),settings:{...settings,...extra},project:F.sample()});assert.equal(create.status,200,JSON.stringify(create));
  const id=create.result.id;
@@ -268,4 +268,39 @@ test('N4B2B isolated active gate off rejects activation; on supports authenticat
  const first=await call('other',{action:'cancelFixture',id,revision:v.revision,number:1,matchId:mid,reason:''});assert.equal(first.result.ownLock,mid);
  const end=await call('player',{action:'cancelFixture',id,revision:first.result.revision,number:1,matchId:mid,reason:''});assert.equal(end.result.ownLock,null);assert.equal(end.result.slots[0].status,'open');
  const state=JSON.parse(store.get(id).raw);assert.equal(state.cancelled.length,1);assert.equal(state.schema,2);assert.equal((await call('owner',{action:'list',offset:0})).result.items[0].status,'active');
+});
+
+test('N4C3A offline gate explicit, authenticated two-player API lifecycle and structural validation',async()=>{
+ const off=await setup({},true);
+ assert.equal((await off.call('player',{action:'startOfflineBattle',id:off.id,revision:3,number:1,matchId:'a'.repeat(32)})).status,400);
+ const mixed=await setup({},false,true);assert.equal((await mixed.call('player',{action:'readBattle',id:mixed.id,number:1,matchId:'a'.repeat(32)})).status,400);
+ const {call,id,invite,store}=await setup({},true,true);
+ const a=await call('player',{action:'stageNew',id,revision:3,name:'Bene',faction:'Minas_Tirith',command});assert.equal(a.status,200);
+ let v=(await call('other',{action:'join',code:invite.result.code})).result;
+ const b=await call('other',{action:'stageNew',id,revision:v.revision,name:'Male',faction:'Mordor',command});assert.equal(b.status,200);
+ v=(await call('owner',{action:'activate',id,revision:b.result.campaignRevision})).result;assert.equal(v.offlineBattleEnabled,true);
+ v=(await call('player',{action:'proposeFixture',id,revision:v.revision,number:1,choice:{goodUid:'player',evilUid:'other'},scenario:{mode:'default'}})).result;
+ const args={id,number:1,matchId:v.slots[0].id};
+ v=(await call('player',{action:'consentFixture',revision:v.revision,...args})).result;
+ v=(await call('other',{action:'consentFixture',revision:v.revision,...args})).result;
+ assert.equal((await call('owner',{action:'startOfflineBattle',revision:v.revision,...args})).status,409);
+ const start=(await call('player',{action:'startOfflineBattle',revision:v.revision,...args})).result;
+ assert.equal(start.binding.source,'offline');assert.equal(JSON.parse(store.get(id).raw).schema,3);
+ assert.equal((await call('owner',{action:'prepareBattleOffline',...args})).status,409);
+ const g=(await call('player',{action:'prepareBattleOffline',...args})).result,e=(await call('other',{action:'prepareBattleOffline',...args})).result;
+ assert.equal(g.own.data.bc,'Minas_Tirith');assert.equal(e.own.data.bc,'Mordor');
+ const post=(p,score,mutate=()=>{})=>{const d=JSON.parse(JSON.stringify(p.own.data));d.campaignHistory=[{id:'offline-'+args.matchId,date:'2026-12-31T12:00:00Z',scenario:'Chance Encounter',duration:15,rating:100,score,result:score[0]>score[1]?'w':'l',influence:1,xp:2,units:[]}];d.campaignEvents=[];mutate(d);return {id:args.matchId,revision:1,text:JSON.stringify(d)}};
+ const gp=post(g,[7,2]),ep=post(e,[2,7]);
+ assert.equal((await call('player',{action:'confirmOnline',...args,revision:start.revision})).status,400);
+ const first=(await call('player',{action:'declareBattleOffline',...args,revision:start.revision,post:gp})).result;assert.equal(first.result,null);
+ const final=(await call('other',{action:'declareBattleOffline',...args,revision:first.revision,post:ep})).result;assert.equal(final.result.goodPoints,7);
+ const bad=post(g,[7,2],d=>d.h[0].model='Unknown model');
+ assert.equal((await call('player',{action:'commitBattleOffline',...args,revision:final.revision,post:bad})).status,409);
+ const corrupted=post(g,[7,2],d=>d.previousCampaignRecords={battles:[],events:[]});
+ assert.equal((await call('player',{action:'commitBattleOffline',...args,revision:final.revision,post:corrupted})).status,409);
+ const one=await call('player',{action:'commitBattleOffline',...args,revision:final.revision,post:gp});assert.equal(one.status,200,JSON.stringify(one));assert.equal(one.result.ownReceipt.revision,2);
+ const two=await call('other',{action:'commitBattleOffline',...args,revision:one.result.revision,post:ep});assert.equal(two.status,200,JSON.stringify(two));
+ const latest=(await call('player',{action:'read',id})).result;assert.equal(latest.slots[0].status,'completed');assert.equal(latest.ownLock,null);
+ assert.equal((await call('player',{action:'battleHistory',...args})).result.battle.id,'offline-'+args.matchId);
+ assert.equal((await call('owner',{action:'battleHistory',...args})).status,409);
 });
