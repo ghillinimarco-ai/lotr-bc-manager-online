@@ -111,7 +111,7 @@ export function createNarrativeRoomRepository({db,battle,assertOpen,readClosed,c
   ok(revision===r.revision&&!match.final(parsed(r)),'Stanza aggiornata o conclusa');
   const other=v.role==='host'?'guest':'host';ok(await readClosed(r.binding[r.binding.hostSide].uid)===false&&await readClosed(r.binding[r.binding.hostSide==='good'?'evil':'good'].uid)===false);
   // No phantom play against a never-connected opponent. Recovery stays possible.
-  ok(active(r,other,now),'Avversario non connesso');
+  ok(active(r,other,now)||action==='cancelFinish'||action==='clockAction'&&args?.[0]==='pause','Avversario non connesso');
   const roll=transition(r,v.role,action,args,now,random);
   ok(!r.battle||parsed(r),'Stato battaglia non valido');
   r.revision++;r.presence[v.role]=now;await put(v,r,a);

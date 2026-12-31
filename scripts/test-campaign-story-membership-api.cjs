@@ -298,7 +298,7 @@ test('N4C3A offline gate explicit, authenticated two-player API lifecycle and st
  assert.equal((await call('player',{action:'commitBattleOffline',...args,revision:final.revision,post:bad})).status,409);
  const corrupted=post(g,[7,2],d=>d.previousCampaignRecords={battles:[],events:[]});
  assert.equal((await call('player',{action:'commitBattleOffline',...args,revision:final.revision,post:corrupted})).status,409);
- for(const forge of [d=>d.infl+=1000,d=>d.oro+=100,d=>d.h[0].xp+=100,d=>d.h[0].mod[3]+=20]){
+ for(const forge of [d=>d.infl+=1000,d=>d.oro+=100,d=>d.h[0].xp+=100,d=>d.h[0].mod[3]+=20,d=>d.h[0].mod[3]-=20,d=>d.h[0].g.sp.push('Arbitrary special rule'),d=>d.h[0].path='March',d=>d.h[0].model='Knight of Minas Tirith']){
   assert.equal((await call('player',{action:'commitBattleOffline',...args,revision:final.revision,post:post(g,[7,2],forge)})).status,409);
  }
  const one=await call('player',{action:'commitBattleOffline',...args,revision:final.revision,post:gp});assert.equal(one.status,200,JSON.stringify(one));assert.equal(one.result.ownReceipt.revision,2);
@@ -362,6 +362,7 @@ test('N4C3B private narrative multiplayer room: fixed setup, CAS, dice, scores a
 });
 test('N4C3B authoritative rating generated from actual app',async()=>{
  execFileSync(process.execPath,[require('node:path').join(__dirname,'build-campaign-story-rating.cjs'),'--check']);
+ execFileSync(process.execPath,[require('node:path').join(__dirname,'build-campaign-story-transition.cjs'),'--check']);
  const {narrativeSummary}=await import('../src/campaign-story-rating.mjs');
  const {foundationOptions,foundedStarter}=await import('../src/campaign-story-starters.mjs');
  const {default:sides}=await import('../src/campaign-story-sides.mjs');

@@ -147,15 +147,17 @@ try:
   for uid in ['player','other']:
    ctx=browser.new_context(viewport={'width':390,'height':844},is_mobile=True,has_touch=True,service_workers='block')
    page=ctx.new_page();page.on('dialog',lambda dialog:dialog.accept())
-   def route_game(route,uid=uid):
-    url=urlparse(route.request.url)
-    if url.netloc!='narrative.test':return route.abort()
-    if url.path=='/narrative-api':
-     r=send(uid,route.request.post_data_json);return route.fulfill(status=r['status'],content_type='application/json',body=json.dumps(r))
-    if url.path=='/':return route.fulfill(content_type='text/html',body='<meta name="viewport" content="width=device-width, initial-scale=1"><section id="bcCampaignPreview" class="cp-workspace"><main><section id="host"></section></main></section>')
-    file=site/url.path.lstrip('/')
-    return route.fulfill(path=str(file)) if file.is_file() else route.abort()
-   ctx.route('**/*',route_game);page.goto('https://narrative.test/')
+   def route_for(uid):
+    def route_game(route):
+     url=urlparse(route.request.url)
+     if url.netloc!='narrative.test':return route.abort()
+     if url.path=='/narrative-api':
+      r=send(uid,route.request.post_data_json);return route.fulfill(status=r['status'],content_type='application/json',body=json.dumps(r))
+     if url.path=='/':return route.fulfill(content_type='text/html',body='<meta name="viewport" content="width=device-width, initial-scale=1"><section id="bcCampaignPreview" class="cp-workspace"><main><section id="host"></section></main></section>')
+     file=site/url.path.lstrip('/')
+     return route.fulfill(path=str(file)) if file.is_file() else route.abort()
+    return route_game
+   ctx.route('**/*',route_for(uid));page.goto('https://narrative.test/')
    page.add_style_tag(path=str(site/'css/campaign.css'))
    for name in ['custom-scenarios.js','campaign-company.js','campaign-narrative.js','campaign-friendly-bridge.js','campaign-friendly-mount.js','campaign-narrative-online.js']:page.add_script_tag(path=str(site/'js'/name))
    page.evaluate('''uid=>{const wait=window.setTimeout.bind(window);window.setTimeout=(fn,ms,...a)=>wait(fn,ms===12000?700:ms,...a);localStorage.setItem('test-personal','preserve');window.pane=BCNarrativeOnline.create({host:document.querySelector('#host'),uid,alive:()=>true,onBack:()=>{},request:async d=>{const r=await fetch('/narrative-api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(d)}),v=await r.json();if(!r.ok)throw Error('API '+r.status+' '+d.action);return v.result}})}''',uid)

@@ -15,7 +15,7 @@ function validatePost({binding,side,base,post,result},source){
   // postbattle. Current-match history is handled by the immutable repository.
   if(canonical(base.data.previousCampaignRecords??null)!==canonical(post.previousCampaignRecords??null))return false;
   const snap=company.snapshot({name:base.name,data:post});
-  portableCandidate({app:'lotr-bc-roster',version:1,armies:[{name:snap.name,data:{...snap.data,campaignHistory:snap.prior.battles,campaignEvents:snap.prior.events}}]});
+  portableCandidate({app:'lotr-bc-roster',version:1,armies:[{name:snap.name,data:{...snap.data,campaignHistory:snap.prior.battles,campaignEvents:snap.prior.events}}]},{postbattle:true});
   return verifyNarrativeTransition({binding,side,base,post,result});
  }catch{return false}
 }
