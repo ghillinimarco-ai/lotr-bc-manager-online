@@ -38,7 +38,7 @@ export function createNarrativeRepository({db,assertOpen,clock=()=>Date.now(),va
  function unpack(raw,id){
   ok(raw!==null,'Campagna non disponibile');
   let active=null,s;
-  if(activeSupport&&decode(raw).schema===2){active=activeSupport.parse(raw);s=activeSupport.membership(active)}else s=M.parseNarrativeMembership(raw);
+  if(activeSupport&&[2,3].includes(decode(raw).schema)){active=activeSupport.parse(raw);s=activeSupport.membership(active)}else s=M.parseNarrativeMembership(raw);
   ok(s.id===id,'Campagna non disponibile');return {s,active};
  }
  async function state(id){const r=await get(id);return {...unpack(r.raw,id),etag:r.etag}}

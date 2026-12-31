@@ -21,7 +21,7 @@ const actorSide=(b,a)=>{const uid=uidOf(a);const side=sides.find(k=>b[k].uid===u
 const point=(p,max=999)=>int(p,0,Math.min(999,max));
 
 function fromReservation(raw,number,id,source,matchId,hostUid){
- const s=parseActiveNarrative(raw);
+ const s=parseActiveNarrative(raw,true);
  ok(int(number,1,s.fixtures.length)&&valid(id,ID)&&['online','offline'].includes(source)&&valid(matchId,MATCH));
  const f=s.fixtures[number-1],pair=s.plan.slots[number-1].pair;
  ok(f?.id===id&&f.reservedAt!==null&&f.cancel.good===null&&f.cancel.evil===null,'Prenotazione non disponibile');
@@ -32,6 +32,7 @@ function fromReservation(raw,number,id,source,matchId,hostUid){
  // The offline engine uses the reservation ID; the online engine receives a
  // server-assigned distinct ID. Never derive either from a local draft.
  ok(source==='offline'?matchId===id:matchId!==id,'Identificativo battaglia non valido');
+ const stored=s.battles?.[number-1];if(stored)ok(stored.source===source&&stored.matchId===matchId&&stored.hostSide===hostSide,'Collegamento già fissato');
  return {campaignId:s.membership.id,nodeId:s.plan.nodeId,projectRevision:s.plan.projectRevision,
   number,reservationId:id,source,matchId,hostSide,good:copy(pair.good),evil:copy(pair.evil),scenario:copy(scenario)};
 }
@@ -90,7 +91,7 @@ export function projectNarrativeOfflineResult(raw,b,proof){
 // rejected, whether for the same slot or another slot with the same match ID.
 export function mergeNarrativeResult(raw,b,existing,proof){
  const next=b.source==='online'?projectNarrativeOnlineResult(raw,b,proof):projectNarrativeOfflineResult(raw,b,proof);
- const state=parseActiveNarrative(raw);aggregateFixtureResults(state.membership.project,state.plan,existing);const collisions=existing.filter(r=>r.number===next.number||r.matchId===next.matchId);
+ const state=parseActiveNarrative(raw,true);aggregateFixtureResults(state.membership.project,state.plan,existing);const collisions=existing.filter(r=>r.number===next.number||r.matchId===next.matchId);
  if(collisions.length){ok(collisions.length===1&&same(collisions[0],next),'Risultato già registrato con dati differenti');return copy(existing)}
  return [...copy(existing),next];
 }

@@ -7,7 +7,8 @@ import F from '../tests/campaign/narrative-fixtures.js';
 import {createMembershipHandler} from '../workers/campaign-story/membership-handler.mjs';
 import {createStoryHandler,StoryError} from '../workers/campaign-story/handler.mjs';
 import {createNarrativeRepository} from '../src/campaign-story-repository.mjs';
-import {createNarrativeReservationRepository,narrativeActiveMembershipSupport} from '../src/campaign-story-reservations.mjs';
+import {createNarrativeReservationRepository,narrativeActiveMembershipSupport,narrativeBattleMembershipSupport} from '../src/campaign-story-reservations.mjs';
+import {createNarrativeBattleRepository} from '../src/campaign-story-battle-repository.mjs';
 import C from '../www/js/campaign-company.js';
 const h=process.env.FIREBASE_DATABASE_EMULATOR_HOST,a=process.env.FIREBASE_AUTH_EMULATOR_HOST;
 if(!/^127\.0\.0\.1:\d+$/.test(h)||!/^127\.0\.0\.1:\d+$/.test(a))throw Error('Loopback only');
@@ -71,7 +72,7 @@ try{
  let consentBarrier=null;
  const db={
   get:async id=>{const r=await rest('campaignStoryV1/'+id,S.token,{readEtag:true});if(!r.ok)throw new StoryError(503,'VERIFY','Denied');return {raw:await r.json(),etag:r.headers.get('etag')}},
-  put:async(id,raw,etag)=>{if(consentBarrier){const b=consentBarrier;if(++b.count===2)b.release();await b.ready;}const r=await rest('campaignStoryV1/'+id,S.token,{method:'PUT',body:raw,etag});if(r.status===412)throw new StoryError(409,'RELOAD','Conflict');if(!r.ok)throw new StoryError(503,'VERIFY','Denied')}
+  put:async(id,raw,etag)=>{if(consentBarrier&&(!consentBarrier.key||consentBarrier.key===id)){const b=consentBarrier;if(++b.count===2)b.release();await b.ready;}const r=await rest('campaignStoryV1/'+id,S.token,{method:'PUT',body:raw,etag});if(r.status===412)throw new StoryError(409,'RELOAD','Conflict');if(!r.ok)throw new StoryError(503,'VERIFY','Denied')}
  };
  const actor=u=>({uid:u.uid,verified:true,allowlisted:true,accountClosed:false});
  const ca=actor(A),cb=actor(B);
@@ -136,6 +137,41 @@ try{
  av=await sendActive(B,{action:'cancelFixture',id:cid,revision:av.revision,number:1,matchId:newMatch,reason:''},200);
  av=await sendActive(A,{action:'cancelFixture',id:cid,revision:av.revision,number:1,matchId:newMatch,reason:''},200);
  ok(av.ownLock===null&&av.slots[0].status==='open'&&av.cancelled.length===3,'N4B2B HTTP mutual cancellation');
+ // N4C2: internal battle repository on real isolated Firebase CAS.
+ // The validator below is a synthetic fixture only, NOT an HTTP policy.
+ const battle=createNarrativeBattleRepository({...opts,validatePost:async()=>true});
+ const battlePrep=createNarrativeRepository({...opts,activeSupport:narrativeBattleMembershipSupport});
+ const battleRes=createNarrativeReservationRepository({...opts,battleEnabled:true});
+ let bv=await res.propose(ca,cid,av.revision,1,{goodUid:ca.uid,evilUid:cb.uid},{mode:'default'}),bid=bv.slots[0].id;
+ bv=await res.consent(ca,cid,bv.revision,1,bid);bv=await res.consent(cb,cid,bv.revision,1,bid);
+ const started=await battle.start(ca,cid,bv.revision,1,bid,'offline'),binding=started.binding;
+ ok(JSON.parse((await db.get(cid)).raw).schema===3,'N4C2 opt-in schema3 same key');
+ await assert.rejects(res.read(ca,cid));await assert.rejects(integrated.read(ca,cid));ok(true,'N4C2 legacy paths fail closed');
+ const makePost=(copy,score)=>({id:bid,revision:1,text:JSON.stringify({...copy.data,infl:copy.data.infl+1,campaignHistory:[{id:'offline-'+bid,date:'2026-12-31T12:00:00Z',scenario:'Chance Encounter',duration:15,rating:100,score,result:score[0]>score[1]?'w':'l',influence:1,xp:2,units:[]}],campaignEvents:[]})});
+ const as=await battle.readSetup(ca,cid,1,bid),bs=await battle.readSetup(cb,cid,1,bid);
+ const ap=makePost(as.own,[7,2]),bp=makePost(bs.own,[2,7]);
+ ok(as.binding.good.snapshotId===ga.snapshotId&&bs.binding.evil.snapshotId===ev.snapshotId,'N4C2 verified frozen setup copies');
+ let rd;const readyD=new Promise(r=>{rd=r});consentBarrier={key:cid,count:0,ready:readyD,release:rd};const td=setTimeout(rd,5000);
+ const dr=await Promise.allSettled([battle.declareOffline(ca,cid,started.revision,1,bid,ap),battle.declareOffline(cb,cid,started.revision,1,bid,bp)]);clearTimeout(td);consentBarrier=null;
+ ok(dr.filter(x=>x.status==='fulfilled').length===1&&dr.some(x=>x.status==='rejected'&&x.reason?.status===409),'N4C2 actual ETag declaration race');
+ let final=await battle.read(ca,cid,1,bid);
+ final=await battle.declareOffline(final.confirmations.good===null?ca:cb,cid,final.revision,1,bid,final.confirmations.good===null?ap:bp);
+ ok(final.result.goodPoints===7&&final.result.evilPoints===2&&(await battle.readCampaign(ca,cid)).results.confirmed===1,'N4C2 frozen official result');
+ let rp;const readyP=new Promise(r=>{rp=r});consentBarrier={key:cid,count:0,ready:readyP,release:rp};const tp=setTimeout(rp,5000);
+ const pr=await Promise.allSettled([battle.commitPost(ca,cid,final.revision,1,bid,ap),battle.commitPost(cb,cid,final.revision,1,bid,bp)]);clearTimeout(tp);consentBarrier=null;
+ ok(pr.filter(x=>x.status==='fulfilled').length===1&&pr.some(x=>x.status==='rejected'&&x.reason?.status===409),'N4C2 actual ETag independent receipt race');
+ const ac=await battle.read(ca,cid,1,bid),bc=await battle.read(cb,cid,1,bid);
+ ok(Number(!!ac.ownReceipt)+Number(!!bc.ownReceipt)===1,'N4C2 only one receipt committed');
+ ok((await battleRes.read(ca,cid)).ownLock===(ac.ownReceipt?null:bid)&&(await battleRes.read(cb,cid)).ownLock===(bc.ownReceipt?null:bid),'N4C2 release only own lock');
+ await battle.commitPost(ac.ownReceipt?cb:ca,cid,ac.revision,1,bid,ac.ownReceipt?bp:ap);
+ ok((await battlePrep.read(ca,cid)).ownCompany.revision===2&&(await battlePrep.read(cb,cid)).ownCompany.revision===2&&(await battleRes.read(ca,cid)).slots[0].status==='completed','N4C2 both revisions and completion');
+ const ah=await battle.readOwnHistory(ca,cid,1,bid);
+ ok(ah.battle.id==='offline-'+bid&&(await battle.commitPost(ca,cid,final.revision,1,bid,ap)).ownReceipt.historyId===ah.receipt.historyId,'N4C2 verified history, exact replay');
+ ok((await db.get(ga.snapshotId)).raw===rawA.raw&&(await db.get(ev.snapshotId)).raw===rawB.raw,'N4C2 previous copies unchanged');
+ for(const k of [cid,ah.receipt.snapshotId,ah.receipt.historyId]){
+  const rr=await rest('campaignStoryV1/'+k,A.token),wr=await rest('campaignStoryV1/'+k,A.token,{method:'PUT',body:(await db.get(k)).raw});
+  ok([401,403].includes(rr.status)&&[401,403].includes(wr.status),'N4C2 private campaign/copy/history protected by existing rules');
+ }
  ok((await rest('testAccess','owner',{method:'PUT',body:{a:A.email,b:B.email,g:G.uid}})).ok,'Revoke narrative service grant');
  await send(A,{action:'read',id:a.id},503);
  console.log('NARRATIVE WORKER EMULATOR API: '+checks.length+' passed');

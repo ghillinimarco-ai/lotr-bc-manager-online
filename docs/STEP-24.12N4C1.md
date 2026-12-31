@@ -30,3 +30,7 @@ Nessuna nuova pubblicazione di PWA, Firebase o Worker. Nessuna modifica a main, 
 ## Esito workflow generale
 
 Commit applicativo `6a24857c9f8c7abf199b0c46d2f6f2e5c687b12f`. Workflow [#188](https://github.com/ghillinimarco-ai/lotr-bc-manager-online/actions/runs/52965496679) concluso con successo, perimetro completo. 607/607 test del dominio campagne, 80/80 validazioni del codice, 63/63 verifiche API narrative su emulatore, collaudi grafici a due client e narrativa mobile superati; audit npm zero vulnerabilità. Lo step di deploy è stato saltato. Main verificato invariato a `916b8880dfcd4d6c040ca89614429f9ba4b3aee5`. In attesa dell’approvazione tecnica N4C1 prima di N4C2.
+
+## Approvazione
+
+31 dicembre 2026: il collaudatore ha autorizzato il proseguimento a N4C2 dopo l'esito tecnico positivo di N4C1. Nessuna nuova candidata PWA necessaria.
