@@ -28,3 +28,7 @@ I percorsi completi 10/11 non sono ancora disponibili; verranno implementati sol
 - #223 si era fermato sul dialogo audio al primo avvio; corretto lo script per attraversare il dialogo realmente, senza alterare l'app. #224 tentativo 1: timeout intermittente del preesistente test grafico dopobattaglia; rieseguito senza modificare o indebolire i controlli, tutti superati al tentativo 2.
 - Artifact `18427225261`, SHA256 `79f0a47ce35f6e0992dd73a7b1325a5d8eb66ff1432d2fd3e329c407b65477ea`; estratto e verificato; configurazione isolata identica alla rev85, immagini delle icone identiche pixel per pixel.
 - PWA isolata [revisione 86](https://lotr-bc-campagne-test.artfulcardinal128.chatgpt.site/) pubblicata con esito succeeded. Nessun aggiornamento Firebase o Worker né APK; produzione e main non modificati. In attesa dell'approvazione manuale di F prima di G.
+
+## Approvazione e revisione — 1 gennaio 2027
+
+L’autore conferma che funziona tutto. Prima dei tutorial completi richiede tre correzioni/miglioramenti; si apre R1A (avanzamenti) e R1B (vantaggi rating combinati), rinviando G/H fino al loro collaudo.

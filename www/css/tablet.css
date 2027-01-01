@@ -1770,3 +1770,6 @@ main#app > .bc-history-layout .bc-history-pager span{color:#d8cba9}
  main#app > .bc-overview-layout .bc-overview-balances>.tile{padding:7px 4px}
  main#app > .bc-overview-layout .bc-overview-balances>.tile .bc-balance-value{font-size:clamp(23px,7vw,32px)}
 }
+
+/* Unavailable advancement totals remain visible, but cannot be selected. */
+#bcHeroAdvanceModal .bc-roll-grid .bc-roll-key:disabled{opacity:.42;cursor:not-allowed;background:#26313c;color:#b9c3cf;border-color:#78818a;box-shadow:none;text-decoration:line-through}

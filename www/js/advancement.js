@@ -963,6 +963,9 @@
         return String(value).replace(/\s*\([^()]*,\s*\d+\+\)$/, '');
     }
 
+    const heroStatNames=Object.freeze({Mv:'Movement',Fv:'Fight Value',Sv:'Shoot Value',S:'Strength',D:'Defence',A:'Attack',W:'Wound',C:'Courage',I:'Intelligence',Might:'Might',Will:'Will',Fate:'Fate'});
+    function heroStatName(stat){return heroStatNames[stat]||stat;}
+
     function heroOptions(unit, roll) {
         const data = window.BCAdvancementData;
         const path = data.paths[unit.path];
@@ -974,7 +977,7 @@
             const plan = heroStatPlan(unit, stat, delta);
             if (plan) out.push({
                 type: 'stat', stat, delta, keep: !!keep,
-                label: stat + ': ' + plan.current + ' → ' + plan.next
+                label: heroStatName(stat) + ': ' + plan.current + ' → ' + plan.next
             });
         };
         const slotOption = (field, value, label) => {
@@ -1023,7 +1026,7 @@
             else if (o.type === 'multiStat') {
                 const applicable = o.options.filter(x => heroStatPlan(unit,x.stat,x.delta));
                 if (applicable.length) out.push({type:'multiStat',options:applicable,
-                    keep:!!o.keepOtherRoll,label:'Migliora '+applicable.map(x=>x.stat).join(' e ')});
+                    keep:!!o.keepOtherRoll,label:'Migliora '+applicable.map(x=>heroStatName(x.stat)).join(' e ')});
             } else group(o.type);
         });
         return out;
@@ -1069,7 +1072,28 @@
             ![1,2].includes(r.values.length) ||
             !r.values.every(v=>v===null||(Number.isInteger(v)&&v>=2&&v<=12)))
             return {path:unit.path,values:[null,null]};
-        return {path:r.path,values:r.values.slice()};
+        const values=r.values.slice();
+        // Old saves may contain equal totals. Keep the first; only the second must be repeated.
+        if(values.length===2&&values[0]!==null&&values[0]===values[1])values[1]=null;
+        const used=values.length===1&&Number.isInteger(r.used)&&r.used>=2&&r.used<=12?r.used:null;
+        if(used!==null&&values[0]===used)values[0]=null;
+        return {path:r.path,values,...(used!==null?{used}: {})};
+    }
+
+    function distinctHeroRolls(values,excluded=[]){
+        return Array.isArray(values)&&[1,2].includes(values.length)&&values.every(v=>Number.isInteger(v)&&v>=2&&v<=12)&&new Set(values).size===values.length&&!values.some(v=>excluded.includes(v));
+    }
+
+    // The native selects remain authoritative; the visual dice keys mirror their disabled options.
+    function syncHeroRollChoices(overlay,state){
+        if(state.values.length!==2&&!state.used)return;
+        const selects=state.values.map((_,i)=>overlay.querySelector('#bcHeroRoll'+i));
+        const values=selects.map((select,i)=>select?Number(select.value)||null:state.values[i]);
+        selects.forEach((select,i)=>{
+            if(!select)return;
+            for(const option of select.options)option.disabled=!!option.value&&Number(option.value)===(state.values.length===2?values[1-i]:state.used);
+            select._bcSyncRoll?.();
+        });
     }
 
     function commitHeroChange(unit, mutate) {
@@ -1182,6 +1206,7 @@
         overlay.id='bcHeroAdvanceModal';
         const data=window.BCAdvancementData;
         const state=heroRollState(unit);
+        const duplicateSaved=unit.advHeroRolls?.path===unit.path&&unit.advHeroRolls?.values?.length===2&&unit.advHeroRolls.values[0]!==null&&unit.advHeroRolls.values[0]===unit.advHeroRolls.values[1];
         const validPath=Object.hasOwn(data.paths,unit.path);
         const button=(action,label,primary=false)=>'<button type="button" class="btn'+
             (primary?' pri':'')+'" data-hero-advance="'+esc(action)+'">'+esc(label)+'</button>';
@@ -1189,8 +1214,11 @@
             '<section class="bc-advance-header"><h3>✦ Avanzamento eroe ✦</h3><strong class="bc-advance-name">'+esc(unit.name||unit.model)+'</strong><button type="button" class="btn bc-modal-close" data-hero-advance="cancel" aria-label="Chiudi">×</button></section>'+
             '<div class="bc-advance-ribbon">'+(validPath?'Path of '+esc(unit.path)+' · ':'')+pending(unit)+' in attesa</div>';
         const available=[],choiceMenus=[];
-        const exhausted=validPath && !Array.from({length:11},(_,i)=>i+2)
-            .some(roll=>heroOptions(unit,roll).length);
+        const viable=validPath?Array.from({length:11},(_,i)=>i+2)
+            .filter(roll=>roll!==state.used&&heroOptions(unit,roll).length):[];
+        const exhausted=validPath&&!viable.length;
+        const soleOutcome=validPath&&state.values.length===2&&viable.length===1;
+        if(soleOutcome)state.values=[state.values.includes(viable[0])?viable[0]:null];
         if(!validPath){
             html+='<p>Seleziona il Path del tuo eroe.</p><select id="bcExistingPath"><option value="">Seleziona</option>'+
                 Object.keys(data.paths).map(p=>'<option value="'+esc(p)+'">Path of '+esc(p)+'</option>').join('')+
@@ -1199,6 +1227,9 @@
             html+='<p>Tutti i risultati del Path sono esauriti.</p>'+button('exhausted','Concludi avanzamento',true);
         }else{
             // Path is already displayed in the ribbon.
+            if(soleOutcome)html+='<p class="mu">Un solo risultato del Path è ancora applicabile: non occorre ottenere un secondo risultato impossibile.</p>';
+            if(state.used)html+='<p class="mu">Il risultato '+state.used+' è già stato utilizzato in questo avanzamento e non può essere ripetuto.</p>';
+            if(state.values.length===2)html+='<p class="mu">I due risultati 2D6 devono essere diversi. '+(duplicateSaved?'Il secondo risultato salvato era uguale al primo: ripetilo.':'Se escono uguali, viene ripetuto solo il secondo tiro.')+'</p>';
             state.values.forEach((roll,i)=>{
                 const options=roll===null?[]:heroOptions(unit,roll);
                 available[i]=options;
@@ -1228,6 +1259,7 @@
         overlay.innerHTML=html;
         bindHeroChoiceMenus(overlay,available,state);
         overlay.addEventListener('change',e=>{
+            if(e.target.matches('select[id^=bcHeroRoll]'))syncHeroRollChoices(overlay,state);
             if(e.target.matches('[data-hero-choice]')){
                 e.stopPropagation();
                 if(!e.target.closest('.bc-hero-choice-view'))overlay.querySelector('#bcHeroChoice'+e.target.dataset.heroChoice).value=e.target.value;
@@ -1264,9 +1296,10 @@
                     }
                     values[idx]=v;
                 }
+                if(!distinctHeroRolls(values,state.used?[state.used]:[])){toast('I due risultati devono essere diversi. Ripeti uno dei tiri.');return;}
                 if(window.__tutChapter==='advancement'&&(values[0]!==6||values[1]!==9)){toast('Per questa prova scegli 6 e 9.');return;}
                 if(commitHeroChange(unit,()=>{
-                    unit.advHeroRolls={path:unit.path,values};return true;
+                    unit.advHeroRolls={path:unit.path,values,...(state.used?{used:state.used}:{})};return true;
                 }))openHeroAdvancement(unit);
                 return;
             }
@@ -1285,7 +1318,7 @@
                 if(commitHeroChange(unit,()=>{
                     if(!applyHeroOption(unit,o,detail))return false;
                     if(o.keep&&state.values.length===2){
-                        unit.advHeroRolls={path:unit.path,values:[state.values[1-i]]};
+                        unit.advHeroRolls={path:unit.path,values:[state.values[1-i]],used:state.values[i]};
                         return true;
                     }
                     return finish();
@@ -1296,7 +1329,11 @@
             }
         });
         document.body.appendChild(overlay);
-        if(window.BCDice)window.BCDice.attach(overlay,state.values.map((_,i)=>({selector:'#bcHeroRoll'+i,count:2})));
+        if(window.BCDice)window.BCDice.attach(overlay,state.values.map((_,i)=>({selector:'#bcHeroRoll'+i,count:2})),{
+            distinct:state.values.length===2||!!state.used,
+            excluded:[...(state.used?[state.used]:[]),...state.values.filter((v,i)=>v!==null&&!overlay.querySelector('#bcHeroRoll'+i))]
+        });
+        syncHeroRollChoices(overlay,state);
     }
 
     /* Step 13: leadership and succession (Community Edition pp. 5, 7). */
@@ -1511,6 +1548,9 @@
         heroOptions,
         applyHeroOption,
         heroRollState,
+        distinctHeroRolls,
+        heroStatName,
+        syncHeroRollChoices,
         openHeroAdvancement,
         showLevelUpNotice,
         showPendingAdvancementsNotice

@@ -1119,5 +1119,47 @@ test('Audio controls target settings even when collapsed, never army management'
  assert.ok(source.includes("if(box.closest('#bcSideSettings')){sl.style.setProperty('width','100%','important');return;}"));
  assert.ok(source.includes('volume della musica in Personalizzazione e impostazioni'));
 });
+test('Hero advance labels are full English names without changing characteristic IDs',()=>{
+ const expected={Mv:'Movement',Fv:'Fight Value',Sv:'Shoot Value',S:'Strength',D:'Defence',A:'Attack',W:'Wound',C:'Courage',I:'Intelligence',Might:'Might',Will:'Will',Fate:'Fate'};
+ for(const [k,v] of Object.entries(expected))assert.equal(A.heroStatName(k),v);
+ let total=0;const prior=ctx.S;ctx.S={bc:'Minas_Tirith'};
+ for(const path of Object.keys(ctx.BCAdvancementData.paths)){
+  const u={model:'Warrior of Minas Tirith',path,mod:Array(9).fill(0),mfw:[1,1,1],g:{bw:['Shield'],mn:[],sp:[],cu:[],ha:[],spl:[]}};
+  for(let roll=2;roll<=12;roll++)for(const opt of A.heroOptions(u,roll)){
+   if(opt.type==='stat'){assert.ok(opt.label.startsWith(expected[opt.stat]+': '));total++}
+   if(opt.type==='multiStat')for(const q of opt.options)assert.ok(opt.label.includes(expected[q.stat]));
+  }
+ }
+ ctx.S=prior;assert.ok(total>10);
+});
+test('Hero double rolls reject duplicates, invalid totals and consumed outcomes',()=>{
+ for(let first=2;first<=12;first++)for(let second=2;second<=12;second++)assert.equal(A.distinctHeroRolls([first,second]),first!==second);
+ assert.equal(A.distinctHeroRolls([5], [5]),false);
+ assert.equal(A.distinctHeroRolls([9],[5]),true);
+ for(const bad of [[1,7],[7,13],[null,5],[5,6,7],[],['5',6]])assert.equal(A.distinctHeroRolls(bad),false);
+});
+test('Legacy duplicate rolls retain first total; saved consumed result stays unavailable',()=>{
+ const u={path:'Combat',advHeroRolls:{path:'Combat',values:[5,5]}};
+ eq(A.heroRollState(u),{path:'Combat',values:[5,null]});eq(u.advHeroRolls.values,[5,5]);
+ u.advHeroRolls={path:'Combat',values:[5],used:5};eq(A.heroRollState(u),{path:'Combat',values:[null],used:5});
+ u.advHeroRolls={path:'Combat',values:[9],used:5};eq(A.heroRollState(u),{path:'Combat',values:[9],used:5});
+});
+test('Manual hero roll keys follow the other selected or previously accepted total',()=>{
+ const select=value=>({value,options:['',...Array.from({length:11},(_,i)=>String(i+2))].map(value=>({value,disabled:false})),_bcSyncRoll(){this.synced=true}});
+ const a=select('5'),b=select(''),host={querySelector:s=>s.endsWith('0')?a:b};
+ A.syncHeroRollChoices(host,{values:[null,null]});assert.ok(b.options.find(o=>o.value==='5').disabled);assert.ok(b.synced);
+ b.value='9';A.syncHeroRollChoices(host,{values:[null,null]});assert.ok(a.options.find(o=>o.value==='9').disabled);
+ a.value='6';A.syncHeroRollChoices(host,{values:[null,null]});assert.equal(b.options.find(o=>o.value==='5').disabled,false);assert.ok(b.options.find(o=>o.value==='6').disabled);
+ A.syncHeroRollChoices({querySelector:s=>s.endsWith('1')?b:null},{values:[5,null]});assert.ok(b.options.find(o=>o.value==='5').disabled);
+ A.syncHeroRollChoices({querySelector:()=>a},{values:[null],used:5});assert.ok(a.options.find(o=>o.value==='5').disabled);
+});
+test('Virtual hero double rolls reroll only the duplicate and cache their final faces',()=>{
+ const f=nativeDiceHarness(),seq=[2,3,1,4,4,5],calls=[],repeats=[],rand=()=>{const v=seq.shift();calls.push(v);return v};
+ const inputs=[{count:2,index:0},{count:2,index:1}],options={distinct:true,onRepeat:(i,n)=>repeats.push([i,n])};
+ const result=f.rollValues(inputs,null,rand,options);eq(result,[[2,3],[4,5]]);eq(repeats,[[1,5]]);assert.equal(calls.length,6);
+ assert.equal(f.rollValues(inputs,result,rand,options),result);assert.equal(calls.length,6);
+ const replacement=[3,2,6,6];eq(f.rollValues([{count:2,index:1}],null,()=>replacement.shift(),{distinct:true,excluded:[5]}),[[6,6]]);
+ assert.throws(()=>f.rollValues([{count:2,index:1}],null,()=>1,{distinct:true,excluded:[2]}),/risultato diverso/);
+});
 console.log('RULE TESTS: '+passed+' passed, '+failed+' failed');
 if(failed)process.exitCode=1;

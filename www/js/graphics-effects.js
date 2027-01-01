@@ -440,8 +440,19 @@ try{
             return '<span class="bc-dice-face bc-dice-'+side+'" data-face="'+n+'"><svg viewBox="0 0 80 80" aria-hidden="true">'+dots+'</svg></span>';
         }).join('');
     }
-    function rollValues(inputs,previous,random=randomD6){
-        return previous||inputs.map(f=>Array.from({length:f.count},random));
+    function rollValues(inputs,previous,random=randomD6,options={}){
+        if(previous)return previous;
+        if(!options.distinct)return inputs.map(f=>Array.from({length:f.count},random));
+        const used=new Set(options.excluded||[]);
+        return inputs.map(f=>{
+            // Rejection sampling preserves the 2D6 distribution conditional on a different total.
+            for(let attempt=0;attempt<128;attempt++){
+                const faces=Array.from({length:f.count},random),sum=faces.reduce((a,b)=>a+b,0);
+                if(!used.has(sum)){used.add(sum);return faces;}
+                options.onRepeat?.(f.index,sum);
+            }
+            throw Error('Impossibile ottenere un risultato diverso. Riprova.');
+        });
     }
     function scheduleDiceFinish(clock,finish){
         return clock.setTimeout(finish,DICE_ROLL_MS);
@@ -465,15 +476,15 @@ try{
                 const dots=pips[n].map(i=>'<circle cx="'+(16+(i%3)*24)+'" cy="'+(16+Math.floor(i/3)*24)+'" r="6" fill="currentColor"/>').join('');
                 key.innerHTML='<svg viewBox="0 0 80 80" aria-hidden="true">'+dots+'</svg>'+(n===6?'<small>★ EROE</small>':'');
             }else key.textContent=String(n);
-            key.addEventListener('click',()=>{if(input.disabled)return;input.value=String(n);sync();input.dispatchEvent(new Event('change',{bubbles:true}));});
+            key.addEventListener('click',()=>{if(input.disabled||option.disabled)return;input.value=String(n);sync();input.dispatchEvent(new Event('change',{bubbles:true}));});
             buttons.push(key);grid.appendChild(key);
         }
         if(!buttons.length)return;
-        function sync(){output.textContent=input.value||'—';buttons.forEach(b=>{b.setAttribute('aria-pressed',String(b.dataset.rollValue===input.value));b.disabled=input.disabled;});}
+        function sync(){output.textContent=input.value||'—';buttons.forEach(b=>{b.setAttribute('aria-pressed',String(b.dataset.rollValue===input.value));b.disabled=input.disabled||Array.from(input.options).some(o=>o.value===b.dataset.rollValue&&o.disabled);});}
         input.before(wrap);wrap.append(title,grid,input);input.classList.add('bc-roll-native');input.tabIndex=-1;input.setAttribute('aria-hidden','true');
         input.addEventListener('change',sync);input._bcSyncRoll=sync;sync();
     }
-    function attach(parent,fields){
+    function attach(parent,fields,options={}){
         if(!parent)return;
         const inputs=fields.map((f,i)=>({input:parent.querySelector(f.selector),count:f.count,index:i})).filter(f=>f.input);
         inputs.forEach(f=>manualRollPicker(f.input,f.count));
@@ -496,7 +507,7 @@ try{
         const footer=box.querySelector('.bc-advance-footer');
         if(footer){footer.appendChild(launch);}else if(parent.id==='advMdl'&&confirm.dataset.a==='dice'&&anchor){box.insertBefore(wrap,anchor.nextSibling);}else{box.insertBefore(wrap,anchor||null);}
         // Cancelling/reopening this launcher cannot generate another outcome for the same roll.
-        let savedRoll=null;
+        let savedRoll=null,savedRepeats=[];
         launch.addEventListener('click',e=>{
             e.stopPropagation();
             if(document.getElementById('bcDiceModal')||!parent.isConnected)return;
@@ -565,7 +576,10 @@ try{
                 if(busy)return;
                 busy=true;values=null;use.hidden=true;use.disabled=true;
                 result.textContent='Lancio in corso…';
-                const final=savedRoll=rollValues(inputs,savedRoll);
+                let final;
+                try{
+                    final=savedRoll=rollValues(inputs,savedRoll,randomD6,{...options,onRepeat:(index,total)=>savedRepeats.push({index,total})});
+                }catch(error){busy=false;result.textContent=error.message;return;}
                 const finish=()=>{
                     timer=null;
                     if(!overlay.isConnected)return;
@@ -573,7 +587,7 @@ try{
                     stage.classList.remove('is-preparing','is-rolling');
                     stage.classList.add('is-settled');
                     values.forEach((v,i)=>{totals[i].textContent=(v.length>1?v.join(' + ')+' = ':'')+v.reduce((a,b)=>a+b,0);});
-                    result.textContent='Risultati pronti. Premi Usa risultati per confermare il tiro.';
+                    result.textContent=(savedRepeats.length?'Risultati uguali: '+savedRepeats.length+' '+(savedRepeats.length===1?'tiro ripetuto':'tiri ripetuti')+' automaticamente. ':'')+'Risultati pronti. Premi Usa risultati per confermare il tiro.';
                     busy=false;use.hidden=false;use.disabled=false;
                 };
                 draw(final);
@@ -592,7 +606,7 @@ try{
             use.addEventListener('click',()=>{
                 if(!values||busy||!parent.isConnected||!confirm.isConnected||confirm.disabled)return;
                 inputs.forEach((f,i)=>{f.input.value=String(values[i].reduce((a,b)=>a+b,0));f.input._bcSyncRoll?.();});
-                values=null;savedRoll=null;
+                values=null;savedRoll=null;savedRepeats=[];
                 use.disabled=true;
                 dismiss();
                 // Reuse the original confirmation handler, including all validation and mandatory rerolls.
