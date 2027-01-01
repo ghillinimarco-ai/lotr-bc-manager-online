@@ -271,12 +271,12 @@ with sync_playwright() as pw:
  def launch(origin):
   page.goto(origin)
   page.add_style_tag(path=str(site/'css/campaign.css'))
-  for name in ['custom-scenarios.js','campaign-company.js','campaign-narrative.js','campaign-narrative-online.js','campaign-cloud-ui.js']:page.add_script_tag(path=str(site/'js'/name))
-  page.evaluate('''p=>{const id='a'.repeat(32),code=id+'.'+'b'.repeat(32);window.requests=[];window.ordinary=[];window.failList=false;
+  for name in ['custom-scenarios.js','campaign-company.js','campaign-narrative.js','campaign-narrative-online.js','campaign-cloud-ui.js','campaign-qr.js']:page.add_script_tag(path=str(site/'js'/name))
+  page.evaluate('''p=>{const id='a'.repeat(32),code=id+'.'+'b'.repeat(32);window.requests=[];window.ordinary=[];window.failList=false;window.failJoin=false;
    const dto={id,mode:'narrative',revision:1,status:'preparation',role:'admin',isOwner:true,isPlayer:false,counts:{players:0,good:0,evil:0},view:{visibility:'full',project:p,current:p.root},settings:{spectators:false},members:[],proposals:[]};
    const row=(id,title,status)=>({id,title,status,mode:'narrative',revision:1,role:'admin'});
    const cloud={listWithUnavailable:async()=>({rows:[{id:'regular',meta:{name:'Libera di prova',mode:'free',status:'active'}},{id:'turns',meta:{name:'Turni di prova',mode:'turns',status:'preparation'}}],unavailable:[]}),join:async c=>{ordinary.push(c);throw Error('Invito ordinario di prova')},dispose:()=>{}};
-   const request=async d=>{requests.push(d);if(d.action==='list'){if(failList)throw Error('test');return d.offset===0?{items:[row(id,'Narrativa attiva','active'),row('c'.repeat(32),'Narrativa conclusa','completed')],next:5}:{items:[row('d'.repeat(32),'Narrativa futura','preparation')],next:null}}if(d.action==='read'||d.action==='join')return dto;throw Error('unexpected '+d.action)};
+   const request=async d=>{requests.push(d);if(d.action==='list'){if(failList)throw Error('test');return d.offset===0?{items:[row(id,'Narrativa attiva','active'),row('c'.repeat(32),'Narrativa conclusa','completed')],next:5}:{items:[row('d'.repeat(32),'Narrativa futura','preparation')],next:null}}if(d.action==='invite')return {code,view:dto};if(d.action==='join'&&failJoin)throw Error('Invito non verificato');if(d.action==='read'||d.action==='join')return dto;throw Error('unexpected '+d.action)};
    window.campaign= BCCampaignCloudUI.create({cloud,transport:{dispose:()=>{}},uid:'test-owner',label:'Test',rosterSource:()=>{},narrativeRequest:request});campaign.open();
   }''',project)
  launch('https://lotr-bc-campagne-test.artfulcardinal128.chatgpt.site/')
@@ -290,6 +290,12 @@ with sync_playwright() as pw:
  active.locator('[data-campaign-mode=narrative]').get_by_role('button',name='Apri campagna').click()
  page.get_by_role('heading',name=project['title'],exact=True).wait_for()
  assert page.get_by_role('button',name='Torna alle narrative').count()==0
+ page.get_by_role('button',name='Genera invito').click()
+ link=page.get_by_label('Link invito',exact=True)
+ link.wait_for()
+ assert link.input_value()=='https://lotr-bc-campagne-test.artfulcardinal128.chatgpt.site/#campaign-invite='+'a'*32+'.'+'b'*32
+ page.wait_for_function("document.querySelector('canvas[aria-label=\"QR invito\"]').width===256")
+ assert page.evaluate("requests.filter(x=>x.action==='invite').length===1")
  page.get_by_role('button',name='Torna alle campagne',exact=True).click()
  active.get_by_text('Narrativa attiva').wait_for()
  page.get_by_role('button',name='Crea campagna').click()
@@ -315,6 +321,22 @@ with sync_playwright() as pw:
  assert page.evaluate('requests.length===0')
  page.get_by_role('button',name='Crea campagna').click()
  assert page.locator('select[name=mode] option[value=narrative]').count()==0
+ # N6B: deep link fills common form, consumes the fragment without a write,
+ # failed join is recoverable and never auto-replayed.
+ launch('https://lotr-bc-campagne-test.artfulcardinal128.chatgpt.site/?test=1#campaign-invite='+'a'*32+'.'+'b'*32)
+ page.get_by_label('Codice o link').wait_for()
+ assert page.get_by_label('Codice o link').input_value()=='a'*32+'.'+'b'*32
+ assert page.evaluate("location.hash==='' && location.search==='?test=1' && requests.length===0")
+ page.evaluate("window.failJoin=true")
+ page.get_by_role('button',name='Accetta invito').click()
+ page.get_by_text('Invito non verificato',exact=True).wait_for()
+ assert page.evaluate("requests.filter(x=>x.action==='join').length===1 && ordinary.length===0")
+ page.get_by_role('button',name='Torna alle campagne',exact=True).click()
+ active.get_by_text('Narrativa attiva').wait_for()
+ page.get_by_role('button',name='Uscita modalità campagna').click()
+ page.evaluate('campaign.open()')
+ active.get_by_text('Narrativa attiva').wait_for()
+ assert page.evaluate("requests.filter(x=>x.action==='join').length===1")
  assert not errors,errors
  ctx.close();browser.close()
  print('NARRATIVE UNIFIED HOME MOBILE: shared cards, pagination, direct open, creation, common invite, independent failure and isolated gate — passed')

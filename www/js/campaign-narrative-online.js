@@ -6,6 +6,9 @@ const ID=/^[a-f0-9]{32}$/,CODE=/^[a-f0-9]{32}\.[a-f0-9]{32}$/,MAX=320*1024;
 const esc=x=>String(x??'').replace(/[&<>"']/g,k=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[k]));
 const record=v=>v!==null&&typeof v==='object'&&!Array.isArray(v);
 const validId=v=>typeof v==='string'&&ID.test(v);
+// Public invitation link only for the already-authorized isolated workspace.
+function narrativeInviteLink(code,href){if(!CODE.test(code))throw Error('Invito non verificato.');const source=new URL(href);if(source.origin!=='https://lotr-bc-campagne-test.artfulcardinal128.chatgpt.site')throw Error('Link non disponibile in questo ambiente.');const url=new URL('/',source.origin);url.hash='campaign-invite='+encodeURIComponent(code);return url.href;}
+
 const btn=(a,t,id='',cls='')=>`<button type="button" class="${cls}" data-narrative-action="${a}" data-id="${esc(id)}">${esc(t)}</button>`;
 const role=v=>v.isOwner?'Fondatore':({admin:'Amministratore',player:'Giocatore',observer:'Osservatore',organizer:'Organizzatore'})[v.role]||'Partecipante';
 function parseProject(text,revision=1,expected=null){
@@ -317,6 +320,10 @@ function create({host,request,uid,alive,onBack,dataVersion=1,start='list',onOffl
   }else if(action==='invite'){
    if(!current||current.role!=='admin')throw Error('Operazione non consentita.');const result=await call({action:'invite',id:current.id,revision:current.revision,kind:e.kind.value,maxUses:Number(e.uses.value),hours:Number(e.hours.value)});
    if(!CODE.test(result.code)||result.code.split('.')[0]!==current.id)throw Error('Invito non verificato.');show(result.view);const section=document.createElement('section'),label=document.createElement('label'),input=document.createElement('input');label.textContent='Codice invito (condividilo solo con il destinatario)';input.readOnly=true;input.value=result.code;label.append(input);section.append(label);host.prepend(section);input.focus();input.select();
+   if(embedded&&globalThis.location?.origin==='https://lotr-bc-campagne-test.artfulcardinal128.chatgpt.site'){
+    const url=narrativeInviteLink(result.code,globalThis.location.href),linkLabel=document.createElement('label'),link=document.createElement('input');linkLabel.textContent='Link invito';link.readOnly=true;link.value=url;linkLabel.append(link);section.append(linkLabel);
+    if(globalThis.BCCampaignQR?.draw){const canvas=document.createElement('canvas');canvas.setAttribute('aria-label','QR invito');canvas.style.maxWidth='100%';section.append(canvas);try{await globalThis.BCCampaignQR.draw(canvas,url)}catch{canvas.remove();}}
+   }
   }
  }
  function battleSlot(id){const v=requireCurrent(),p=v.progressionEnabled===true?(v.ownPending?.find(s=>s.reservationId===id)||archivedSelection.find(s=>s.reservationId===id)):null,slot=v.slots?.find(s=>s.id===id)|| (p?{number:p.number,id:p.reservationId,[p.side]:uid,status:'postbattle'}:null);if(!v.offlineBattleEnabled||!slot||!slotSide(slot,uid))throw Error('Battaglia non disponibile.');return {v,slot,args:{id:v.id,number:slot.number,matchId:slot.id,...(v.progressionEnabled===true?{nodeId:p?.nodeId||v.nodeId}:{})}}}
@@ -452,7 +459,7 @@ function create({host,request,uid,alive,onBack,dataVersion=1,start='list',onOffl
  function dispose(){disposed=true;if(mountedRoom){mountedRoom.dispose().catch(()=>{});mountedRoom=null;}host.removeEventListener('click',click);host.removeEventListener('submit',submit);host.replaceChildren();current=null;rows=[];offset=null;createId=null;createPayload=null;importDraft=null;foundation=null;reviewed=null;ownCopy=null;}
  host.addEventListener('click',click);host.addEventListener('submit',submit);
  paint('<h2>Campagne narrative</h2><p role="status">Verifica campagne…</p>'+btn('list','Riprova'));
- if(start==='create')newForm();else if(start==='read')run(()=>read(startId));else if(start==='join')run(async()=>{if(!CODE.test(startId))throw Error('Codice narrativo non valido.');show(await call({action:'join',code:startId}));});else run(()=>list());return Object.freeze({dispose});
+ if(start==='create')newForm();else if(start==='read')run(()=>read(startId));else if(start==='join')run(async()=>{paint('<h2>Verifica invito narrativo…</h2><p>Attendi la risposta. In caso di errore, torna alle campagne e verifica l’eventuale iscrizione prima di riprovare.</p>');if(!CODE.test(startId))throw Error('Codice narrativo non valido.');show(await call({action:'join',code:startId}));});else run(()=>list());return Object.freeze({dispose});
 }
-return Object.freeze({narrativeRoomSession,create,parseProject,parseCompany,detail,renderDetail,rosterHTML,canReview,allowedOrigins,graphLayout,mapHTML});
+return Object.freeze({narrativeInviteLink,narrativeRoomSession,create,parseProject,parseCompany,detail,renderDetail,rosterHTML,canReview,allowedOrigins,graphLayout,mapHTML});
 });

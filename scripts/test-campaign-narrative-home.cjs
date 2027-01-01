@@ -20,3 +20,20 @@ test('malformed, duplicate, unexpected pagination and foreign modes rejected',()
   assert.throws(()=>narrativePage(page,0));
  }
 });
+
+const {cleanNarrativeInvite}=window.BCCampaignCloudUI;
+const {narrativeInviteLink}=require('../www/js/campaign-narrative-online.js');
+const isolated='https://lotr-bc-campagne-test.artfulcardinal128.chatgpt.site';
+test('narrative share link uses only isolated origin, no diagnostic or inherited URL data',()=>{
+ const link=narrativeInviteLink(code,isolated+'/path?diagnostic=1#other');
+ assert.equal(link,isolated+'/#campaign-invite='+code);
+ assert.deepEqual(parseCampaignInvite(link),{code,narrative:true});
+ assert.throws(()=>narrativeInviteLink(code,'https://foreign.invalid/'));
+ assert.throws(()=>narrativeInviteLink(ordinary,isolated));
+});
+test('narrative deep link consumed once; ordinary links and other fragment fields preserved',()=>{
+ assert.equal(cleanNarrativeInvite(isolated+'/?a=1#campaign-invite='+code+'&other=1'),isolated+'/?a=1#other=1');
+ assert.equal(cleanNarrativeInvite(isolated+'/#campaign-invite='+code),isolated+'/');
+ assert.equal(cleanNarrativeInvite(isolated+'/#campaign-invite='+ordinary),null);
+ assert.equal(cleanNarrativeInvite(isolated+'/#other=1'),null);
+});

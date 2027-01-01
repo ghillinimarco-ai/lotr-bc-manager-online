@@ -8,6 +8,8 @@ const campaignArt='assets/images/campaign/';
 const artBtn=(a,t,id='',art,short=t)=>`<button type="button" class="cp-plaque" data-cloud="${a}" data-id="${esc(id)}" aria-label="${esc(t)}" title="${esc(t)}"><img src="${campaignArt}${art}.jpg" alt="" width="374" height="350" draggable="false"><span class="${short.includes(' ')?'cp-plaque-long':''}">${esc(short)}</span></button>`;
 const narrativeCode=/^[a-f0-9]{32}\.[a-f0-9]{32}$/;
 function parseCampaignInvite(value){let code=String(value??'').trim();try{code=new URLSearchParams(new URL(code).hash.slice(1)).get('campaign-invite')||code}catch{}return {code,narrative:narrativeCode.test(code)};}
+// Consume a narrative deep link once, without disturbing other fragment parameters.
+function cleanNarrativeInvite(href){const url=new URL(href),params=new URLSearchParams(url.hash.slice(1));if(!narrativeCode.test(params.get('campaign-invite')||''))return null;params.delete('campaign-invite');url.hash=params.toString();return url.href;}
 function narrativePage(page,offset){
  if(!page||!Array.isArray(page.items)||page.items.length>5||page.items.some(r=>!r||typeof r.id!=='string'||!/^[a-f0-9]{32}$/.test(r.id)||r.mode!=='narrative'||typeof r.title!=='string'||!r.title.trim()||r.title.length>120||!['active','preparation','completed'].includes(r.status)||!['admin','player','observer','organizer'].includes(r.role)||!Number.isSafeInteger(r.revision)||r.revision<1)||new Set(page.items.map(r=>r.id)).size!==page.items.length||!(page.next===null||page.next===offset+5&&page.next<=32))throw Error('Elenco narrativo non verificato.');
  return {items:page.items.map(r=>({id:r.id,meta:{name:r.title,mode:'narrative',status:r.status==='completed'?'concluded':r.status}})),next:page.next};
@@ -875,11 +877,11 @@ function create({cloud,transport,uid,label,rosterSource,runGearProbe=null,editEq
   }
   returnFocus=document.activeElement;returnScroll=root.scrollY||0;document.documentElement.classList.add('bc-campaign-mode');root.scrollTo?.(0,0);box.hidden=false;
   box.querySelector('[data-cloud=close]').focus({preventScroll:true});
-  return run(async()=>{const code=new URLSearchParams(location.hash.slice(1)).get('campaign-invite');if(code){cid='';meta=null;section='overview';joinForm(code);}else await list();});
+  return run(async()=>{const code=new URLSearchParams(location.hash.slice(1)).get('campaign-invite');if(code){cid='';meta=null;section='overview';joinForm(code);const clean=narrativeVisible()?cleanNarrativeInvite(location.href):null;if(clean)try{history.replaceState(history.state,'',clean)}catch{}}else await list();});
  }
  function dispose(){root.removeEventListener('resize',revealNav);revokePending=false;stopAccess?.();stopAccess=null;cardCache=[];members={};records={};meta=null;stopPairs();const old=mounted;mounted=null;old?.dispose().catch(()=>{});leaveWorkspace();box?.remove();box=null;cloud.dispose();transport.dispose();}
  return Object.freeze({open,dispose,selectorOptions:()=>[],openSelection:()=>{open();return true;},getCampaigns:()=>cardCache.slice()});
 }
-root.BCCampaignCloudUI=Object.freeze({create,parseCampaignInvite,narrativePage});
+root.BCCampaignCloudUI=Object.freeze({create,parseCampaignInvite,cleanNarrativeInvite,narrativePage});
 })(window);
 
