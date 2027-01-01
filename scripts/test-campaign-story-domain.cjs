@@ -26,7 +26,7 @@ test('invalid path, extra fields, false outcome and skipped steps denied',async(
 test('inactive account cannot get even full project',async()=>{const d=await domain,p=F.sample();p.visibility='full';assert.throws(()=>d.projectView({...ctx(),accountClosed:true},p,[]))});
 test('revision requires admin and only future nodes editable',async()=>{const d=await domain,owner=ctx('owner','organizer',true);assert.throws(()=>d.reviseProject(ctx(),F.sample(),F.cases.revisionFuture(),history));assert.equal(d.reviseProject(owner,F.sample(),F.cases.revisionFuture(),history).revision,2);assert.throws(()=>d.reviseProject(owner,F.sample(),F.cases.revisionReached(),history));assert.throws(()=>d.reviseProject(owner,F.sample(),F.cases.revisionBypassed(),history))});
 test('view is isolated from source, no mutation or future leakage through reference',async()=>{const d=await domain,p=F.sample(),original=JSON.stringify(p);const v=d.projectView(ctx(),p,history);v.nodes[0].title='Changed';v.history[0].outcome='evil';assert.equal(JSON.stringify(p),original);assert.equal(history[0].outcome,'good')});
-test('remote rules only remove redundant outer parentheses and add private namespace',()=>{
+test('remote rules preserve pinned policy including revised company enrollment and private namespace',()=>{
  const raw=fs.readFileSync('tests/campaign/remote.rules.json','utf8'),j=JSON.parse(raw);
  assert.ok(Buffer.byteLength(raw)<=262144);
  const grant="auth!=null&&auth.uid==root.child('testAccess/n').val()";
@@ -42,7 +42,9 @@ test('remote rules only remove redundant outer parentheses and add private names
  function visit(o){for(const [k,v] of Object.entries(o)){if(v&&typeof v==='object')visit(v);else if((k==='.read'||k==='.write')&&typeof v==='string'&&v.startsWith(prefix)){o[k]='('+allow+')&&('+v.slice(prefix.length);n++}}}
  visit(j);assert.equal(n,98);
  const digest=crypto.createHash('sha256').update(JSON.stringify(j)+'\n').digest('hex');
- assert.equal(digest,'165c38b1f93141ad10b5c285b2719f4d9dfdb363adaac1fe77b7d0d6bb1093ea');
+ // N7D-R1: verified JSON diff changes only companies/$u .write and .validate,
+ // rosters/$u .write and middle/$u .write. Pin the new normalized policy.
+ assert.equal(digest,'f920de8a5bcae96782c392ee4bce3fcb9dec8ad4450ec32c3bbe463bd1c8948e');
 });
 test('canonical text envelope preserves null threshold and empty history',async()=>{const d=await domain,p=F.sample(),state={revision:1,project:p,history:[]};const raw=d.serializeStory(state),v=d.parseStory(raw);assert.equal(v.project.nodes.find(n=>n.id==='ponte').aggregation.threshold,null);assert.deepEqual(v.history,[]);assert.equal(d.serializeStory(v),raw)});
 test('stored story rejects malformed, oversize, wrong revision, unknown fields and invalid history',async()=>{const d=await domain,p=F.sample();for(const raw of [null,{},'invalid',' '.repeat(320*1024+1),JSON.stringify({revision:0,project:p,history:[]}),JSON.stringify({revision:1,project:p,history:[],account:'x'}),JSON.stringify({revision:1,project:p,history:[{from:'passo',outcome:'evil',to:'ponte'}]})])assert.throws(()=>d.parseStory(raw));});
