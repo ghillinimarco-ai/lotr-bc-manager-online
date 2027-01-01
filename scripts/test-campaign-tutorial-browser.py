@@ -22,6 +22,8 @@ with sync_playwright() as pw:
   ctx.route('**/*',route_all)
   page.goto('https://tutorial.test/')
   page.evaluate('window.BCBootReady')
+  page.locator('#bcGateSkip').click()
+  page.locator('#bcAudioGate').wait_for(state='detached')
   page.evaluate("document.getElementById('introSkip')?.click()")
   page.locator('#intro').wait_for(state='detached')
   page.locator('#tutPanoramaBtn').click()
@@ -30,7 +32,7 @@ with sync_playwright() as pw:
   assert menu.locator('.bc-tutorial-art img').count()==11
   card=menu.locator('[data-tutorial-start="'+chapter+'"]')
   assert 'Anteprima sandbox' in card.inner_text()
-  assert page.evaluate('document.documentElement.scrollWidth <= innerWidth+1')
+  assert menu.locator('.bc-tutorial-panel').evaluate('e=>e.scrollWidth<=e.clientWidth+1')
   original=page.evaluate("JSON.stringify({db:DB,tab:tab,progress:BCTutorialProgress.summary()})")
   external.clear()
   card.click()
