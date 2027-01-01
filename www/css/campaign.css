@@ -522,3 +522,16 @@ html.bc-campaign-mode body > #bcAppHeader,html.bc-campaign-mode body > #app,html
  font:700 clamp(8px,9cqi,15px)/.92 Georgia,"Times New Roman",serif;
  white-space:pre-line;text-wrap:wrap;
 }
+/* The scroller itself must shrink inside the header; the illustrated
+   children can overflow only its own scrollport, never the workspace. */
+#bcCampaignPreview.cp-workspace > header,
+#bcCampaignPreview.cp-workspace > header .cp-masthead,
+#bcCampaignPreview.cp-workspace > header .cp-top-strip{width:100%;max-width:100%;min-width:0;box-sizing:border-box}
+#bcCampaignPreview.cp-workspace > header .cp-home-actions{
+ flex:0 1 min(58%,430px);width:min(58%,430px);min-width:0;max-width:100%;
+ justify-content:safe flex-end;overflow-x:auto;overflow-y:hidden;contain:inline-size;
+}
+@media(max-width:600px) and (orientation:portrait){
+ #bcCampaignPreview.cp-workspace > header .cp-home-actions{flex:0 1 auto;width:100%;justify-content:flex-start}
+}
+#bcCampaignPreview.cp-workspace > header{flex-wrap:nowrap}
