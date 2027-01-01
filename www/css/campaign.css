@@ -504,15 +504,21 @@ html.bc-campaign-mode body > #bcAppHeader,html.bc-campaign-mode body > #app,html
 #bcCampaignPreview.cp-workspace[data-view=list] > header .cp-heading{display:block;flex:1;min-width:0}
 #bcCampaignPreview.cp-workspace[data-view=list] > header .cp-heading h1{justify-content:flex-start;text-align:left;overflow-wrap:anywhere}
 #bcCampaignPreview.cp-workspace > header .cp-home-actions{display:flex;flex-wrap:nowrap;justify-content:flex-end;align-items:center;gap:6px;width:auto;max-width:100%;margin:0;padding:6px;border:0;box-shadow:none;background:radial-gradient(ellipse at 50% 0%,var(--cp-panel),#171c24 90%)}
-#bcCampaignPreview.cp-workspace > header .cp-home-actions .cp-plaque{flex:0 0 clamp(80px,11vw,135px);width:clamp(80px,11vw,135px);max-width:none}
+#bcCampaignPreview.cp-workspace > header .cp-home-actions .cp-plaque{flex:0 0 clamp(108px,11vw,135px);width:clamp(108px,11vw,135px);max-width:none}
 #bcCampaignPreview.cp-workspace > header [hidden]{display:none!important}
 @media(max-width:600px){
  #bcCampaignPreview.cp-workspace > header .cp-masthead{flex-direction:column;align-items:stretch;gap:4px}
- #bcCampaignPreview.cp-workspace > header .cp-home-actions{justify-content:center;overflow-x:auto;padding:3px}
- #bcCampaignPreview.cp-workspace > header .cp-home-actions .cp-plaque{flex:0 0 clamp(72px,23vw,100px);width:clamp(72px,23vw,100px)}
+ #bcCampaignPreview.cp-workspace > header .cp-home-actions{justify-content:flex-start;overflow-x:auto;padding:3px}
+ #bcCampaignPreview.cp-workspace > header .cp-home-actions .cp-plaque{flex:0 0 clamp(108px,23vw,120px);width:clamp(108px,23vw,120px)}
  #bcCampaignPreview.cp-workspace[data-view=list] > header .cp-heading h1::after{display:none}
 }
 @media(max-height:500px) and (orientation:landscape){
  #bcCampaignPreview.cp-workspace > header .cp-masthead{flex-direction:row}
- #bcCampaignPreview.cp-workspace > header .cp-home-actions .cp-plaque{width:65px;flex-basis:65px}
+ #bcCampaignPreview.cp-workspace > header .cp-home-actions .cp-plaque{width:108px;flex-basis:108px}
+}
+/* Keep the two-line artwork labels at the same size as the proven home row. */
+#bcCampaignPreview.cp-workspace > header .cp-home-actions .cp-plaque span{
+ top:65%;height:18%;left:15%;right:15%;
+ font:700 clamp(8px,9cqi,15px)/.92 Georgia,"Times New Roman",serif;
+ white-space:pre-line;text-wrap:wrap;
 }
