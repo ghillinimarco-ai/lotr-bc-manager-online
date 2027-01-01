@@ -2,6 +2,11 @@
  * Each dialogueId traces the editorial source; guided tasks keep their selectors.
  * Read-only parts of split action dialogues never unlock the action early. */
 (function(){
+ const chapterImages=[
+  'navigation/panoramica-generale.webp','navigation/gestione-bc.webp','navigation/battaglia.webp',
+  'campaign/offline.jpg','campaign/ranking.jpg','campaign/company.jpg','navigation/storico.webp',
+  'campaign/battles.jpg','campaign/notifications.jpg','campaign/join.jpg','campaign/manage.jpg'
+ ];
  const chapters=[
   {
     "id": "company",
@@ -75,7 +80,9 @@
     "version": 1,
     "ready": true
   }
-].map(c=>Object.freeze(c));
+  ,{"id":"campaign-player","title":"Campagne online — Giocatore","description":"Iscrizione, compagnia, incontri e percorso narrativo","number":10,"version":1,"ready":false},
+  {"id":"campaign-admin","title":"Campagne online — Amministrazione","description":"Creazione, partecipanti, gestione e conclusione","number":11,"version":1,"ready":false}
+ ].map(c=>Object.freeze({...c,image:chapterImages[c.number-1]}));
  const lessons={
  company:[
   {"mode":"modal","title":"Crea la tua compagnia","body":"Benvenuto! Qui puoi fondare un'armata di prova e sperimentare senza pensieri.\nScegli pure la fazione che ti incuriosisce di più: i tuoi dati reali resteranno esattamente come sono.","dialogueId":"01.01"},
@@ -292,13 +299,23 @@
    const i=steps.findIndex(s=>s.task==='battleEnd');
    steps.splice(i,0,...fullCasualties.map(s=>({...s})));
   }
-  if(id==='online'||id==='account')steps[0].prepareFixture=id;
+  if(id==='online'||id==='account'||id==='campaign-player'||id==='campaign-admin')steps[0].prepareFixture=id;
   if(id==='campaign'){
    steps[0].prepareFixture='campaign';
    steps.unshift({...campaignIntro});
   }
   return steps;
  }
+ // Small local rehearsal for F; actual player/admin lessons follow in G/H.
+ const campaignPreview=(id,admin)=>[
+  {mode:'modal',title:admin?'Sandbox amministrazione':'Sandbox giocatore',body:'Anteprima tecnica locale. Tutti i dati sono dimostrativi e nessun comando apre servizi online.',campaignView:'home',dialogueId:id+'.01'},
+  {mode:'spot',advance:'action',title:'Apri la campagna di prova',body:'Tocca la campagna dimostrativa: nessun accesso a campagne reali.',sel:'#bcTutorialCampaignDemo [data-tut-campaign-action]',task:id+'-open',campaignView:'home',campaignAction:'click',scroll:'center',gap:12,dialogueId:id+'.02'},
+  {mode:'spot',advance:'action',title:admin?'Gestione':'Compagnia',body:admin?'Apri Gestione nella simulazione.':'Apri Compagnia nella simulazione.',sel:'#bcTutorialCampaignDemo [data-tut-campaign-action]',task:id+'-section',campaignView:'overview',campaignAction:'click',scroll:'center',gap:12,dialogueId:id+'.03'},
+  {mode:'spot',advance:'action',title:admin?'Partecipanti di prova':'Compagnia di prova',body:admin?'Conferma una convalida esclusivamente didattica.':'Conferma la lettura del riepilogo dimostrativo.',sel:'#bcTutorialCampaignDemo [data-tut-campaign-action]',task:id+'-confirm',campaignView:'section',campaignAction:'click',scroll:'center',gap:12,dialogueId:id+'.04'},
+  {mode:'modal',title:'Anteprima terminata',body:'Puoi tornare indietro o uscire. Nessun progresso del capitolo viene registrato in questa anteprima.',campaignView:'done',dialogueId:id+'.05'}
+ ];
+ lessons['campaign-player']=campaignPreview('10',false);
+ lessons['campaign-admin']=campaignPreview('11',true);
  window.BCTutorialFullLesson=fullLesson;
  window.BCTutorialLessons=Object.freeze(lessons);
  window.BCTutorialChapters=Object.freeze(chapters);

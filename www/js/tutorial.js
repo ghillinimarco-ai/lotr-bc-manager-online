@@ -46,7 +46,8 @@
     var STEPS=[];
     // External guards must read the active sequence, not standalone chapter indices.
     window.BCTutorialCurrentStep=()=>window.__tutOpen?STEPS[window.__tutStep]:null;
-    var fullCourse=false, chapterCheckpoints=null, initialDialogs=null;
+    var fullCourse=false, chapterCheckpoints=null, initialDialogs=null, campaignPreview=false, campaignReturn=null;
+    function campaignLesson(){return window.BCTutorialCampaign?.isChapter(activeChapter)===true;}
     var activeChapter=null, taskBase=null, taskArmed=false, guardBypass=false;
 
 
@@ -1594,7 +1595,7 @@
       if(activeChapter&&st.task==='battleEnd')taskBase=!!S.tm?.run;
       if(activeChapter&&st.task==='recApply')taskBase=BCRecruitment.count(S);
       if(activeChapter&&st.task==='advPath')taskBase={heroes:S.h.filter(u=>u.model).length,troops:S.t.filter(u=>u.model).length};
-      if(activeChapter==='online'||activeChapter==='account'){tab='bat';delayPending=true;try{render();}finally{delayPending=false;}}
+      if(activeChapter==='online'||activeChapter==='account'||campaignLesson()){tab='bat';delayPending=true;try{render();}finally{delayPending=false;}}
       if(st.autoTab){
         var target={panoramica:'sum',truppe:'t',eroi:'h',battaglia:'bat',storico:'hist'}[st.autoTab];if(target&&tab!==target){tab=target;render();}
       }
@@ -1615,10 +1616,11 @@
     function nextStep(){
       var i=window.__tutStep;
       if(i<STEPS.length-1){ enterStep(i+1); } else {
-        if(activeChapter&&!BCTutorialProgress.complete(activeChapter))toast('Progressi didattici non salvati.');
+        if(activeChapter&&!campaignPreview&&!BCTutorialProgress.complete(activeChapter))toast('Progressi didattici non salvati.');
         if(fullCourse){
           var index=BCTutorialChapters.findIndex(c=>c.id===activeChapter);
-          if(index>=0&&index<BCTutorialChapters.length-1){continueCourse(BCTutorialChapters[index+1].id);return;}
+          const next=index>=0&&BCTutorialChapters.slice(index+1).find(c=>c.ready);
+          if(next){continueCourse(next.id);return;}
         }
         closeTut();
       }
@@ -1674,8 +1676,12 @@ document.addEventListener('visibilitychange',function(){
       if(window.__tutOpen)return;
       var isFull=chapter==='full';if(isFull)chapter='company';
       var lesson=window.BCTutorialLessons?.[chapter];
-      if(chapter!=='full'&&(!Array.isArray(lesson)||!BCTutorialChapters.some(c=>c.id===chapter&&c.ready)))return;
+      const entry=BCTutorialChapters.find(c=>c.id===chapter),preview=!entry?.ready&&window.BCTutorialCampaign?.previewAllowed(chapter)===true;
+      if(!Array.isArray(lesson)||(!entry?.ready&&!preview))return;
+      if(window.BCTutorialCampaign?.isChapter(chapter)&&(window.BCLobby?.isActive()||window.BCAccountUI?.tutorialBusy?.()||window.BCBattleTransactionActive?.deferSave)){toast('Concludi le operazioni online prima del tutorial.');return;}
+      const returnState=window.BCTutorialCampaign?.isChapter(chapter)?{x:window.scrollX,y:window.scrollY,focus:document.activeElement?.id}:null;
       if(!window.BCTutorialSandbox||!BCTutorialSandbox.enter(lesson?BCTutorialFixtures.create(chapter):null)){toast('Impossibile avviare il tutorial: verifica il salvataggio.');return;}
+      campaignPreview=preview;campaignReturn=returnState;
       chapterCheckpoints=BCTutorialCheckpointFactory();initialDialogs=new Set(document.querySelectorAll('.mdl'));
       fullCourse=isFull;window.__tutFull=isFull;activeChapter=chapter;STEPS=isFull?BCTutorialFullLesson(chapter):lesson;window.__tutChapter=activeChapter;
       window.__tutOpen=true; 
@@ -1703,8 +1709,10 @@ document.addEventListener('visibilitychange',function(){
       document.body.classList.remove('tut4-open');
       removeSpot(); removeModal(); clearMenuDecor();
       clearRaised(); unliftMenu();
-      if(window.BCTutorialSandbox?.active){BCTutorialSandbox.exit();render();scrollTo(0,0);}
-      keepButtons();
+      if(window.BCTutorialSandbox?.active){BCTutorialSandbox.exit();render();scrollTo(campaignReturn?.x||0,campaignReturn?.y||0);}
+      const focus=campaignReturn?.focus;campaignReturn=null;campaignPreview=false;
+      keepButtons();if(focus)document.getElementById(focus)?.focus({preventScroll:true});
+      window.BCAccountTutorialFinished?.();
     }
 
     // Window capture runs before application document listeners, including capture listeners.
@@ -1721,6 +1729,11 @@ document.addEventListener('visibilitychange',function(){
       window.addEventListener(type,function(e){
         if(tutorialEventAllowed(e)){
           var st=STEPS[window.__tutStep];
+          // Campaign rehearsal events are consumed before document-level app handlers.
+          if(campaignLesson()&&taskArmed&&st?.campaignAction===type){
+            const demo=e.target.closest?.('#bcTutorialCampaignDemo [data-tut-campaign-action]');
+            if(demo&&demo.matches(st.sel)){e.preventDefault();e.stopImmediatePropagation();taskArmed=false;nextStep();return;}
+          }
           // Chapters 8 and 9 rehearse controls locally; never dispatch to the real lobby.
           if((activeChapter==='online'||activeChapter==='account')&&taskArmed&&st?.onlineAction===type){
             var demo=e.target.closest?.('#bcTutorialOnlineDemo [data-tut-online-action]');
@@ -1741,7 +1754,7 @@ document.addEventListener('visibilitychange',function(){
           }
           if(activeChapter&&st?.task&&['pointerdown','mousedown','touchstart','focusin','click','keydown'].includes(type)&&(e.target.closest?.(st.sel)||e.target.closest?.('.bc-roll-picker')?.querySelector('select.bc-roll-native')?.matches(st.sel))&&!e.target.closest('.tut-scene,.tut-ov')&&(!e.target.closest('.mdl')||st.dialogStep)){
             popHidden=true;
-            if(activeChapter==='online'||activeChapter==='account')addTutorialNavigation(null,true);
+            if(activeChapter==='online'||activeChapter==='account'||campaignLesson())addTutorialNavigation(null,true);
             if(spotEls?.scene){spotEls.scene.style.pointerEvents='none';if(spotEls.scene.classList.contains('tut-dialog-scene')){clearTailTimers(spotEls.balloon);spotEls.scene.remove();}else fadeOutRemove(spotEls.scene,OUT_MS);spotEls.scene=null;spotEls.balloon=null;spotEls.mascot=null;}
           }
           return;

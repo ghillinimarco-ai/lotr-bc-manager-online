@@ -237,7 +237,7 @@
         if(!busy){clearCloud();profileName.value=user?.displayName||'';loadSelection();}paint();
         if(!initialized&&!busy)perform(async()=>{tell(network()?'':'Connessione assente. Puoi continuare a giocare senza account.');},{offline:true});
     }
-    root.BCAccountUI=Object.freeze({open,label:entryLabel});
+    root.BCAccountUI=Object.freeze({open,label:entryLabel,tutorialBusy:()=>busy||syncRunning||!!loading});
     dialog.addEventListener('cancel',e=>{if(busy)e.preventDefault();});
     dialog.addEventListener('close',()=>{closeDeletePanel();field.value='';scheduleSync();});
     $('bcAccountClose').addEventListener('click',()=>dialog.close());
@@ -378,10 +378,11 @@
     root.addEventListener('storage',e=>{if(e.key?.startsWith('bc-account-sync-v1:'))syncPaint();});
     setInterval(()=>{if(syncState())runSync().catch(()=>{});},SYNC_POLL);
     function resumeSync(){
-        if(initialized||loading||!network())return;
+        if(root.__tutOpen||root.BCTutorialSandbox?.active||initialized||loading||!network())return;
         try{if(!syncStore().activeUid())return;}catch(_){return;}
         init().then(()=>scheduleSync(0)).catch(()=>{});
     }
+    root.BCAccountTutorialFinished=()=>{if(syncState())scheduleSync(0);else resumeSync();};
     root.addEventListener('load',()=>Promise.resolve(root.BCBootReady).then(resumeSync).catch(()=>{}));
     $('bcAccountLogout').addEventListener('click',()=>perform(async auth=>{if(root.BCLobby?.usesPersonalAccount?.()){tell('Esci dalla stanza online prima di disconnettere l’account.');return;}stopSync(user?.uid);await auth.logout();setUser(null);switchMode('login');tell('Account disconnesso. Le armate locali restano sul dispositivo.');},{offline:true}));
     // Lazy initialization on opening Account; no new network dependency at app startup.

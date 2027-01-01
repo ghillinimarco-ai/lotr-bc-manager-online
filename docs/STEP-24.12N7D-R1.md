@@ -17,16 +17,20 @@ N7D resta aperto. Richieste Marco: nuova armata da zero, Gestione subito dopo Ca
 
 ## Collaudo manuale R1 (prima di proseguire)
 
-- [ ] 1. Home campagne: testata a due livelli, uscita e menu ⋮ con Aggiorna/Account; titolo e tre pulsanti illustrati, nessun debordamento su smartphone/tablet.
-- [ ] 2. Crea una Libera con fondatore anche giocatore, approvazione richiesta e compagnie nuove/ammesse entrambe.
-- [ ] 3. La mia compagnia: tre opzioni, nuova da zero, copia personale, JSON (secondo regolamento).
-- [ ] 4. Fonda una nuova compagnia scegliendo fazione, tre eroi distinti, Path e nome; annullamento senza salvare, conferma crea solo la copia indipendente.
-- [ ] 5. Il fondatore vede la prima compagnia nuova approvata; nessun altro admin necessario, armate personali intatte.
-- [ ] 6. Gestione tra Campagne e Panoramica; Proprietà e conclusione aperta di default.
-- [ ] 7. Genera invito Libera in preparazione; secondo account verificato entra mediante codice. Verifica entrambi i client.
-- [ ] 8. Prova il link/QR con secondo account su un'altra campagna; invito precompilato, conferma esplicita, nessun ingresso automatico.
-- [ ] 9. Importa una compagnia esistente da JSON: rimane in approvazione anche con approvazione generale disattivata, altro admin distinto o fondatore può convalidarla ma nessuno autoapprova.
-- [ ] 10. Ripeti fondazione in A turni e Narrativa (fondatore giocatore); controlla anche accesso ai menu secondo ruolo.
-- [ ] 11. Verifica che la PWA aggiornata mantenga le campagne esistenti, i dati e i progressi; nessun intervento su compagnie già in approvazione.
+- [x] 1. Home campagne: testata a due livelli, uscita e menu ⋮ con Aggiorna/Account; titolo e tre pulsanti illustrati, nessun debordamento su smartphone/tablet.
+- [x] 2. Crea una Libera con fondatore anche giocatore, approvazione richiesta e compagnie nuove/ammesse entrambe.
+- [x] 3. La mia compagnia: tre opzioni, nuova da zero, copia personale, JSON (secondo regolamento).
+- [x] 4. Fonda una nuova compagnia scegliendo fazione, tre eroi distinti, Path e nome; annullamento senza salvare, conferma crea solo la copia indipendente.
+- [x] 5. Il fondatore vede la prima compagnia nuova approvata; nessun altro admin necessario, armate personali intatte.
+- [x] 6. Gestione tra Campagne e Panoramica; Proprietà e conclusione aperta di default.
+- [x] 7. Genera invito Libera in preparazione; secondo account verificato entra mediante codice. Verifica entrambi i client.
+- [x] 8. Prova il link/QR con secondo account su un'altra campagna; invito precompilato, conferma esplicita, nessun ingresso automatico.
+- [x] 9. Importa una compagnia esistente da JSON: rimane in approvazione anche con approvazione generale disattivata, altro admin distinto o fondatore può convalidarla ma nessuno autoapprova.
+- [x] 10. Ripeti fondazione in A turni e Narrativa (fondatore giocatore); controlla anche accesso ai menu secondo ruolo.
+- [x] 11. Verifica che la PWA aggiornata mantenga le campagne esistenti, i dati e i progressi; nessun intervento su compagnie già in approvazione.
 
 Se l'invito non funziona ancora nel progetto reale test, registrare il testo esatto dell'errore, il metodo (codice/link/QR) e lo stato della campagna, senza condividere credenziali o token. L'origine precisa della segnalazione non è ancora identificata.
+
+## Approvazione definitiva — 1 gennaio 2027
+
+L’autore conferma **11/11 test superati**, inclusi gli inviti da secondo account. Step approvato. Chiusura N7; passaggio a 24.12F.

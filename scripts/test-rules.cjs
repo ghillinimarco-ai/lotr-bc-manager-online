@@ -110,7 +110,7 @@ test('Tutorial blocked if initial save fails',()=>{let h=demoHarness(false);asse
 test('Tutorial repeated session starts fresh',()=>{let h=demoHarness();h.sandbox.enter();h.state.db.list[0].data.xp=42;h.sandbox.exit();h.sandbox.enter();assert.equal(h.state.db.list[0].data.xp,0);h.sandbox.exit()});
 load('www/js/tutorial-chapters.js');
 const chapters=ctx.BCTutorialChapters;
-test('Tutorial catalogue contains nine distinct chapters',()=>{assert.equal(chapters.length,9);assert.equal(new Set(chapters.map(c=>c.id)).size,9)});
+test('Tutorial catalogue contains eleven distinct chapters',()=>{assert.equal(chapters.length,11);assert.equal(new Set(chapters.map(c=>c.id)).size,11)});
 test('Tutorial chapter numbering and version',()=>{chapters.forEach((c,i)=>{assert.equal(c.number,i+1);assert.equal(c.version,({"company":8,"characters":5,"battle":3,"aftermath":5,"advancement":3,"recruitment":4,"campaign":2,"online":2})[c.id]||1);assert.ok(c.title&&c.description)})});
 test('Only migrated chapters can be started',()=>eq(chapters.filter(c=>c.ready).map(c=>c.id),['company','characters','battle','aftermath','advancement','recruitment','campaign','online','account']));
 load('www/js/tutorial-fixtures.js');
@@ -275,7 +275,7 @@ test('Recruitment tutorial guides boosted result into special chart and final re
 test('Recruitment tutorial locks unrelated result rows',()=>{const st=ctx.BCTutorialLessons.recruitment.find(s=>s.task==='recBoost'),dialog={contains:()=>true};assert.equal(guard.allowed({open:true,step:st,dialog},target(st.dialogAllow)),true);assert.equal(guard.allowed({open:true,step:st,dialog},target('[data-a="result-5"]')),false)});
 test('Campaign tutorial guides history navigation, details, pagination and filtering',()=>{const l=ctx.BCTutorialLessons.campaign;eq(Array.from(l.filter(s=>s.task),s=>s.task),['histOpen','histDetails','histNext','histFilter']);assert.ok(l.some(s=>s.sel==='[data-history-export]'&&!s.task))});
 test('Campaign tutorial does not permit actual diary export',()=>{const st=ctx.BCTutorialLessons.campaign.find(s=>s.sel==='[data-history-export]');assert.equal(guard.allowed({open:true,step:st,armed:true},target('[data-history-export]')),false)});
-test('Full tutorial retains nine chapter lessons and inserts real casualty tasks',()=>{for(const c of chapters){const l=ctx.BCTutorialFullLesson(c.id);assert.ok(l.length);assert.notEqual(l,ctx.BCTutorialLessons[c.id])}const b=ctx.BCTutorialFullLesson('battle');assert.ok(b.some(s=>s.task==='fullTroopOut'));assert.ok(b.some(s=>s.task==='fullHeroOut'));assert.ok(!ctx.BCTutorialLessons.battle.some(s=>s.task==='fullTroopOut'))});
+test('Full tutorial retains all lesson definitions and inserts real casualty tasks',()=>{for(const c of chapters){const l=ctx.BCTutorialFullLesson(c.id);assert.ok(l.length);assert.notEqual(l,ctx.BCTutorialLessons[c.id])}const b=ctx.BCTutorialFullLesson('battle');assert.ok(b.some(s=>s.task==='fullTroopOut'));assert.ok(b.some(s=>s.task==='fullHeroOut'));assert.ok(!ctx.BCTutorialLessons.battle.some(s=>s.task==='fullTroopOut'))});
 test('Full campaign uses a fresh rich sandbox fixture and retains real pagination',()=>{const l=ctx.BCTutorialFullLesson('campaign');assert.equal(l[0].dialogueId,'07.INTRO-C');assert.equal(l[1].prepareFixture,'campaign');assert.ok(l.some(s=>s.task==='histNext'));assert.equal(fixtures.create('campaign').campaignHistory.length,14);assert.equal(fixtures.create('campaign').campaignEvents.length,2)});
 test('Tutorial recruitment completion uses relative company size, not standalone fixture troop count',()=>{const src=fs.readFileSync('www/js/tutorial.js','utf8');const expr=src.match(/st\.task==='recApply'\?([^\r\n]+):/)[1];const done=new Function('taskBase','BCRecruitment','S','document','return '+expr);const document={querySelector:()=>null};for(const [h,t] of [[3,3],[4,2],[5,4]]){const a={h:Array.from({length:h},()=>({model:'Warrior'})),t:Array.from({length:t},()=>({model:'Warrior'}))};const base=R.count(a);assert.equal(done(base,R,a,document),false);a.t.push({model:'Knight of Minas Tirith'});assert.equal(done(base,R,a,document),true);a.recruitment={phase:'main'};assert.equal(done(base,R,a,document),false)}});
 test('Tutorial rewind checkpoints group live dialogs and dependent tasks',()=>{const ok=ctx.BCTutorialIsCheckpoint;for(const c of chapters){const l=ctx.BCTutorialLessons[c.id];assert.equal(ok(l[0]),true);for(const s of l.filter(s=>s.dialogStep||s.dialogExplanation))assert.equal(ok(s),false)}for(const task of ['mvp','scoreSelect','scoreApply','histNext','histFilter'])assert.equal(ok({task}),false);for(const task of ['battleStart','troopInjury','advTroopOpen','recOpen','histDetails'])assert.equal(ok({task}),true)});
@@ -1013,7 +1013,7 @@ test('Online chapter has an introduction, guided actions and completion',()=>{
  assert.equal(l.length,32);
  assert.equal(l.filter(s=>s.task).length,21);
  assert.equal(l[0].mode,'modal');assert.equal(l.at(-1).mode,'modal');
- assert.equal(chapters[7].id,'online');assert.equal(chapters.at(-1).id,'account');
+ assert.equal(chapters[7].id,'online');assert.equal(chapters[8].id,'account');
  assert.equal(fixtures.create('online').bc,'Minas_Tirith');
 });
 test('Every online tutorial spotlight and action is represented exactly once',()=>{
