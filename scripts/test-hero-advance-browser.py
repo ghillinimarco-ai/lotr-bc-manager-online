@@ -42,7 +42,7 @@ with sync_playwright() as pw:
  assert page.evaluate('!S.h[0].advHeroRolls')
  assert modal.is_visible()
  modal.locator('[data-hero-advance="cancel"]').click()
- page.evaluate("BCAdvancement.openHeroAdvancement(S.h[0]);window.diceBytes=[1,2,0,3,3,4];const orig=crypto.getRandomValues.bind(crypto);crypto.getRandomValues=function(a){if(a.length===1&&diceBytes.length){a[0]=diceBytes.shift();return a}return orig(a)}")
+ page.evaluate("()=>{BCAdvancement.openHeroAdvancement(S.h[0]);window.diceBytes=[1,2,0,3,3,4];const orig=crypto.getRandomValues.bind(crypto);crypto.getRandomValues=function(a){if(a.length===1&&diceBytes.length){a[0]=diceBytes.shift();return a}return orig(a)}}")
  modal.locator('.bc-dice-trigger').click()
  dice=page.locator('#bcDiceModal')
  dice.locator('[data-dice="use"]').wait_for()
