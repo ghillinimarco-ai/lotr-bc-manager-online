@@ -254,3 +254,67 @@ try:
  print('NARRATIVE REAL ENGINE OFFLINE: two frozen packages, offline checkpoint and resume, real history, reciprocal declarations and independent postbattle receipts — passed')
 finally:
  server.terminate();server.wait(timeout=5)
+
+# N6A: actual unified campaign workspace, isolated origin intercepted entirely.
+# No live calls, credentials, or real Firebase state.
+with sync_playwright() as pw:
+ browser=pw.chromium.launch(executable_path=chrome,headless=True,args=['--no-sandbox','--no-proxy-server'])
+ ctx=browser.new_context(viewport={'width':390,'height':844},is_mobile=True,has_touch=True,service_workers='block')
+ page=ctx.new_page();errors=[];page.on('pageerror',lambda e: errors.append(str(e)))
+ def unified_route(route):
+  u=urlparse(route.request.url)
+  if u.netloc not in ['lotr-bc-campagne-test.artfulcardinal128.chatgpt.site','unified-other.test']:return route.abort()
+  if u.path=='/':return route.fulfill(content_type='text/html',body='<meta name="viewport" content="width=device-width, initial-scale=1"><main></main>')
+  f=site/u.path.lstrip('/')
+  return route.fulfill(path=str(f)) if f.is_file() else route.abort()
+ ctx.route('**/*',unified_route)
+ def launch(origin):
+  page.goto(origin)
+  page.add_style_tag(path=str(site/'css/campaign.css'))
+  for name in ['custom-scenarios.js','campaign-company.js','campaign-narrative.js','campaign-narrative-online.js','campaign-cloud-ui.js']:page.add_script_tag(path=str(site/'js'/name))
+  page.evaluate('''p=>{const id='a'.repeat(32),code=id+'.'+'b'.repeat(32);window.requests=[];window.ordinary=[];window.failList=false;
+   const dto={id,mode:'narrative',revision:1,status:'preparation',role:'admin',isOwner:true,isPlayer:false,counts:{players:0,good:0,evil:0},view:{visibility:'full',project:p,current:p.root},settings:{spectators:false},members:[],proposals:[]};
+   const row=(id,title,status)=>({id,title,status,mode:'narrative',revision:1,role:'admin'});
+   const cloud={listWithUnavailable:async()=>({rows:[{id:'regular',meta:{name:'Libera di prova',mode:'free',status:'active'}},{id:'turns',meta:{name:'Turni di prova',mode:'turns',status:'preparation'}}],unavailable:[]}),join:async c=>{ordinary.push(c);throw Error('Invito ordinario di prova')},dispose:()=>{}};
+   const request=async d=>{requests.push(d);if(d.action==='list'){if(failList)throw Error('test');return d.offset===0?{items:[row(id,'Narrativa attiva','active'),row('c'.repeat(32),'Narrativa conclusa','completed')],next:5}:{items:[row('d'.repeat(32),'Narrativa futura','preparation')],next:null}}if(d.action==='read'||d.action==='join')return dto;throw Error('unexpected '+d.action)};
+   window.campaign= BCCampaignCloudUI.create({cloud,transport:{dispose:()=>{}},uid:'test-owner',label:'Test',rosterSource:()=>{},narrativeRequest:request});campaign.open();
+  }''',project)
+ launch('https://lotr-bc-campagne-test.artfulcardinal128.chatgpt.site/')
+ active=page.locator('[data-campaign-group=active]')
+ active.get_by_text('Libera di prova').wait_for();active.get_by_text('Narrativa attiva').wait_for()
+ assert page.get_by_role('button',name='Apri campagne narrative').count()==0
+ page.get_by_role('button',name='Carica altre campagne narrative').click()
+ page.locator('[data-campaign-group=other] summary').click()
+ page.get_by_text('Narrativa futura').wait_for();page.get_by_text('Turni di prova').wait_for()
+ page.locator('[data-campaign-group=archive] summary').click();page.get_by_text('Narrativa conclusa').wait_for()
+ active.locator('[data-campaign-mode=narrative]').get_by_role('button',name='Apri campagna').click()
+ page.get_by_role('heading',name=project['title'],exact=True).wait_for()
+ assert page.get_by_role('button',name='Torna alle narrative').count()==0
+ page.get_by_role('button',name='Torna alle campagne',exact=True).click()
+ active.get_by_text('Narrativa attiva').wait_for()
+ page.get_by_role('button',name='Crea campagna').click()
+ page.get_by_label('Modalità').select_option('narrative')
+ page.get_by_role('button',name='Crea da zero').wait_for()
+ page.get_by_role('button',name='Torna alle campagne',exact=True).click()
+ active.get_by_text('Narrativa attiva').wait_for()
+ page.get_by_role('button',name='Entra con invito',exact=True).click()
+ page.get_by_label('Codice o link').fill('a'*32+'.'+'b'*32)
+ page.get_by_role('button',name='Accetta invito').click()
+ page.get_by_role('heading',name=project['title'],exact=True).wait_for()
+ assert page.evaluate("requests.filter(x=>x.action==='join').length===1 && ordinary.length===0")
+ page.evaluate("window.failList=true")
+ page.get_by_role('button',name='Torna alle campagne',exact=True).click()
+ page.get_by_text('Elenco narrativo non disponibile.',exact=False).wait_for()
+ active.get_by_text('Libera di prova').wait_for()
+ page.evaluate("window.failList=false")
+ page.get_by_role('button',name='Riprova elenco narrativo').click()
+ active.get_by_text('Narrativa attiva').wait_for()
+ assert page.evaluate('document.documentElement.scrollWidth <= innerWidth+1')
+ launch('https://unified-other.test/')
+ page.get_by_text('Libera di prova').wait_for()
+ assert page.evaluate('requests.length===0')
+ page.get_by_role('button',name='Crea campagna').click()
+ assert page.locator('select[name=mode] option[value=narrative]').count()==0
+ assert not errors,errors
+ ctx.close();browser.close()
+ print('NARRATIVE UNIFIED HOME MOBILE: shared cards, pagination, direct open, creation, common invite, independent failure and isolated gate — passed')
