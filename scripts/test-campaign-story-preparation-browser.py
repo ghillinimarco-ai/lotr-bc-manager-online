@@ -293,7 +293,7 @@ with sync_playwright() as pw:
  page.get_by_role('button',name='Torna alle campagne',exact=True).click()
  active.get_by_text('Narrativa attiva').wait_for()
  page.get_by_role('button',name='Crea campagna').click()
- page.get_by_label('Modalità').select_option('narrative')
+ page.locator('select[name=mode]').select_option('narrative')
  page.get_by_role('button',name='Crea da zero').wait_for()
  page.get_by_role('button',name='Torna alle campagne',exact=True).click()
  active.get_by_text('Narrativa attiva').wait_for()
