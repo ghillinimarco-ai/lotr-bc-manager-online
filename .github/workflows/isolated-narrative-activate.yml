@@ -1,4 +1,4 @@
-name: Cloudflare - progressione narrativa isolata N5
+name: Cloudflare - correzioni narrative isolate N7D-R1
 on:
   push:
     branches: [deploy/campaign-step24-narrative-test]
@@ -16,7 +16,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
         with:
-          ref: f0886be728e6263118341b5711573ffd60a580cd
+          ref: af21574eecaaf301a44b99fd5dc80b706b3ae9c8
           persist-credentials: false
       - uses: actions/setup-node@v5
         with:
@@ -89,4 +89,4 @@ jobs:
           probe 401 /v1/story POST -H "Origin: $origin" -H 'Content-Type: application/json' --data '{}'
           probe 403 /v1/story POST -H 'Origin: https://example.invalid' -H 'Content-Type: application/json' --data '{}'
           echo '[OK] v2 attivo soltanto per origine test; anonimato, metodi, query e v1 verificati; secret conservati'
-          echo 'Worker narrativo isolato N5 aggiornato. Quattro secret conservati, v1 invariata, gate membership, active, offline, online, resolution e progression attivi, richieste non autorizzate respinte.' >> "$GITHUB_STEP_SUMMARY"
+          echo 'Worker narrativo isolato N7D-R1 aggiornato. Quattro secret conservati, v1 invariata, gate membership, active, offline, online, resolution e progression attivi, richieste non autorizzate respinte.' >> "$GITHUB_STEP_SUMMARY"
