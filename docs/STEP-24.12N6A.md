@@ -1,5 +1,5 @@
 # Step 24.12N6A — confluenza nella home Campagne
-Stato: candidata isolata revisione 80 pubblicata il 1 gennaio 2027; in attesa di collaudo manuale. N5 approvato 12/12; candidata precedente 79.
+Stato: candidata isolata revisione 80 pubblicata il 1 gennaio 2027; definitivamente approvata (10/10 test manuali). N5 approvato 12/12; candidata precedente 79.
 - La home usa le schede illustrate e i gruppi già approvati (attive, preparazione/sospese, concluse/archiviate) anche per le narrative. Tipo e identificatore restano distinti; nessuna fusione di archivi o compagnie.
 - La modalità Narrativa è disponibile dalla home isolata senza query diagnostica, mantenendo il controllo dell'origine isolata e del client SDK già limitato al progetto Firebase test. Il vecchio link rimane compatibile. Nessuna esposizione in produzione.
 - Apertura diretta dalla scheda; ritorno alla home comune; eliminato il passaggio obbligatorio per l'elenco separato. Invito unico: token narrativo esatto o link con campaign-invite, inoltrato solo al servizio narrativo; gli inviti standard conservano il percorso esistente. Nessun tentativo automatico su entrambi i servizi.
@@ -15,13 +15,15 @@ Stato: candidata isolata revisione 80 pubblicata il 1 gennaio 2027; in attesa di
 - Main invariato 916b8880dfcd4d6c040ca89614429f9ba4b3aee5; produzione, Worker, regole Firebase e APK non modificati.
 
 ## Checklist manuale
-1. [ ] Aprire il normale URL isolato senza query diagnostica, ricaricare e accedere.
-2. [ ] Verificare che le campagne narrative attive appaiano insieme a Libera e A turni.
-3. [ ] Aprire le sezioni espandibili: narrative in preparazione e concluse nei gruppi corretti.
-4. [ ] Aprire una narrativa direttamente dalla scheda, verificare albero, stato e dati già esistenti; tornare alla home comune.
-5. [ ] Aprire Crea campagna: tre modalità; scegliere Narrativa, verificare Crea da zero, Riprendi bozza (se esistente) e Importa; uscire senza creazione online.
-6. [ ] Con due account, generare un invito narrativo da una campagna di test idonea e accettarlo dal pulsante comune Entra con invito; verificare ruolo e comparsa in home.
-7. [ ] Verificare ingresso tramite link narrativo e comportamento non valido senza iscrizione indesiderata; usare eventuale secondo invito con account idoneo.
-8. [ ] Verificare che Libera/A turni continuino ad aprirsi e che la loro creazione e ingresso con invito siano invariati.
-9. [ ] Se disponibili più di cinque narrative, caricare le successive e verificare assenza di doppioni; altrimenti non applicabile (test automatico superato).
-10. [ ] Provare rotazione smartphone/tablet, leggibilità delle schede, rientro e uscita dalla modalità campagne; nessuna modifica alle compagnie personali.
+1. [x] Aprire il normale URL isolato senza query diagnostica, ricaricare e accedere.
+2. [x] Verificare che le campagne narrative attive appaiano insieme a Libera e A turni.
+3. [x] Aprire le sezioni espandibili: narrative in preparazione e concluse nei gruppi corretti.
+4. [x] Aprire una narrativa direttamente dalla scheda, verificare albero, stato e dati già esistenti; tornare alla home comune.
+5. [x] Aprire Crea campagna: tre modalità; scegliere Narrativa, verificare Crea da zero, Riprendi bozza (se esistente) e Importa; uscire senza creazione online.
+6. [x] Con due account, generare un invito narrativo da una campagna di test idonea e accettarlo dal pulsante comune Entra con invito; verificare ruolo e comparsa in home.
+7. [x] Verificare ingresso tramite link narrativo e comportamento non valido senza iscrizione indesiderata; usare eventuale secondo invito con account idoneo.
+8. [x] Verificare che Libera/A turni continuino ad aprirsi e che la loro creazione e ingresso con invito siano invariati.
+9. [x] Se disponibili più di cinque narrative, caricare le successive e verificare assenza di doppioni; altrimenti non applicabile (test automatico superato).
+10. [x] Provare rotazione smartphone/tablet, leggibilità delle schede, rientro e uscita dalla modalità campagne; nessuna modifica alle compagnie personali.
+
+Approvazione fondatore: tutti e 10 i test superati il 1 gennaio 2027. Step N6A chiuso.
