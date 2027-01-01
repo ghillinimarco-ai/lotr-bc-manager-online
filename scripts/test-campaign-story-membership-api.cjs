@@ -429,7 +429,7 @@ test('N5 progression HTTP final official offline result, historical postbattle a
  const first=(await call('player',{action:'declareBattleOffline',...args,revision:start.revision,post:gp})).result;assert.equal(first.result,null);
  const final=(await call('other',{action:'declareBattleOffline',...args,revision:first.revision,post:ep})).result;assert.equal(final.result.goodPoints,7);
  const advanced=(await call('player',{action:'read',id})).result;
- assert.equal(advanced.view.current,'ponte');assert.equal(advanced.projectRevision,2);assert.equal(advanced.view.nodes.at(-1).title,'Ponte aggiornato');const ui=require('../www/js/campaign-narrative-online.js');assert.match(ui.renderDetail(advanced,'player'),/Dopobattaglia dei nodi precedenti/);assert.match(ui.renderDetail(advanced,'player'),/Cronaca narrativa/);assert.equal(advanced.pendingCount,2);assert.equal(advanced.ownPending[0].reservationId,args.matchId);
+ assert.equal(advanced.view.current,'ponte');assert.equal(advanced.projectRevision,2);assert.equal(advanced.view.nodes.at(-1).title,'Ponte aggiornato');const ui=require('../www/js/campaign-narrative-online.js');assert.match(ui.renderDetail(advanced,'player',false,'battles'),/Dopobattaglia dei nodi precedenti/);assert.match(ui.renderDetail(advanced,'player',false,'chronicle'),/Cronaca narrativa/);assert.equal(advanced.pendingCount,2);assert.equal(advanced.ownPending[0].reservationId,args.matchId);
  assert.equal(JSON.parse(store.get(id).raw).schema,5);
  args.nodeId='passo';
  const old=await call('player',{action:'readBattle',...args});assert.equal(old.status,200,JSON.stringify(old));assert.equal(old.result.result.goodPoints,7);
@@ -544,11 +544,11 @@ test('N5 HTTP gated administrative resolution, progressive visibility and finale
  assert.equal(v.view.current,'tregua');assert.equal(v.finale.winner,'neutral');assert.equal(v.slots.length,0);assert.equal(v.pendingCount,0);
  player=await get('player',{action:'read',id});assert.equal(player.chronicle.length,2);assert.deepEqual(player.view.nodes.map(n=>n.id),['passo','torre','tregua']);
  await get('owner',{...exclude,revision:v.revision},409);
- const ui=require('../www/js/campaign-narrative-online.js');assert.match(ui.renderDetail(v,'owner'),/Concludi campagna/);assert.doesNotMatch(ui.renderDetail(player,'player'),/Concludi campagna/);
+ const ui=require('../www/js/campaign-narrative-online.js');assert.match(ui.renderDetail(v,'owner',false,'manage'),/Concludi campagna/);assert.doesNotMatch(ui.renderDetail(player,'player',false,'manage'),/Concludi campagna/);
  const close={action:'closeJourney',id,revision:v.revision,reason:'Percorso terminato'};
  await get('player',close,409);await get('owner',{...close,reason:' '},409);await get('owner',{...close,revision:v.revision-1},409);
  const complete=await get('owner',close);assert.equal(complete.status,'completed');assert.equal(complete.conclusion.reason,close.reason);assert.equal((await get('owner',close)).revision,complete.revision);
- assert.equal((await get('player',{action:'list',offset:0})).items[0].status,'completed');assert.match(ui.renderDetail(complete,'owner'),/Campagna conclusa/);assert.doesNotMatch(ui.renderDetail(complete,'owner'),/Concludi campagna/);
+ assert.equal((await get('player',{action:'list',offset:0})).items[0].status,'completed');assert.match(ui.renderDetail(complete,'owner'),/Campagna conclusa/);assert.doesNotMatch(ui.renderDetail(complete,'owner',false,'manage'),/Concludi campagna/);
 });
 test('N5 finale does not permit closure while official historical posts are outstanding',async()=>{
  const p=F.sample();F.node(p,'passo').battles=1;F.node(p,'passo').perPlayer=1;
