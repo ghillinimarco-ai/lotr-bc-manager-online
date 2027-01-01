@@ -477,3 +477,9 @@ html.bc-campaign-mode body > #bcAppHeader,html.bc-campaign-mode body > #app,html
 
 /* Narrative game uses the existing sandbox inside the dedicated scroll pane. */
 #bcCampaignPreview.cp-workspace .cp-narrative-room .cp-friendly-frame{width:100%;height:78dvh;min-height:440px;border:1px solid #a68b56;border-radius:8px;margin-top:8px}
+
+/* N7C standalone narrative preview: same single-row illustrated navigation. */
+#bcCampaignPreview .cp-narrative-nav{display:flex;flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;gap:8px;align-items:flex-start;padding:9px 10px 11px;background:radial-gradient(ellipse at 50% 0%,var(--cp-panel,#283329),#171c24 90%);border:1px solid #d6b66a88;border-radius:12px;scrollbar-width:thin;overscroll-behavior-x:contain;touch-action:pan-x}
+#bcCampaignPreview .cp-narrative-nav>.cp-plaque{flex:0 0 clamp(100px,22vw,130px);width:clamp(100px,22vw,130px);max-width:none}
+#bcCampaignPreview .cp-narrative-nav .cp-plaque:not([aria-current=page]):not([data-id=home]) img{filter:saturate(.38) brightness(.98)}
+#bcCampaignPreview .cp-narrative-nav .cp-plaque[aria-current=page]{outline:2px solid #d6b66a;outline-offset:2px}

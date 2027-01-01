@@ -25,3 +25,6 @@ Test browser esistenti aggiornati ai percorsi, senza rimuovere i controlli funzi
 - 2488/2488 controlli automatici numerati (incluse 87 prove N7A e 119 verifiche API narrative); 81/81 validazioni codice. Test grafico multiplayer e diagnostica narrativa mobile superati; audit npm zero vulnerabilità.
 - Artefatto ZIP verificato SHA256 `b009f2143360c7be248dc2bf14ebfd2c8c1a10bb9cc2a32e22694f6cba41d7e1`; service worker identificato dal commit candidato, configurazione Firebase isolata immutata.
 - [PWA isolata](https://lotr-bc-campagne-test.artfulcardinal128.chatgpt.site/) revisione 82, deploy riuscito. In attesa di collaudo manuale N7A–B prima di N7C. N7D resta il collaudo finale multiprofilo.
+
+## Approvazione definitiva
+Marco ha confermato 12/12 test manuali superati, N7A e N7B approvati e N7C autorizzato. Revisione 82 approvata.
