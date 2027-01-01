@@ -20,3 +20,14 @@ R1A:
 - [ ] 7. Ripetere avanzamenti truppa e il tutorial capitolo 5 come regressione; i progressi storici restano invariati.
 
 R1B: budget rating (15/30/70), combinazioni senza superare rating avversario, compatibilità dei salvataggi, convalida condivisa e gestione effetti cumulativi. Tutte le modalità; non usare un mero limite grafico per online.
+
+## Candidata di collaudo — 1 gennaio 2027
+
+- Commit applicativo `f2153fc2693f9f4d04fce222382e2a57d680ca3a`; commit finale CI `7faf4f0126dc89d1adef681048cd3a6b027766d6` (solo correzione script grafico).
+- Workflow [#226](https://github.com/ghillinimarco-ai/lotr-bc-manager-online/actions/runs/53205112979) riuscito: 344/344 regole di gioco (5 nuove), 767/767 dominio campagne, 95/95 connessione online, regressione Firebase/emulatore e test multiplayer, tutorial e narrativa online/offline superati, zero vulnerabilità npm. Nuovo test grafico eroe: nomi completi, tasti doppi disabilitati, rifiuto duplicato anche manipolando la select, ripetizione del secondo tiro virtuale, recupero vecchia coppia duplicata. #225 aveva superato gli altri controlli, ma lo stub di random del test nuovo veniva interpretato come callback; corretto il solo test senza indebolire le verifiche.
+- Artifact `18428520307`, SHA256 `81e2a23c2a9d0c372cceb1634e0c0af7e3a7a92c643d92c34913c0740a432375` verificato. Configurazione Firebase isolata identica alla rev86, icone identiche pixel per pixel.
+- PWA isolata [revisione 87](https://lotr-bc-campagne-test.artfulcardinal128.chatgpt.site/) pubblicata con esito succeeded. Nessun aggiornamento Firebase/Worker/APK; produzione e main invariati.
+
+## Decisione approvata dall'autore per R1B
+
+- Vantaggi ripetibili: **Influenza, Esperienza, Reroll** (effetti cumulabili). **Tool kit, Ambush, Wanderer** al massimo una volta ciascuno, rispettando le condizioni esistenti (ad es. Wanderer permanente). Massimizzare la vicinanza al rating avversario senza mai superarlo. Costi di riferimento attuali 15/30/70; selezione e validazione condivisa per modalità offline, online e campagne. R1B non ancora implementato, da avviare dopo l'approvazione manuale di R1A.
