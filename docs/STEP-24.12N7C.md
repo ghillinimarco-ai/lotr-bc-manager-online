@@ -5,7 +5,7 @@ Destinazioni canoniche: Panoramica (stato, partecipanti consultabili, ritiro), C
 
 Verifica locale: 113/113 test mirati, sintassi JS/Python. Browser locale non disponibile perché il binario Chromium non è installato; collaudi grafici eseguiti tramite CI prima della pubblicazione.
 
-## Checklist manuale (dopo esito CI e pubblicazione candidata isolata)
+## Checklist manuale — candidata isolata revisione 83
 1. Campagna narrativa aperta dalla home unica: barra illustrata, titolo, ruolo, una fila scorrevole, uscita.
 2. Fondatore/giocante: Compagnia più Gestione, nessun duplicato personale in Panoramica/Gestione.
 3. Fondatore non giocante, amministratore e osservatore: menu secondo ruolo effettivo, nessuna classifica/notifica narrativa.
@@ -18,3 +18,11 @@ Verifica locale: 113/113 test mirati, sintassi JS/Python. Browser locale non dis
 10. Finale: consultazione percorso, conclusione amministrativa dopo i dopobattaglia, ritorni coerenti, nessun menu duplicato.
 11. Smartphone/tablet: navigazione una fila, scorrimento/rotazione, rientro dalle sottopagine e ricarica.
 12. Regressione: Libera/A turni mantengono N7A–B approvati e dati inalterati.
+
+
+## Esito 1 gennaio 2027
+- Prima CI: due asserzioni API N5 puntavano alla vista unica; adeguate a Incontri, Cronache e Gestione mantenendo le verifiche di comportamento e autorizzazione. Seconda CI: titolo della vista autonoma diverso da quello della vista integrata; adeguata l'attesa del test. Terza CI: ripristinato il comando di uscita diretta della vista autonoma (senza duplicazione nella PWA integrata).
+- Commit candidato `84c45f0fcd8868a51572b98f8b44db585b707e39`; [workflow completo](https://github.com/ghillinimarco-ai/lotr-bc-manager-online/actions/runs/53154081032) concluso con successo.
+- 2490/2490 controlli automatici numerati, inclusi 119 API narrative su emulatore; 81/81 validazioni codice; regressione grafica a due client e diagnostica narrativa mobile superate, comprese battaglie reali online/offline, dopobattaglia e progressione. Zero vulnerabilità npm.
+- SHA256 ZIP PWA `0b0a47bcba204852919041b7213dfba277e1518b934edc1eee86ea9c8bd2f518`, service worker allineato al commit candidato, configurazione Firebase isolata immutata.
+- [PWA isolata](https://lotr-bc-campagne-test.artfulcardinal128.chatgpt.site/) revisione 83, pubblicazione riuscita. In attesa di Marco per i 12 test manuali; N7D non iniziato. Nessuna modifica alla produzione, APK, regole Firebase o Worker.
