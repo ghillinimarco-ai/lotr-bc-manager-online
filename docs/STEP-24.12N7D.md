@@ -21,3 +21,10 @@ N7C approvato da Marco (12/12). N7D verifica la proposta N7 prima dei tutorial 1
 12. Tablet: resa adattiva e ritorni, compresi sottomenù Gestione/Compagnia e lettura delle campagne concluse. Verificare anche focus via tastiera se disponibile.
 
 In attesa di collaudo automatico, candidata isolata e successiva approvazione manuale. Non iniziare tutorial prima dell'approvazione.
+
+## Esito 1 gennaio 2027 — candidata revisione 84
+- Commit applicativo `b89759285c1f0bae34831dc61761712e82029d31`; main verificato invariato `916b8880dfcd4d6c040ca89614429f9ba4b3aee5`.
+- [Workflow generale #218](https://github.com/ghillinimarco-ai/lotr-bc-manager-online/actions/runs/53156682580): riuscito al primo tentativo. 2490/2490 controlli automatici numerati, inclusi 119/119 API narrative; 81/81 validazioni codice. Test grafico a due client (nomina/revoca mentre l'altro è in Gestione), test reflow, navigazione e diagnostica narrativa mobile (`N7D NARRATIVE ROLE REFRESH PASSED`) superati. Zero vulnerabilità npm. 113/113 controlli mirati locali; browser verificato via CI, non in locale.
+- ZIP SHA256 `86404a7a1842d1e8a51966f9ce7a45d550709d185d549b882d793a2d3d63f858`, integrità verificata e service worker allineato al commit. Configurazione Firebase invariata.
+- [PWA isolata](https://lotr-bc-campagne-test.artfulcardinal128.chatgpt.site/) revisione 84: pubblicazione riuscita. Nessuna modifica alla PWA di produzione, alle regole Firebase, al Worker o all'APK.
+- Stato: in attesa dei 12 test manuali di Marco; non iniziare i tutorial 10/11 fino all'approvazione.
