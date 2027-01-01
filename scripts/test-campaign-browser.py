@@ -390,6 +390,10 @@ try:
       if pg==b:
         assert not pg.get_by_role('button',name='Gestisci campagna',exact=True).count()
         assert not pg.locator('.cp-company-summary').count()
+        pg.wait_for_function("document.querySelector('.cp-campaign-intro img')?.complete && document.querySelector('.cp-campaign-intro img')?.naturalWidth>0")
+        pg.locator('[data-cloud=section][data-id=battles]').click()
+        pg.get_by_role('button',name='Amichevole offline').wait_for()
+        assert pg.evaluate('cid=>test.roster(cid)',cid)==original
         continue
       pg.locator('#bcCampaignPreview > nav [data-cloud=section][data-id=manage]').click()
       pg.locator('.cp-admin-layout').wait_for()
