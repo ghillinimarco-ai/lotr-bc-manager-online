@@ -1177,6 +1177,8 @@ try:
     assert not b.locator('[data-cloud=transferOwnership]').filter(has_text='Trasferisci proprietà').count()
     a.locator('#bcCampaignPreview > nav [aria-current=page]').click()
     reveal_admin_action(a,'appoint').click()
+    # N7D: the other connected client sees its new role without manual refresh.
+    b.get_by_role('button',name='Gestisci campagna',exact=True).wait_for()
     reveal_admin_action(a,'transferOwnership').click()
     f=a.locator('form[data-cloud-form=transferOwnership]')
     f.wait_for()
@@ -1192,8 +1194,11 @@ try:
     b.get_by_role('button',name='Gestisci campagna',exact=True).click()
     reveal_admin_action(b,'revokeAdmin')
     assert not b.locator('[data-cloud=memberDeparture]').filter(has_text='Ritirati dalla campagna').count()
+    # The former owner is still an administrator until the new owner revokes it.
+    a.get_by_role('button',name='Gestisci campagna',exact=True).click()
     reveal_admin_action(b,'revokeAdmin').click()
-    a.locator('#bcCampaignPreview > nav [aria-current=page]').click()
+    a.get_by_role('button',name='Gestisci campagna',exact=True).wait_for(state='hidden')
+    a.get_by_role('heading',name='Panoramica campagna',exact=True).wait_for()
     a.get_by_role('button',name='Ritirati dalla campagna').click()
     f=a.locator('form[data-cloud-form=memberDeparture]')
     f.locator('input[name=confirm]').check()

@@ -274,11 +274,11 @@ with sync_playwright() as pw:
   page.goto(origin)
   page.add_style_tag(path=str(site/'css/campaign.css'))
   for name in ['custom-scenarios.js','campaign-company.js','campaign-narrative.js','campaign-navigation.js','campaign-narrative-online.js','campaign-cloud-ui.js','campaign-qr.js']:page.add_script_tag(path=str(site/'js'/name))
-  page.evaluate('''p=>{const id='a'.repeat(32),code=id+'.'+'b'.repeat(32);window.requests=[];window.ordinary=[];window.failList=false;window.failJoin=false;
+  page.evaluate('''p=>{const id='a'.repeat(32),code=id+'.'+'b'.repeat(32);window.requests=[];window.ordinary=[];window.failList=false;window.failJoin=false;window.roleOverride=null;window.denyRead=false;
    const dto={id,mode:'narrative',revision:1,status:'preparation',role:'admin',isOwner:true,isPlayer:false,counts:{players:0,good:0,evil:0},view:{visibility:'full',project:p,current:p.root},settings:{spectators:false},members:[],proposals:[]};
    const row=(id,title,status)=>({id,title,status,mode:'narrative',revision:1,role:'admin'});
    const cloud={listWithUnavailable:async()=>({rows:[{id:'regular',meta:{name:'Libera di prova',mode:'free',status:'active'}},{id:'turns',meta:{name:'Turni di prova',mode:'turns',status:'preparation'}}],unavailable:[]}),join:async c=>{ordinary.push(c);throw Error('Invito ordinario di prova')},dispose:()=>{}};
-   const request=async d=>{requests.push(d);if(d.action==='list'){if(failList)throw Error('test');return d.offset===0?{items:[row(id,'Narrativa attiva','active'),row('c'.repeat(32),'Narrativa conclusa','completed')],next:5}:{items:[row('d'.repeat(32),'Narrativa futura','preparation')],next:null}}if(d.action==='invite')return {code,view:dto};if(d.action==='join'&&failJoin)throw Error('Invito non verificato');if(d.action==='read'||d.action==='join')return dto;throw Error('unexpected '+d.action)};
+   const request=async d=>{requests.push(d);if(d.action==='list'){if(failList)throw Error('test');return d.offset===0?{items:[row(id,'Narrativa attiva','active'),row('c'.repeat(32),'Narrativa conclusa','completed')],next:5}:{items:[row('d'.repeat(32),'Narrativa futura','preparation')],next:null}}if(d.action==='invite')return {code,view:dto};if(d.action==='join'&&failJoin)throw Error('Invito non verificato');if(d.action==='read'&&denyRead)throw Error('Accesso non disponibile');if(d.action==='read')return roleOverride?{...dto,...roleOverride}:dto;if(d.action==='join')return dto;throw Error('unexpected '+d.action)};
    window.campaign= BCCampaignCloudUI.create({cloud,transport:{dispose:()=>{}},uid:'test-owner',label:'Test',rosterSource:()=>{},narrativeRequest:request});campaign.open();
   }''',project)
  launch('https://lotr-bc-campagne-test.artfulcardinal128.chatgpt.site/')
@@ -305,6 +305,25 @@ with sync_playwright() as pw:
  page.get_by_role('button',name='Gestisci campagna',exact=True).click()
  assert page.locator('.cp-story-node').count()==0
  assert page.evaluate('requests.length')==count
+ # N7D: foreground revalidates once, drops privileged tabs and resolves the
+ # previous section safely. A failed read must never retain the old projection.
+ page.evaluate('''() => {roleOverride={role:'observer',isOwner:false,isPlayer:false};Object.defineProperty(document,'visibilityState',{configurable:true,value:'hidden'});document.dispatchEvent(new Event('visibilitychange'));Object.defineProperty(document,'visibilityState',{configurable:true,value:'visible'});document.dispatchEvent(new Event('visibilitychange'));delete document.visibilityState;}''')
+ page.get_by_role('heading',name='Panoramica campagna',exact=True,level=2).wait_for()
+ assert page.get_by_role('button',name='Gestisci campagna',exact=True).count()==0
+ assert page.evaluate('requests.length')==count+1
+ assert 'Osservatore' in page.locator('[data-campaign-role]').inner_text()
+ page.evaluate('roleOverride=null')
+ page.get_by_role('button',name='Ricarica',exact=True).click()
+ page.get_by_role('button',name='Gestisci campagna',exact=True).wait_for()
+ page.get_by_role('button',name='Gestisci campagna',exact=True).click()
+ page.evaluate('denyRead=true')
+ page.get_by_role('button',name='Ricarica',exact=True).click()
+ page.get_by_role('alert').filter(has_text='Accesso non disponibile').wait_for()
+ assert not nav.is_visible()
+ page.evaluate('denyRead=false')
+ page.get_by_role('button',name='Ricarica campagna',exact=True).click()
+ page.get_by_role('button',name='Genera invito').wait_for()
+ print('N7D NARRATIVE ROLE REFRESH PASSED',flush=True)
  page.get_by_role('button',name='Genera invito').click()
  link=page.get_by_label('Link invito',exact=True)
  link.wait_for()

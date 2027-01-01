@@ -178,13 +178,13 @@ function narrativeRoomSession({request,scope,initial,alive,visibility=()=>docume
  return Object.freeze(session);
 }
 function create({host,request,uid,alive,onBack,dataVersion=1,start='list',onOffline=null,embedded=false,startId='',onNavigation=null}){
- let disposed=false,busy=false,current=null,offset=null,rows=[],createId=null,createPayload=null,importDraft=null,foundation=null,reviewed=null,ownCopy=null,creationProject=null,mountedRoom=null,archivedSelection=[],section='overview';
+ let disposed=false,busy=false,detailVisible=false,wasHidden=false,foregroundPending=false,current=null,offset=null,rows=[],createId=null,createPayload=null,importDraft=null,foundation=null,reviewed=null,ownCopy=null,creationProject=null,mountedRoom=null,archivedSelection=[],section='overview';
  const check=()=>{if(disposed||!alive()||!host.isConnected)throw Error('Vista non più disponibile.');};
  const call=async data=>{check();const result=await request(data);check();return result};
- const paint=(html,model=null)=>{check();if(onNavigation)onNavigation(model,section,current?detail(current).title:'');const localNav=model&&!onNavigation?'<nav class="cp-narrative-nav" aria-label="Navigazione campagna">'+model.entries.map(e=>'<button type="button" class="cp-plaque" data-narrative-action="'+(e.id==='home'?'list':'section')+'" data-id="'+e.id+'" aria-label="'+esc(e.id==='home'&&!embedded?'Torna alle narrative':e.aria)+'" '+(e.id===section?'aria-current="page"':'')+'><img src="assets/images/campaign/'+e.art+'.jpg" alt="" width="374" height="350"><span>'+esc(e.label)+'</span></button>').join('')+'</nav>':'';
+ const paint=(html,model=null)=>{check();detailVisible=!!model?.verified;if(onNavigation)onNavigation(model,section,current?detail(current).title:'');const localNav=model&&!onNavigation?'<nav class="cp-narrative-nav" aria-label="Navigazione campagna">'+model.entries.map(e=>'<button type="button" class="cp-plaque" data-narrative-action="'+(e.id==='home'?'list':'section')+'" data-id="'+e.id+'" aria-label="'+esc(e.id==='home'&&!embedded?'Torna alle narrative':e.aria)+'" '+(e.id===section?'aria-current="page"':'')+'><img src="assets/images/campaign/'+e.art+'.jpg" alt="" width="374" height="350"><span>'+esc(e.label)+'</span></button>').join('')+'</nav>':'';
  host.innerHTML=localNav+(model&&(onNavigation||embedded)?'':'<div class="cp-toolbar">'+btn('back','Torna alle campagne')+'</div>')+html;host.querySelector('h2')?.setAttribute('tabindex','-1');if(localNav){const nav=host.querySelector('nav'),tab=nav.querySelector('[aria-current=page]');if(tab){const a=tab.getBoundingClientRect(),b=nav.getBoundingClientRect();if(a.left<b.left)nav.scrollLeft+=a.left-b.left;else if(a.right>b.right)nav.scrollLeft+=a.right-b.right;}}};
  const displayError=e=>{if(disposed||!alive()||!host.isConnected)return;const p=host.querySelector('[role=alert]')||document.createElement('p');p.setAttribute('role','alert');p.textContent=e.message||'Operazione non disponibile.';if(!p.isConnected)host.prepend(p)};
- async function run(fn){if(busy||disposed)return;busy=true;host.setAttribute('aria-busy','true');try{await fn()}catch(e){displayError(e)}finally{busy=false;host.removeAttribute('aria-busy')}}
+ async function run(fn){if(busy||disposed)return;busy=true;host.setAttribute('aria-busy','true');try{await fn()}catch(e){displayError(e)}finally{busy=false;host.removeAttribute('aria-busy');refreshForeground()}}
  function home(){section='overview';current=null;importDraft=null;foundation=null;reviewed=null;ownCopy=null;
  const card=r=>`<article class="cp-card cp-home-card"><div class="cp-card-body"><span class="cp-state">${r.status==='active'?'Attiva':r.status==='completed'?'Conclusa':'Preparazione'}</span><h3>${esc(r.title)}</h3><p>Narrativa · ${esc(role(r))}</p>${btn('read','Apri campagna',r.id,'cp-primary')}</div></article>`;
  const active=rows.filter(r=>r.status==='active'),prep=rows.filter(r=>r.status==='preparation'),completed=rows.filter(r=>r.status==='completed');
@@ -193,7 +193,18 @@ function create({host,request,uid,alive,onBack,dataVersion=1,start='list',onOffl
  async function list(more=false){if(embedded){dispose();return onBack()}if(!more){current=null;rows=[];offset=null;paint('<h2>Campagne narrative</h2><p>Verifica campagne…</p>'+btn('list','Riprova'))}const page=await call({action:'list',offset:more?offset:0});if(!Array.isArray(page.items)||page.items.some(r=>!validId(r.id)||r.mode!=='narrative'||!['preparation','active','completed'].includes(r.status))||!(page.next===null||Number.isSafeInteger(page.next)&&page.next>(more?offset:0)))throw Error('Elenco non verificato.');rows=more?[...rows,...page.items.filter(r=>!rows.some(x=>x.id===r.id))]:page.items;offset=page.next;home()}
  function show(v){detail(v);const model=Nav.narrative(v,uid);if(!model.verified)throw Error('Ruolo narrativo non verificato.');section=Nav.resolve(model,section);archivedSelection=[];importDraft=null;foundation=null;reviewed=null;ownCopy=null;current=v;paint(renderDetail(v,uid,embedded,section),model);}
  function navigate(id){return run(async()=>{if(mountedRoom)throw Error('Chiudi la battaglia prima di cambiare sezione.');const v=requireCurrent();section=Nav.resolve(Nav.narrative(v,uid),id);show(v);host.querySelector('h2')?.focus({preventScroll:true});});}
- async function read(id){if(!validId(id))throw Error('Campagna non valida.');current=null;importDraft=null;foundation=null;reviewed=null;ownCopy=null;paint('<h2>Verifica campagna…</h2>'+btn('list','Torna alle narrative'));show(await call({action:'read',id}))}
+ // The narrative API has no push subscription. Revalidate once on returning
+ // to an already open section; never poll or interrupt an editor, form or battle.
+ function refreshForeground(){
+  if(!foregroundPending||busy||disposed)return;
+  foregroundPending=false;
+  if(detailVisible&&current&&!mountedRoom&&alive()&&document.visibilityState==='visible')void run(()=>read(current.id));
+ }
+ function visibilityChanged(){
+  if(document.visibilityState==='hidden'){wasHidden=true;return;}
+  if(document.visibilityState==='visible'&&wasHidden){wasHidden=false;foregroundPending=true;refreshForeground();}
+ }
+ async function read(id){if(!validId(id))throw Error('Campagna non valida.');current=null;importDraft=null;foundation=null;reviewed=null;ownCopy=null;paint('<h2>Verifica campagna…</h2>'+btn('read','Ricarica campagna',id)+btn('list',embedded?'Torna alle campagne':'Torna alle narrative'));show(await call({action:'read',id}))}
  function newForm(){section='overview';current=null;importDraft=null;foundation=null;reviewed=null;ownCopy=null;creationProject=null;
   let resume=false;try{resume=!!JSON.parse(localStorage.getItem('bc.narrative.drafts.v1.account.'+encodeURIComponent(uid)))?.drafts?.length}catch{}
   paint('<h2>Crea campagna narrativa</h2><p>Progetta il percorso prima di creare la campagna online.</p><div class="cp-toolbar">'+btn('editorNew','Crea da zero','','cp-primary')+(resume?btn('editorResume','Riprendi bozza locale'):'<button type="button" disabled>Riprendi bozza locale</button>')+btn('editorImport','Importa progetto JSON')+'</div><p>Le bozze rimangono sul dispositivo, separate per account. Le bozze del precedente editor autonomo restano disponibili da '+editorLink+' e possono essere importate come modelli.</p>');
@@ -474,8 +485,8 @@ function create({host,request,uid,alive,onBack,dataVersion=1,start='list',onOffl
  }
  const click=e=>{const b=e.target.closest('[data-narrative-action]');if(b&&host.contains(b)){e.preventDefault();run(()=>action(b.dataset.narrativeAction,b.dataset.id));}};
  const submit=e=>{if(e.target.matches('[data-narrative-form]')){e.preventDefault();run(()=>form(e.target));}};
- function dispose(){disposed=true;onNavigation?.(null,'overview','');if(mountedRoom){mountedRoom.dispose().catch(()=>{});mountedRoom=null;}host.removeEventListener('click',click);host.removeEventListener('submit',submit);host.replaceChildren();current=null;rows=[];offset=null;createId=null;createPayload=null;importDraft=null;foundation=null;reviewed=null;ownCopy=null;}
- host.addEventListener('click',click);host.addEventListener('submit',submit);
+ function dispose(){disposed=true;document.removeEventListener('visibilitychange',visibilityChanged);onNavigation?.(null,'overview','');if(mountedRoom){mountedRoom.dispose().catch(()=>{});mountedRoom=null;}host.removeEventListener('click',click);host.removeEventListener('submit',submit);host.replaceChildren();current=null;rows=[];offset=null;createId=null;createPayload=null;importDraft=null;foundation=null;reviewed=null;ownCopy=null;}
+ host.addEventListener('click',click);host.addEventListener('submit',submit);document.addEventListener('visibilitychange',visibilityChanged);
  paint('<h2>Campagne narrative</h2><p role="status">Verifica campagne…</p>'+btn('list','Riprova'));
  if(start==='create')newForm();else if(start==='read')run(()=>read(startId));else if(start==='join')run(async()=>{paint('<h2>Verifica invito narrativo…</h2><p>Attendi la risposta. In caso di errore, torna alle campagne e verifica l’eventuale iscrizione prima di riprovare.</p>');if(!CODE.test(startId))throw Error('Codice narrativo non valido.');show(await call({action:'join',code:startId}));});else run(()=>list());return Object.freeze({dispose,navigate});
 }

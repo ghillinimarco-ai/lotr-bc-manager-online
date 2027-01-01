@@ -26,3 +26,5 @@ Verifica locale: 113/113 test mirati, sintassi JS/Python. Browser locale non dis
 - 2490/2490 controlli automatici numerati, inclusi 119 API narrative su emulatore; 81/81 validazioni codice; regressione grafica a due client e diagnostica narrativa mobile superate, comprese battaglie reali online/offline, dopobattaglia e progressione. Zero vulnerabilità npm.
 - SHA256 ZIP PWA `0b0a47bcba204852919041b7213dfba277e1518b934edc1eee86ea9c8bd2f518`, service worker allineato al commit candidato, configurazione Firebase isolata immutata.
 - [PWA isolata](https://lotr-bc-campagne-test.artfulcardinal128.chatgpt.site/) revisione 83, pubblicazione riuscita. In attesa di Marco per i 12 test manuali; N7D non iniziato. Nessuna modifica alla produzione, APK, regole Firebase o Worker.
+
+Approvazione Marco, 1 gennaio 2027: **12/12 test manuali superati; Step N7C approvato.** N7D autorizzato.
