@@ -1,5 +1,5 @@
 # Step 24.12N7 — proposta: navigazione per ruolo e razionalizzazione dei sottomenù
-Stato: proposta da approvare prima di modificare la UI applicativa. N6 definitivamente chiuso su conferma di Marco; candidata isolata 81 invariata, main 916b8880dfcd4d6c040ca89614429f9ba4b3aee5. Nessuna modifica applicativa, server o distribuzione in questa fase.
+Stato: proposta approvata da Marco; implementazione autorizzata. N6 definitivamente chiuso su conferma di Marco; candidata isolata 81 invariata, main 916b8880dfcd4d6c040ca89614429f9ba4b3aee5. Nessuna modifica applicativa, server o distribuzione in questa fase.
 
 ## Audit del codice effettivo (N6B)
 - Libera/A turni: la Panoramica mostra «La tua compagnia», pulsante «Apri la mia compagnia», storico e iscrizione; il tab Compagnia possiede già iscrizione, schede, equipaggiamento, storico ed export; la Gestione ripete iscrizione e motivazione; il rientro dallo storico varia secondo il punto di partenza. La Gestione è anche il percorso attuale per consultare i partecipanti, regolamento, scenari e turni, anche per ruoli non amministrativi.
@@ -26,6 +26,7 @@ Stato: proposta da approvare prima di modificare la UI applicativa. N6 definitiv
 | Convalide | solo delega puntuale effettiva a un non-amministratore, nessun menu Gestione generale e nessun nuovo permesso. |
 
 ## Regole di implementazione
-N7A: resolver puro delle destinazioni per ruolo, modalità, stato e delega; test matrice e regressione di percorsi/identità. N7B: refactor Libera/Turni (barre, sottomenù e ritorni, notifica/deep link verso destinazione canonica); collaudo isolato. N7C: applicazione shared nav alle Narrative, distribuzione delle sezioni e ritorni, conservazione motore/visibilità e azioni effettive; collaudo isolato. N7D: verifica finale combinazioni ruoli, cambio ruolo/revoca, deep link, return focus, rotazione e mobile/tablet, regressione generale; solo dopo approvazione tutorial 10/11. L'ordine e gli eventuali accorpamenti restano da approvare con la proposta.
+N7A: resolver puro delle destinazioni per ruolo, modalità, stato e delega; test matrice e regressione di percorsi/identità. N7B: refactor Libera/Turni (barre, sottomenù e ritorni, notifica/deep link verso destinazione canonica); collaudo isolato. N7C: applicazione shared nav alle Narrative, distribuzione delle sezioni e ritorni, conservazione motore/visibilità e azioni effettive; collaudo isolato. N7D: verifica finale combinazioni ruoli, cambio ruolo/revoca, deep link, return focus, rotazione e mobile/tablet, regressione generale; solo dopo approvazione tutorial 10/11. L'ordine è approvato; N7A e N7B costituiscono la prima candidata da collaudare.
 
 Nessun intervento sulle regole Firebase o Worker salvo evidenza imprescindibile e autorizzazioni già definite. Nessuna pubblicazione produzione, APK o servizio a pagamento. Nessuna perdita di funzionalità o concessione di permessi; i controlli server restano autoritativi, le destinazioni non autorizzate devono rientrare in vista sicura. Le campagne concluse restano in sola consultazione salvo operazioni già autorizzate. Tutti i nuovi sottomenù sono proposta, non funzionalità già implementate.
+

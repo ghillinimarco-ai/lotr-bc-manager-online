@@ -271,7 +271,7 @@ with sync_playwright() as pw:
  def launch(origin):
   page.goto(origin)
   page.add_style_tag(path=str(site/'css/campaign.css'))
-  for name in ['custom-scenarios.js','campaign-company.js','campaign-narrative.js','campaign-narrative-online.js','campaign-cloud-ui.js','campaign-qr.js']:page.add_script_tag(path=str(site/'js'/name))
+  for name in ['custom-scenarios.js','campaign-company.js','campaign-narrative.js','campaign-narrative-online.js','campaign-navigation.js','campaign-cloud-ui.js','campaign-qr.js']:page.add_script_tag(path=str(site/'js'/name))
   page.evaluate('''p=>{const id='a'.repeat(32),code=id+'.'+'b'.repeat(32);window.requests=[];window.ordinary=[];window.failList=false;window.failJoin=false;
    const dto={id,mode:'narrative',revision:1,status:'preparation',role:'admin',isOwner:true,isPlayer:false,counts:{players:0,good:0,evil:0},view:{visibility:'full',project:p,current:p.root},settings:{spectators:false},members:[],proposals:[]};
    const row=(id,title,status)=>({id,title,status,mode:'narrative',revision:1,role:'admin'});
