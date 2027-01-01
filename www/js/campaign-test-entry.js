@@ -13,7 +13,10 @@ function source(){
 }
 // Validate a detached roster with the existing engine. Never select or save a personal army.
 function importSource(txt){
- const army=root.BCCampaignCompany.parsePortable(txt),d=normA(army.data);
+ return detachedSource(root.BCCampaignCompany.parsePortable(txt));
+}
+function detachedSource(army){
+ const d=normA(army.data);
  validateCampaignData(d);applyAlias(d);
  const faction=D.bcs.find(b=>b.id===d.bc);
  if(!faction||[...d.h,...d.t].some(u=>u.model&&!Object.hasOwn(D.profiles,u.model)||!u.model&&u.name)||d.wand&&!Object.hasOwn(D.profiles,d.wand))throw Error('Fazione o profilo non riconosciuto.');
@@ -35,7 +38,7 @@ async function open(){
   if(!current){
    const sdk=await import('./online-sdk.mjs');let session;
    try{session=await sdk.connectCampaignTest(root.BCOnlineConfig,identity.uid);}catch(e){if(e.code==='CAMPAIGN_ACCOUNT_CLOSED'){root.BCCampaignOffline.markClosed(root.localStorage,identity.uid);throw e;}if(/permission.denied|permission_denied/i.test(String(e)))throw e;if(root.BCCampaignOffline.createStore(root.localStorage,identity.uid).list().rows.length){root.BCCampaignOffline.open(identity);return;}throw e;}
-   const ui=root.BCCampaignCloudUI.create({...session,uid:identity.uid,label:identity.displayName||'Giocatore',rosterSource:source,importSource,dataVersion:D.ver.v});
+   const ui=root.BCCampaignCloudUI.create({...session,uid:identity.uid,label:identity.displayName||'Giocatore',rosterSource:source,importSource,foundation:{catalog:()=>D.bcs.filter(b=>D.presets[b.id]).map(b=>({id:b.id,name:b.name})),options:sdk.foundationOptions,build:(name,faction,command)=>detachedSource(sdk.foundedStarter(name,faction,command))},dataVersion:D.ver.v});
    current={uid:identity.uid,dispose:ui.dispose};root.BCCampaignCloudSession=ui;
    stopIdentity=session.subscribeIdentity((valid,reason)=>{if(reason==='closed')root.BCCampaignOffline.markClosed(root.localStorage,identity.uid);if(!valid)dispose();});
   }
@@ -43,6 +46,13 @@ async function open(){
  }catch(e){dispose();root.infoBox?.([e.message||'Campagna non disponibile.']);}
  finally{pending=false;}
 }
+// A shared invitation opens the isolated campaign entry, not an automatic
+// join. If login is needed the fragment is retained for the next entry.
+function openInvite(){
+ const code=new URLSearchParams(location.hash.slice(1)).get('campaign-invite')||'';
+ if(enabled()&&(/^[a-f0-9]{32}\.[a-f0-9]{32}$/.test(code)||/^CP-[a-f0-9]{32}-[a-f0-9]{32}$/i.test(code)))void open();
+}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',openInvite,{once:true});else setTimeout(openInvite,0);
 root.BCCampaignTestEntry=Object.freeze({enabled,open,accountClosed(uid){if(current?.uid===uid)dispose();root.BCCampaignOffline.markClosed(root.localStorage,uid);}});
 })(window);
 

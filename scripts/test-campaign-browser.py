@@ -97,7 +97,7 @@ try:
               nav:!visible(nav)||(getComputedStyle(nav).flexWrap==='nowrap'&&new Set([...nav.querySelectorAll('button')].filter(visible).map(b=>Math.round(b.getBoundingClientRect().top))).size===1),
               labels:labels.every(n=>n.scrollWidth<=n.clientWidth+1&&n.scrollHeight<=n.clientHeight+1),
               plaqueInk:labels.every(n=>{const b=n.parentElement.getBoundingClientRect(),r=document.createRange();r.selectNodeContents(n);const upper=n.parentElement.matches('[data-cloud=list],[data-id=chronicle],[data-id=notifications],[data-id=manage]');return [...r.getClientRects()].filter(t=>t.width>0).every(t=>t.left>=b.left+b.width*.13-1&&t.right<=b.right-b.width*.13+1&&t.top>=b.top+b.height*(upper?.56:.63)-1&&t.bottom<=b.top+b.height*(upper?.80:.85)+1)}),
-              masthead:e.dataset.view!=='list'||(()=>{const h=e.querySelector('.cp-heading h1'),s=getComputedStyle(h);return h.scrollWidth<=h.clientWidth+1&&s.fontVariantCaps==='small-caps'&&s.textAlign==='center'&&getComputedStyle(h,'::before').backgroundImage!=='none'&&getComputedStyle(h,'::after').backgroundImage!=='none'})(),
+              masthead:e.dataset.view!=='list'||(()=>{const h=e.querySelector('.cp-heading h1'),s=getComputedStyle(h);return h.scrollWidth<=h.clientWidth+1&&s.fontVariantCaps==='small-caps'&&s.textAlign==='left'&&getComputedStyle(h,'::before').backgroundImage!=='none'})(),
               exit:!visible(exit)||(exit.offsetHeight>=44&&exit.offsetHeight<=65&&exit.scrollWidth<=exit.clientWidth+1&&exit.scrollHeight<=exit.clientHeight+1)};
           }""")
           assert metrics['workspace'] and metrics['main'] and metrics['height']>=85 and metrics['nav'] and metrics['labels'] and metrics['plaqueInk'] and metrics['masthead'] and metrics['exit'], (label,width,height,metrics)
@@ -402,12 +402,13 @@ try:
       pg.wait_for_function("Array.from(document.querySelectorAll('.cp-admin-tile img')).every(e=>e.complete && e.naturalWidth>0)")
       assert pg.locator('.cp-admin-layout').evaluate("e=>e.scrollWidth<=e.clientWidth+1")
       if pg==a: check_reflow(pg,'gestione')
-      assert pg.locator('.cp-admin-fold[open]').count()==0
+      assert pg.locator('.cp-admin-fold[open]:not(.cp-admin-critical)').count()==0
+      assert pg.locator('.cp-admin-critical[open]').count()==1
       assert pg.locator('.cp-admin-member').count()>=2
       assert pg.locator('.cp-admin-layout [data-cloud=invite]').count()==(1 if pg==a else 0)
       assert pg.locator('.cp-admin-layout [data-cloud=normalClose]').count()==(1 if pg==a else 0)
       if pg.viewport_size['width']<500:
-        assert pg.locator('#bcCampaignPreview > nav').evaluate("n=>n.scrollLeft>0")
+        assert pg.locator('#bcCampaignPreview > nav').evaluate("n=>{const a=n.querySelector('[aria-current=page]').getBoundingClientRect(),b=n.getBoundingClientRect();return a.left>=b.left-1&&a.right<=b.right+1}")
       if pg==a:
         # Keyboard activation must retain navigation focus after asynchronous
         # disable/enable, and the focus ring must remain visible.
@@ -1341,6 +1342,23 @@ try:
     a.get_by_role('button',name='Verifica file').click()
     a.locator('form[data-cloud-form=enrollFileConfirm] input[name=confirm]').check()
     a.get_by_role('button',name='Iscrivi copia',exact=True).click()
+    a.get_by_text('In approvazione',exact=True).wait_for()
+    a.get_by_role('button',name='Gestisci campagna',exact=True).click()
+    a.get_by_role('button',name='Genera invito condivisibile').click()
+    a.locator('form[data-cloud-form=invite] button').click()
+    a.get_by_role('heading',name='Condividi invito').wait_for()
+    invite_link=a.locator('label').filter(has_text='Link').locator('input').input_value()
+    # Full URL pasted on a second verified account, then independent approval.
+    b.get_by_role('button',name='Torna alle campagne',exact=True).click()
+    b.get_by_role('button',name='Entra con invito',exact=True).click()
+    b.locator('input[name=code]').fill(invite_link)
+    b.locator('form[data-cloud-form=join] button').click()
+    b.get_by_role('heading',name='Panoramica campagna',exact=True).wait_for()
+    a.get_by_role('button',name='Torna alla campagna').click()
+    reveal_admin_action(a,'appoint').click()
+    b.get_by_role('button',name='Gestisci campagna',exact=True).click()
+    b.locator('[data-cloud=approve]').first.click()
+    a.get_by_role('button',name='La mia compagnia',exact=True).click()
     a.get_by_role('button',name='Esporta compagnia JSON',exact=True).wait_for()
     destination=a.evaluate("test.campaigns().then(rows=>rows.find(r=>r.meta?.name==='Browser portable transfer'||r.name==='Browser portable transfer')?.id)")
     assert destination and destination!=cid
@@ -1351,6 +1369,19 @@ try:
     a.get_by_role('button',name='Storico della compagnia').click()
     a.get_by_role('heading',name='Storico precedente (non valido per la classifica)').wait_for()
     print('COMPANY PORTABLE UI PASSED: single JSON, invalid archive, cancel, independent prior history and unchanged source',flush=True)
+    a.get_by_role('button',name='Torna alle campagne',exact=True).click()
+    a.get_by_role('button',name='Crea campagna',exact=True).click()
+    a.locator('input[name=name]').fill('Browser foundation R1')
+    a.locator('form[data-cloud-form=new] button').click()
+    a.get_by_role('button',name='La mia compagnia',exact=True).click()
+    a.get_by_role('button',name='Crea compagnia da zero',exact=True).click()
+    a.get_by_role('button',name='Scegli eroi',exact=True).click()
+    a.locator('input[name=name]').fill('Fondazione isolata')
+    a.locator('input[name=confirm]').check()
+    a.get_by_role('button',name='Fonda e iscrivi').click()
+    a.get_by_role('button',name='Esporta compagnia JSON',exact=True).wait_for()
+    assert a.get_by_text('Fondazione isolata',exact=True).count()>0
+    print('N7D R1 FOUNDATION AND OWNER APPROVAL PASSED',flush=True)
     print('BROWSER INTEGRATION PASSED: real two clients, graphical engine MVP, result, independent temporary and official histories',flush=True)
     browser.close()
 finally:

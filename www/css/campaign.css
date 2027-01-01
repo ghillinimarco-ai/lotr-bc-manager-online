@@ -483,3 +483,36 @@ html.bc-campaign-mode body > #bcAppHeader,html.bc-campaign-mode body > #app,html
 #bcCampaignPreview .cp-narrative-nav>.cp-plaque{flex:0 0 clamp(100px,22vw,130px);width:clamp(100px,22vw,130px);max-width:none}
 #bcCampaignPreview .cp-narrative-nav .cp-plaque:not([aria-current=page]):not([data-id=home]) img{filter:saturate(.38) brightness(.98)}
 #bcCampaignPreview .cp-narrative-nav .cp-plaque[aria-current=page]{outline:2px solid #d6b66a;outline-offset:2px}
+
+/* N7D-R1 — same two-level masthead structure as the personal workspace. */
+#bcCampaignPreview.cp-workspace > header,
+#bcCampaignPreview.cp-workspace[data-view=list] > header{
+ display:flex;flex-direction:column;align-items:stretch;gap:6px;padding:8px clamp(8px,2vw,20px);
+}
+#bcCampaignPreview.cp-workspace > header .cp-top-strip{
+ display:flex;align-items:center;gap:8px;min-width:0;padding:5px 7px;border:1px solid #aa9564;border-radius:12px;background:#111922;
+}
+#bcCampaignPreview.cp-workspace > header .cp-top-strip small{flex:1;min-width:0;color:#d9caa4;overflow-wrap:anywhere}
+#bcCampaignPreview.cp-workspace > header .cp-top-strip .cp-exit{max-width:min(53vw,250px);min-height:44px;margin:0}
+#bcCampaignPreview.cp-workspace > header .cp-more{position:relative;flex:0 0 auto;z-index:5}
+#bcCampaignPreview.cp-workspace > header .cp-more summary{list-style:none;display:grid;place-items:center;width:42px;height:42px;border:1px solid #e6ca82;border-radius:50%;background:#29323d;color:#fff4d8;font-size:25px;cursor:pointer}
+#bcCampaignPreview.cp-workspace > header .cp-more summary::-webkit-details-marker{display:none}
+#bcCampaignPreview.cp-workspace > header .cp-more > div{position:absolute;right:0;top:calc(100% + 6px);display:grid;gap:6px;min-width:170px;padding:8px;background:#17212b;border:1px solid #aa9564;border-radius:10px;box-shadow:0 4px 12px #0009}
+#bcCampaignPreview.cp-workspace > header .cp-more:not([open]) > div{display:none}
+#bcCampaignPreview.cp-workspace > header .cp-more button{max-width:none;width:100%}
+#bcCampaignPreview.cp-workspace > header .cp-masthead{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0}
+#bcCampaignPreview.cp-workspace[data-view=list] > header .cp-heading{display:block;flex:1;min-width:0}
+#bcCampaignPreview.cp-workspace[data-view=list] > header .cp-heading h1{justify-content:flex-start;text-align:left;overflow-wrap:anywhere}
+#bcCampaignPreview.cp-workspace > header .cp-home-actions{display:flex;flex-wrap:nowrap;justify-content:flex-end;align-items:center;gap:6px;width:auto;max-width:100%;margin:0;padding:6px;border:0;box-shadow:none;background:radial-gradient(ellipse at 50% 0%,var(--cp-panel),#171c24 90%)}
+#bcCampaignPreview.cp-workspace > header .cp-home-actions .cp-plaque{flex:0 0 clamp(80px,11vw,135px);width:clamp(80px,11vw,135px);max-width:none}
+#bcCampaignPreview.cp-workspace > header [hidden]{display:none!important}
+@media(max-width:600px){
+ #bcCampaignPreview.cp-workspace > header .cp-masthead{flex-direction:column;align-items:stretch;gap:4px}
+ #bcCampaignPreview.cp-workspace > header .cp-home-actions{justify-content:center;overflow-x:auto;padding:3px}
+ #bcCampaignPreview.cp-workspace > header .cp-home-actions .cp-plaque{flex:0 0 clamp(72px,23vw,100px);width:clamp(72px,23vw,100px)}
+ #bcCampaignPreview.cp-workspace[data-view=list] > header .cp-heading h1::after{display:none}
+}
+@media(max-height:500px) and (orientation:landscape){
+ #bcCampaignPreview.cp-workspace > header .cp-masthead{flex-direction:row}
+ #bcCampaignPreview.cp-workspace > header .cp-home-actions .cp-plaque{width:65px;flex-basis:65px}
+}

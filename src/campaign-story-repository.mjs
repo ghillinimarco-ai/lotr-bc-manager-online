@@ -103,7 +103,7 @@ export function createNarrativeRepository({db,assertOpen,clock=()=>Date.now(),va
   const candidate={schema:1,kind:'narrative-roster-candidate',campaignId:id,uid,revision:(m.company?.revision||0)+1,origin,previous:m.company?.snapshotId??null,roster:{name:snap.name,data:snap.data}};
   const raw=encode(candidate),snapshotId=await key('narrative-roster-v1',raw),r=await get(snapshotId);
   await candidateRecord(raw,snapshotId);
-  const automatic=origin==='new'&&!m.company&&!s.settings.companyApproval;
+  const automatic=origin==='new'&&!m.company&&(!s.settings.companyApproval||uid===s.owner);
   if(automatic)ok(typeof validateInitial==='function'&&await validateInitial({actor,campaignId:id,origin,roster:JSON.parse(JSON.stringify(candidate.roster))})===true,'Validazione automatica non disponibile');
   const next=M.submitNarrativeProposal(s,revision,actor,evidence(candidate,snapshotId),automatic,clock());
   if(r.raw===null)await write(snapshotId,raw,r.etag,actor);else ok(r.raw===raw,'Conflitto identificativo copia');

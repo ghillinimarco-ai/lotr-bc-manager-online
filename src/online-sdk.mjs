@@ -431,3 +431,6 @@ export { createAccountAuth } from "./account-auth.mjs";
 
 
 
+
+// Read-only canonical catalogue for detached campaign foundation.
+export {foundationOptions,foundedStarter} from './campaign-story-starters.mjs';

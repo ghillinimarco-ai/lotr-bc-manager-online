@@ -29,13 +29,14 @@
  });
  const vacant=()=>Object.freeze({verified:false,mode:null,status:null,role:null,player:false,admin:false,owner:false,delegated:false,open:false,terminal:false,roleLabel:'',entries:Object.freeze([catalog.home])});
  function build({mode,status,role,player,admin,owner,delegated,open,terminal,encounters}){
-  const ids=['home','overview'];
+  const ids=['home'];
+  if(admin)ids.push('manage');
+  ids.push('overview');
   if(player)ids.push('company');
   if(encounters)ids.push('battles');
   ids.push(mode==='narrative'?'path':'ranking','chronicle');
   if(mode!=='narrative')ids.push('notifications');
-  if(admin)ids.push('manage');
-  else if(delegated)ids.push('delegations');
+  if(!admin&&delegated)ids.push('delegations');
   const label=owner?'Fondatore':admin?'Amministratore':role==='player'?'Giocatore':role==='observer'?'Osservatore':'Organizzatore';
   return Object.freeze({verified:true,mode,status,role,player,admin,owner,delegated,open,terminal,roleLabel:label+(admin&&player?' · Giocatore':''),entries:Object.freeze(ids.map(id=>catalog[id]))});
  }

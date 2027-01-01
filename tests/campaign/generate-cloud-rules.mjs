@@ -87,7 +87,7 @@ const company=(n,u)=>n+".child('companies').child("+u+")";
 const oldCompany=u=>company(c,u);
 const player=member+" && "+v(actor,'kind')+" == 'player'";
 const ownerCompany=player+" && auth.uid == $uid";
-const submit=(n)=>`(${ownerCompany} && ${editable} && (!${oldCompany('$uid')}.exists() || ${v(oldCompany('$uid'),'state')} == 'rejected') && ((!${oldCompany('$uid')}.exists() && ${v(company(n,'$uid'),'revision')} == 1) || (${oldCompany('$uid')}.exists() && ${v(company(n,'$uid'),'revision')} == ${v(oldCompany('$uid'),'revision')} + 1)) && ((${v(meta,'companyApproval')} == true && ${v(company(n,'$uid'),'state')} == 'pending') || (${v(meta,'companyApproval')} == false && ${v(company(n,'$uid'),'state')} == 'approved')) && (${v(meta,'companies')} == 'both' || ${v(meta,'companies')} == ${v(company(n,'$uid'),'origin')}) && ${v(company(n,'$uid'),'reason')} == '' && ${n}.child('rosters').child($uid).isString() && ${n}.child('middle').child($uid).isString())`;
+const submit=(n)=>`(${ownerCompany} && ${editable} && (!${oldCompany('$uid')}.exists() || ${v(oldCompany('$uid'),'state')} == 'rejected') && ((!${oldCompany('$uid')}.exists() && ${v(company(n,'$uid'),'revision')} == 1) || ${v(company(n,'$uid'),'revision')} == ${v(oldCompany('$uid'),'revision')} + 1) && ((${v(company(n,'$uid'),'state')} == 'pending') == (${v(company(n,'$uid'),'origin')} == 'existing' || (${v(meta,'companyApproval')} == true && ${v(meta,'owner')} != auth.uid))) && (${v(meta,'companies')} == 'both' || ${v(meta,'companies')} == ${v(company(n,'$uid'),'origin')}) && ${v(company(n,'$uid'),'reason')} == '' && ${n}.child('rosters').child($uid).isString() && ${n}.child('middle').child($uid).isString())`;
 const sameCompany=['revision','origin','summary/name','summary/faction','summary/rating','summary/hasWanderer'].map(p=>v('newData',p)+' == '+v('data',p)).join(' && ');
 const review=`(${admin} && ${editable} && auth.uid != $uid && ${active('$uid')} && ${v('data','state')} == 'pending' && (newData.child('state').val() == 'approved' || (newData.child('state').val() == 'rejected' && newData.child('reason').isString() && newData.child('reason').val().length > 0)) && ${sameCompany})`;
 const summaryRead=member+` && (auth.uid == $uid || ${v(actor,'admin')} == true || ${v(oldCompany('$uid'),'state')} == 'approved')`;
@@ -101,7 +101,7 @@ rules.campaignCloudV1={$cid:{
  claims:{$uid:{'.read':verified+" && auth.uid == $uid",'.write':join(rootFromMember,'$uid'),'.validate':"newData.isString() && newData.val().matches(/^[a-f0-9]{32}$/)"}},
  companies:{$uid:{
   '.read':summaryRead,'.write':"newData.exists() && ("+submit(rootFromMember)+" || "+review+")",
-  '.validate':fields('state','revision','origin','reason','summary'),
+  '.validate':fields('state','revision','origin','reason','summary')+" && (newData.child('state').val() != 'rejected' || newData.child('reason').val().length > 0)",
   state:val(enumOf('pending','approved','rejected')),revision:val(int(1,2147483647)),origin:val(enumOf('new','existing')),reason:val(str(0,240)),
   summary:{'.validate':fields('name','faction','rating','hasWanderer'),name:val(str(1,60)),faction:val(str(1,120)),rating:val(int(0,1000000)),hasWanderer:val('newData.isBoolean()'),...noOther},...noOther
  }},

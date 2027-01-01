@@ -21,10 +21,10 @@ export async function runGearDiagnostic({cloud,uid,rest,send,identityValid,repor
  const pass=(label)=>{checks++;report({label,checks});};
  const check=(v,label)=>{assert(v,label);pass(label);};
  const fixture=async name=>{
-  need();const id=await cloud.create({name,founderPlayer:true,companyApproval:false,companies:'existing',limit:2},'Collaudo C2');
+  need();const id=await cloud.create({name,founderPlayer:true,companyApproval:false,companies:'new',limit:2},'Collaudo C2');
   assert(ID.test(id),'ID non valido');report({label:'Creata '+name,checks});
   const army=company.starter('Sentinelle C2','Minas_Tirith',true);
-  await cloud.submitCompany(id,army,{name:army.name,faction:'Minas Tirith',rating:101,hasWanderer:false},'existing');
+  await cloud.submitCompany(id,army,{name:army.name,faction:'Minas Tirith',rating:101,hasWanderer:false},'new');
   return id;
  };
  const get=async path=>{need();const r=await rest(path);assert(r.status===200,'Lettura Firebase HTTP '+r.status);return r.value;};

@@ -146,7 +146,7 @@ export function submitNarrativeProposal(source,expected,actor,evidence,automatic
   const p=proposal(evidence);
   // Validate all binding invariants on a disposable copy before recording intent.
   bindRoster(clone(s),binding(evidence));
-  if(!m.company&&!s.settings.companyApproval&&evidence.origin==='new'){
+  if(!m.company&&(!s.settings.companyApproval||uid===s.owner)&&evidence.origin==='new'){
    assert(automatic===true,'Validazione automatica non disponibile');
    bindRoster(s,binding(evidence));event(s,'autoApproved',uid,uid,p.snapshotId,'',at);
   }else{
@@ -300,7 +300,7 @@ export function narrativeMembershipView(source,actor){
  return {id:s.id,mode:s.mode,revision:s.revision,status:s.status,role:m.admin?'admin':m.kind,isOwner:uid===s.owner,isPlayer:m.kind==='player',
   ownCompany:m.company?clone(m.company):null,
   counts:{players:activePlayers.length,good:activePlayers.filter(x=>x.company?.side==='good').length,evil:activePlayers.filter(x=>x.company?.side==='evil').length},
-  ownProposal:clone(ownProposal),enrollment:{origins,side:m.company?.side??null,newRequiresReview:!!m.company||s.settings.companyApproval},
+  ownProposal:clone(ownProposal),enrollment:{origins,side:m.company?.side??null,newRequiresReview:!!m.company||s.settings.companyApproval&&uid!==s.owner},
   ownDecision:lastDecision?{action:lastDecision.action,reason:lastDecision.reason,at:lastDecision.at}:null,
   ...(!m.admin?{delegatedProposals:clone(s.proposals.filter(p=>reviewDelegate(s,p)===uid))}:{}),
   ...(m.admin?{ownerUid:s.owner,ownershipOffer,settings:clone(s.settings),members:clone(s.members),proposals:clone(s.proposals),audit:clone(s.audit),delegations:s.proposals.flatMap(p=>{const target=reviewDelegate(s,p);return target?[{snapshotId:p.snapshotId,target}]:[]})}:{}),

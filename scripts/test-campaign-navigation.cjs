@@ -61,3 +61,5 @@ test('inputs untouched and descriptors frozen',()=>{
  assert.equal(JSON.stringify({meta,member}),before);assert.equal(m.roleLabel,'Fondatore · Giocatore');
  assert.ok(Object.isFrozen(m)&&Object.isFrozen(m.entries)&&m.entries.every(Object.isFrozen));
 });
+
+test('management immediately follows campaigns when authorized',()=>{for(const m of [ordinary('free','active','player',true),narrative('admin',false,true)])assert.deepEqual(ids(m).slice(0,3),['home','manage','overview']);});

@@ -497,6 +497,17 @@ try{
     await F.cloud.revokeInvite(code);
     await denied('revoked invite cannot be read by outsider',()=>get(ref(L.db,p+'/invites/'+token)));
     // Verify alternative configured visibility and approval modes using real client-created campaigns.
+    const ownerNew=await F.cloud.create({name:'Founder initial approval',founderPlayer:true,companyApproval:true},'Founder');
+    await F.cloud.submitCompany(ownerNew,armyG,sumG,'new');
+    ok('founder new company automatically approved even with approval enabled',(await F.cloud.getCompany(ownerNew)).state==='approved');
+    const ownerImport=await F.cloud.create({name:'Founder portable approval',founderPlayer:true,companyApproval:false},'Founder');
+    await F.cloud.submitCompany(ownerImport,armyG,sumG,'existing',true);
+    ok('founder imported company always pending',(await F.cloud.getCompany(ownerImport)).state==='pending');
+    await denied('founder cannot self approve imported company',()=>F.cloud.reviewCompany(ownerImport,F.uid,'approved'));
+    await A.cloud.join(await F.cloud.issueInvite(ownerImport),'Alice');
+    await F.cloud.setAdmin(ownerImport,A.uid,true);
+    await A.cloud.reviewCompany(ownerImport,F.uid,'approved');
+    ok('other admin approves founder import',(await F.cloud.getCompany(ownerImport)).state==='approved');
     const full=await F.cloud.create({name:'Full visibility',founderPlayer:true,companyApproval:false,visibility:'full',companies:'new',lateJoin:true,limit:3,spectators:true},'Founder');
     await F.cloud.changeStatus(full,'active');
     await A.cloud.join(await F.cloud.issueInvite(full,{maxUses:1}),'Alice');

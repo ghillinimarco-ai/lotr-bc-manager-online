@@ -196,7 +196,7 @@ export function createCampaignCloud(database,auth,expectedUid){
         const units=[...snap.data.h,...snap.data.t].filter(u=>u.model).map(u=>({name:u.name,model:u.model,rank:u.rank||'',miss:!!u.miss}));
         const meta=await read(p+'/meta'),old=await read(p+'/companies/'+uid);
         if(!meta)throw Error('Campagna non disponibile.');
-        const record={state:meta.companyApproval?'pending':'approved',revision:(old?.revision||0)+1,
+        const record={state:origin==='existing'||meta.companyApproval&&meta.owner!==uid?'pending':'approved',revision:(old?.revision||0)+1,
             origin:one(origin,['new','existing']),reason:'',summary:projection};
         await write({[p+'/companies/'+uid]:record,[p+'/rosters/'+uid]:payload,[p+'/middle/'+uid]:JSON.stringify(units)});
         return record;

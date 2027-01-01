@@ -45,7 +45,7 @@ try{
  const cid=await A.cloud.create({name:'Gear isolated',founderPlayer:true,companyApproval:false},'A');
  const invite=await A.cloud.issueInvite(cid);await B.cloud.join(invite,'B');
  const army=company.starter('Sentinelle','Minas_Tirith',true),summary={name:army.name,faction:'Minas Tirith',rating:engine.rate(army.data),hasWanderer:false};
- await A.cloud.submitCompany(cid,army,summary,'existing');await B.cloud.submitCompany(cid,army,summary,'existing');await A.cloud.changeStatus(cid,'active');
+ await A.cloud.submitCompany(cid,army,summary,'existing');await B.cloud.submitCompany(cid,army,summary,'existing');await A.cloud.setAdmin(cid,B.uid,true);await B.cloud.reviewCompany(cid,A.uid,'approved');await A.cloud.reviewCompany(cid,B.uid,'approved');await A.cloud.setAdmin(cid,B.uid,false);await A.cloud.changeStatus(cid,'active');
  const cp='campaignCloudV1/'+cid,ap='rosters/'+A.uid,bp='rosters/'+B.uid,co='companies/'+A.uid;
  const old=await read(cp+'/'+ap,A.token),oldB=await read(cp+'/'+bp,B.token),record=await read(cp+'/'+co,A.token);
  const op={kind:'h',index:0,slot:'aw',position:0,expected:'',item:'Spear',currency:'oro'};

@@ -568,3 +568,5 @@ test('N5 finale does not permit closure while official historical posts are outs
  const one=await get('player',{action:'commitBattleOffline',...args,revision:v.revision,post:gp});await get('owner',{action:'closeJourney',id,revision:one.revision,reason:'Chiusura'},409);
  const two=await get('other',{action:'commitBattleOffline',...args,revision:one.revision,post:ep});v=await get('owner',{action:'closeJourney',id,revision:two.revision,reason:'Chiusura'});assert.equal(v.status,'completed');
 });
+
+test('founder first server-generated narrative company auto-approved with review on',async()=>{const {call,id}=await setup({companyApproval:true,founderPlayer:true});const v=(await call('owner',{action:'read',id})).result;assert.equal(v.enrollment.newRequiresReview,false);const a=await call('owner',{action:'stageNew',id,revision:3,name:'Founder',faction:'Minas_Tirith',command});assert.equal(a.status,200,JSON.stringify(a));assert.equal(a.result.status,'approved');});
