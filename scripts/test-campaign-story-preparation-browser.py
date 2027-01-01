@@ -69,7 +69,7 @@ with sync_playwright() as pw:
  editor.locator('#continueOnline').click()
  page.get_by_role('heading',name='Impostazioni campagna narrativa').wait_for()
  assert page.evaluate('requests.length===0')
- page.get_by_label('Confermo la creazione online in stato di preparazione.').check();page.get_by_role('button',name='Crea campagna',exact=True).click();page.get_by_role('alert').wait_for();assert 'Operazione non verificata' in page.get_by_role('alert').inner_text();page.get_by_role('button',name='Crea campagna',exact=True).click();page.get_by_role('heading',name='Panoramica campagna',exact=True,level=2).wait_for();assert page.evaluate("requests.filter(r=>r.action==='create').map(r=>r.requestId)")[0]==page.evaluate("requests.filter(r=>r.action==='create').map(r=>r.requestId)")[1]
+ page.get_by_label('Confermo la creazione online in stato di preparazione.').check();page.get_by_role('button',name='Crea campagna',exact=True).click();page.get_by_role('alert').wait_for();assert 'Operazione non verificata' in page.get_by_role('alert').inner_text();page.get_by_role('button',name='Crea campagna',exact=True).click();page.get_by_role('heading',name=project['title'],exact=True,level=2).wait_for();assert page.evaluate("requests.filter(r=>r.action==='create').map(r=>r.requestId)")[0]==page.evaluate("requests.filter(r=>r.action==='create').map(r=>r.requestId)")[1]
  page.get_by_role('button',name='Percorso narrativo',exact=True).click()
  # The graph is contained, clickable and uses integrated imagery, with accessible details.
  assert page.locator('.cp-story-node').count()==6;assert page.locator('.cp-story-node img').count()==6
