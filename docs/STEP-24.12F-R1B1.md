@@ -30,3 +30,11 @@ Reroll cumulabili con contatore persistente; toolkit e Wanderer riutilizzano la 
 - [ ] 10. Verificare su smartphone/tablet e tutorial battaglia precedente. Le battaglie multiplayer conservano per ora l'unica scelta; saranno collaudate in R1B2.
 
 Prima dei tutorial completi: attendere anche la prossima modifica che l'autore segnalerà.
+
+## Candidata di collaudo — 2 gennaio 2027
+
+- Commit applicativo `6de21ab223ac3a5eff5b34645fea9f547ca1210d`.
+- Workflow [#227](https://github.com/ghillinimarco-ai/lotr-bc-manager-online/actions/runs/53263118941) concluso con successo: 349/349 regole di gioco, suite campagne, online, emulatori e regressioni grafiche già esistenti superate. Test mobile rating: ottimo, divieto di spesa eccessiva, quattro reroll, Wanderer unico, scenario vincolato e annullamento superati. Zero vulnerabilità npm.
+- Artifact `18451722339` (SHA256 `1d847fad7f6280243f6f5905148e8545c256d7119ed9a4855af2a77f4deb8d12`) verificato. Il file JS coincide con il sorgente; versione service worker allineata al commit; configurazione isolata e pixel delle icone identici alla rev87.
+- [PWA isolata](https://lotr-bc-campagne-test.artfulcardinal128.chatgpt.site/) revisione **88** pubblicata con esito succeeded. Nessun aggiornamento Firebase/Worker/APK e nessun deploy produzione.
+- In attesa dell'approvazione manuale di R1B1 e della successiva integrazione R1B2. Non iniziare tutorial completi prima dell'ulteriore richiesta dell'autore.
