@@ -18,16 +18,16 @@ Reroll cumulabili con contatore persistente; toolkit e Wanderer riutilizzano la 
 
 ## Checklist manuale R1B1
 
-- [ ] 1. Differenza 0–14: nessun vantaggio; con rating proprio superiore, nessun effetto sulla propria armata.
-- [ ] 2. Differenza 80: scegliere 1 Influenza, 2 Reroll e 1 Esperienza (75/80). Non si può aggiungere altro; la conferma è disponibile.
-- [ ] 3. Togliere una scelta: conferma bloccata finché non si raggiunge il massimo; annullare e verificare stato invariato.
-- [ ] 4. Differenza 100: raggiungere 100 con Wanderer + 2 acquisti da 15, anziché 90; impossibile selezionare due Wanderer.
-- [ ] 5. Con rating sufficiente, scegliere kit e altri vantaggi; kit unico, equipaggiamento temporaneo correttamente assegnabile e rimosso; annullamento preparazione pulisce tutto.
-- [ ] 6. Scegliere 2 Reroll (4 disponibili): usarli singolarmente, riaprire l'app, verificare conteggio persistente e limite.
-- [ ] 7. Scegliere 2 Influenza e 2 Esperienza: verificare bonus +4/+4 per modello idoneo in vittoria, +2/+2 negli altri esiti, senza duplicazioni; storico coerente.
-- [ ] 8. Con Wanderer già permanente verificare che non sia selezionabile un altro. Il permanente non viene rimosso dal dopobattaglia.
-- [ ] 9. Quando si usa il motore offline in una campagna con scenario già assegnato, Ambush è escluso e lo scenario non è modificabile; nessun impatto sulle copie personali.
-- [ ] 10. Verificare su smartphone/tablet e tutorial battaglia precedente. Le battaglie multiplayer conservano per ora l'unica scelta; saranno collaudate in R1B2.
+- [x] 1. Differenza 0–14: nessun vantaggio; con rating proprio superiore, nessun effetto sulla propria armata.
+- [x] 2. Differenza 80: scegliere 1 Influenza, 2 Reroll e 1 Esperienza (75/80). Non si può aggiungere altro; la conferma è disponibile.
+- [x] 3. Togliere una scelta: conferma bloccata finché non si raggiunge il massimo; annullare e verificare stato invariato.
+- [x] 4. Differenza 100: raggiungere 100 con Wanderer + 2 acquisti da 15, anziché 90; impossibile selezionare due Wanderer.
+- [x] 5. Con rating sufficiente, scegliere kit e altri vantaggi; kit unico, equipaggiamento temporaneo correttamente assegnabile e rimosso; annullamento preparazione pulisce tutto.
+- [x] 6. Scegliere 2 Reroll (4 disponibili): usarli singolarmente, riaprire l'app, verificare conteggio persistente e limite.
+- [x] 7. Scegliere 2 Influenza e 2 Esperienza: verificare bonus +4/+4 per modello idoneo in vittoria, +2/+2 negli altri esiti, senza duplicazioni; storico coerente.
+- [x] 8. Con Wanderer già permanente verificare che non sia selezionabile un altro. Il permanente non viene rimosso dal dopobattaglia.
+- [x] 9. Quando si usa il motore offline in una campagna con scenario già assegnato, Ambush è escluso e lo scenario non è modificabile; nessun impatto sulle copie personali.
+- [x] 10. Verificare su smartphone/tablet e tutorial battaglia precedente. Le battaglie multiplayer conservano per ora l'unica scelta; saranno collaudate in R1B2.
 
 Prima dei tutorial completi: attendere anche la prossima modifica che l'autore segnalerà.
 
@@ -38,3 +38,7 @@ Prima dei tutorial completi: attendere anche la prossima modifica che l'autore s
 - Artifact `18451722339` (SHA256 `1d847fad7f6280243f6f5905148e8545c256d7119ed9a4855af2a77f4deb8d12`) verificato. Il file JS coincide con il sorgente; versione service worker allineata al commit; configurazione isolata e pixel delle icone identici alla rev87.
 - [PWA isolata](https://lotr-bc-campagne-test.artfulcardinal128.chatgpt.site/) revisione **88** pubblicata con esito succeeded. Nessun aggiornamento Firebase/Worker/APK e nessun deploy produzione.
 - In attesa dell'approvazione manuale di R1B1 e della successiva integrazione R1B2. Non iniziare tutorial completi prima dell'ulteriore richiesta dell'autore.
+
+## Approvazione definitiva — 2 gennaio 2027
+
+L’autore conferma **10/10 test superati**. R1B1 definitivamente approvato; autorizzato R1B2. Le limitazioni multiplayer indicate nella checklist R1B1 si riferiscono alla rev88.
