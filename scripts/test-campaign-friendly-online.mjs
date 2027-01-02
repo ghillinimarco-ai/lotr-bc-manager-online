@@ -167,7 +167,7 @@ try {
     await denied('v2 raw fabricated gap refused',()=>set(ref(hostDb,ap),setupUtils.advantage(rid,'multi',setupUtils.encode(90,{rr:6}))));
     await regularA.selectAdvantage(rid,'multi',wire);await wait('ordinary advantage',()=>srb.setup?.advantage?.c===75);
     assert.deepEqual(setupUtils.counts(srb.setup.advantage),{infl:1,rr:2,xp:1,tk:0,amb:0,wd:0});
-    await denied('v2 choice remains immutable',()=>set(ref(hostDb,ap),multi));
+    await denied('v2 choice remains immutable',()=>set(ref(hostDb,ap),setupUtils.advantage(rid,'multi',setupUtils.encode(80,{infl:5}))));
     await regularA.selectScenario(rid,'none');await wait('ordinary scenario',()=>srb.setup?.scenario);
     await regularA.confirmSetup(rid);await wait('ordinary host ready',()=>srb.setup?.hostReady);
     await regularB.confirmSetup(rid);await wait('ordinary both ready',()=>sra.setup?.locked);

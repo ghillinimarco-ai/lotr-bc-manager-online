@@ -3,7 +3,7 @@
 import {createNarrativeReservationRepository,narrativeActiveMembershipSupport,narrativeBattleMembershipSupport,narrativeResolutionMembershipSupport,createNarrativeResolutionRepository} from '../../src/campaign-story-reservations.mjs';
 import {createNarrativeBattleRepository} from '../../src/campaign-story-battle-repository.mjs';
 import {createNarrativeRoomRepository} from '../../src/campaign-story-online-room.mjs';
-import {validateNarrativeOfflinePost,validateNarrativeOnlinePost} from '../../src/campaign-story-post-validation.mjs';
+import {validateTrustedNarrativePost} from '../../src/campaign-story-post-validation.mjs';
 import {createNarrativeJourneyRepository,narrativeJourneyMembershipSupport} from '../../src/campaign-story-journey-repository.mjs';
 import {createNarrativeRepository} from '../../src/campaign-story-repository.mjs';
 import {foundationOptions,foundedStarter,validateFounded} from '../../src/campaign-story-starters.mjs';
@@ -116,8 +116,9 @@ export function createMembershipHandler({identity,db,origin,clock=()=>Date.now()
    await identity.assertOpen(actor.uid,token);
    await (Object.hasOwn(onlineActions,v.action)?reserveRoom:reserve)(db,actor.uid,v.action,clock(),()=>identity.assertOpen(actor.uid,token),progressionEnabled);
    const opts={db,clock,resolutionEnabled,assertOpen:async a=>{if(a.uid!==actor.uid)throw Error('Actor mismatch');await identity.assertOpen(a.uid,token)},validateInitial:x=>validateFounded(x,v.command),readClosed:uid=>identity.readClosed(uid)};
+   const validatePost=x=>validateTrustedNarrativePost(x,{db,room:createNarrativeRoomRepository(opts)});
    const repo=createNarrativeRepository({...opts,activeSupport:progressionEnabled?narrativeJourneyMembershipSupport:resolutionEnabled?narrativeResolutionMembershipSupport:offlineBattleEnabled?narrativeBattleMembershipSupport:activeEnabled?narrativeActiveMembershipSupport:null});
-   const journey=progressionEnabled?createNarrativeJourneyRepository({...opts,validatePost:x=>x.binding.source==='online'?validateNarrativeOnlinePost(x):validateNarrativeOfflinePost(x)}):null;
+   const journey=progressionEnabled?createNarrativeJourneyRepository({...opts,validatePost}):null;
    const scoped=async()=>journey?{...opts,...await journey.scopeCurrent(actor,v.id)}:opts;
    let result;
    // Historical requests have a reached-node hint; the parent and archive
@@ -146,7 +147,7 @@ export function createMembershipHandler({identity,db,origin,clock=()=>Date.now()
     else await resolution.decide(actor,id,revision,outcome,reason);
     result=await repo.read(actor,id);
    }else if(onlineBattleEnabled&&Object.hasOwn(onlineActions,v.action)){
-    let room;const battle=createNarrativeBattleRepository({...opts,...(route?.current??{}),readOnlineProof:b=>room.proof(b),validatePost:validateNarrativeOnlinePost});
+    let room;const battle=createNarrativeBattleRepository({...opts,...(route?.current??{}),readOnlineProof:b=>room.proof(b),validatePost});
     room=createNarrativeRoomRepository({...opts,battle});
     const {id,revision,number,matchId,roomId,roomRevision,command,args,post}=v,scope={id,number,matchId,roomId,...(v.nodeId?{nodeId:v.nodeId}:{})};
     switch(v.action){
@@ -168,7 +169,7 @@ export function createMembershipHandler({identity,db,origin,clock=()=>Date.now()
      case 'commitBattleOnline':result=await battle.commitPost(actor,id,revision,number,matchId,post);break;
     }
    }else if(offlineBattleEnabled&&Object.hasOwn(offlineActions,v.action)){
-    const battle=createNarrativeBattleRepository({...opts,...(route?.current??{}),validatePost:validateNarrativeOfflinePost});
+    const battle=createNarrativeBattleRepository({...opts,...(route?.current??{}),validatePost});
     const {id,revision,number,matchId,post}=v;
     switch(v.action){
      case 'startOfflineBattle':result=await battle.start(actor,id,revision,number,matchId,'offline');break;

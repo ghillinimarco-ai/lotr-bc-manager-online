@@ -124,6 +124,16 @@ export function createNarrativeRoomRepository({db,battle,assertOpen,readClosed,c
   ok(s?.locked&&match.final(m)&&(definition(b)?s.scenario.mode==='none':s.scenario.mode==='manual'&&s.scenario.index===index(b)));
   return {binding:b,from:b[b.hostSide].uid,to:b[b.hostSide==='good'?'evil':'good'].uid,battle:{id:b.matchId,scenario:b.scenario,finish:{host:true,guest:true},hostScore:m.hostScore.points,guestScore:m.guestScore.points}};
  }
+ // Trusted postbattle allowance from the final, private room. Not an HTTP command.
+ async function ratingAllowance(b,side){
+  const v=await get(b.matchId),r=v.r;ok(r&&same(r.binding,b)&&!r.seal);
+  const s=setupState(r),m=parsed(r);ok(s?.locked&&match.final(m)&&['good','evil'].includes(side));
+  if(s.version===1)return null; // preserve the previously accepted legacy post policy
+  const p=policy(r),role=side===b.hostSide?'host':'guest';
+  ok(setup.validateChoice(s.advantage,s.version,r.companies.host,r.companies.guest,p.role,true));
+  const q=role===p.low?setup.counts(s.advantage):{infl:0,xp:0};
+  return {infl:q.infl,xp:q.xp,exact:true};
+ }
  // Trusted N4D adapter only, never a room command. The room CAS wins
  // against a concurrent final confirmation or loses without discarding it.
  async function seal(context,b,why){
@@ -133,5 +143,5 @@ export function createNarrativeRoomRepository({db,battle,assertOpen,readClosed,c
   const r=v.r?{...copy(v.r),seal,revision:v.r.revision+1}:{kind:'narrative-room-sealed-v1',binding:copy(b),revision:1,seal};
   try{await put(v,r,context)}catch(e){const fresh=await get(b.matchId);if(!fresh.r||!same(fresh.r.binding,b)||!fresh.r.seal)throw e;return copy(fresh.r.seal)}return copy(seal);
  }
- return Object.freeze({open,sync,command,proof,seal});
+ return Object.freeze({open,sync,command,proof,ratingAllowance,seal});
 }

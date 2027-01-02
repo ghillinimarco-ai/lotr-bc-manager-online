@@ -77,20 +77,22 @@ export function stripNarrativeLabels(d){
  for(const kind of ['h','t'])for(const u of value[kind])delete u[FIELD];
  return value;
 }
-export function verifyNarrativeTransition({binding,side,base,post,result},diagnostic=null){
+export function verifyNarrativeTransition({binding,side,base,post,result,ratingAllowance=null},diagnostic=null){
  try{
   const row=post.campaignHistory[0],source=units(base.data),after=units(post),played=source.filter(x=>!x.u.miss),records=new Map();
   ok(Array.isArray(row.units)&&row.units.length===played.length&&row.xp===row.units.reduce((n,u)=>n+u.xp,0));
+  const a=row.score[0],b=row.score[1],factor=a>b?2:1;
+  const xpLimit=500+factor*(ratingAllowance?.xp??0);
   let mvps=0,outHeroes=0,spent=0,equipment=[];
   for(let i=0;i<played.length;i++){
    const x=played[i],r=row.units[i];
-   ok(r.kind===x.kind&&r.model===x.u.model&&r.name===names(x.u)&&int(r.xp,0,500)&&int(r.advances,0,Math.floor((xp(x.u)+r.xp)/5)-Math.floor(xp(x.u)/5)));
+   ok(r.kind===x.kind&&r.model===x.u.model&&r.name===names(x.u)&&int(r.xp,0,xpLimit)&&int(r.advances,0,Math.floor((xp(x.u)+r.xp)/5)-Math.floor(xp(x.u)/5)));
    if(r.mvp)mvps++;if(r.out&&x.kind==='h')outHeroes++;records.set(x.key,r);
   }
   ok(mvps<=1);
-  const a=row.score[0],b=row.score[1],gain=binding.scenario.mode==='custom'?custom.resolveInfluence(binding.scenario.definition.influence,a,b).influence:a>b?4:a===b?3:2;
-  const bonus=(a>b?2:1)+(row.scenario==='Baggage Train'?1:0);
-  ok(int(row.influence,gain,gain+bonus));
+  const gain=binding.scenario.mode==='custom'?custom.resolveInfluence(binding.scenario.definition.influence,a,b).influence:a>b?4:a===b?3:2;
+  const ratingBonus=factor*(ratingAllowance?.infl??1),scenarioBonus=row.scenario==='Baggage Train'?1:0;
+  ok(int(row.influence,gain+(ratingAllowance?.exact?ratingBonus:0),gain+ratingBonus+scenarioBonus));
   ok(int(post.oro??0,0,base.data.oro??0));
   const inflMax=base.data.infl+row.influence+6*(outHeroes+(base.data.wand?1:0));
   ok(int(post.infl,0,inflMax));

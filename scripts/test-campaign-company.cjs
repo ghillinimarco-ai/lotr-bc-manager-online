@@ -71,5 +71,5 @@ test('friendly sandbox has no same-origin, network connection or official cloud 
   const ui=fs.readFileSync(require('node:path').join(__dirname,'../www/js/campaign-ui.js'),'utf8');
   assert.match(html,/connect-src 'none'/);assert.match(html,/worker-src 'none'/);
   assert.match(ui,/sandbox="allow-scripts"/);assert.doesNotMatch(ui,/sandbox="[^"]*allow-same-origin/);
-  assert.ok(F.modules.includes('battle'));assert.ok(F.modules.includes('post-battle'));assert.ok(!F.modules.some(x=>/account|online|storage-bootstrap|save-local/.test(x)));
+  assert.ok(F.modules.includes('battle'));assert.ok(F.modules.includes('post-battle'));assert.ok(F.modules.includes('online-setup'));assert.ok(!F.modules.some(x=>x!=='online-setup'&&/account|online|storage-bootstrap|save-local/.test(x)));
 });
