@@ -1161,5 +1161,48 @@ test('Virtual hero double rolls reroll only the duplicate and cache their final 
  const replacement=[3,2,6,6];eq(f.rollValues([{count:2,index:1}],null,()=>replacement.shift(),{distinct:true,excluded:[5]}),[[6,6]]);
  assert.throws(()=>f.rollValues([{count:2,index:1}],null,()=>1,{distinct:true,excluded:[2]}),/risultato diverso/);
 });
+const rating=ctx.BCBattleRating;
+test('Rating budget chooses mathematically maximal spend for every gap including Wanderer',()=>{
+ for(let diff=0;diff<=400;diff++)for(const has of [false,true]){
+  const reachable=new Set([0]);for(let n=15;n<=diff;n+=15)reachable.add(n);
+  if(!has)for(let n=70;n<=diff;n+=15)reachable.add(n);
+  const target=Math.max(...reachable),p=rating.plan(diff,has,{});
+  assert.equal(p.target,target);assert.equal(p.complete,target===0);
+ }
+});
+test('Rating combinations can repeat inflation XP and rerolls without exceeding the budget',()=>{
+ eq(rating.plan(80,false,{infl:1,rr:2,xp:1}),{cost:75,remaining:5,target:75,complete:true});
+ eq(rating.plan(100,false,{wd:1,rr:2}),{cost:100,remaining:0,target:100,complete:true});
+ assert.equal(rating.plan(80,false,{rr:6}),null);
+ assert.equal(rating.plan(100,false,{rr:6}).complete,false);
+ assert.equal(rating.plan(70,false,{rr:4}).complete,false);
+});
+test('Rating unique options and restricted scenario / permanent Wanderer cannot be bypassed',()=>{
+ for(const bad of [{tk:2},{amb:2},{wd:2},{rr:-1},{rr:1.5},{rr:'2'},{fake:1}])assert.equal(rating.plan(400,false,bad),null);
+ assert.equal(rating.plan(100,true,{wd:1}),null);
+ assert.equal(rating.plan(100,false,{amb:1},true),null);
+ assert.equal(rating.plan(100,false,{tk:1,amb:1,rr:2}).cost,90);
+ assert.equal(rating.plan(1000001,false,{}),null);
+});
+test('Rating cumulative counts preserve legacy battle records and exclude unique duplicates',()=>{
+ assert.equal(rating.count({kind:'rr'},'rr'),1);
+ assert.equal(rating.count({kind:'none'},'rr'),0);
+ assert.equal(rating.count({kind:'multi',counts:{rr:3,xp:2,infl:4}},'rr'),3);
+ assert.equal(rating.count({kind:'multi',counts:{rr:3,xp:2,infl:4}},'xp'),2);
+ assert.equal(rating.count({kind:'multi',counts:{wd:2}},'wd'),0);
+ assert.equal(rating.count({kind:'multi',counts:{rr:-2}},'rr'),0);
+});
+test('Actual rating settlement applies cumulative bonuses once and does not change legacy behavior',()=>{
+ const source=fs.readFileSync('www/js/post-battle.js','utf8').split(';/* ----- [38/38]')[0];
+ for(const [score,factor] of [[[5,2],2],[[2,2],1],[[1,4],1]]){
+  const c=vm.createContext({console,document:{createElement:()=>({}),head:{appendChild:noop}},addEventListener:noop,render:noop,extras:()=>({h:[],t:[]}),scoreSec:()=>'',endBattle:noop,toast:noop,save:()=>true,BCAdvancement:{addXP:(u,n)=>(u.xp+=n,0)}});
+  c.window=c;vm.runInContext(source,c);
+  const h={model:'Hero',xp:0,g:{tk:['item']}},t={model:'Troop',xp:0},miss={model:'Miss',xp:0,miss:true};
+  c.S={h:[h],t:[t,miss],infl:10,wand:'Permanent',ex:{aw:{},w:{}},sc:score,adv:{kind:'multi',mineLow:true,counts:{infl:3,xp:2,rr:2}}};
+  c.endBattle();assert.equal(c.S.infl,10+3*factor);assert.equal(h.xp,2*factor);assert.equal(t.xp,2*factor);assert.equal(miss.xp,0);assert.equal(c.S.adv,null);assert.equal(c.S.wand,'Permanent');assert.ok(!c.S.ex.aw);
+  c.endBattle();assert.equal(c.S.infl,10+3*factor);assert.equal(h.xp,2*factor);
+  c.S.adv={kind:'infl',mineLow:true};c.endBattle();assert.equal(c.S.infl,10+4*factor);
+ }
+});
 console.log('RULE TESTS: '+passed+' passed, '+failed+' failed');
 if(failed)process.exitCode=1;

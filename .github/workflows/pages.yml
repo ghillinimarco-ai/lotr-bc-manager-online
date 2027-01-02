@@ -164,6 +164,7 @@ jobs:
           python scripts/test-campaign-story-resolution-browser.py
           python scripts/test-campaign-tutorial-browser.py
           python scripts/test-hero-advance-browser.py
+          python scripts/test-rating-budget-browser.py
 
       - name: Carica regole Firebase combinate di collaudo
         if: github.ref == 'refs/heads/feature/campaign-step24'

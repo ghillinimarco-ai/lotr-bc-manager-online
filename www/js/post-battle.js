@@ -17,8 +17,33 @@ var OPTS=[
 function availableRatingOptions(diff,hasWanderer){
  return OPTS.filter(function(o){return diff>=o.min&&!(hasWanderer&&o.k==='wd')}).map(o=>Object.freeze({...o}));
 }
+// A rating allowance is a budget, not a single option. Preserve the legacy
+// singleton representation for battles already saved and the existing tutorial.
+var CUMULABLE=new Set(['infl','rr','xp']);
+function ratingPlan(diff,hasWanderer,counts,assignedScenario){
+ if(!Number.isSafeInteger(diff)||diff<0||diff>1000000||!counts||typeof counts!=='object'||Array.isArray(counts))return null;
+ var options=availableRatingOptions(diff,hasWanderer).filter(o=>!(assignedScenario&&o.k==='amb'));
+ var allowed=new Set(options.map(o=>o.k)),cost=0;
+ for(var k of Object.keys(counts)){
+  var n=counts[k],o=OPTS.find(o=>o.k===k);
+  if(!o||!Number.isSafeInteger(n)||n<0||(!CUMULABLE.has(k)&&n>1)||(n&&!allowed.has(k)))return null;
+  cost+=n*o.min;if(!Number.isSafeInteger(cost)||cost>diff)return null;
+ }
+ var target=15*Math.floor(diff/15);
+ if(allowed.has('wd'))target=Math.max(target,70+15*Math.floor((diff-70)/15));
+ return Object.freeze({cost,remaining:diff-cost,target,complete:cost===target});
+}
+function ratingCount(a,k){
+ if(!a)return 0;
+ if(a.kind!=='multi')return a.kind===k?1:0;
+ var n=a.counts&&a.counts[k];
+ return OPTS.some(o=>o.k===k)&&Number.isSafeInteger(n)&&n>=0&&(CUMULABLE.has(k)||n<=1)?n:0;
+}
 window.BCBattleRating=Object.freeze({
  available:availableRatingOptions,
+ plan:ratingPlan,
+ count:ratingCount,
+ repeatable:k=>CUMULABLE.has(k),
  kitItems:name=>(KITS[name]||[]).map(x=>x.slice()),
  compare(first,second,firstHasWanderer,secondHasWanderer){
   const difference=Math.abs(first-second);
@@ -275,10 +300,10 @@ try{save()}catch(e){}render();scrollTo(0,0)}
 /* 1) punteggio avversario */
 function step1(){
 var mine=myRating();
-modal('<h3>Inserisci il punteggio dell\'avversario</h3><p class="mu" style="margin:0 0 8px">Il tuo rating: <b>'+mine+'</b></p><input id="advOpp" type="number" inputmode="numeric" min="0" step="1" value="'+esc(lastOpp)+'" placeholder="Rating avversario" style="width:100%;box-sizing:border-box;font-size:20px;text-align:center"><div class="advrow"><button class="btn" data-a="no">Annulla</button><button class="btn pri" data-a="ok">Conferma</button></div>',function(a,o){
+modal('<h3>Inserisci il punteggio dell\'avversario</h3><p class="mu" style="margin:0 0 8px">Il tuo rating: <b>'+mine+'</b></p><input id="advOpp" type="number" inputmode="numeric" min="0" max="1000000" step="1" value="'+esc(lastOpp)+'" placeholder="Rating avversario" style="width:100%;box-sizing:border-box;font-size:20px;text-align:center"><div class="advrow"><button class="btn" data-a="no">Annulla</button><button class="btn pri" data-a="ok">Conferma</button></div>',function(a,o){
 if(a==='no'){closeM();return}
-var inp=document.getElementById('advOpp'),v=parseInt(inp.value,10);
-if(isNaN(v)||v<0){inp.focus();inp.style.outline='2px solid #e03131';return}
+var inp=document.getElementById('advOpp'),v=Number(inp.value);
+if(!inp.value.trim()||!Number.isSafeInteger(v)||v<0||v>1000000){inp.focus();inp.style.outline='2px solid #e03131';return}
 
 if(window.__tutChapter==='battle'&&v<mine+30){toast('Per questa esercitazione inserisci almeno '+(mine+30)+' punti.');return}
 lastOpp=String(v);closeM();
@@ -290,10 +315,58 @@ setTimeout(function(){var i=document.getElementById('advOpp');if(i)i.focus()},50
 /* 2) scelta del vantaggio */
 function step2(mine,opp,diff){
 var own=mine<opp,av=availableRatingOptions(diff,!!(own&&S.wand));
+if(!window.__tutOpen){
+ if(own){budgetDialog(mine,opp,diff);return}
+ modal('<h3>Vantaggio da rating</h3><p>Differenza: <b>'+diff+'</b> punti (tu '+mine+' · avversario '+opp+')</p><p>Il vantaggio appartiene alla compagnia avversaria. Nessuna modifica verrà applicata alla tua armata.</p><div class="advrow"><button class="btn" data-a="no">Annulla</button><button class="btn pri" data-a="ok">Continua</button></div>',function(a){if(a==='no')closeM();else if(a==='ok')pick('none',mine,opp,diff,false)});return;
+}
 modal('<h3>Vantaggio da rating</h3><p style="margin:0">Differenza: <b>'+diff+'</b> punti (tu '+mine+' · avversario '+opp+')</p><p class="advwho '+(own?'me':'op')+'">Il vantaggio è <b>'+(own?'tuo':'dell\'avversario')+'</b> (rating più basso).'+(own?'':'<br><b>Nessuna modifica verrà applicata alla tua armata.</b>')+'</p><p class="mu" style="margin:0 0 4px">Scegli 1 opzione:</p>'+av.map(function(o){return '<button class="btn advo" data-a="o:'+o.k+'"><b>'+o.t+'</b><small>'+o.d+'</small></button>'}).join('')+'<div class="advrow"><button class="btn" data-a="no">Annulla</button></div>',function(a){
 if(a==='no'){closeM();return}
 if(window.__tutOpen&&a!=='o:rr')return;
 pick(a.slice(2),mine,opp,diff,own)})}
+
+function budgetDialog(mine,opp,diff){
+ var armyData=S,hasWanderer=!!S.wand,assigned=!!(window.BCCampaignOfflineCustom||window.BCCampaignOfflineScenario);
+ var counts={},kit='',wanderer='';
+ var options=availableRatingOptions(diff,hasWanderer).filter(o=>!(assigned&&o.k==='amb'));
+ function plan(c){return ratingPlan(diff,hasWanderer,c,assigned)}
+ function draw(){
+  var p=plan(counts);if(!p)return;
+  var detailsOK=(!counts.tk||kit)&&(!counts.wd||wanderer);
+  var html='<h3>Vantaggi da rating</h3><p>Tu '+mine+' · avversario '+opp+' · differenza '+diff+'</p><p class="advwho me" aria-live="polite"><b>Spesi '+p.cost+' / '+diff+' pt</b> · residui '+p.remaining+' pt<br>Rating compensato: '+(mine+p.cost)+' / '+opp+' · obiettivo '+p.target+' pt di vantaggi</p><p>Scegli liberamente la combinazione fino al massimo raggiungibile, senza superare il rating avversario.</p>';
+  if(assigned)html+='<p class="mu">Ambush! non disponibile: lo scenario è già concordato.</p>';
+  html+=options.map(function(o){
+   var n=counts[o.k]||0,can=!!plan({...counts,[o.k]:n+1});
+   return '<div class="card" style="margin:6px 0;padding:10px"><b>'+o.t+' · '+o.min+' pt</b><p class="mu" style="margin:4px 0">'+o.d+'</p><div class="advrow" style="align-items:center;margin-top:6px"><button class="btn" aria-label="Rimuovi '+o.t+'" data-a="minus:'+o.k+'"'+(!n?' disabled':'')+'>−</button><b aria-label="Quantità '+o.t+'">'+n+'</b><button class="btn" aria-label="Aggiungi '+o.t+'" data-a="plus:'+o.k+'"'+(!can?' disabled':'')+'>+</button></div>'+
+   (o.k==='tk'&&n?'<label>Kit<select id="advBudgetKit"><option value="">Scegli kit</option>'+Object.keys(KITS).map(k=>'<option value="'+esc(k)+'"'+(kit===k?' selected':'')+'>'+esc(k)+' · '+esc(kitTxt(k))+'</option>').join('')+'</select></label>':'')+
+   (o.k==='wd'&&n?'<label>Wanderer<select id="advBudgetWanderer"><option value="">Scegli wanderer</option>'+D.wanderers.map(k=>'<option value="'+esc(k)+'"'+(wanderer===k?' selected':'')+'>'+esc(k)+'</option>').join('')+'</select></label>':'')+'</div>';
+  }).join('');
+  if(p.cost!==p.target)html+='<p class="mu">Se non puoi aggiungere altri vantaggi, modifica le quantità per raggiungere '+p.target+' pt.</p>';
+  html+='<div class="advrow"><button class="btn" data-a="no">Annulla</button><button class="btn pri" data-a="confirm"'+(!(p.complete&&detailsOK)?' disabled':'')+'>Conferma vantaggi</button></div>';
+  var old=document.getElementById('advMdl'),scroll=old?.querySelector('.mb')?.scrollTop||0;
+  var el=modal(html,function(action){
+   if(S!==armyData||S.adv)return closeM();
+   if(action==='no')return closeM();
+   if(action==='confirm'){
+    var checked=plan(counts);
+    if(!checked?.complete||!!S.wand!==hasWanderer||(counts.tk&&!Object.hasOwn(KITS,kit))||(counts.wd&&!D.wanderers.includes(wanderer)))return;
+    var a={...base('multi',mine,opp,diff,true),counts:{...counts},cost:checked.cost,rrUsed:0};
+    if(counts.wd){a.wd=wanderer;a.wdn=wanderer}
+    if(counts.tk){a.kit=kit;a.phase='tk';a.need={};KITS[kit].forEach(x=>a.need[x[0]]=x[1])}
+    S.adv=a;closeM();
+    if(counts.tk){if(!save()){S.adv=null;return toast('Vantaggi non salvati.')}tab='h';render();scrollTo(0,0);toast('Assegna gli elementi del '+kit+' a eroi o truppe');return}
+    startTimer();return;
+   }
+   var [op,k]=action.split(':');if(!options.some(o=>o.k===k)||!['plus','minus'].includes(op))return;
+   var next={...counts,[k]:(counts[k]||0)+(op==='plus'?1:-1)};
+   if(!plan(next))return;
+   counts=next;if(!counts.tk)kit='';if(!counts.wd)wanderer='';draw();
+  });
+  el.querySelector('.mb').scrollTop=scroll;
+  el.querySelector('#advBudgetKit')?.addEventListener('change',e=>{kit=e.target.value;draw()});
+  el.querySelector('#advBudgetWanderer')?.addEventListener('change',e=>{wanderer=e.target.value;draw()});
+ }
+ draw();
+}
 
 function base(k,mine,opp,diff,own){return{kind:k,opp:opp,mine:mine,diff:diff,mineLow:own}}
 function pick(k,mine,opp,diff,own){
@@ -353,7 +426,7 @@ var a=S.adv;if(!a||a.phase!=='tk')return;
 if(b.dataset.tab){if(b.dataset.tab!=='h'&&b.dataset.tab!=='t'){e.stopImmediatePropagation();e.preventDefault();toast('Assegna prima tutti gli elementi del kit (puoi spostarti solo tra Eroi e Truppe)')}return}
 e.stopImmediatePropagation();e.preventDefault();
 var y=scrollY;
-if(b.dataset.tkcancel!==undefined){confirmBox('Annullare la scelta del kit? Gli elementi già assegnati verranno rimossi e la battaglia non inizierà.',function(){S.h.concat(S.t).forEach(function(u){if(u.g)u.g.tk=Array(12).fill('')});S.adv=null;tab='bat';try{save()}catch(e2){}render();scrollTo(0,0)});return}
+if(b.dataset.tkcancel!==undefined){confirmBox('Annullare la preparazione? Tutti i vantaggi e gli elementi già assegnati verranno rimossi e la battaglia non inizierà.',function(){S.h.concat(S.t).forEach(function(u){if(u.g)u.g.tk=Array(12).fill('')});S.adv=null;tab='bat';try{save()}catch(e2){}render();scrollTo(0,0)});return}
 var q=(b.dataset.tkadd||b.dataset.tkdel).split('.'),u=(q[0]==='h'?S.h:S.t)[+q[1]];if(!u)return;
 u.g=u.g||{};u.g.tk=(u.g.tk||[]).filter(Boolean);
 if(b.dataset.tkadd!==undefined){var nm=KITS[a.kit][+q[2]][0];if(!(a.need[nm]>0))return;if(q[0]!=='h'&&/Hero Only/.test(nm))return;u.g.tk.push(nm);a.need[nm]--}
@@ -382,7 +455,13 @@ return E};
 function advCard(){
 var a=S.adv;if(!a||a.kind==='none')return '';
 var nm={infl:'Influenza',xp:'Esperienza',rr:'Reroll',tk:'Tool kit'+(a.kit?' · '+a.kit:''),amb:'Ambush!',wd:'Wanderers'+(a.wdn?' · '+a.wdn:'')}[a.kind]||'';
+if(a.kind==='multi')nm=OPTS.filter(o=>ratingCount(a,o.k)).map(o=>ratingCount(a,o.k)+'× '+o.t+(o.k==='tk'&&a.kit?' · '+a.kit:o.k==='wd'&&a.wdn?' · '+a.wdn:'')).join(' · ');
 var h='<div class="card" style="margin-top:12px"><h3>⚖ Vantaggio da rating</h3><p class="mu" style="margin:0 0 4px">Tu '+a.mine+' · avversario '+a.opp+' · vantaggio '+(a.mineLow?'tuo':'dell\'avversario')+'</p><p style="margin:0;font-weight:700">'+esc(nm)+'</p>';
+if(a.kind==='multi'){
+ var total=2*ratingCount(a,'rr'),used=Math.max(0,Math.min(total,Number(a.rrUsed)||0));
+ h+='<p class="mu">Compensazione: '+a.cost+' / '+a.diff+' pt · rating compensato '+(a.mine+a.cost)+'</p>';
+ if(total)h+='<p>Reroll disponibili: <b>'+(total-used)+' / '+total+'</b></p><button class="btn" data-advrruse="1"'+(used>=total?' disabled':'')+'>Segna un reroll utilizzato</button>';
+}
 if(a.kind==='rr')h+=[0,1].map(function(i){return '<label class="tgl" style="display:flex;gap:8px;align-items:center;margin:8px 0 0"><input type="checkbox" data-advrr="'+i+'"'+(a.rr[i]?' checked disabled':'')+'> Reroll '+(i+1)+(a.mineLow?'':' (avversario)')+'</label>'}).join('');
 return h+'</div>'}
 var _ss=window.scoreSec;
@@ -393,6 +472,15 @@ e.stopImmediatePropagation();
 var a=S.adv;if(!a||!a.rr)return;
 if(el.checked){a.rr[+el.dataset.advrr]=1;try{save()}catch(e2){}var y=scrollY;render();scrollTo(0,y)}else{el.checked=true}},true);
 
+window.addEventListener('click',function(e){
+ var el=e.target?.closest?.('[data-advrruse]');if(!el)return;
+ e.stopImmediatePropagation();e.preventDefault();
+ var a=S.adv,total=2*ratingCount(a,'rr'),old=Number(a?.rrUsed)||0;
+ if(!a||a.kind!=='multi'||!a.mineLow||old>=total)return;
+ a.rrUsed=old+1;if(!save()){a.rrUsed=old;return toast('Reroll non salvato.')}
+ var y=scrollY;render();scrollTo(0,y);
+},true);
+
 /* fine battaglia: applica modificatori, poi pulisce tutto il temporaneo */
 var _eb=window.endBattle;
 window.endBattle=function(){
@@ -401,8 +489,8 @@ var r=_eb.apply(this,arguments);
 try{
 var ups=[];
 settleRewards(a,res);
-if(a&&a.mineLow&&a.kind==='infl'){var g=res==='w'?2:1;S.infl=(+S.infl||0)+g;toast('Vantaggio Influenza: +'+g+' punti influenza')}
-if(a&&a.mineLow&&a.kind==='xp'){var bn=res==='w'?2:1,n=0;
+if(a&&a.mineLow&&ratingCount(a,'infl')){var g=(res==='w'?2:1)*ratingCount(a,'infl');S.infl=(+S.infl||0)+g;toast('Vantaggio Influenza: +'+g+' punti influenza')}
+if(a&&a.mineLow&&ratingCount(a,'xp')){var bn=(res==='w'?2:1)*ratingCount(a,'xp'),n=0;
 
  S.h.concat(S.t).forEach(function(u){
      if((u.model||u.name)&&!u.miss){
