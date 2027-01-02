@@ -7,7 +7,7 @@
         return JSON.stringify([base.bc,base.h,base.t,base.wand||'',base.ex?.w||null],(key,v)=>['img','bg','bt','bx','kl','tk'].includes(key)?undefined:v);
     }
     function initial(armyId,base){
-        return {v:1,armyId,signature:signature(base),h:base.h.map(()=>compactUnit({})),t:base.t.map(()=>compactUnit({})),ex:{},rr:[false,false],kits:[],compact:!!base.bvc,expanded:[],open:{}};
+        return {v:1,armyId,signature:signature(base),h:base.h.map(()=>compactUnit({})),t:base.t.map(()=>compactUnit({})),ex:{},rr:[false,false],rrUsed:0,kits:[],compact:!!base.bvc,expanded:[],open:{}};
     }
     function compatible(d,armyId,base){return d?.v===1&&d.armyId===armyId&&d.signature===signature(base)&&d.h?.length===base.h.length&&d.t?.length===base.t.length;}
     function projection(base,d,adv){
@@ -25,6 +25,11 @@
             if(validUnit(u))u.g.tk.push(entry.item);
         }
         copy.adv={...adv,rr:[...d.rr],rewardFacts:{...d.rewardFacts}};
+        if(adv.kind==='multi'){
+            const n=d.rrUsed??0,total=2*(adv.counts?.rr||0);
+            if(!Number.isSafeInteger(n)||n<0||n>total)throw Error('Registro reroll non valido.');
+            copy.adv.rrUsed=n;
+        }
         copy.bvc=d.compact;
         return copy;
     }
@@ -35,6 +40,11 @@
         return d;
     }
     // A single eligible hero or troop, as required by the offline end-battle check.
+    function useReroll(d,adv){
+        const n=d.rrUsed??0,total=2*(adv.counts?.rr||0);
+        if(adv.kind!=='multi'||!adv.mineLow||!Number.isSafeInteger(n)||n<0||n>=total)return false;
+        d.rrUsed=n+1;return true;
+    }
     function selectedMvp(d,base){
         if(!d||!base)return null;
         const chosen=['h','t'].flatMap(k=>(d[k]||[]).flatMap((u,i)=>u?.bx?.[3]?[base[k]?.[i]]:[]));
@@ -63,6 +73,6 @@
         p.adv.blessingActive=base.scenarioRewards?.bc===base.bc?base.scenarioRewards.blessing||'':'';
         return p;
     }
-    const api=Object.freeze({forCommit,signature,initial,compatible,projection,collect,mvp,selectedMvp,kitAllowed,assignKit,validUnit});
+    const api=Object.freeze({forCommit,signature,initial,compatible,projection,collect,mvp,useReroll,selectedMvp,kitAllowed,assignKit,validUnit});
     if(typeof module==='object'&&module.exports)module.exports=api;else root.BCOnlineUnits=api;
 })(typeof window==='undefined'?globalThis:window);

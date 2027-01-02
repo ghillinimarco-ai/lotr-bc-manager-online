@@ -1,3 +1,4 @@
+import ratingSetup from '../www/js/online-setup.js';
 /* N3A emulator only — privilege boundary, REST ETag, denial checks.
  * No production credentials, no remote calls. */
 import assert from 'node:assert/strict';
@@ -201,7 +202,18 @@ try{
  const oc=async(u,command,args=[],status=200)=>online(u,{action:'roomCommand',...os,roomRevision:o.revision,command,args},status);
  o=await oc(A,'startSetup');const oid=o.state.setup.id;
  const delta=o.state.hostCompany.rating-o.state.guestCompany.rating,chooser=Math.abs(delta)<15?A:delta<0?A:B;
- o=await oc(chooser,'selectAdvantage',[oid,Math.abs(delta)<15?'none':'infl','']);
+ const gap=Math.abs(delta),low=delta<0?o.state.hostCompany:o.state.guestCompany;
+ if(gap<15)o=await oc(chooser,'selectAdvantage',[oid,'none','']);
+ else{
+  const useWd=!low.hasWanderer&&gap>=70&&(gap-70)%15<gap%15;
+  const count={infl:Math.floor((gap-(useWd?70:0))/15),wd:useWd?1:0};
+  const wire=ratingSetup.encode(gap,count,'',useWd?ratingSetup.wanderers[0]:'');
+  await oc(chooser,'selectAdvantage',[oid,'infl',''],409);
+  await oc(chooser,'selectAdvantage',[oid,'multi',JSON.stringify([gap,0,0,0,0,0,0])],409);
+  await oc(chooser===A?B:A,'selectAdvantage',[oid,'multi',wire],409);
+  o=await oc(chooser,'selectAdvantage',[oid,'multi',wire]);
+  ok(o.state.setup.advantage.c===ratingSetup.plan(gap,low.hasWanderer,count,true).target,'N4C3B maximal rating budget');
+ }
  await oc(A,'selectScenario',[oid,'manual',2],409);o=await oc(A,'selectScenario',[oid,'manual',1]);
  o=await oc(A,'confirmSetup',[oid]);o=await oc(B,'confirmSetup',[oid]);o=await oc(A,'startMatch',[oid,'up',0]);
  const raceRoom=await Promise.all([sendOffline(A,{action:'roomCommand',...os,roomRevision:o.revision,command:'scoreCriterion',args:[0,3]}),sendOffline(B,{action:'roomCommand',...os,roomRevision:o.revision,command:'scoreCriterion',args:[2,2]})]);

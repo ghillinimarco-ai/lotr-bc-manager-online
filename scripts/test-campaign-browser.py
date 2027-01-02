@@ -631,6 +631,21 @@ try:
       print('status:',f.locator('#friendly-status').inner_text(),flush=True)
     def click(f,act):
       f.locator('[data-bc-lobby="'+act+'"]').first.click(timeout=10000)
+    def rating_choice():
+      a.wait_for_function('test.state()?.setup?.id')
+      b.wait_for_function('test.state()?.setup?.id')
+      summary=a.evaluate('()=>[test.state().hostCompany,test.state().guestCompany]')
+      diff=abs(summary[0]['rating']-summary[1]['rating'])
+      if diff<15:
+        click(fa,'adv:none');return
+      low=0 if summary[0]['rating']<summary[1]['rating'] else 1
+      f=fa if low==0 else fb
+      use_wd=not summary[low]['hasWanderer'] and diff>=70 and (diff-70)%15<diff%15
+      if use_wd:
+        click(f,'adv:plus:wd');f.locator('#bcRatingWanderer').select_option(index=1)
+      for _ in range((diff-(70 if use_wd else 0))//15):
+        click(f,'adv:plus:infl')
+      click(f,'adv:confirm')
     def assert_battle_navigation(f, running=False, score=None):
       def return_to_battle():
         f.locator('#nav [data-tab="bat"]').click()
@@ -661,7 +676,7 @@ try:
       print('state',pg.evaluate('test.state()'),flush=True)
       print('engine',frame.evaluate('({name:army().name, faction:bc().name,rating:rH()+rT()+rW(),wanderer:!!S.wand,lobby:BCLobby.isActive(),scenarios:!!window.BCScenarios,ratingApi:!!window.BCBattleRating})'),flush=True)
       print('frame text',frame.locator('body').inner_text()[:1800],flush=True)
-    click(fa,'prepare');click(fb,'adv:infl')
+    click(fa,'prepare');rating_choice()
     fa.locator('#bcSetupScenario').select_option('1');click(fa,'scenario:manual')
     click(fa,'ready');click(fb,'ready');click(fa,'match:start')
     fa.locator('[data-bc-online-criterion="0"]').select_option('5')
@@ -723,7 +738,7 @@ try:
       pg.wait_for_function('test.state()?.connected && test.state()?.hostOnline && test.state()?.guestOnline')
     assert_battle_navigation(fa)
     assert_battle_navigation(fb)
-    click(fa,'prepare');click(fb,'adv:infl')
+    click(fa,'prepare');rating_choice()
     fa.locator('[data-bc-lobby="scenario:assigned"]').wait_for()
     assert not fa.locator('#bcSetupScenario').count()
     assert not fa.locator('[data-bc-lobby="scenario:random"]').count()
@@ -941,8 +956,7 @@ try:
     a.wait_for_function('test.state()?.setup?.id')
     b.wait_for_function('test.state()?.setup?.id')
     ratings=a.evaluate('()=>[test.state().hostCompany.rating,test.state().guestCompany.rating]')
-    if ratings[0]==ratings[1]:click(fa,'adv:none')
-    else:click(fa if ratings[0]<ratings[1] else fb,'adv:infl')
+    rating_choice()
     click(fa,'scenario:assigned')
     click(fa,'ready');click(fb,'ready');click(fa,'match:start')
     for f in (fa,fb):

@@ -2,8 +2,8 @@
  * sandbox as the approved offline friendly engine. */
 (function(root){
   'use strict';
-  const base=['database','campaign-friendly','state-storage','advancement-data','advancement-promotions','advancement','rating','cards','battle','render','app','ring-inscription','company-init','roster-extensions','battle-extensions','navigation','graphics-effects','mfw-ui','faction-icons','interface-guards','custom-scenarios','custom-scenario-library','custom-scenario-editor','custom-scenario-library-ui','post-battle'];
-  const online=['online-company','online-setup','online-match','online-units','campaign-friendly-bridge','online-lobby'];
+  const base=['database','campaign-friendly','state-storage','advancement-data','advancement-promotions','advancement','rating','cards','battle','render','app','ring-inscription','company-init','roster-extensions','battle-extensions','navigation','graphics-effects','mfw-ui','faction-icons','interface-guards','custom-scenarios','custom-scenario-library','custom-scenario-editor','custom-scenario-library-ui','online-setup','post-battle'];
+  const online=['online-company','online-match','online-units','campaign-friendly-bridge','online-lobby'];
   const css=['styles.css','css/navigation.css','css/effects.css','css/company.css','css/tablet.css','css/tutorial.css','css/online.css','css/campaign-friendly.css'];
   // Prefer the versioned offline shell, but retry a transient/missing cached
   // response directly against the same origin. Never execute an HTML fallback.

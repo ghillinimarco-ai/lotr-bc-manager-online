@@ -1079,3 +1079,24 @@ test('Recovery records partition by guest or exact personal identity',()=>{
     assert.equal(sameOwner({personalUid:'a'},null),false);
     assert.equal(sameOwner({}, {uid:'a'}),false);
 });
+
+test('v2 rating wire validates maximal combinations, roles, assigned scenario and permanent wanderer',()=>{
+ const h={rating:100,hasWanderer:false},g={rating:180,hasWanderer:false};
+ const a=setupUtils.advantage(setupId,'multi',setupUtils.encode(80,{infl:1,rr:2,xp:1}));
+ assert.equal(a.c,75);assert.equal(setupUtils.validateChoice(a,2,h,g,'host'),true);
+ assert.equal(setupUtils.validateChoice(a,2,h,g,'guest'),false);
+ assert.equal(setupUtils.validateChoice(setupUtils.advantage(setupId,'rr'),2,h,g,'host'),false);
+ assert.equal(setupUtils.validateChoice(setupUtils.advantage(setupId,'rr'),1,h,g,'host'),true);
+ const raw={version:2,id:setupId,advantage:a,scenario:setupUtils.scenario(setupId,'manual',1),ready:{h:setupId,g:setupId}};
+ assert.ok(setupUtils.readSetup(raw,'h','g').locked);
+ assert.equal(setupUtils.readSetup({...raw,advantage:{...a,c:80}},'h','g').locked,false);
+ const wd=setupUtils.advantage(setupId,'multi',setupUtils.encode(100,{wd:1,rr:2},'',setupUtils.wanderers[0]));
+ assert.equal(setupUtils.validateChoice(wd,2,h,{...g,rating:200},'host'),true);
+ assert.equal(setupUtils.validateChoice(wd,2,{...h,hasWanderer:true},{...g,rating:200},'host'),false);
+ const amb=setupUtils.advantage(setupId,'multi',setupUtils.encode(80,{amb:1,rr:3}));
+ assert.equal(setupUtils.validateChoice(amb,2,h,g,'host',true),false);
+ assert.equal(setupUtils.choiceRoles({beneficiary:'guest'},amb).scenario,'guest');
+ const u=require('../www/js/online-units.js'),d={rrUsed:0},adv={kind:'multi',mineLow:true,counts:{rr:2}};
+ for(let i=0;i<4;i++)assert.equal(u.useReroll(d,adv),true);
+ assert.equal(u.useReroll(d,adv),false);assert.equal(d.rrUsed,4);
+});

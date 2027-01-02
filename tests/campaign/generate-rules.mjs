@@ -130,7 +130,24 @@ function adapt(value){
  return value;
 }
 const isolated=adapt(ordinary);
+// Friendly room path binds both players immutably at creation. Reuse those
+// exact wildcard keys instead of repeatedly dereferencing the room UIDs.
+for(const [node,field] of [[isolated.setup.advantage,'.write'],[isolated.setup.advantage,'.validate'],[isolated.setup.scenario,'.write']]){
+  for(const [role,key] of [['host','$from'],['guest','$to']])
+    node[field]=node[field].replaceAll(".child('companies/'+data.parent().parent().child('"+role+"Uid').val()+'/rating')",".child('companies').child("+key+").child('rating')").replaceAll("data.parent().parent().child('"+role+"Uid').val()",key);
+}
+
 const accepted=`${fBoth} && ${fSession}.child('state').val() == 'accepted'`;
+function bindRoomPlayers(node){
+ for(const [k,v] of Object.entries(node)){
+  if(typeof v==='string'){
+   for(const [role,key] of [['host','$from'],['guest','$to']])
+    node[k]=node[k].replaceAll(fRoom+".child('"+role+"Uid').val()",key);
+  }else if(v&&typeof v==='object')bindRoomPlayers(v);
+ }
+}
+bindRoomPlayers(isolated.setup);
+bindRoomPlayers(isolated.battle);
 isolated['.read']=accepted;
 isolated['.write']=`${accepted} && $roomId.matches(/^[a-f0-9]{32}$/) && !data.exists() && newData.exists() && auth.uid == $from && ${fSession}.child('createdAt').val() + 604800000 >= now && ${currentRevs(fSession)} && newData.child('hostUid').val() == $from && newData.child('guestUid').val() == $to && newData.child('state').val() == 'open' && newData.child('companies').child($from).exists() && newData.child('companies').child($to).exists() && !newData.child('presence').exists() && !newData.child('setup').exists() && !newData.child('battle').exists()`;
 isolated['.validate']="newData.hasChildren(['version','hostUid','guestUid','state','createdAt','companies'])";

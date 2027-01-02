@@ -260,11 +260,14 @@ async function openRoomSession({database,uid,auth},path,code,action,options,iden
         async function startSetup(){
             if(!active||!live||gate.pending||current?.state!=='open'||current.hostUid!==uid||current.setup)throw Error('Preparazione non disponibile.');
             const id=[...crypto.getRandomValues(new Uint8Array(16))].map(x=>x.toString(16).padStart(2,'0')).join('');
-            await mutate(()=>set(ref(database,path+'/setup'),{version:1,id}));
+            await mutate(()=>set(ref(database,path+'/setup'),{version:2,id}));
         }
         async function selectAdvantage(id,kind,detail=''){
             requireOpenSetup(id);
-            await mutate(()=>set(ref(database,path+'/setup/advantage'),setupUtils.advantage(id,kind,detail)));
+            const value=setupUtils.advantage(id,kind,detail),role=current.hostUid===uid?'host':'guest';
+            const host=companyUtils.readSummary(current.companies?.[current.hostUid]),guest=companyUtils.readSummary(current.companies?.[current.guestUid]);
+            if(!setupUtils.validateChoice(value,current.setup.version,host,guest,role,!!(friendly?.custom||friendly?.scenarioIndex)))throw Error('Budget rating non valido.');
+            await mutate(()=>set(ref(database,path+'/setup/advantage'),value));
         }
         async function selectScenario(id,mode,index=0,table=0,roll=0){
             requireOpenSetup(id);

@@ -23,6 +23,7 @@ for(;end<company.length;end++){
 }
 vm.runInContext(company.slice(start,end)+';',ctx);
 load('www/js/advancement.js');
+load('www/js/online-setup.js');
 load('www/js/post-battle.js');
 assert.equal(errors.length,0,'Browser module initialization errors');
 const A=ctx.BCAdvancement,R=ctx.BCRecruitment,C=ctx.BCScenarios;

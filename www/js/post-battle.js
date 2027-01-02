@@ -21,17 +21,7 @@ function availableRatingOptions(diff,hasWanderer){
 // singleton representation for battles already saved and the existing tutorial.
 var CUMULABLE=new Set(['infl','rr','xp']);
 function ratingPlan(diff,hasWanderer,counts,assignedScenario){
- if(!Number.isSafeInteger(diff)||diff<0||diff>1000000||!counts||typeof counts!=='object'||Array.isArray(counts))return null;
- var options=availableRatingOptions(diff,hasWanderer).filter(o=>!(assignedScenario&&o.k==='amb'));
- var allowed=new Set(options.map(o=>o.k)),cost=0;
- for(var k of Object.keys(counts)){
-  var n=counts[k],o=OPTS.find(o=>o.k===k);
-  if(!o||!Number.isSafeInteger(n)||n<0||(!CUMULABLE.has(k)&&n>1)||(n&&!allowed.has(k)))return null;
-  cost+=n*o.min;if(!Number.isSafeInteger(cost)||cost>diff)return null;
- }
- var target=15*Math.floor(diff/15);
- if(allowed.has('wd'))target=Math.max(target,70+15*Math.floor((diff-70)/15));
- return Object.freeze({cost,remaining:diff-cost,target,complete:cost===target});
+ return window.BCOnlineSetup.plan(diff,hasWanderer,counts,assignedScenario);
 }
 function ratingCount(a,k){
  if(!a)return 0;

@@ -142,7 +142,7 @@
     view='friendly';selectedId=id;companyId=cid;friendlyCopy=store.friendly(id,cid);
     show(title('Battaglia amichevole')+'<p>Motore reale · copia temporanea isolata. Esegui battaglia, ferite e avanzamenti: nessuna modifica torna alla campagna.</p>'+action('endFriendly',id,'Termina e scarta copia','data-company="'+esc(cid)+'"')+'<p role="status">Caricamento moduli del gioco…</p><iframe hidden class="cp-friendly-frame" title="Motore reale della battaglia amichevole" sandbox="allow-scripts" referrerpolicy="no-referrer"></iframe>');
     const frame=body.querySelector('iframe'),copy=C.clone(friendlyCopy),status=body.querySelector('[role=status]');
-    const names=['database','campaign-friendly','state-storage','advancement-data','advancement-promotions','advancement','rating','cards','battle','render','app','ring-inscription','company-init','roster-extensions','battle-extensions','navigation','graphics-effects','mfw-ui','faction-icons','interface-guards','custom-scenarios','custom-scenario-library','custom-scenario-editor','custom-scenario-library-ui','post-battle'];
+    const names=['database','campaign-friendly','state-storage','advancement-data','advancement-promotions','advancement','rating','cards','battle','render','app','ring-inscription','company-init','roster-extensions','battle-extensions','navigation','graphics-effects','mfw-ui','faction-icons','interface-guards','custom-scenarios','custom-scenario-library','custom-scenario-editor','custom-scenario-library-ui','online-setup','post-battle'];
     const css=['styles.css','css/navigation.css','css/effects.css','css/company.css','css/tablet.css','css/tutorial.css','css/campaign-friendly.css'];
     const read=window.BCCampaignFriendlyMount.readResource;
     try{

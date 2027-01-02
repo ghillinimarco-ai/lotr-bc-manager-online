@@ -110,6 +110,7 @@
     const isolatedFriendly=()=>root.origin==='null'&&root.parent!==root&&root.BCFriendlySandbox?.active===true;
     let active=false, busy=false, session=null, state=null, input='', error='', qr='', hint='';
     let incomingInvite=null,autoAttempt='',autoScheduled=false,scanner=null;
+    let draftCounts={},draftKit='',draftWanderer='';
     let draftId='',scenarioIndex=0,tableDie=1,resultDie=1,matchMode='up',matchMinutes=60;
     let unitKey='',unitDraft=null,unitIssue='',diceCount=1,showDiceHistory=false,diceSending=false;
     let diceMatch='',diceSeen=new Set(),diceQueue=[],diceDismiss=null;
@@ -201,9 +202,9 @@
         const title='<h3>Preparazione della battaglia</h3>';
         const available=ready(state)&&companyMatches()&&!publishing&&!busy;
         const participant=role=>role===state.role?'tu':esc((role==='host'?state.hostCompany:state.guestCompany)?.name||'avversario');
-        if(!setup)return '<section class="bc-lobby-plan">'+title+'<p class="mu">Blocca i rating per scegliere vantaggio e scenario insieme.</p>'+
-            (state.role==='host'&&available&&state.hostOnline&&state.guestOnline?button('prepare','Prepara battaglia','pri'):'<p class="mu">In attesa che il creatore avvii la preparazione e entrambi siano connessi.</p>')+'</section>';
-        if(draftId!==setup.id){draftId=setup.id;scenarioIndex=0;tableDie=1;resultDie=1;}
+        if(!setup){draftId='';draftCounts={};draftKit=draftWanderer='';return '<section class="bc-lobby-plan">'+title+'<p class="mu">Blocca i rating per scegliere vantaggio e scenario insieme.</p>'+
+            (state.role==='host'&&available&&state.hostOnline&&state.guestOnline?button('prepare','Prepara battaglia','pri'):'<p class="mu">In attesa che il creatore avvii la preparazione e entrambi siano connessi.</p>')+'</section>';}
+        if(draftId!==setup.id){draftId=setup.id;scenarioIndex=0;tableDie=1;resultDie=1;draftCounts={};draftKit=draftWanderer='';}
         const names=root.BCScenarios.names(),a=setup.advantage,sc=setup.scenario;
         const optLabel=kind=>kind==='none'?'Nessun vantaggio':comparison.options.find(o=>o.k===kind)?.t||kind;
         let html='<section class="bc-lobby-plan">'+title+'<p class="mu">Rating bloccati per questa preparazione.</p>';
@@ -211,12 +212,16 @@
         if(!a){
             if(roles.advantage===state.role&&available){
                 if(!comparison.beneficiary)html+=button('adv:none','Prosegui senza vantaggio','pri');
+                else if(setup.version===2)html+=ratingBudgetHTML(comparison);
                 else for(const option of comparison.options){
                     const details=option.k==='tk'?root.BCOnlineSetup.kits:option.k==='wd'?root.BCOnlineSetup.wanderers:null;
                     html+=details?'<details><summary>'+esc(option.t)+'</summary><p class="mu">'+esc(option.d)+'</p>'+details.map((item,i)=>button('adv:'+option.k+':'+i,esc(item))).join('')+'</details>':
                         '<div>'+button('adv:'+option.k,esc(option.t))+'<small class="mu">'+esc(option.d)+'</small></div>';
                 }
             }else html+='<p class="mu">Scelta di '+participant(roles.advantage)+'.</p>';
+        }else if(a.kind==='multi'){
+            const q=root.BCOnlineSetup.counts(a);
+            html+='<p><strong>'+esc(comparison.options.filter(o=>q[o.k]).map(o=>q[o.k]+'× '+o.t+(o.k==='tk'?' · '+root.BCOnlineSetup.kits[a.kit-1]:o.k==='wd'?' · '+root.BCOnlineSetup.wanderers[a.hire-1]:'')).join(' · '))+'</strong></p><p>Spesi '+a.c+' / '+a.b+' pt · residui '+(a.b-a.c)+' pt</p>';
         }else html+='<p><strong>'+esc(optLabel(a.kind))+'</strong>'+(a.detail?' · '+esc(a.detail):'')+'</p>';
         if(a){
             html+='<h4>Scenario</h4>';
@@ -247,6 +252,24 @@
         if(state.role==='host'&&ready(state)&&!setup.locked&&!busy)html+=button('reprepare','Riapri preparazione','warn');
         return html+'</section>';
     }
+    const lockedScenario=()=>!!(state?.customScenario||state?.scenarioIndex);
+    function ratingBudget(comparison,counts=draftCounts){
+        const low=comparison.beneficiary==='host'?state.hostCompany:state.guestCompany;
+        return root.BCOnlineSetup.plan(comparison.difference,!!low?.hasWanderer,counts,lockedScenario());
+    }
+    function ratingBudgetHTML(comparison){
+        const p=ratingBudget(comparison),low=comparison.beneficiary==='host'?state.hostCompany:state.guestCompany;
+        if(!p)return '<p class="warn">Budget non disponibile.</p>';
+        const opts=comparison.options.filter(o=>!(lockedScenario()&&o.k==='amb'));
+        const select=(id,list,current)=>'<select id="'+id+'"><option value="">Scegli…</option>'+list.map(x=>'<option value="'+esc(x)+'"'+(x===current?' selected':'')+'>'+esc(x)+'</option>').join('')+'</select>';
+        return '<p class="bc-lobby-on" data-bc-rating-budget>Spesi '+p.cost+' / '+comparison.difference+' pt · residui '+p.remaining+' pt<br>Rating compensato '+(low.rating+p.cost)+' · obiettivo '+p.target+' pt</p>'+
+            (lockedScenario()?'<p class="mu">Ambush! non disponibile: scenario già concordato.</p>':'')+
+            opts.map(o=>{
+                const n=draftCounts[o.k]||0,can=ratingBudget(comparison,{...draftCounts,[o.k]:n+1});
+                return '<div class="card"><strong>'+esc(o.t)+' · '+o.min+' pt</strong><small class="mu">'+esc(o.d)+'</small><div class="bc-lobby-ready"><button class="btn" aria-label="Rimuovi '+esc(o.t)+'" data-bc-lobby="adv:minus:'+o.k+'"'+(!n?' disabled':'')+'>−</button><b>'+n+'</b><button class="btn" aria-label="Aggiungi '+esc(o.t)+'" data-bc-lobby="adv:plus:'+o.k+'"'+(!can?' disabled':'')+'>+</button></div>'+
+                  (o.k==='tk'&&n?select('bcRatingKit',root.BCOnlineSetup.kits,draftKit):'')+(o.k==='wd'&&n?select('bcRatingWanderer',root.BCOnlineSetup.wanderers,draftWanderer):'')+'</div>';
+            }).join('')+'<button class="btn" data-bc-lobby="adv:clear">Azzera scelte</button><button class="btn pri" data-bc-lobby="adv:confirm"'+(!p.complete||draftCounts.tk&&!draftKit||draftCounts.wd&&!draftWanderer?' disabled':'')+'>Conferma vantaggi</button>';
+    }
     async function planAction(action){
         if(!session||!ready(state)||busy)return;
         if(action!=='reprepare'&&!companyMatches())return;
@@ -256,8 +279,23 @@
         else if(action==='ready')operation=()=>target.confirmSetup(id);
         else if(action==='reprepare')operation=()=>target.resetSetup(id);
         else if(action.startsWith('adv:')){
-            const [,kind,i]=action.split(':'),detail=kind==='tk'?root.BCOnlineSetup.kits[Number(i)]:kind==='wd'?root.BCOnlineSetup.wanderers[Number(i)]:'';
-            operation=()=>target.selectAdvantage(id,kind,detail);
+            const [,kind,i]=action.split(':'),comparison=root.BCOnlineCompany.compare(state.hostCompany,state.guestCompany,root.BCBattleRating);
+            if(!comparison||state.setup?.advantage||root.BCOnlineSetup.choiceRoles(comparison,null).advantage!==state.role)return;
+            if(state.setup?.version===2&&comparison.beneficiary){
+                if(kind==='clear'){draftCounts={};draftKit=draftWanderer='';paint();return;}
+                if(['plus','minus'].includes(kind)){
+                    if(!comparison.options.some(o=>o.k===i))return;
+                    const next={...draftCounts,[i]:(draftCounts[i]||0)+(kind==='plus'?1:-1)};
+                    if(!ratingBudget(comparison,next))return;
+                    draftCounts=next;if(!draftCounts.tk)draftKit='';if(!draftCounts.wd)draftWanderer='';paint();return;
+                }
+                if(kind!=='confirm'||!ratingBudget(comparison)?.complete)return;
+                let detail;try{detail=root.BCOnlineSetup.encode(comparison.difference,draftCounts,draftKit,draftWanderer);}catch(_){return;}
+                operation=()=>target.selectAdvantage(id,'multi',detail);
+            }else{
+                const detail=kind==='tk'?root.BCOnlineSetup.kits[Number(i)]:kind==='wd'?root.BCOnlineSetup.wanderers[Number(i)]:'';
+                operation=()=>target.selectAdvantage(id,kind,detail);
+            }
         }else if(action.startsWith('scenario:')){
             const mode=action.split(':')[1];
             if(mode==='manual'&&!scenarioIndex){error='Scegli uno scenario.';paint();return;}
@@ -459,6 +497,11 @@
         const mineLow=own.rating<other.rating,chosen=setup.advantage,kind=mineLow?chosen.kind:'none';
         const adv={kind,mine:own.rating,opp:other.rating,diff:Math.abs(own.rating-other.rating),mineLow,scenarioChosen:true,scenario:setup.scenario.mode==='none'?'':root.BCScenarios.names()[setup.scenario.index-1]};
         if(state.customScenario){adv.scenario='Scenario personalizzato';adv.customScenario=root.BCCustomScenarios.battleSnapshot(state.customScenario,state.role==='host'?'attacker':'defender');}
+        if(kind==='multi'){
+            adv.counts=root.BCOnlineSetup.counts(chosen);adv.cost=chosen.c;
+            if(adv.counts.wd)adv.wd=adv.wdn=root.BCOnlineSetup.wanderers[chosen.hire-1];
+            if(adv.counts.tk)adv.kit=root.BCOnlineSetup.kits[chosen.kit-1];
+        }
         if(kind==='wd')adv.wd=adv.wdn=chosen.detail;
         if(kind==='tk')adv.kit=chosen.detail;
         return {key:'bc.online.units.v1.'+state.match.id,armyId:pinnedArmy,base:S,adv,evil:typeof SIDES!=='undefined'&&Object.values(SIDES.Male||{}).flat().includes(S.bc)};
@@ -487,7 +530,7 @@
         finally{S=original;}
     }
     function kitHTML(ctx,d){
-        if(ctx.adv.kind!=='tk')return '';
+        if(!root.BCBattleRating.count(ctx.adv,'tk'))return '';
         const api=root.BCOnlineUnits,items=root.BCBattleRating.kitItems(ctx.adv.kit);
         return '<section class="card bc-online-kit"><h3>'+esc(ctx.adv.kit)+'</h3>'+items.map(([item,max],i)=>{
             const remaining=max-d.kits.filter(x=>x.item===item).length;
@@ -503,8 +546,8 @@
         const d=readUnits(ctx);
         if(!d)return '<p class="warn">'+esc(unitIssue)+'</p>';
         const locked=ownConfirmed(state)||!ready(state)||busy;
-        const a=ctx.adv,rr=a.kind==='rr'?'<div class="card"><h3>Reroll</h3>'+d.rr.map((used,i)=>'<label class="tgl"><input type="checkbox" data-bc-online-rr="'+i+'"'+(used?' checked disabled':'')+'> Reroll '+(i+1)+'</label>').join('')+'</div>':'';
-        const bonus=a.kind==='infl'||a.kind==='xp'?'<p class="mu">Vantaggio '+(a.kind==='infl'?'Influenza':'Esperienza')+': verrà contabilizzato nella fase di dopobattaglia condivisa.</p>':'';
+        const a=ctx.adv,total=2*root.BCBattleRating.count(a,'rr'),used=Number(d.rrUsed)||0,rr=a.kind==='multi'&&total?'<div class="card"><h3>Reroll</h3><p>Reroll disponibili: <b>'+(total-used)+' / '+total+'</b></p><button class="btn" data-bc-online-rruse="1"'+(used>=total?' disabled':'')+'>Segna un reroll utilizzato</button></div>':a.kind==='rr'?'<div class="card"><h3>Reroll</h3>'+d.rr.map((used,i)=>'<label class="tgl"><input type="checkbox" data-bc-online-rr="'+i+'"'+(used?' checked disabled':'')+'> Reroll '+(i+1)+'</label>').join('')+'</div>':'';
+        const bonus=['infl','xp'].filter(k=>root.BCBattleRating.count(a,k)).map(k=>'<p class="mu">'+root.BCBattleRating.count(a,k)+'× '+(k==='infl'?'Influenza':'Esperienza')+': verrà contabilizzato nel dopobattaglia.</p>').join('');
         let cards;try{cards=withProjection(ctx,d,()=>battleCards(d));}catch(_){return '<p class="warn">Schede online non disponibili per questa compagnia. Nessun dato locale modificato.</p>';}
         const facts=d.rewardFacts||{},fact=(k,label)=>'<label class="tgl"><input type="checkbox" data-bc-online-fact="'+k+'"'+(facts[k]?' checked':'')+'> '+label+'</label>';
         const rewards=a.scenario==='Rescue'?fact('survived','Leader non rimosso dal campo'):a.scenario==='Baggage Train'?fact('cargo','Tutti e cinque i carichi ottenuti'):a.scenario==='Scavenge the Battlefield'?fact('markers','Tutti e sei gli obiettivi ottenuti'):a.scenario==='Relic of Ages Past'?'<label>Possessore della reliquia<select data-bc-online-fact="relic"><option value="">Nessuno</option>'+['h','t'].flatMap(k=>ctx.base[k].flatMap((u,i)=>root.BCOnlineUnits.validUnit(u)?['<option value="'+k+'.'+i+'"'+(facts.relic===k+'.'+i?' selected':'')+'>'+esc(u.name||u.model)+'</option>']:[])).join('')+'</select></label>':'';
@@ -773,12 +816,13 @@
     const consume=e=>{e.stopImmediatePropagation();};
     window.addEventListener('click',e=>{
         if(!withinUnits(e.target))return;
-        const el=e.target.closest?.('[data-bt],[data-kl],[data-vw],[data-ex],[data-injx],[data-injcare],[data-scenario-might],[data-bc-online-remove-kit]');
+        const el=e.target.closest?.('[data-bt],[data-kl],[data-vw],[data-ex],[data-injx],[data-injcare],[data-scenario-might],[data-bc-online-remove-kit],[data-bc-online-rruse]');
         if(!el)return;
         consume(e);e.preventDefault();
         if(el.dataset.injx!==undefined||el.dataset.injcare!==undefined){root.toast?.('Ferite permanenti e cure saranno gestite nel dopobattaglia.');return;}
         if(el.dataset.vw!==undefined){changeUnits((ctx,d)=>{d.compact=el.dataset.vw==='1';});return;}
         if(el.dataset.ex!==undefined){changeUnits((ctx,d)=>{const k=el.dataset.ex;d.expanded=d.expanded.includes(k)?d.expanded.filter(x=>x!==k):[...d.expanded,k];});return;}
+        if(el.dataset.bcOnlineRruse!==undefined){changeUnits((ctx,d)=>root.BCOnlineUnits.useReroll(d,ctx.adv));return;}
         if(el.dataset.bcOnlineRemoveKit!==undefined){changeUnits((ctx,d)=>{d.kits.splice(Number(el.dataset.bcOnlineRemoveKit),1);});return;}
         if(el.dataset.kl){const [k,i,delta]=el.dataset.kl.split('.');changeUnits((ctx,d)=>{if(!root.BCOnlineUnits.validUnit(ctx.base[k]?.[i]))return false;d[k][i].kl=Math.max(0,Math.min(999,d[k][i].kl+Number(delta)));});return;}
         if(el.dataset.scenarioMight!==undefined){
@@ -841,6 +885,8 @@
             }else matchAction('criterion',row,value);
             return;
         }
+        if(el.id==='bcRatingKit'){draftKit=el.value;paint();}
+        if(el.id==='bcRatingWanderer'){draftWanderer=el.value;paint();}
         if(el.id==='bcSetupScenario')scenarioIndex=Number(el.value);
         if(el.id==='bcSetupTable')tableDie=Number(el.value);
         if(el.id==='bcSetupRoll')resultDie=Number(el.value);

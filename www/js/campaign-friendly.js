@@ -48,7 +48,7 @@
     delete d.tm;delete d.sc;delete d.adv;
     return {legacy,db:{cur:'friendly-session',list:[{id:'friendly-session',name:r.name,data:d}]}};
   }
-  const modules=['state-storage','advancement-data','advancement-promotions','advancement','rating','cards','battle','render','app','ring-inscription','company-init','roster-extensions','battle-extensions','navigation','graphics-effects','mfw-ui','faction-icons','interface-guards','custom-scenarios','custom-scenario-library','custom-scenario-editor','custom-scenario-library-ui','post-battle'];
+  const modules=['state-storage','advancement-data','advancement-promotions','advancement','rating','cards','battle','render','app','ring-inscription','company-init','roster-extensions','battle-extensions','navigation','graphics-effects','mfw-ui','faction-icons','interface-guards','custom-scenarios','custom-scenario-library','custom-scenario-editor','custom-scenario-library-ui','online-setup','post-battle'];
   function boot(w){
     // Refuse to run when opened directly or with an origin-capable sandbox.
     const status=w.document.getElementById('friendly-status');
@@ -154,7 +154,7 @@
         for(const u of [...S.h,...S.t])if(u.model&&!Object.hasOwn(D.profiles,u.model))throw Error('Profilo non riconosciuto: '+u.model);
         if(S.wand&&!Object.hasOwn(D.profiles,S.wand))throw Error('Wanderer non riconosciuto.');
         if(online){
-          for(const name of ['online-company','online-setup','online-match','online-units','campaign-friendly-bridge','online-lobby'])load(name,event.data.code?.[name]);
+          for(const name of ['online-company','online-match','online-units','campaign-friendly-bridge','online-lobby'])load(name,event.data.code?.[name]);
           w.BCFriendlySandbox=Object.freeze({active:true});
           connected=w.BCCampaignFriendlyBridge.attachChild(event.ports[0],official,receivePost,flushPost);
           if(official){

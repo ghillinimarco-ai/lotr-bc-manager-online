@@ -34,14 +34,14 @@ function projection(r,role,now){
 function transition(r,role,action,args,now,random){
  validateCommand(action,args);
  const b=r.binding,id=b.matchId,s=setupState(r),m=parsed(r),p=policy(r);
- if(action==='startSetup'){ok(role==='host'&&!r.setup&&!r.battle);r.setup={version:1,id};return}
+ if(action==='startSetup'){ok(role==='host'&&!r.setup&&!r.battle);r.setup={version:2,id};return}
  ok(s&&(!['selectAdvantage','selectScenario','confirmSetup','resetSetup','startMatch'].includes(action)||args[0]===id));
  if(action==='selectAdvantage'){
-  ok(!r.battle&&!s.hostReady&&!s.guestReady&&!s.advantage&&role===p.role&&p.opts.includes(args[1]));
-  r.setup.advantage=setup.advantage(...args);return;
+  ok(!r.battle&&!s.hostReady&&!s.guestReady&&!s.advantage&&role===p.role);
+  const value=setup.advantage(...args);ok(setup.validateChoice(value,s.version,r.companies.host,r.companies.guest,role,true));r.setup.advantage=value;return;
  }
  if(action==='selectScenario'){
-  ok(!r.battle&&s.advantage&&!s.scenario&&!s.hostReady&&!s.guestReady&&role===(s.advantage.kind==='amb'?p.low:'host'));
+  ok(!r.battle&&s.advantage&&!s.scenario&&!s.hostReady&&!s.guestReady&&role===(setup.counts(s.advantage).amb===1?p.low:'host'));
   const v=setup.scenario(args[0],args[1],args[2],args[3]??0,args[4]??0);
   ok(definition(b)?v.mode==='none':v.mode==='manual'&&v.index===index(b));
   r.setup.scenario=v;return;

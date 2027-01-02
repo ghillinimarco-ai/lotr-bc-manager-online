@@ -257,6 +257,7 @@ for(const side of ['hostScore','guestScore']){
  score.customValues=val("newData.isString() && newData.val().length <= 201 && newData.val().matches(/^\\[([0-9]{1,3},){0,49}[0-9]{1,3}\\]$/)");
 }
 room.setup.scenario['.validate']="(!"+oSource+".child('scenarioIndex').exists() || (newData.child('mode').val() == 'manual' && newData.child('index').val() == "+v(oSource,'scenarioIndex')+")) && "+room.setup.scenario['.validate'];
+room.setup.advantage['.validate']+=' && (newData.child(\'a\').val() != 1 || (!'+customRoom+' && !'+oSource+".child('scenarioIndex').exists()))";
 // Step 24.5C2. The immutable per-player receipt is the authorization link.
 // Its creation, own revision increment, roster change and own lock deletion
 // must be in the same multi-location update. Old locks cannot authorize
